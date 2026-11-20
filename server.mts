@@ -1,0 +1,433 @@
+// pi mobile server — bridges a phone PWA to the local pi coding agent.
+// Runs the exact same pi source tree as the `pi` CLI (via tsx + monorepo tsconfig).
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import crypto from "node:crypto";
+import { WebSocketServer, WebSocket } from "ws";
+import {
+	createAgentSession,
+	ModelRuntime,
+	SessionManager,
+	getAgentDir,
+	type AgentSession,
+	type AgentSessionEvent,
+} from "@earendil-works/pi-coding-agent";
+
+const PORT = Number(process.env.PI_MOBILE_PORT || 4780);
+const HOST = process.env.PI_MOBILE_HOST || "0.0.0.0";
+const WEB_DIR = path.join(import.meta.dirname, "web");
+const TOKEN_DIR = path.join(os.homedir(), ".pi-mobile");
+const TOKEN_FILE = path.join(TOKEN_DIR, "token");
+const NO_AUTH = process.env.PI_MOBILE_NO_AUTH === "1";
+
+function loadToken(): string {
+	if (NO_AUTH) return "no-auth";
+	try {
+		const t = fs.readFileSync(TOKEN_FILE, "utf8").trim();
+		if (t) return t;
+	} catch {}
+	const t = crypto.randomBytes(16).toString("hex");
+	fs.mkdirSync(TOKEN_DIR, { recursive: true });
+	fs.writeFileSync(TOKEN_FILE, t + "\n", { mode: 0o600 });
+	return t;
+}
+const TOKEN = loadToken();
+
+// ---------------------------------------------------------------------------
+// Session state
+// ---------------------------------------------------------------------------
+let modelRuntime: Awaited<ReturnType<typeof ModelRuntime.create>> | undefined;
+let session: AgentSession | undefined;
+let sm: InstanceType<typeof SessionManager> | undefined;
+let cwd: string | undefined;
+let unsubscribe: (() => void) | undefined;
+const clients = new Set<WebSocket>();
+
+async function getRuntime() {
+	if (!modelRuntime) modelRuntime = await ModelRuntime.create();
+	return modelRuntime;
+}
+
+function broadcast(msg: unknown) {
+	const data = JSON.stringify(msg);
+	for (const ws of clients) if (ws.readyState === WebSocket.OPEN) ws.send(data);
+}
+
+function sessionName(): string | undefined {
+	return sm?.getSessionName();
+}
+
+function state() {
+	return {
+		open: !!session,
+		cwd,
+		sessionFile: session?.sessionFile,
+		sessionName: sessionName(),
+		streaming: session?.isStreaming ?? false,
+		model: session?.model ? { provider: session.model.provider, id: session.model.id, name: session.model.name } : null,
+		thinkingLevel: session?.thinkingLevel,
+	};
+}
+
+async function teardown() {
+	if (!session) return;
+	try { unsubscribe?.(); } catch {}
+	unsubscribe = undefined;
+	try { session.dispose(); } catch {}
+	session = undefined;
+	sm = undefined;
+	cwd = undefined;
+	broadcast({ type: "closed" });
+}
+
+// Serialize open/close so concurrent requests don't fight over the runtime.
+let exclusiveQueue: Promise<unknown> = Promise.resolve();
+function withExclusive<T>(fn: () => Promise<T>): Promise<T> {
+	const run = exclusiveQueue.then(fn, fn); // always run after the previous task, even if it failed
+	exclusiveQueue = run.catch(() => {});
+	return run;
+}
+
+function buildHistory() {
+	const items: unknown[] = [];
+	if (!sm) return items;
+	for (const entry of sm.getBranch()) {
+		const ts = entry.timestamp;
+		switch (entry.type) {
+			case "message": {
+				const m = entry.message;
+				if (m.role === "user") {
+					items.push({ kind: "user", text: normalizeUserText(m.content), timestamp: ts });
+				} else if (m.role === "assistant") {
+					const parts = (m.content ?? []).map((b) => {
+						if (b.type === "text") return { type: "text", text: b.text };
+						if (b.type === "thinking") return { type: "thinking", text: b.thinking };
+						if (b.type === "toolCall") return { type: "toolCall", toolCallId: b.id, toolName: b.name, args: b.arguments };
+						return null;
+					}).filter(Boolean);
+					items.push({
+						kind: "assistant",
+						parts,
+						model: m.model,
+						provider: m.provider,
+						usage: m.usage,
+						stopReason: m.stopReason,
+						errorMessage: m.errorMessage,
+						timestamp: ts,
+					});
+				} else if (m.role === "toolResult") {
+					const text = (m.content ?? []).map((b) => (b.type === "text" ? b.text : "")).join("\n");
+					items.push({ kind: "toolResult", toolCallId: m.toolCallId, toolName: m.toolName, text, isError: m.isError, details: m.details, timestamp: ts });
+				} else if (m.role === "bashExecution") {
+					items.push({ kind: "bash", command: m.command, output: m.output, exitCode: m.exitCode, cancelled: m.cancelled, timestamp: ts });
+				} else if (m.role === "custom") {
+					const text = typeof m.content === "string" ? m.content : (m.content ?? []).map((b) => (b.type === "text" ? b.text : "")).join("\n");
+					if (m.display) items.push({ kind: "custom", customType: m.customType, text, timestamp: ts });
+				} else if (m.role === "compactionSummary") {
+					items.push({ kind: "system", tone: "compaction", text: `Compaction — ${m.summary}`, timestamp: ts });
+				} else if (m.role === "branchSummary") {
+					items.push({ kind: "system", tone: "branch", text: `Branch summary — ${m.summary}`, timestamp: ts });
+				}
+				break;
+			}
+			case "model_change":
+				items.push({ kind: "system", tone: "info", text: `Model → ${entry.provider}/${entry.modelId}`, timestamp: ts });
+				break;
+			case "thinking_level_change":
+				items.push({ kind: "system", tone: "info", text: `Thinking level → ${entry.thinkingLevel}`, timestamp: ts });
+				break;
+			case "compaction":
+				items.push({ kind: "system", tone: "compaction", text: `Compaction: summarized ${entry.tokensBefore} tokens. ${entry.summary ?? ""}`, timestamp: ts });
+				break;
+			case "branch_summary":
+				items.push({ kind: "system", tone: "branch", text: `Branch summary: ${entry.summary ?? ""}`, timestamp: ts });
+				break;
+			case "custom_message":
+				if (entry.display) {
+					const text = typeof entry.content === "string" ? entry.content : (entry.content ?? []).map((b) => (b.type === "text" ? b.text : "")).join("\n");
+					items.push({ kind: "custom", customType: entry.customType, text, timestamp: ts });
+				}
+				break;
+			case "label":
+				if (entry.label) items.push({ kind: "system", tone: "label", label: entry.label, text: `📌 ${entry.label}`, timestamp: ts });
+				break;
+			case "session_info":
+				// session name handled via state
+				break;
+		}
+	}
+	return items;
+}
+
+function normalizeUserText(content: string | unknown[]): string {
+	if (typeof content === "string") return content;
+	const text = content.map((b) => (b.type === "text" ? b.text : "")).join("\n");
+	// strip skill blocks, keep the user's actual message (mirrors TUI display)
+	const m = text.match(/^<skill name="[^"]+" location="[^"]+">\n[\s\S]*?\n<\/skill>(?:\n\n([\s\S]+))?$/);
+	if (m) return m[1]?.trim() || text;
+	return text;
+}
+
+async function openSession(targetCwd: string, sessionFile?: string): Promise<void> {
+	await teardown();
+	const rt = await getRuntime();
+	const resolvedCwd = path.resolve(targetCwd);
+	if (!fs.statSync(resolvedCwd, { throwIfNoEntry: false })?.isDirectory()) {
+		throw new Error(`Not a directory: ${resolvedCwd}`);
+	}
+	const manager = sessionFile ? SessionManager.open(sessionFile) : SessionManager.create(resolvedCwd);
+	const headerCwd = manager.getHeader()?.cwd;
+	const effectiveCwd = sessionFile && headerCwd && fs.existsSync(headerCwd) ? headerCwd : resolvedCwd;
+	const result = await createAgentSession({
+		cwd: effectiveCwd,
+		agentDir: getAgentDir(),
+		modelRuntime: rt,
+		sessionManager: manager,
+	});
+	session = result.session;
+	sm = manager;
+	cwd = effectiveCwd;
+	unsubscribe = session.subscribe((event: AgentSessionEvent) => broadcast({ type: "event", event }));
+	if (result.modelFallbackMessage) broadcast({ type: "event", event: { type: "custom_message", customType: "mobile", content: result.modelFallbackMessage, display: true, id: "fallback", parentId: null, timestamp: new Date().toISOString() } });
+	broadcast({ type: "state", ...state() });
+}
+
+async function helloPayload() {
+	const rt = await getRuntime().catch(() => undefined);
+	let models: unknown[] = [];
+	if (rt) {
+		models = (await rt.getAvailable().catch(() => [])).map((m) => ({ provider: m.provider, id: m.id, name: m.name }));
+	}
+	return { type: "hello", state: state(), history: buildHistory(), models };
+}
+
+// ---------------------------------------------------------------------------
+// HTTP
+// ---------------------------------------------------------------------------
+const MIME: Record<string, string> = {
+	".html": "text/html; charset=utf-8",
+	".js": "text/javascript; charset=utf-8",
+	".css": "text/css; charset=utf-8",
+	".json": "application/json; charset=utf-8",
+	".webmanifest": "application/manifest+json; charset=utf-8",
+	".png": "image/png",
+	".svg": "image/svg+xml",
+	".ico": "image/x-icon",
+};
+
+function readBody(req: http.IncomingMessage): Promise<string> {
+	return new Promise((resolve, reject) => {
+		let data = "";
+		req.on("data", (c) => { data += c; if (data.length > 1e6) { reject(new Error("body too large")); req.destroy(); } });
+		req.on("end", () => resolve(data));
+		req.on("error", reject);
+	});
+}
+
+function sendJson(res: http.ServerResponse, code: number, obj: unknown) {
+	const body = JSON.stringify(obj);
+	res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+	res.end(body);
+}
+
+function checkAuth(req: http.IncomingMessage, url: URL): boolean {
+	if (NO_AUTH) return true;
+	const token = url.searchParams.get("token") ?? req.headers.authorization?.replace(/^Bearer\s+/i, "");
+	if (!token) return false;
+	const a = Buffer.from(token);
+	const b = Buffer.from(TOKEN);
+	return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+async function handleBrowse(url: URL, res: http.ServerResponse) {
+	let p = url.searchParams.get("path") ?? os.homedir();
+	p = p.replace(/^~(?=$|\/)/, os.homedir());
+	p = path.resolve(p);
+	if (!fs.statSync(p, { throwIfNoEntry: false })?.isDirectory()) return sendJson(res, 400, { error: `Not a directory: ${p}` });
+	const entries = await fs.promises.readdir(p, { withFileTypes: true });
+	const dirs: string[] = [];
+	const files: string[] = [];
+	for (const e of entries) {
+		if (e.isDirectory()) dirs.push(e.name);
+		else if (e.isFile()) files.push(e.name);
+	}
+	dirs.sort((a, b) => a.localeCompare(b));
+	files.sort((a, b) => a.localeCompare(b));
+	const parent = path.dirname(p);
+	sendJson(res, 200, { path: p, parent: parent === p ? null : parent, dirs, files });
+}
+
+const server = http.createServer(async (req, res) => {
+	const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+	const t0 = Date.now();
+	if (process.env.SRVLOG) console.log("[srv]", req.method, url.pathname);
+	try {
+		if (req.method === "GET" && !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/ws")) {
+			const file = url.pathname === "/" ? "index.html" : url.pathname.replace(/^\/+/, "");
+			const full = path.join(WEB_DIR, path.normalize(file));
+			if (!full.startsWith(WEB_DIR) || !fs.existsSync(full)) {
+				res.writeHead(404, { "Content-Type": "text/plain" });
+				return res.end("not found");
+			}
+			res.writeHead(200, { "Content-Type": MIME[path.extname(full)] ?? "application/octet-stream", "Cache-Control": path.extname(full) === ".html" ? "no-cache" : "public, max-age=300" });
+			return res.end(fs.readFileSync(full));
+		}
+
+		if (!checkAuth(req, url)) return sendJson(res, 401, { error: "unauthorized" });
+
+		if (req.method === "GET" && url.pathname === "/api/state") {
+			return sendJson(res, 200, { ...state(), token: NO_AUTH ? null : TOKEN });
+		}
+
+		if (req.method === "GET" && url.pathname === "/api/browse") {
+			return await handleBrowse(url, res);
+		}
+
+		if (req.method === "GET" && url.pathname === "/api/sessions") {
+			const cwd = url.searchParams.get("cwd");
+			if (!cwd) return sendJson(res, 400, { error: "cwd required" });
+			const sessions = await SessionManager.list(path.resolve(cwd));
+			return sendJson(res, 200, { sessions });
+		}
+
+		if (req.method === "GET" && url.pathname === "/api/sessions-all") {
+			const sessions = await SessionManager.listAll();
+			return sendJson(res, 200, { sessions });
+		}
+
+		if (req.method === "POST" && url.pathname === "/api/open") {
+			const body = JSON.parse((await readBody(req)) || "{}");
+			if (!body.cwd) return sendJson(res, 400, { error: "cwd required" });
+			await withExclusive(async () => { await openSession(body.cwd, body.sessionFile); });
+			return sendJson(res, 200, { ok: true, ...state() });
+		}
+
+		if (req.method === "POST" && url.pathname === "/api/close") {
+			await withExclusive(teardown);
+			return sendJson(res, 200, { ok: true });
+		}
+
+		if (req.method === "GET" && url.pathname === "/api/models") {
+			const rt = await getRuntime();
+			const models = (await rt.getAvailable()).map((m) => ({ provider: m.provider, id: m.id, name: m.name, reasoning: m.reasoning }));
+			return sendJson(res, 200, { models });
+		}
+
+		sendJson(res, 404, { error: "not found" });
+	} catch (e) {
+		if (process.env.SRVLOG) console.log("[srv] ERR", url.pathname, e instanceof Error ? e.message : e);
+		sendJson(res, 500, { error: e instanceof Error ? e.message : String(e) });
+	}
+	if (process.env.SRVLOG) res.on("finish", () => console.log("[srv] done", url.pathname, Date.now() - t0, "ms"));
+});
+
+// ---------------------------------------------------------------------------
+// WebSocket
+// ---------------------------------------------------------------------------
+const wss = new WebSocketServer({ server, path: "/ws" });
+wss.on("connection", (ws, req) => {
+	try {
+		const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+		if (!checkAuth(req, url)) { ws.close(4401, "unauthorized"); return; }
+		clients.add(ws);
+		ws.on("close", () => clients.delete(ws));
+		ws.on("error", () => clients.delete(ws));
+	ws.on("message", async (raw) => {
+		let msg: any;
+		try { msg = JSON.parse(String(raw)); } catch { return; }
+		try {
+			switch (msg.type) {
+				case "hello": {
+					const payload = await helloPayload();
+					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
+					break;
+				}
+				case "prompt": {
+					if (!session) return ws.send(JSON.stringify({ type: "error", message: "No session open" }));
+					const text = String(msg.text ?? "");
+					if (!text.trim()) break;
+					const streaming = session.isStreaming;
+					const behavior = streaming ? (msg.queue === "followUp" ? "followUp" : "steer") : undefined;
+					broadcast({ type: "user_prompt", text, queued: behavior });
+					try {
+						await session.prompt(text, behavior ? { streamingBehavior: behavior } : undefined);
+					} catch (e) {
+						broadcast({ type: "error", message: e instanceof Error ? e.message : String(e) });
+					}
+					break;
+				}
+				case "abort": {
+					if (session?.isStreaming) await session.abort();
+					break;
+				}
+				case "model": {
+					if (!session || !msg.provider || !msg.id) break;
+					const rt = await getRuntime();
+					const model = rt.getModel(msg.provider, msg.id);
+					if (!model) return ws.send(JSON.stringify({ type: "error", message: `Model not found: ${msg.provider}/${msg.id}` }));
+					await session.setModel(model);
+					broadcast({ type: "state", ...state() });
+					break;
+				}
+				case "thinking": {
+					if (!session) break;
+					session.setThinkingLevel(msg.level);
+					broadcast({ type: "state", ...state() });
+					break;
+				}
+				case "compact": {
+					if (!session) break;
+					await session.compact();
+					break;
+				}
+				case "new-session": {
+					if (!cwd) break;
+					const target = cwd;
+					await withExclusive(async () => { await openSession(target); });
+					break;
+				}
+				case "close": {
+					await withExclusive(teardown);
+					break;
+				}
+				case "open": {
+					if (!msg.cwd) return ws.send(JSON.stringify({ type: "error", message: "cwd required" }));
+					await withExclusive(async () => { await openSession(msg.cwd, msg.sessionFile); });
+					const payload = await helloPayload();
+					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
+					break;
+				}
+				default:
+					ws.send(JSON.stringify({ type: "error", message: `Unknown message type: ${msg.type}` }));
+			}
+		} catch (e) {
+			ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) }));
+		}
+	});
+		const payload = helloPayload().catch((e) => ({ type: "error", message: e.message }));
+		payload.then((p) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(p)); });
+	} catch (e) {
+		console.error("WS connection error:", e);
+		try { ws.close(1011); } catch {}
+	}
+});
+process.on("uncaughtException", (e) => console.error("uncaught:", e));
+process.on("unhandledRejection", (e) => console.error("unhandled rejection:", e));
+
+server.listen(PORT, HOST, () => {
+	const ifaces = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal);
+	const line = (s: string) => console.log(s);
+	line("┌────────────────────────────────────────────────────────");
+	line("│  pi mobile server");
+	line("└────────────────────────────────────────────────────────");
+	line(`  local:    http://127.0.0.1:${PORT}/`);
+	for (const i of ifaces) line(`  lan:      http://${i.address}:${PORT}/`);
+	if (!NO_AUTH) line(`  token:    ${TOKEN}   (saved in ~/.pi-mobile/token)`);
+	line("");
+	line("  Phone (on the same network / via Windows host):");
+	line(`    open http://<windows-host-ip>:${PORT}/?token=${TOKEN}`);
+	line("  WSL2 note: Windows 11 forwards WSL2 localhost ports to the");
+	line("  Windows host, so the phone can use the host's LAN IP.");
+});

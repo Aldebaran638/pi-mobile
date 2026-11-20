@@ -1,0 +1,975 @@
+// pi mobile — phone UI for the pi coding agent
+"use strict";
+
+const $ = (sel) => document.querySelector(sel);
+const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
+
+// ---------------------------------------------------------------------------
+// icons — 统一风格的内联 SVG（stroke=currentColor，24 视图盒）
+// ---------------------------------------------------------------------------
+function I(paths, s = 20, cls = "") {
+	return `<svg class="ic ${cls}" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
+}
+const ICON = {
+	arrowLeft: I('<path d="M19 12H5"/><path d="m11 18-6-6 6-6"/>'),
+	arrowUp: I('<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>'),
+	moreV: I('<circle cx="12" cy="5.2" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="18.8" r="1.7" fill="currentColor" stroke="none"/>'),
+	send: I('<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>', 22),
+	stop: I('<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/>', 22),
+	zap: I('<path d="M13 3 5.5 13H11l-1 8 7.5-10H12l1-8z"/>', 22),
+	zapSm: I('<path d="M13 3 5.5 13H11l-1 8 7.5-10H12l1-8z"/>', 14),
+	queue: I('<path d="M4 6h10M4 12h10M4 18h7"/><path d="M16.5 13.5v6M13.5 16.5h6"/>', 22),
+	queueSm: I('<path d="M4 6h10M4 12h10M4 18h7"/><path d="M16.5 13.5v6M13.5 16.5h6"/>', 14),
+	folder: I('<path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4L11 8h8a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17V7z"/>'),
+	archive: I('<path d="M4 5.5h16v4H4z"/><path d="M5.5 9.5v9A1.5 1.5 0 0 0 7 20h10a1.5 1.5 0 0 0 1.5-1.5v-9"/><path d="M10 13.5h4"/>'),
+	chat: I('<path d="M20.5 11.5a7 7 0 0 1-7 7H8l-4.5 3.5V11.5a7 7 0 0 1 7-7h3a7 7 0 0 1 7 7z"/>'),
+	chevRight: I('<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>', 18),
+	chevRightSm: I('<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>', 14),
+	terminal: I('<path d="m5.5 7.5 4.5 4.5-4.5 4.5"/><path d="M12.5 16.5h6"/>', 16),
+	book: I('<path d="M12 6.8C10.2 5.4 7.8 4.8 4.5 4.8v12.9c3.3 0 5.7.6 7.5 2 1.8-1.4 4.2-2 7.5-2V4.8c-3.3 0-5.7.6-7.5 2z"/><path d="M12 6.8v12.9"/>', 16),
+	filePlus: I('<path d="M14 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V9L14 3.5z"/><path d="M14 3.5V9h5.5"/><path d="M12 12.5v5M9.5 15h5"/>', 16),
+	pencil: I('<path d="m14.8 5.2 4 4L8.5 19.5H4.5v-4L14.8 5.2z"/><path d="m12.8 7.2 4 4"/>', 16),
+	search: I('<circle cx="11" cy="11" r="6.5"/><path d="m19.8 19.8-3.6-3.6"/>', 16),
+	locate: I('<circle cx="12" cy="12" r="7.5"/><path d="m15.2 8.8-1.7 4-4 1.7 1.7-4 4-1.7z"/>', 16),
+	list: I('<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.7" cy="6.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.7" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.7" cy="17.5" r="1.3" fill="currentColor" stroke="none"/>', 16),
+	component: I('<rect x="4.5" y="4.5" width="15" height="15" rx="3"/><circle cx="12" cy="12" r="3.2"/>', 16),
+	check: I('<path d="m5 13 4 4L19 7"/>', 18),
+	checkSm: I('<path d="m5 13 4 4L19 7"/>', 15),
+	xSm: I('<path d="M6 6l12 12M18 6 6 18"/>', 15),
+	x: I('<path d="M6 6l12 12M18 6 6 18"/>'),
+	copy: I('<path d="M9.5 9.5h8A1.5 1.5 0 0 1 19 11v8a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 8 19v-8a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M6 14.5V6a1.5 1.5 0 0 1 1.5-1.5H16"/>', 17),
+	refresh: I('<path d="M4.8 12a7.2 7.2 0 0 1 12.4-5L19.5 9"/><path d="M19.5 4.5V9H15"/><path d="M19.2 12a7.2 7.2 0 0 1-12.4 5L4.5 15"/><path d="M4.5 19.5V15H9"/>'),
+	compress: I('<path d="M9 4.5v4.5H4.5M19.5 9H15V4.5M15 19.5V15h4.5M4.5 15H9v4.5"/>'),
+	pin: I('<path d="M12 20.5S5.8 15.3 5.8 10.6a6.2 6.2 0 0 1 12.4 0c0 4.7-6.2 9.9-6.2 9.9z"/><circle cx="12" cy="10.5" r="2.2"/>'),
+	plus: I('<path d="M12 5.5v13M5.5 12h13"/>'),
+};
+const TOOL_ICON = { bash: ICON.terminal, read: ICON.book, write: ICON.filePlus, edit: ICON.pencil, grep: ICON.search, find: ICON.locate, ls: ICON.list };
+function setToolStatus(item, st) {
+	const el = item.statusEl;
+	el.className = "status " + st;
+	el.innerHTML = st === "run" ? '<span class="pulse"></span>' : (st === "ok" ? ICON.checkSm : ICON.xSm);
+	el.setAttribute("aria-label", st === "run" ? "执行中" : st === "ok" ? "成功" : "失败");
+}
+
+const state = {
+	token: null,
+	ws: null,
+	reconnectMs: 500,
+	screen: null,
+	open: false,
+	cwd: null,
+	sessionFile: null,
+	sessionName: null,
+	streaming: false,
+	model: null,
+	models: [],
+	thinkingLevel: null,
+	items: [],            // display items (chat screen only)
+	toolItems: new Map(), // toolCallId -> {el, bodyEl, statusEl, done, isError}
+	currentAssistant: null,
+	assistantParts: new Map(), // "text:0" -> element
+	stick: true,
+	queue: { steering: [], followUp: [] },
+	browsePath: null,
+	sessionsCwd: null,    // cwd of the session list screen (null = global)
+	sessionsGlobal: false,
+};
+
+// ---------------------------------------------------------------------------
+// utils
+// ---------------------------------------------------------------------------
+function esc(s) {
+	return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function api(url, opts = {}) {
+	if (!state.token) return fetchWithTimeout(url, opts);
+	const sep = url.includes("?") ? "&" : "?";
+	return fetchWithTimeout(url + sep + "token=" + encodeURIComponent(state.token), opts);
+}
+async function fetchWithTimeout(url, opts, timeoutMs = 15000, retries = 1) {
+	for (let attempt = 0; ; attempt++) {
+		const ctrl = new AbortController();
+		const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+		try {
+			return await fetch(url, { ...opts, signal: ctrl.signal });
+		} catch (e) {
+			clearTimeout(timer);
+			if (attempt >= retries) throw e;
+			await new Promise((r) => setTimeout(r, 500));
+		}
+	}
+}
+function shortCwd(p) {
+	if (!p) return "";
+	const home = location.origin.includes("localhost") ? "/home" : null;
+	return p.replace(/^\/home\/[^/]+/, "~") || p;
+}
+function relTime(d) {
+	const t = typeof d === "number" ? d : new Date(d).getTime();
+	const s = Math.max(0, (Date.now() - t) / 1000);
+	if (s < 60) return "刚刚";
+	if (s < 3600) return Math.floor(s / 60) + " 分钟前";
+	if (s < 86400) return Math.floor(s / 3600) + " 小时前";
+	if (s < 86400 * 30) return Math.floor(s / 86400) + " 天前";
+	return new Date(t).toLocaleDateString();
+}
+function fmtTokens(n) {
+	if (!n) return "0";
+	if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
+	if (n >= 1e3) return (n / 1e3).toFixed(1) + "k";
+	return String(n);
+}
+function fmtCost(c) {
+	return "$" + (c ?? 0).toFixed(c >= 0.01 ? 4 : 6);
+}
+function stripSkill(text) {
+	const m = String(text).match(/^<skill name="[^"]+" location="[^"]+">\n[\s\S]*?\n<\/skill>(?:\n\n([\s\S]+))?$/);
+	if (m) return (m[1] ?? "").trim() || String(text);
+	return String(text);
+}
+function userText(content) {
+	if (typeof content === "string") return content;
+	const t = (content ?? []).map((b) => (b.type === "text" ? b.text : "")).join("\n");
+	return stripSkill(t);
+}
+function toolResultText(content) {
+	return (content ?? []).map((b) => (b.type === "text" ? b.text : "")).join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// markdown (compact, no deps)
+// ---------------------------------------------------------------------------
+function mdToHtml(src) {
+	if (!src) return "";
+	const codeBlocks = [];
+	let text = String(src).replace(/```([\w+-]*)\n([\s\S]*?)```/g, (_m, lang, code) => {
+		codeBlocks.push({ lang, code });
+		return `\u0000CODE${codeBlocks.length - 1}\u0000`;
+	});
+	text = esc(text);
+	text = text.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+	text = text.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+	text = text.replace(/(^|\W)\*([^*\n]+)\*(?=\W|$)/g, "$1<em>$2</em>");
+	text = text.replace(/~~([^~\n]+)~~/g, "<del>$1</del>");
+	text = text.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+	const lines = text.split("\n");
+	let html = "";
+	let list = null; // "ul" | "ol"
+	let para = [];
+	let table = null;
+	const flushPara = () => { if (para.length) { html += `<p>${para.join("<br>")}</p>`; para = []; } };
+	const flushList = () => { if (list) { html += `</${list}>`; list = null; } };
+	const flushTable = () => { if (table) { html += `</tbody></table>`; table = null; } };
+	for (const raw of lines) {
+		const line = raw;
+		const codeRef = line.match(/^\u0000CODE(\d+)\u0000$/);
+		if (codeRef) {
+			flushPara(); flushList(); flushTable();
+			const i = +codeRef[1];
+			html += codeBlockHtml(codeBlocks[i].lang, codeBlocks[i].code);
+			continue;
+		}
+		const h = line.match(/^(#{1,4})\s+(.*)$/);
+		if (h) { flushPara(); flushList(); flushTable(); html += `<h${h[1].length}>${h[2]}</h${h[1].length}>`; continue; }
+		if (/^\s*(---+|\*\*\*+)\s*$/.test(line)) { flushPara(); flushList(); flushTable(); html += "<hr>"; continue; }
+		const bq = line.match(/^>\s?(.*)$/);
+		if (bq) { flushPara(); flushList(); flushTable(); html += `<blockquote>${bq[1]}</blockquote>`; continue; }
+		const ul = line.match(/^\s*[-*+]\s+(.*)$/);
+		const ol = line.match(/^\s*\d+[.)]\s+(.*)$/);
+		if (ul || ol) {
+			flushPara(); flushTable();
+			const want = ul ? "ul" : "ol";
+			if (list !== want) { flushList(); html += `<${want}>`; list = want; }
+			html += `<li>${(ul || ol)[1]}</li>`;
+			continue;
+		}
+		const cells = line.trim().startsWith("|") && line.trim().endsWith("|") ? line.trim().slice(1, -1).split("|").map((c) => c.trim()) : null;
+		if (cells && !cells.every((c) => /^:?-+:?$/.test(c))) {
+			flushPara(); flushList();
+			if (!table) { html += "<table><tbody>"; table = []; }
+			const row = table.length === 0 ? "<thead><tr>" : "<tr>";
+			const tag = table.length === 0 ? "th" : "td";
+			html += row + cells.map((c) => `<${tag}>${c}</${tag}>`).join("") + "</tr>" + (table.length === 0 ? "</thead>" : "");
+			table.push(cells);
+			continue;
+		}
+		flushTable();
+		if (line.trim() === "") { flushPara(); flushList(); }
+		else para.push(line);
+	}
+	flushPara(); flushList(); flushTable();
+	return html;
+}
+function codeBlockHtml(lang, code) {
+	const id = "cb" + Math.random().toString(36).slice(2, 9);
+	return `<div class="codeblock"><div class="codeblock-head"><span>${esc(lang || "code")}</span><button class="copy-btn" data-target="${id}" aria-label="复制代码" title="复制代码">${ICON.copy}</button></div><pre id="${id}"><code>${esc(code)}</code></pre></div>`;
+}
+function emptyEl(iconName, text) {
+	const p = document.createElement("p");
+	p.className = "empty";
+	p.innerHTML = ICON[iconName] + `<span>${esc(text)}</span>`;
+	return p;
+}
+function loadingEl(text = "加载中…") {
+	const p = document.createElement("p");
+	p.className = "empty loading";
+	p.innerHTML = `<span class="load-dot"></span><span>${esc(text)}</span>`;
+	return p;
+}
+function toast(message, tone) {
+	const el = $("#toast");
+	el.textContent = message;
+	el.className = "show" + (tone ? " " + tone : "");
+	clearTimeout(toast._t);
+	toast._t = setTimeout(() => el.classList.remove("show"), 3000);
+}
+
+// ---------------------------------------------------------------------------
+// screens
+// ---------------------------------------------------------------------------
+function show(name) {
+	state.screen = name;
+	for (const s of ["token", "home", "browse", "sessions", "chat"]) {
+		$("#screen-" + s).classList.toggle("hidden", s !== name);
+	}
+	if (name === "home") renderHome();
+	if (name === "chat") { updateHeader(); scrollBottom(true); }
+}
+function setConn(on) { $("#conn-dot").classList.toggle("off", !on); }
+
+function recents() {
+	try { return JSON.parse(localStorage.getItem("pi-mobile-recents") || "[]"); } catch { return []; }
+}
+function pushRecent(cwd) {
+	if (!cwd) return;
+	const list = recents().filter((r) => r.cwd !== cwd);
+	list.unshift({ cwd, at: Date.now() });
+	localStorage.setItem("pi-mobile-recents", JSON.stringify(list.slice(0, 8)));
+}
+function renderHome() {
+	const box = $("#recent-list");
+	box.innerHTML = "";
+	for (const r of recents()) {
+		const btn = document.createElement("button");
+		btn.className = "row";
+		btn.innerHTML = `<span class="row-icon">${ICON.folder}</span><span class="row-main"><span class="row-title"></span><span class="row-sub"></span></span><span class="row-badge">${ICON.chevRight}</span>`;
+		btn.querySelector(".row-title").textContent = shortCwd(r.cwd);
+		btn.querySelector(".row-sub").textContent = "打开目录 / 历史会话";
+		btn.onclick = () => openSessionsScreen(r.cwd, false);
+		box.appendChild(btn);
+	}
+	if (!recents().length) box.appendChild(emptyEl("folder", "还没有使用过目录，点上面按钮浏览"));
+}
+
+// ---------------------------------------------------------------------------
+// browse
+// ---------------------------------------------------------------------------
+async function browse(path) {
+	const list = $("#browse-list");
+	if (list.childElementCount === 0) list.appendChild(loadingEl());
+	try {
+		const res = await api("/api/browse?path=" + encodeURIComponent(path));
+		if (!res.ok) throw new Error((await res.json()).error || res.status);
+		const data = await res.json();
+		state.browsePath = data.path;
+		$("#browse-path").textContent = data.path;
+		list.innerHTML = "";
+		if (data.parent) {
+			const up = document.createElement("button");
+			up.className = "row";
+			up.innerHTML = `<span class="row-icon">${ICON.arrowUp}</span><span class="row-main"><span class="row-title">.. 上级目录</span></span>`;
+			up.onclick = () => browse(data.parent);
+			list.appendChild(up);
+		}
+		for (const d of data.dirs) {
+			const hidden = d.startsWith(".");
+			const b = document.createElement("button");
+			b.className = "row";
+			b.style.opacity = hidden ? 0.55 : 1;
+			b.innerHTML = `<span class="row-icon">${ICON.folder}</span><span class="row-main"><span class="row-title"></span></span><span class="row-badge">${ICON.chevRight}</span>`;
+			b.querySelector(".row-title").textContent = d;
+			b.onclick = () => browse(data.path + "/" + d);
+			list.appendChild(b);
+		}
+		if (!data.dirs.length && !data.parent) list.appendChild(emptyEl("folder", "空目录"));
+	} catch (e) {
+		list.innerHTML = "";
+		list.appendChild(emptyEl("x", "浏览失败：" + e.message));
+		toast("浏览失败：" + e.message, "error");
+	}
+}
+
+// ---------------------------------------------------------------------------
+// sessions list
+// ---------------------------------------------------------------------------
+async function openSessionsScreen(cwd, global) {
+	state.sessionsCwd = cwd;
+	state.sessionsGlobal = global;
+	show("sessions");
+	$("#sessions-title").textContent = global ? "全部历史会话" : "历史会话 · " + shortCwd(cwd);
+	$("#sessions-list").innerHTML = "";
+	$("#sessions-list").appendChild(loadingEl());
+	try {
+		const url = global ? "/api/sessions-all" : "/api/sessions?cwd=" + encodeURIComponent(cwd);
+		const res = await api(url);
+		if (!res.ok) throw new Error((await res.json()).error || res.status);
+		const { sessions } = await res.json();
+		renderSessions(sessions, global);
+	} catch (e) {
+		$("#sessions-list").innerHTML = "";
+		$("#sessions-list").appendChild(emptyEl("x", "加载失败：" + e.message));
+		toast("加载会话失败：" + e.message, "error");
+	}
+}
+function sessionRow(s) {
+	const b = document.createElement("button");
+	b.className = "row";
+	b.innerHTML = `<span class="row-icon">${ICON.chat}</span><span class="row-main"><span class="row-title"></span><span class="row-sub"></span></span><span class="row-badge">${ICON.chevRight}</span>`;
+	b.querySelector(".row-title").textContent = s.name || (s.firstMessage || "(无消息)").replace(/\s+/g, " ").slice(0, 60);
+	b.querySelector(".row-sub").textContent = `${relTime(s.modified)} · ${s.messageCount} 条消息` + (s.cwd ? " · " + shortCwd(s.cwd) : "");
+	b.onclick = () => resumeSession(s);
+	return b;
+}
+function renderSessions(sessions, global) {
+	const list = $("#sessions-list");
+	list.innerHTML = "";
+	if (!sessions.length) { list.appendChild(emptyEl("chat", "这里还没有会话")); return; }
+	if (!global) { sessions.forEach((s) => list.appendChild(sessionRow(s))); return; }
+	const groups = new Map();
+	for (const s of sessions) {
+		const k = s.cwd || "(未知目录)";
+		if (!groups.has(k)) groups.set(k, []);
+		groups.get(k).push(s);
+	}
+	const cwds = [...groups.keys()].sort();
+	for (const cwd of cwds) {
+		const det = document.createElement("details");
+		det.className = "group";
+		if (cwd === (state.open ? state.cwd : "")) det.open = true;
+		const sum = document.createElement("summary");
+		sum.innerHTML = `${ICON.chevRightSm}<span class="glabel"></span>`;
+		sum.querySelector(".glabel").textContent = `${cwd} (${groups.get(cwd).length})`;
+		const rows = document.createElement("div");
+		rows.className = "rows";
+		groups.get(cwd).forEach((s) => rows.appendChild(sessionRow(s)));
+		det.append(sum, rows);
+		list.appendChild(det);
+	}
+}
+async function resumeSession(s) {
+	const cwd = s.cwd || state.cwd;
+	if (!cwd) { toast("该会话没有记录工作目录，无法恢复", "error"); return; }
+	pushRecent(cwd);
+	try {
+		const res = await api("/api/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cwd, sessionFile: s.path }) });
+		if (!res.ok) throw new Error((await res.json()).error || res.status);
+		enterChat();
+	} catch (e) { toast("打开会话失败：" + e.message, "error"); }
+}
+async function startNewSession(cwd) {
+	pushRecent(cwd);
+	try {
+		const res = await api("/api/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cwd }) });
+		if (!res.ok) throw new Error((await res.json()).error || res.status);
+		enterChat();
+	} catch (e) { toast("打开目录失败：" + e.message, "error"); }
+}
+function enterChat() {
+	$("#chat-messages").innerHTML = "";
+	state.items = [];
+	state.toolItems.clear();
+	state.currentAssistant = null;
+	state.assistantParts.clear();
+	show("chat");
+	if (state.ws && state.ws.readyState === WebSocket.OPEN) state.ws.send(JSON.stringify({ type: "hello" }));
+}
+
+// ---------------------------------------------------------------------------
+// chat rendering
+// ---------------------------------------------------------------------------
+const chatEl = () => $("#chat-messages");
+function scrollBottom(force) {
+	if (force) state.stick = true;
+	if (!state.stick) return;
+	const el = chatEl();
+	el.scrollTop = el.scrollHeight;
+}
+chatEl().addEventListener("scroll", () => {
+	const el = chatEl();
+	state.stick = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+});
+
+function addUserItem(text) {
+	const d = document.createElement("div");
+	d.className = "msg-user";
+	d.textContent = text;
+	chatEl().appendChild(d);
+	state.items.push({ kind: "user", text });
+	scrollBottom();
+}
+function sysItem(iconName, text, tone) {
+	const d = document.createElement("div");
+	d.className = "sys" + (tone ? " " + tone : "");
+	if (iconName) {
+		d.innerHTML = ICON[iconName] + "<span></span>";
+		d.querySelector("span").textContent = text;
+	} else d.textContent = text;
+	chatEl().appendChild(d);
+	scrollBottom();
+}
+function customItem(customType, text) {
+	const d = document.createElement("div");
+	d.className = "custom-msg";
+	d.innerHTML = `<span class="custom-type"></span>`;
+	d.querySelector(".custom-type").textContent = customType;
+	d.appendChild(document.createTextNode(text));
+	chatEl().appendChild(d);
+	scrollBottom();
+}
+function bashItem(m) {
+	const card = document.createElement("div");
+	card.className = "tool bash " + (m.cancelled ? "error" : m.exitCode === 0 ? "ok" : "error");
+	const head = document.createElement("div");
+	head.className = "tool-head";
+	head.innerHTML = `<span class="tool-name">${ICON.terminal}<span>!! bash</span></span><span class="tool-args"></span><span class="status ${m.cancelled ? "error" : m.exitCode === 0 ? "ok" : "error"}" aria-label="${m.cancelled ? "已取消" : "退出码 " + (m.exitCode ?? "?")}"></span>`;
+	head.querySelector(".status").innerHTML = m.cancelled ? ICON.xSm : ICON.checkSm;
+	head.querySelector(".tool-args").textContent = m.command;
+	const body = document.createElement("div");
+	body.className = "tool-body";
+	body.textContent = m.output || "(无输出)";
+	attachLongToggle(body);
+	card.append(head, body);
+	chatEl().appendChild(card);
+	scrollBottom();
+}
+function makeToolCard(toolCallId, name, args, done, isError, text, details) {
+	if (state.toolItems.has(toolCallId)) return state.toolItems.get(toolCallId);
+	const card = document.createElement("div");
+	card.className = "tool " + (done ? (isError ? "error" : "ok") : "running");
+	const head = document.createElement("div");
+	head.className = "tool-head";
+	head.innerHTML = `<span class="tool-name">${TOOL_ICON[name] || ICON.component}<span>${esc(name)}</span></span><span class="tool-args"></span><span class="status" role="status"></span>`;
+	head.querySelector(".tool-args").textContent = describeArgs(name, args);
+	const body = document.createElement("div");
+	body.className = "tool-body";
+	const item = { el: card, bodyEl: body, statusEl: head.querySelector(".status"), done: false, isError: false, name, args, toolCallId };
+	state.toolItems.set(toolCallId, item);
+	setToolStatus(item, "run");
+	finishToolCard(item, text, details, isError);
+	card.append(head, body);
+	chatEl().appendChild(card);
+	scrollBottom();
+	return item;
+}
+function describeArgs(name, args) {
+	if (!args || typeof args !== "object") return "";
+	if (name === "bash") return args.command || "";
+	if (name === "read" || name === "write") return args.path || "";
+	if (name === "edit") return args.path || "";
+	if (name === "grep") return [args.pattern && `"${args.pattern}"`, args.path].filter(Boolean).join(" in ");
+	if (name === "find") return [args.pattern, args.path].filter(Boolean).join(" in ");
+	if (name === "ls") return args.path || "";
+	try { return JSON.stringify(args).slice(0, 120); } catch { return ""; }
+}
+function finishToolCard(item, text, details, isError) {
+	item.done = true;
+	item.isError = isError;
+	item.el.className = "tool " + (isError ? "error" : "ok");
+	setToolStatus(item, isError ? "error" : "ok");
+	renderToolBody(item, text, details);
+}
+function renderToolBody(item, text, details) {
+	const { bodyEl, name } = item;
+	bodyEl.innerHTML = "";
+	bodyEl.classList.remove("long");
+	if (name === "edit" && details?.diff) {
+		renderDiff(bodyEl, details.diff);
+	} else if (name === "edit" && details?.patch) {
+		bodyEl.textContent = String(details.patch);
+	} else {
+		bodyEl.textContent = text || "(无输出)";
+	}
+	attachLongToggle(bodyEl);
+}
+function renderDiff(bodyEl, diff) {
+	bodyEl.innerHTML = "";
+	let lines;
+	if (Array.isArray(diff)) lines = diff;
+	else lines = String(diff).split("\n").map((l) => ({ type: l.startsWith("+") ? "add" : l.startsWith("-") ? "del" : "ctx", text: l }));
+	for (const ln of lines) {
+		const span = document.createElement("span");
+		const type = Array.isArray(diff) ? (ln.type || ln.kind || "ctx") : (ln.text.startsWith("+") ? "add" : ln.text.startsWith("-") ? "del" : "ctx");
+		span.className = "diff-" + type;
+		span.textContent = (Array.isArray(diff) ? ln.text ?? ln.content ?? String(ln) : ln.text) || " ";
+		bodyEl.appendChild(span);
+	}
+}
+function attachLongToggle(bodyEl) {
+	const prev = bodyEl.nextElementSibling;
+	if (prev && prev.classList?.contains("expand-btn")) prev.remove();
+	if (!bodyEl.classList.contains("long") && bodyEl.scrollHeight > 240) {
+		bodyEl.classList.add("long");
+		const btn = document.createElement("button");
+		btn.className = "expand-btn";
+		btn.innerHTML = `${ICON.chevDown}<span>展开完整输出</span>`;
+		btn.onclick = () => {
+			const open = bodyEl.style.maxHeight === "none";
+			bodyEl.style.maxHeight = open ? "" : "none";
+			bodyEl.style.overflowY = open ? "auto" : "visible";
+			btn.classList.toggle("open", !open);
+			btn.querySelector("span").textContent = open ? "展开完整输出" : "收起";
+		};
+		bodyEl.insertAdjacentElement("afterend", btn);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// assistant streaming
+// ---------------------------------------------------------------------------
+function startAssistantTurn() {
+	if (state.currentAssistant) return;
+	const turn = document.createElement("div");
+	turn.className = "turn";
+	const bubble = document.createElement("div");
+	bubble.className = "assistant-bubble";
+	const md = document.createElement("div");
+	md.className = "md";
+	const cursor = document.createElement("span");
+	cursor.className = "cursor";
+	md.append(cursor);
+	bubble.appendChild(md);
+	turn.appendChild(bubble);
+	chatEl().appendChild(turn);
+	state.currentAssistant = { turn, bubble, md, cursor, thinking: new Map() };
+	state.assistantParts.clear();
+	scrollBottom();
+}
+function assistantTextEl(contentIndex) {
+	const key = "text:" + contentIndex;
+	if (state.assistantParts.has(key)) return state.assistantParts.get(key);
+	const el = document.createElement("div");
+	el.className = "md-part";
+	// text part: raw text, re-rendered as markdown on finish
+	const raw = document.createElement("span");
+	raw.className = "raw";
+	el.appendChild(raw);
+	state.assistantParts.set(key, el);
+	// insert before cursor, keeping order by contentIndex
+	const ia = state.currentAssistant;
+	const prevKeys = [...state.assistantParts.keys()].filter((k) => k !== key).sort((a, b) => idx(a) - idx(b));
+	function idx(k) { return +k.split(":")[1]; }
+	let inserted = false;
+	for (const k of prevKeys) {
+		const e2 = state.assistantParts.get(k);
+		if (idx(k) > contentIndex) { ia.md.insertBefore(el, e2); inserted = true; break; }
+	}
+	if (!inserted) ia.md.insertBefore(el, ia.cursor);
+	return el;
+}
+function assistantAppend(contentIndex, type, delta) {
+	const ia = state.currentAssistant;
+	if (type === "thinking") {
+		let det = ia.thinking.get(contentIndex);
+		if (!det) {
+			det = document.createElement("details");
+			det.className = "thinking";
+			det.open = true;
+			det.innerHTML = `<summary>${ICON.chevRightSm}<span class="tlabel">思考中…</span></summary><div class='thinking-body'></div>`;
+			const prev = ia.md.querySelector(".md-part");
+			ia.md.insertBefore(det, prev || ia.cursor);
+			ia.thinking.set(contentIndex, det);
+		}
+		det.querySelector(".thinking-body").textContent += delta;
+	} else {
+		const el = assistantTextEl(contentIndex);
+		el.querySelector(".raw").textContent += delta;
+	}
+	scrollBottom();
+}
+function finishAssistant(m) {
+	const ia = state.currentAssistant;
+	if (!ia) return;
+	ia.md.innerHTML = "";
+	// rebuild from final content
+	let hasText = false;
+	for (const b of m.content ?? []) {
+		if (b.type === "text") {
+			hasText = true;
+			const d = document.createElement("div");
+			d.innerHTML = mdToHtml(b.text);
+			ia.md.appendChild(d);
+		} else if (b.type === "thinking") {
+			const det = document.createElement("details");
+			det.className = "thinking";
+			det.innerHTML = `<summary>${ICON.chevRightSm}<span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
+			det.querySelector(".thinking-body").textContent = b.thinking;
+			ia.md.prepend(det);
+		}
+	}
+	if (!hasText && !ia.md.children.length) {
+		ia.md.textContent = "(空回复)";
+	}
+	const meta = document.createElement("div");
+	meta.className = "msg-meta";
+	const bits = [];
+	if (m.model) bits.push(m.model);
+	if (m.usage?.totalTokens) bits.push(fmtTokens(m.usage.totalTokens) + " tokens" + (m.usage.cost?.total > 0 ? " · " + fmtCost(m.usage.cost.total) : ""));
+	if (bits.length) meta.textContent = bits.join(" · ");
+	if (m.stopReason === "error" || m.stopReason === "aborted") {
+		const err = document.createElement("div");
+		err.className = "msg-error";
+		err.textContent = (m.stopReason === "aborted" ? "已中止" : "出错") + "：" + (m.errorMessage || m.stopReason);
+		ia.turn.appendChild(err);
+	}
+	ia.bubble.appendChild(meta);
+	state.currentAssistant = null;
+	state.assistantParts.clear();
+	scrollBottom();
+}
+function addToolFromToolCall(toolCallId, name, args) {
+	makeToolCard(toolCallId, name, args, false, false, null, null);
+}
+function attachToolResult(m) {
+	const item = state.toolItems.get(m.toolCallId);
+	if (!item) return;
+	finishToolCard(item, toolResultText(m.content), m.details, m.isError);
+	scrollBottom();
+}
+function queueBanner(steering, followUp) {
+	state.queue = { steering, followUp };
+	const el = $("#queue-banner");
+	const parts = [];
+	if (steering?.length) parts.push(`${ICON.zapSm}<span>转向排队 ×${steering.length}：` + esc(steering.map((s) => "“" + s.slice(0, 24) + (s.length > 24 ? "…" : "") + "”").join(" ")) + `</span>`);
+	if (followUp?.length) parts.push(`${ICON.queueSm}<span>跟进排队 ×${followUp.length}：` + esc(followUp.map((s) => "“" + s.slice(0, 24) + (s.length > 24 ? "…" : "") + "”").join(" ")) + `</span>`);
+	if (!parts.length) { el.classList.add("hidden"); return; }
+	el.innerHTML = parts.join(`<span class="qsep">·</span>`);
+	el.classList.remove("hidden");
+}
+
+// ---------------------------------------------------------------------------
+// event reducer
+// ---------------------------------------------------------------------------
+function onEvent(ev) {
+	switch (ev.type) {
+		case "agent_start": setStreaming(true); break;
+		case "agent_end": setStreaming(false); break;
+		case "message_start": {
+			const m = ev.message;
+			if (m.role === "user") addUserItem(userText(m.content));
+			else if (m.role === "assistant") startAssistantTurn();
+			else if (m.role === "toolResult") attachToolResult(m);
+			else if (m.role === "bashExecution") bashItem(m);
+			else if (m.role === "custom") customItem(m.customType, userText(m.content));
+			break;
+		}
+		case "message_update": {
+			const ae = ev.assistantMessageEvent;
+			if (!ae) break;
+			if ((ae.type === "text_delta" || ae.type === "thinking_delta" || ae.type === "toolcall_end") && !state.currentAssistant) startAssistantTurn();
+			if (ae.type === "text_delta") assistantAppend(ae.contentIndex, "text", ae.delta);
+			else if (ae.type === "thinking_delta") assistantAppend(ae.contentIndex, "thinking", ae.delta);
+			else if (ae.type === "toolcall_end") addToolFromToolCall(ae.toolCall.id, ae.toolCall.name, ae.toolCall.arguments);
+			break;
+		}
+		case "message_end": {
+			const m = ev.message;
+			if (m.role === "assistant") finishAssistant(m);
+			else if (m.role === "toolResult") attachToolResult(m);
+			break;
+		}
+		case "tool_execution_start": addToolFromToolCall(ev.toolCallId, ev.toolName, ev.args); break;
+		case "tool_execution_update": {
+			let item = state.toolItems.get(ev.toolCallId);
+			if (!item) item = makeToolCard(ev.toolCallId, ev.toolName, ev.args, false, false, null, null);
+			const pr = ev.partialResult;
+			if (pr) {
+				const t = typeof pr === "string" ? pr : Array.isArray(pr?.content) ? toolResultText(pr.content) : "";
+				if (t) { item.bodyEl.textContent = t; attachLongToggle(item.bodyEl); scrollBottom(); }
+			}
+			break;
+		}
+		case "tool_execution_end": {
+			const item = state.toolItems.get(ev.toolCallId);
+			if (!item) break;
+			if (item.done) break;
+			const r = ev.result;
+			const t = r && typeof r !== "string" && Array.isArray(r.content) ? toolResultText(r.content) : (typeof r === "string" ? r : "");
+			finishToolCard(item, t, r?.details, ev.isError);
+			break;
+		}
+		case "queue_update": queueBanner(ev.steering, ev.followUp); break;
+		case "compaction_start": sysItem("compress", "正在压缩上下文…", "warn"); break;
+		case "compaction_end": sysItem(ev.aborted ? "x" : "check", ev.aborted ? "压缩已中止" : "上下文已压缩" + (ev.errorMessage ? "：" + ev.errorMessage : ""), ev.aborted ? "warn" : "compaction"); break;
+		case "auto_retry_start": sysItem("refresh", `自动重试 ${ev.attempt}/${ev.maxAttempts}：${ev.errorMessage}`, "warn"); break;
+		case "auto_retry_end": sysItem(ev.success ? "check" : "x", ev.success ? "重试成功" : "重试失败：" + (ev.finalError || ""), ev.success ? "" : "warn"); break;
+		case "summarization_retry_scheduled": sysItem("refresh", `摘要重试 ${ev.attempt}/${ev.maxAttempts}…`, "warn"); break;
+		case "summarization_retry_attempt_start": sysItem("refresh", "正在重试摘要生成…", "warn"); break;
+		case "entry_appended": {
+			const e = ev.entry;
+			if (e.type === "custom_message" && e.display) customItem(e.customType, userText(e.content));
+			else if (e.type === "label" && e.label) sysItem("pin", e.label, "label-pin");
+			else if (e.type === "model_change") sysItem(null, "模型 → " + e.provider + "/" + e.modelId);
+			else if (e.type === "thinking_level_change") sysItem(null, "思考级别 → " + e.thinkingLevel);
+			else if (e.type === "compaction") sysItem("compress", "压缩：" + (e.summary || "").slice(0, 120), "compaction");
+			else if (e.type === "branch_summary") sysItem(null, "分支摘要：" + (e.summary || "").slice(0, 120), "compaction");
+			break;
+		}
+		case "session_info_changed": state.sessionName = ev.name; updateHeader(); break;
+		case "thinking_level_changed": state.thinkingLevel = ev.level; updateHeader(); renderMenu(); break;
+	}
+}
+
+// ---------------------------------------------------------------------------
+// header / streaming state
+// ---------------------------------------------------------------------------
+function setStreaming(on) {
+	state.streaming = on;
+	const send = $("#btn-send");
+	send.innerHTML = on ? ICON.stop : ICON.send;
+	send.className = "send-btn" + (on ? " is-stop" : "");
+	send.setAttribute("aria-label", on ? "停止生成" : "发送");
+	send.title = on ? "停止生成" : "发送";
+	$("#screen-chat").classList.toggle("streaming", on);
+}
+function updateHeader() {
+	$("#chat-cwd").textContent = shortCwd(state.cwd) + (state.sessionName ? " · " + state.sessionName : "");
+	const m = state.model;
+	$("#chat-model").textContent = m ? `${m.name || m.id}（${m.provider}/${m.id}）· 思考 ${state.thinkingLevel ?? "?"}` : "无模型";
+}
+
+// ---------------------------------------------------------------------------
+// composer
+// ---------------------------------------------------------------------------
+const input = () => $("#chat-input");
+function autosize() {
+	const t = input();
+	t.style.height = "auto";
+	t.style.height = Math.min(t.scrollHeight, 120) + "px";
+}
+function sendText(queue) {
+	const text = input().value.trim();
+	if (!text || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
+	state.ws.send(JSON.stringify({ type: "prompt", text, queue }));
+	input().value = "";
+	autosize();
+	input().focus();
+}
+input().addEventListener("input", autosize);
+input().addEventListener("keydown", (e) => {
+	if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendText(null); }
+});
+$("#btn-send").onclick = () => sendText(null);
+$("#btn-queue").onclick = () => sendText("followUp");
+$("#btn-steer").onclick = () => sendText(null);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#menu-overlay").classList.add("hidden"); });
+
+// ---------------------------------------------------------------------------
+// menu
+// ---------------------------------------------------------------------------
+function renderMenu() {
+	const box = $("#menu-models");
+	box.innerHTML = "";
+	for (const m of state.models) {
+		const b = document.createElement("button");
+		const active = state.model && state.model.provider === m.provider && state.model.id === m.id;
+		b.className = "model-row" + (active ? " active" : "");
+		b.innerHTML = `<span class="m-name"></span><span class="m-id"></span><span class="m-check">${active ? "✓" : ""}</span>`;
+		b.querySelector(".m-name").textContent = m.name || m.id;
+		b.querySelector(".m-id").textContent = m.provider + "/" + m.id;
+		b.onclick = () => {
+			state.ws?.send(JSON.stringify({ type: "model", provider: m.provider, id: m.id }));
+			$("#menu-overlay").classList.add("hidden");
+		};
+		box.appendChild(b);
+	}
+	const chips = $("#menu-thinking");
+	chips.innerHTML = "";
+	for (const lv of THINKING_LEVELS) {
+		const c = document.createElement("button");
+		c.className = "chip" + (state.thinkingLevel === lv ? " active" : "");
+		c.textContent = lv;
+		c.onclick = () => { state.ws?.send(JSON.stringify({ type: "thinking", level: lv })); };
+		chips.appendChild(c);
+	}
+}
+$("#chat-menu").onclick = () => { renderMenu(); $("#menu-overlay").classList.remove("hidden"); };
+$("#menu-overlay").addEventListener("click", (e) => { if (e.target.id === "menu-overlay") e.target.classList.add("hidden"); });
+$("#menu-compact").onclick = () => { state.ws?.send(JSON.stringify({ type: "compact" })); $("#menu-overlay").classList.add("hidden"); };
+$("#menu-new").onclick = () => { $("#menu-overlay").classList.add("hidden"); if (confirm("在 " + shortCwd(state.cwd) + " 开始新会话？")) state.ws?.send(JSON.stringify({ type: "new-session" })); };
+$("#menu-close").onclick = () => { $("#menu-overlay").classList.add("hidden"); if (confirm("关闭当前会话？")) state.ws?.send(JSON.stringify({ type: "close" })); };
+
+// ---------------------------------------------------------------------------
+// websocket
+// ---------------------------------------------------------------------------
+function applyHello(p) {
+	state.open = p.state.open;
+	state.cwd = p.state.cwd;
+	state.sessionFile = p.state.sessionFile;
+	state.sessionName = p.state.sessionName;
+	state.model = p.state.model;
+	state.thinkingLevel = p.state.thinkingLevel;
+	state.models = p.models || [];
+	setConn(true);
+	if (p.state.open) {
+		if (state.screen !== "chat") {
+			chatEl().innerHTML = "";
+			state.items = [];
+			state.toolItems.clear();
+			state.currentAssistant = null;
+		}
+		for (const item of p.history || []) applyHistoryItem(item);
+		queueBanner([], []);
+		setStreaming(p.state.streaming);
+		updateHeader();
+		show("chat");
+		scrollBottom(true);
+	} else {
+		if (state.screen !== "home") show("home");
+	}
+}
+function applyHistoryItem(item) {
+	switch (item.kind) {
+		case "user": addUserItem(item.text); break;
+		case "assistant": {
+			startAssistantTurn();
+			const ia = state.currentAssistant;
+			ia.md.innerHTML = "";
+			let hasText = false;
+			for (const b of item.parts ?? []) {
+				if (b.type === "text") { hasText = true; const d = document.createElement("div"); d.innerHTML = mdToHtml(b.text); ia.md.appendChild(d); }
+				else if (b.type === "thinking") {
+					const det = document.createElement("details");
+					det.className = "thinking";
+					det.innerHTML = "<summary>思考</summary><div class='thinking-body'></div>";
+					det.querySelector(".thinking-body").textContent = b.text;
+					ia.md.prepend(det);
+				} else if (b.type === "toolCall") {
+					makeToolCard(b.toolCallId, b.toolName, b.args, false, false, null, null);
+				}
+			}
+			if (!hasText && !ia.md.children.length) ia.md.textContent = "(空回复)";
+			const meta = document.createElement("div");
+			meta.className = "msg-meta";
+			const bits = [];
+			if (item.model) bits.push(item.model);
+		if (item.usage?.totalTokens) bits.push(fmtTokens(item.usage.totalTokens) + " tokens" + (item.usage.cost?.total > 0 ? " · " + fmtCost(item.usage.cost.total) : ""));
+			if (bits.length) meta.textContent = bits.join(" · ");
+			ia.bubble.appendChild(meta);
+			if (item.stopReason === "error" || item.stopReason === "aborted") {
+				const err = document.createElement("div");
+				err.className = "msg-error";
+				err.textContent = (item.stopReason === "aborted" ? "已中止" : "出错") + "：" + (item.errorMessage || item.stopReason);
+				ia.turn.appendChild(err);
+			}
+			state.currentAssistant = null;
+			break;
+		}
+		case "toolResult": attachToolResult(item); break;
+		case "bash": bashItem(item); break;
+		case "custom": customItem(item.customType, item.text); break;
+		case "system": {
+			let text = item.text || "";
+			let icon = null;
+			if (item.tone === "label") { icon = "pin"; text = text.replace(/^\u{1F4CC}\s*/u, ""); }
+			else if (item.tone === "compaction" || item.tone === "branch") icon = "compress";
+			sysItem(icon, text, item.tone === "compaction" ? "compaction" : item.tone === "label" ? "label-pin" : item.tone === "warn" ? "warn" : "");
+			break;
+		}
+	}
+}
+function connect() {
+	if (!state.token) { show("token"); return; }
+	const proto = location.protocol === "https:" ? "wss" : "ws";
+	const ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(state.token)}`);
+	state.ws = ws;
+	ws.onopen = () => {
+		state.reconnectMs = 500;
+		setConn(true);
+		// the server automatically sends a hello on connect
+	};
+	ws.onmessage = (e) => {
+		let p;
+		try { p = JSON.parse(e.data); } catch { return; }
+		if (p.type === "hello") applyHello(p);
+		else if (p.type === "event") onEvent(p.event);
+		else if (p.type === "state") {
+			state.open = p.open; state.cwd = p.cwd; state.model = p.model;
+			state.thinkingLevel = p.thinkingLevel; state.sessionName = p.sessionName;
+			state.sessionFile = p.sessionFile;
+			setStreaming(p.streaming);
+			updateHeader();
+		} else if (p.type === "user_prompt") {
+			if (p.queued) sysItem(p.queued === "followUp" ? "queue" : "zap", p.queued === "followUp" ? "已排入跟进队列" : "已排入转向队列", "warn");
+		} else if (p.type === "closed") {
+			state.open = false; state.cwd = null; state.model = null; state.sessionFile = null;
+			setStreaming(false);
+			show("home");
+		} else if (p.type === "error") {
+			sysItem("x", p.message, "warn");
+		}
+	};
+	ws.onclose = (e) => {
+		setConn(false);
+		setStreaming(false);
+		if (e.code === 4401) { state.token = null; localStorage.removeItem("pi-mobile-token"); show("token"); return; }
+		setTimeout(connect, state.reconnectMs);
+		state.reconnectMs = Math.min(state.reconnectMs * 1.6, 8000);
+	};
+	ws.onerror = () => ws.close();
+}
+
+// ---------------------------------------------------------------------------
+// auth + boot
+// ---------------------------------------------------------------------------
+function setToken(t) {
+	state.token = t;
+	localStorage.setItem("pi-mobile-token", t);
+}
+async function validateToken() {
+	try {
+		const res = await fetch("/api/state?token=" + encodeURIComponent(state.token));
+		if (res.ok) { connect(); return; }
+	} catch {}
+	show("token");
+}
+$("#token-go").onclick = () => {
+	const t = $("#token-input").value.trim();
+	if (!t) return;
+	setToken(t);
+	connect();
+};
+$("#token-input").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#token-go").click(); });
+
+$("#btn-browse").onclick = () => { show("browse"); browse("~"); };
+$("#btn-all-sessions").onclick = () => openSessionsScreen(null, true);
+$("#browse-back").onclick = () => show("home");
+$("#browse-open").onclick = () => { if (state.browsePath) openSessionsScreen(state.browsePath, false); };
+$("#sessions-back").onclick = () => show("home");
+$("#new-session").onclick = () => { if (state.sessionsCwd) startNewSession(state.sessionsCwd); };
+$("#chat-home").onclick = () => show("home");
+
+// copy buttons (event delegation)
+document.addEventListener("click", (e) => {
+	const btn = e.target.closest(".copy-btn");
+	if (!btn) return;
+	const pre = document.getElementById(btn.dataset.target);
+	if (!pre) return;
+	navigator.clipboard.writeText(pre.textContent).then(() => {
+		btn.classList.add("ok");
+		btn.innerHTML = ICON.checkSm;
+		setTimeout(() => { btn.classList.remove("ok"); btn.innerHTML = ICON.copy; }, 1200);
+	});
+});
+
+// PWA service worker
+if ("serviceWorker" in navigator) {
+	window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+
+// boot: token from URL query, then localStorage
+const urlToken = new URLSearchParams(location.search).get("token");
+if (urlToken) setToken(urlToken);
+const saved = localStorage.getItem("pi-mobile-token");
+if (!urlToken && saved) setToken(saved);
+if (state.token) connect();
+else show("token");
