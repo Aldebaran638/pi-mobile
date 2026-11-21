@@ -153,6 +153,7 @@ const bangEl = window.document.querySelector("#btn-bang");
 input.value = "";
 bangEl.click();
 check("bang tap 1 -> mode-1, input untouched", bangEl.classList.contains("mode-1") && input.value === "");
+check("bang tap keeps input focused (soft keyboard stays up)", window.document.activeElement === input);
 bangEl.click();
 check("bang tap 2 -> mode-2, input untouched", bangEl.classList.contains("mode-2") && input.value === "");
 bangEl.click();
