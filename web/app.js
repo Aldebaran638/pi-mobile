@@ -919,6 +919,25 @@ function refreshSession() {
 	toast("正在从会话文件重新加载…");
 	state.ws.send(JSON.stringify({ type: "refresh" }));
 }
+function syncRefreshBtn(drift) {
+	const b = document.getElementById("btn-refresh");
+	if (!b) return;
+	b.classList.toggle("drift", drift);
+	b.title = drift ? "会话文件已被外部修改,点击重新从磁盘加载" : "会话文件被外部修改过(TUI、压缩、手工编辑)时,重新从磁盘加载。黄色 = 内存节点与文件末尾不一致";
+}
+// Drift polling: external file writes fire no server event, so while a session
+// is open we poll /api/state (cheap tail read server-side) to keep the button's
+// yellow indicator current — the mobile equivalent of the TUI footer checking
+// on every redraw.
+setInterval(async () => {
+	if (!state.open || state.screen !== "chat" || state.streaming) return;
+	try {
+		const res = await fetchWithTimeout("/api/state?token=" + encodeURIComponent(state.token));
+		if (!res.ok) return;
+		const s = await res.json();
+		syncRefreshBtn(!!s.drift);
+	} catch { /* transient — next tick retries */ }
+}, 4000);
 $("#btn-refresh").onclick = refreshSession;
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#menu-overlay").classList.add("hidden"); });
 
@@ -1107,6 +1126,7 @@ function applyHello(p) {
 		hReset(p.history || []);
 		queueBanner([], []);
 		setStreaming(p.state.streaming);
+		syncRefreshBtn(!!p.state.drift);
 		updateHeader();
 		show("chat");
 		scrollBottom(true);
@@ -1183,6 +1203,7 @@ function connect() {
 			state.open = p.open; state.cwd = p.cwd; state.model = p.model;
 			state.thinkingLevel = p.thinkingLevel; state.sessionName = p.sessionName;
 			state.sessionFile = p.sessionFile; state.contextUsage = p.contextUsage ?? null;
+			syncRefreshBtn(!!p.drift);
 			setStreaming(p.streaming);
 			updateHeader();
 		} else if (p.type === "user_prompt") {
