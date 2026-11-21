@@ -207,6 +207,8 @@ details.group .row { border: none; background: var(--bg); }
 	-webkit-user-select: text; user-select: text;
 }
 .messages > * { flex: none; }
+/* 历史窗口化占位块:未渲染范围的高度代理,不参与交互 */
+.h-spacer { width: 100%; pointer-events: none; }
 
 /* 流式阶段的裸文本（完成前还不是 markdown）：必须与最终渲染同样折行，
    否则长命令/长路径/长 URL 会撑宽消息区，造成整块能左右滑 */
