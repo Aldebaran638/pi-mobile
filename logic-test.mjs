@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const TOKEN = fs.readFileSync(path.join(process.env.HOME, ".pi-mobile/token"), "utf8").trim();
-const BASE = "http://127.0.0.1:4780";
+const BASE = `http://127.0.0.1:${process.env.PI_MOBILE_TEST_PORT || 4781}`;
 const SCRATCH = "/tmp/pi-jsdom-test";
 fs.rmSync(SCRATCH, { recursive: true, force: true });
 fs.mkdirSync(SCRATCH);
@@ -121,10 +121,74 @@ input.value = "用 bash 工具执行 echo 手机逻辑测试,然后告诉我结�
 window.document.querySelector("#btn-send").click();
 await waitFor(() => { const t = window.document.querySelector(".tool"); return t && t.querySelector(".tool-head") && (t.querySelector(".tool-head").textContent || "").trim().length > 0; }, "tool card with content");
 await waitFor(() => window.document.querySelector(".tool.ok, .tool.error"), "tool finished");
-await waitFor(() => window.document.querySelectorAll(".assistant-bubble .md").length >= 1 && window.document.querySelector("#btn-send").getAttribute("aria-label") === "发送", "assistant reply + idle");
+let lastDbg = 0;
+await waitFor(() => {
+	const ok = window.document.querySelectorAll(".assistant-bubble .md").length >= 1 && window.document.querySelector("#btn-send").getAttribute("aria-label") === "发送";
+	if (!ok && Date.now() - lastDbg > 10000) { lastDbg = Date.now(); console.log("DBG: bubbles=" + window.document.querySelectorAll(".assistant-bubble").length, "mds=" + window.document.querySelectorAll(".assistant-bubble .md").length, "tools=" + window.document.querySelectorAll(".tool").length, "aria=" + window.document.querySelector("#btn-send").getAttribute("aria-label"), "mdtext=" + (window.document.querySelector(".assistant-bubble .md")?.textContent || "").slice(0, 60)); }
+	return ok;
+}, "assistant reply + idle");
 check("user msg rendered", window.document.querySelectorAll(".msg-user").length >= 1);
 check("assistant bubble has content", (window.document.querySelector(".assistant-bubble .md")?.textContent || "").length > 0);
 check("code block or text present", window.document.querySelectorAll(".codeblock").length >= 0);
+
+// 4b. thinking blocks must be closed by default (none auto-expanded)
+check("thinking blocks closed by default", [...window.document.querySelectorAll("details.thinking")].every((d) => !d.open));
+
+// 4c. context usage: server state + header chip
+const st = await fetch(`${BASE}/api/state?token=${TOKEN}`).then((r) => r.json());
+check("state carries contextUsage", st.contextUsage && st.contextUsage.contextWindow > 0);
+check("ctx chip visible with percent", !window.document.querySelector("#ctx-chip").classList.contains("hidden") && /\d+%/.test(window.document.querySelector("#ctx-label").textContent));
+
+// 4d. jump-to-bottom: wheel up releases the stick, click re-sticks
+const chatElTest = window.document.querySelector("#chat-messages");
+chatElTest.dispatchEvent(new window.WheelEvent("wheel", { deltaY: -50 }));
+await sleep(100);
+check("jump button appears after scroll-up", visible("#btn-jump"));
+window.document.querySelector("#btn-jump").click();
+await sleep(100);
+check("jump button hides after re-stick", !visible("#btn-jump"));
+
+// 4e. bang button three-state: icon/color change on the button itself, input untouched
+const bangEl = window.document.querySelector("#btn-bang");
+input.value = "";
+bangEl.click();
+check("bang tap 1 -> mode-1, input untouched", bangEl.classList.contains("mode-1") && input.value === "");
+check("bang tap keeps input focused (soft keyboard stays up)", window.document.activeElement === input);
+bangEl.click();
+check("bang tap 2 -> mode-2, input untouched", bangEl.classList.contains("mode-2") && input.value === "");
+bangEl.click();
+check("bang tap 3 -> back to normal", bangEl.classList.contains("mode-0"));
+
+// 4e2. Enter inserts a newline, never sends
+const userMsgsBefore = window.document.querySelectorAll(".msg-user").length;
+input.value = "回车不换发";
+input.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+await sleep(200);
+check("enter does not send (text kept)", input.value === "回车不换发" && window.document.querySelectorAll(".msg-user").length === userMsgsBefore);
+input.value = "";
+
+// 4f. bang mode-1 send: no prefix in text, bang field carries the mode
+bangEl.click(); // -> mode-1
+input.value = "echo 手机指令测试";
+window.document.querySelector("#btn-send").click();
+await waitFor(() => { const t = window.document.querySelector(".tool.bash.ok, .tool.bash.error"); return t && (t.querySelector(".tool-body")?.textContent || "").includes("手机指令测试"); }, "bang ! output card");
+check("bang mode-1 output rendered", (window.document.querySelector(".tool.bash .tool-body")?.textContent || "").includes("手机指令测试"));
+check("bang mode resets after send", bangEl.classList.contains("mode-0"));
+
+// 4g. bang mode-2 send — same logging, excluded from LLM context
+bangEl.click(); bangEl.click(); // -> mode-2
+input.value = "echo 隐藏指令测试";
+window.document.querySelector("#btn-send").click();
+await waitFor(() => [...window.document.querySelectorAll(".tool.bash")].length >= 2, "bang !! card");
+check("bang mode-2 output rendered", [...window.document.querySelectorAll(".tool.bash .tool-body")].some((b) => (b.textContent || "").includes("隐藏指令测试")));
+
+// 4h. log parity: both commands recorded in the session jsonl exactly like the TUI
+const sf = st.sessionFile;
+const lines = fs.readFileSync(sf, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+const bashEntries = lines.filter((l) => l.type === "message" && l.message?.role === "bashExecution");
+check("bang mode-1 command logged (fed to model)", bashEntries.some((b) => b.message.command === "echo 手机指令测试" && b.message.excludeFromContext !== true));
+check("!! command logged with excludeFromContext", bashEntries.some((b) => b.message.command === "echo 隐藏指令测试" && b.message.excludeFromContext === true));
+
 
 // 5. menu: models + thinking chips render
 window.document.querySelector("#chat-menu").click();
@@ -160,6 +224,7 @@ await waitFor(() => visible("#screen-chat") && window.document.querySelectorAll(
 check("resumed history bubbles", window.document.querySelectorAll(".assistant-bubble").length > 10);
 check("resumed history tools", window.document.querySelectorAll(".tool").length > 10);
 check("resumed tool cards non-empty", [...window.document.querySelectorAll(".tool")].slice(0, 20).every((t) => (t.querySelector(".tool-head")?.textContent || "").trim().length > 0 && t.querySelector(".tool-body") !== null));
+check("resumed thinking closed by default", [...window.document.querySelectorAll("details.thinking")].every((d) => !d.open));
 check("resumed user msgs", window.document.querySelectorAll(".msg-user").length >= 3);
 check("model line populated", (window.document.querySelector("#chat-model").textContent || "").includes("qwen-lan"));
 

@@ -73,20 +73,30 @@
 				<div class="chat-top-main">
 					<div id="chat-cwd" class="chat-cwd"></div>
 					<div id="chat-model" class="chat-model"></div>
+					<div id="ctx-chip" class="ctx-chip hidden" role="status" aria-label="上下文占用">
+						<div class="ctx-bar"><div id="ctx-fill" class="ctx-fill"></div></div>
+						<span id="ctx-label" class="ctx-label"></span>
+					</div>
 				</div>
 				<button id="chat-menu" class="icon-btn" aria-label="会话选项" title="会话选项"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5.2" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="18.8" r="1.7" fill="currentColor" stroke="none"/></svg></button>
 			</header>
 			<div class="chat-area">
 				<div id="queue-banner" class="queue-banner hidden" role="status" aria-label="排队信息"></div>
 				<main id="chat-messages" class="messages" aria-label="对话内容"></main>
+				<button id="btn-jump" class="jump-btn hidden" aria-label="回到底部" title="回到底部"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m18 13-6 6-6-6"/></svg></button>
 			</div>
 			<footer class="composer">
 				<div class="composer-adv">
+					<button id="btn-bang" class="adv-btn bang mode-0" aria-label="切换指令模式" title="指令模式：! 输出喂给模型，!! 只记日志不喂模型">
+						<svg class="ic ic-m0" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 7.5 4.5 4.5-4.5 4.5"/><path d="M12.5 16.5h6"/></svg>
+						<svg class="ic ic-m1" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5v10.5"/><circle cx="12" cy="19" r="1.8" fill="currentColor" stroke="none"/></svg>
+						<svg class="ic ic-m2" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5.5v9M15 5.5v9"/><circle cx="9" cy="18.5" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="18.5" r="1.6" fill="currentColor" stroke="none"/></svg>
+					</button>
 					<button id="btn-steer" class="adv-btn" aria-label="发送并转向当前回合" title="发送并转向当前回合（steer）"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 5.5 13H11l-1 8 7.5-10H12l1-8z"/></svg></button>
 					<button id="btn-queue" class="adv-btn" aria-label="排队为跟进消息" title="排队为跟进消息（followUp）"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M4 12h10M4 18h7"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg></button>
 				</div>
 				<div class="composer-main">
-					<textarea id="chat-input" rows="1" placeholder="发消息给 pi…（Enter 发送，Shift+Enter 换行）" aria-label="消息输入"></textarea>
+					<textarea id="chat-input" rows="1" placeholder="发消息给 pi…（Enter 换行，点按钮发送）" aria-label="消息输入"></textarea>
 					<button id="btn-send" class="send-btn" aria-label="发送" title="发送"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg></button>
 				</div>
 			</footer>
