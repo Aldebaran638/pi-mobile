@@ -177,6 +177,11 @@ function normalizeUserText(content: string | unknown[]): string {
 }
 
 async function openSession(targetCwd: string, sessionFile?: string): Promise<void> {
+	// Idempotent re-open: if the exact same session is already open, keep it —
+	// tearing it down would abort any in-flight turn and drop queued follow-ups.
+	if (sessionFile && session?.sessionFile && path.resolve(sessionFile) === path.resolve(session.sessionFile)) {
+		return;
+	}
 	await teardown();
 	const rt = await getRuntime();
 	const resolvedCwd = path.resolve(targetCwd);
