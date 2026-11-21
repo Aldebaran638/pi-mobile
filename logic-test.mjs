@@ -119,6 +119,13 @@ check("chat cwd is scratch", window.document.querySelector("#chat-cwd").textCont
 const input = window.document.querySelector("#chat-input");
 input.value = "用 bash 工具执行 echo 手机逻辑测试,然后告诉我结果";
 window.document.querySelector("#btn-send").click();
+// 4a. raw streaming text must wrap — long unbroken lines (commands, paths,
+// URLs) previously stretched the message area into horizontal scrolling.
+// (jsdom loads no external stylesheets, so assert on the artifact itself)
+{
+	const cssText = fs.readFileSync(path.join(import.meta.dirname, "web", "styles.css"), "utf8");
+	check("raw streaming text wraps (no horizontal chat swipe)", /\.md-part\s+\.raw\s*\{[^}]*white-space:\s*pre-wrap/.test(cssText) && /\.messages\s*\{[^}]*overflow-x:\s*hidden/.test(cssText));
+}
 await waitFor(() => { const t = window.document.querySelector(".tool"); return t && t.querySelector(".tool-head") && (t.querySelector(".tool-head").textContent || "").trim().length > 0; }, "tool card with content");
 await waitFor(() => window.document.querySelector(".tool.ok, .tool.error"), "tool finished");
 let lastDbg = 0;

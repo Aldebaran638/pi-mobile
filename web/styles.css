@@ -201,12 +201,16 @@ details.group .row { border: none; background: var(--bg); }
 .jump-btn:active { background: var(--bg2); }
 
 .messages {
-	flex: 1; overflow-y: auto; padding: 14px 12px 10px;
+	flex: 1; overflow-y: auto; overflow-x: hidden; padding: 14px 12px 10px;
 	display: flex; flex-direction: column; gap: 10px;
 	scroll-behavior: smooth;
 	-webkit-user-select: text; user-select: text;
 }
 .messages > * { flex: none; }
+
+/* 流式阶段的裸文本（完成前还不是 markdown）：必须与最终渲染同样折行，
+   否则长命令/长路径/长 URL 会撑宽消息区，造成整块能左右滑 */
+.md-part .raw { white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
 
 .msg-user {
 	align-self: flex-end; max-width: 86%;
