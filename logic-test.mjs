@@ -119,6 +119,14 @@ check("chat cwd is scratch", window.document.querySelector("#chat-cwd").textCont
 const input = window.document.querySelector("#chat-input");
 input.value = "用 bash 工具执行 echo 手机逻辑测试,然后告诉我结果";
 window.document.querySelector("#btn-send").click();
+// 4a. raw streaming text must wrap — long unbroken lines (commands, paths,
+// URLs) previously stretched the message area into horizontal scrolling.
+// (jsdom loads no external stylesheets, so assert on the artifact itself)
+{
+	const cssText = fs.readFileSync(path.join(import.meta.dirname, "web", "styles.css"), "utf8");
+	check("raw streaming text wraps (no horizontal chat swipe)", /\.md-part\s+\.raw\s*\{[^}]*white-space:\s*pre-wrap/.test(cssText) && /\.messages\s*\{[^}]*overflow-x:\s*hidden/.test(cssText));
+	check("row title/sub are block-level (ellipsis can work on them)", /\.row \.row-title\s*\{[^}]*display:\s*block/.test(cssText) && /\.row \.row-sub\s*\{[^}]*display:\s*block/.test(cssText));
+}
 await waitFor(() => { const t = window.document.querySelector(".tool"); return t && t.querySelector(".tool-head") && (t.querySelector(".tool-head").textContent || "").trim().length > 0; }, "tool card with content");
 await waitFor(() => window.document.querySelector(".tool.ok, .tool.error"), "tool finished");
 let lastDbg = 0;
@@ -222,6 +230,51 @@ check("!! command logged with excludeFromContext", bashEntries.some((b) => b.mes
 	const st2 = await (await fetch(BASE + "/api/state?token=" + TOKEN)).json();
 	check("re-enter same session -> same session file", st2.sessionFile === sf);
 	check("re-enter same session -> conversation intact", window.document.querySelectorAll(".msg").length >= bubblesBefore);
+}
+
+// 4j. session status indicators: live dot on the open session, 中断 flag on
+// sessions whose last turn was cut off mid-flight
+{
+	const list1 = await (await fetch(BASE + "/api/sessions?cwd=" + encodeURIComponent(SCRATCH) + "&token=" + TOKEN)).json();
+	const openEntry = list1.sessions.find((s) => s.path === sf);
+	check("api: open session flagged open, not interrupted", !!openEntry && openEntry.open === true && openEntry.interrupted === false);
+	check("api: exactly one open session", list1.sessions.filter((s) => s.open).length === 1);
+	// interrupted fixture: header + a lone user message (turn never completed).
+	// session files live in pi's session dir, not the project dir. pi sorts the
+	// list by the last entry's timestamp (not mtime), so stamp it "now" to put
+	// the fixture first in the rendered list.
+	const fixtureDir = path.join(process.env.HOME ?? "/home/aldebaran", ".pi", "agent", "sessions", "--tmp-pi-jsdom-test--");
+	const fixture = path.join(fixtureDir, "2026-11-21T06-00-00-000Z_00000000-0000-4000-8000-000000000001.jsonl");
+	fs.mkdirSync(fixtureDir, { recursive: true });
+	fs.rmSync(fixture, { force: true });
+	const now = new Date().toISOString();
+	fs.writeFileSync(fixture, [
+		JSON.stringify({ type: "session", version: 3, id: "00000000-0000-4000-8000-000000000001", timestamp: now, cwd: SCRATCH }),
+		JSON.stringify({ type: "message", id: "u1", parentId: null, timestamp: now, message: { role: "user", content: [{ type: "text", text: "中断夹具" }] } }),
+	].join("\n") + "\n");
+	const list2 = await (await fetch(BASE + "/api/sessions?cwd=" + encodeURIComponent(SCRATCH) + "&token=" + TOKEN)).json();
+	const fixEntry = list2.sessions.find((s) => s.path === fixture);
+	check("api: interrupted session detected", !!fixEntry && fixEntry.interrupted === true && fixEntry.open === false);
+	// frontend: re-render the list, expect dot on the open row and flag on the fixture row
+	window.document.querySelector("#sessions-back").click();
+	await sleep(200);
+	window.document.querySelector("#btn-browse").click();
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home/aldebaran", "browse reset (ind)");
+	await clickRow(".."); await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home", "path /home (ind)");
+	await clickRow(".."); await waitFor(() => window.document.querySelector("#browse-path").textContent === "/", "path / (ind)");
+	await clickRow("tmp"); await waitFor(() => window.document.querySelector("#browse-path").textContent === "/tmp", "path /tmp (ind)");
+	await clickRow("pi-jsdom-test"); await waitFor(() => window.document.querySelector("#browse-path").textContent === SCRATCH, "path scratch (ind)");
+	window.document.querySelector("#browse-open").click();
+	await waitFor(() => window.document.querySelectorAll("#sessions-list .row").length >= 2, "sessions with fixture");
+	check("ui: open session shows status dot", !!window.document.querySelector("#sessions-list .row-dot"));
+	// locate the fixture row by its title text — robust against list sort races
+	const rows = [...window.document.querySelectorAll("#sessions-list .row")];
+	const fixtureRow = rows.find((r) => (r.querySelector(".row-title")?.textContent || "").includes("中断夹具"));
+	check("ui: interrupted session shows flag (on the fixture row)", !!fixtureRow && !!fixtureRow.querySelector(".row-flag"));
+	fs.rmSync(fixture, { force: true }); // don't leave the fixture in the real session dir
+	// back to the open session (its row is the one carrying the dot) — steps 5/6 need the chat screen
+	window.document.querySelector("#sessions-list .row-dot").closest(".row").click();
+	await waitFor(() => visible("#screen-chat"), "back to chat after indicator checks");
 }
 
 
