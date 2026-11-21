@@ -343,7 +343,7 @@ function ruleStatus(connectAddress: string, wslIp: string | null): PpRule["statu
 	if (/^172\.(1[6-9]|2\d|3[01])\./.test(connectAddress)) return connectAddress === wslIp ? "ok" : "stale";
 	return "external";
 }
-async function handlePortproxy(): Promise<{ wslIp: string | null; rules: PpRule[]; firewallRule: boolean }> {
+async function handlePortproxy(): Promise<{ wslIp: string | null; rules: PpRule[]; firewallRule: boolean; firewallLan: boolean }> {
 	const wslIp = currentWslIp();
 	const out = await netshExe("interface", "portproxy", "show", "all");
 	const rules: PpRule[] = [];
@@ -355,8 +355,9 @@ async function handlePortproxy(): Promise<{ wslIp: string | null; rules: PpRule[
 		if (!isIpLike(la) || !isIpLike(ca)) continue;
 		rules.push({ listenAddress: la, listenPort: +lp, connectAddress: ca, connectPort: +cp, status: ruleStatus(ca, wslIp) });
 	}
-	const fwOut = await netshExe("advfirewall", "firewall", "show", "rule", "name=pi-mobile-4780");
-	return { wslIp, rules, firewallRule: fwOut.includes("pi-mobile-4780") };
+	const fwLan = await netshExe("advfirewall", "firewall", "show", "rule", "name=pi-mobile-4780-lan");
+	const fwOld = await netshExe("advfirewall", "firewall", "show", "rule", "name=pi-mobile-4780");
+	return { wslIp, rules, firewallRule: fwOld.includes("pi-mobile-4780"), firewallLan: fwLan.includes("pi-mobile-4780-lan") };
 }
 
 /**
