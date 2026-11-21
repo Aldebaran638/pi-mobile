@@ -345,7 +345,12 @@ const firstSession = window.document.querySelector("#sessions-list .row");
 firstSession.click();
 await waitFor(() => visible("#screen-chat") && window.document.querySelectorAll(".assistant-bubble").length >= 3, "resumed history");
 const msgBox = window.document.querySelector("#chat-messages");
-check("resumed history windowed (≤ 40 rendered items + at most 1 spacer)", msgBox.childElementCount <= 41);
+// window invariant: ≤ 40 items rendered (an assistant entry with toolCall
+// parts renders as turn + separate tool cards, so node count ≠ item count)
+const hState = window.__hTest.state();
+const renderedItems = (hState.end ?? hState.items.length) - hState.start;
+check("resumed history windowed (≤ 40 items + spacer when there is more history)",
+	renderedItems <= 40 && (!!msgBox.querySelector(".h-spacer") === hState.items.length > 40));
 check("resumed history bubbles", window.document.querySelectorAll(".assistant-bubble").length >= 3);
 check("resumed history tools", window.document.querySelectorAll(".tool").length >= 1);
 check("resumed tool cards non-empty", [...window.document.querySelectorAll(".tool")].slice(0, 20).every((t) => (t.querySelector(".tool-head")?.textContent || "").trim().length > 0 && t.querySelector(".tool-body") !== null));
@@ -415,6 +420,20 @@ check("model line populated", (window.document.querySelector("#chat-model").text
 	await sleep(100);
 	check("4k: folded spacer refilled (window restored)", messages.childElementCount === n && !messages.querySelector(".h-spacer"));
 	fs.rmSync(fix2, { force: true });
+}
+
+// ---------------------------------------------------------------------------
+// 4l — portproxy panel (Windows netsh table read via WSL interop)
+// ---------------------------------------------------------------------------
+{
+	const pp = await (await fetch(BASE + "/api/portproxy?token=" + TOKEN)).json();
+	check("4l: api returns rule list", Array.isArray(pp.rules) && typeof pp.wslIp === "string" && pp.wslIp.length > 0);
+	check("4l: api includes the 4780 rule", pp.rules.some((r) => r.listenPort === 4780 && r.connectPort === 4780));
+	window.document.querySelector("#btn-ports").click();
+	await waitFor(() => window.document.querySelector("#ports-list .row"), "ports rows rendered");
+	const rows = [...window.document.querySelectorAll("#ports-list .row")];
+	check("4l: ui lists rules with status badges", rows.length >= 1 && rows.every((r) => !!r.querySelector(".pp-status")));
+	check("4l: ui shows the 4780 rule", rows.some((r) => (r.querySelector(".row-title")?.textContent || "").includes("4780")));
 }
 
 const failed = results.filter(([, ok]) => !ok);

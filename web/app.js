@@ -1205,9 +1205,59 @@ $("#token-go").onclick = () => {
 };
 $("#token-input").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#token-go").click(); });
 
+const PP_STATUS = {
+	ok: { label: "生效中", sub: "转发到当前 WSL" },
+	stale: { label: "已失效", sub: "目标 WSL IP 已变化(WSL 重启过)" },
+	windows: { label: "Windows 本机", sub: "转发到 Windows 上的服务" },
+	external: { label: "外部主机", sub: "转发到其他主机" },
+};
+async function openPortsScreen() {
+	show("ports");
+	const list = $("#ports-list");
+	list.innerHTML = "";
+	list.appendChild(loadingEl());
+	$("#ports-warn").classList.add("hidden");
+	$("#ports-wslip").textContent = "";
+	try {
+		const res = await api("/api/portproxy");
+		if (!res.ok) throw new Error((await res.json()).error || res.status);
+		const { wslIp, rules, firewallRule } = await res.json();
+		$("#ports-wslip").textContent = "WSL IP：" + (wslIp || "未知");
+		const warn = $("#ports-warn");
+		const staleN = rules.filter((r) => r.status === "stale").length;
+		if (staleN) {
+			warn.textContent = `有 ${staleN} 条规则指向旧的 WSL IP —— 在 Windows 上以管理员重跑 win/portproxy-4780.bat 即可修复`;
+			warn.classList.remove("hidden");
+		} else if (rules.length && !firewallRule) {
+			warn.textContent = "未找到防火墙规则 pi-mobile-4780 —— 局域网访问会被 Windows 防火墙拦掉,重跑一次管理员 bat";
+			warn.classList.remove("hidden");
+		}
+		renderPorts(rules);
+	} catch (e) {
+		list.innerHTML = "";
+		list.appendChild(emptyEl("x", "读取失败：" + e.message));
+	}
+}
+function renderPorts(rules) {
+	const list = $("#ports-list");
+	list.innerHTML = "";
+	if (!rules.length) { list.appendChild(emptyEl("x", "没有任何转发规则")); return; }
+	for (const r of rules) {
+		const s = PP_STATUS[r.status] || PP_STATUS.external;
+		const b = document.createElement("div");
+		b.className = "row";
+		b.innerHTML = `<span class="row-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13m0 0-3-3m3 3-3 3"/><path d="M20 16H7m0 0 3-3m-3 3 3 3"/></svg></span><span class="row-main"><span class="row-title"></span><span class="row-sub"></span></span><span class="row-badge"><span class="pp-status ${r.status}">${s.label}</span></span>`;
+		b.querySelector(".row-title").textContent = `${r.listenAddress}:${r.listenPort} → ${r.connectAddress}:${r.connectPort}`;
+		b.querySelector(".row-sub").textContent = s.sub;
+		list.appendChild(b);
+	}
+}
+
 $("#btn-browse").onclick = () => { show("browse"); browse("~"); };
+$("#btn-ports").onclick = openPortsScreen;
 $("#btn-all-sessions").onclick = () => openSessionsScreen(null, true);
 $("#browse-back").onclick = () => show("home");
+$("#ports-back").onclick = () => show("home");
 $("#browse-open").onclick = () => { if (state.browsePath) openSessionsScreen(state.browsePath, false); };
 $("#sessions-back").onclick = () => show("home");
 $("#new-session").onclick = () => { if (state.sessionsCwd) startNewSession(state.sessionsCwd); };
