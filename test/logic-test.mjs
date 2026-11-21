@@ -495,10 +495,16 @@ check("model line populated", (window.document.querySelector("#chat-model").text
 	fs.appendFileSync(nFile, JSON.stringify({ type: "message", id: E, parentId: A, timestamp: new Date().toISOString(), cwd: SCRATCH, message: { role: "user", content: "4n 外部追加的消息" } }) + "\n");
 	await sleep(300);
 	check("4n: external write is NOT visible before refresh", !window.document.querySelector("#chat-messages").textContent.includes("4n 外部追加"));
+	// drift polling (4s) must light the refresh button yellow
+	await waitFor(() => window.document.querySelector("#btn-refresh").classList.contains("drift"), "drift indicator yellow");
+	check("4n: drift detected, button turns yellow", true);
 	window.document.querySelector("#btn-refresh").click();
 	await waitFor(() => window.document.querySelector("#chat-messages").textContent.includes("4n 外部追加的消息"), "refresh picks up external write");
 	check("4n: refresh re-renders history from the file", true);
 	check("4n: pre-edit history survived the refresh", window.document.querySelector("#chat-messages").textContent.includes("4n 刷新前"));
+	// after refresh the file tail and the in-memory node match again → button back to normal
+	await waitFor(() => !window.document.querySelector("#btn-refresh").classList.contains("drift"), "drift cleared after refresh");
+	check("4n: drift cleared after refresh", true);
 	fs.rmSync(nFile, { force: true });
 }
 

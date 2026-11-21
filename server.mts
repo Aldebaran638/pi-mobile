@@ -15,6 +15,7 @@ import {
 	type AgentSession,
 	type AgentSessionEvent,
 } from "@earendil-works/pi-coding-agent";
+import { readSessionTailId } from "@earendil-works/pi-coding-agent/core/session-manager.ts";
 
 const PORT = Number(process.env.PI_MOBILE_PORT || 4780);
 const HOST = process.env.PI_MOBILE_HOST || "0.0.0.0";
@@ -65,7 +66,25 @@ function sessionName(): string | undefined {
 	return sm?.getSessionName();
 }
 
-function state() {
+// Drift = the in-memory session node differs from the last entry in the file
+// (same condition the TUI footer refresh icon reacts to). External writers
+// (TUI on the same machine, manual edits, compaction rewrites) advance the
+// file tail without touching our SessionManager's in-memory tree.
+async function sessionDrift(): Promise<boolean> {
+	if (!sm || !session?.sessionFile) return false;
+	try {
+		const size = fs.statSync(session.sessionFile).size;
+		const tailId = await readSessionTailId(session.sessionFile, size);
+		if (tailId === undefined) return false;
+		const branch = sm.getBranch();
+		const current = branch.length ? branch[branch.length - 1].id : null;
+		return tailId !== current;
+	} catch {
+		return false;
+	}
+}
+
+async function state() {
 	return {
 		open: !!session,
 		cwd,
@@ -75,6 +94,7 @@ function state() {
 		model: session?.model ? { provider: session.model.provider, id: session.model.id, name: session.model.name } : null,
 		thinkingLevel: session?.thinkingLevel,
 		contextUsage: session?.getContextUsage() ?? null,
+		drift: await sessionDrift(),
 	};
 }
 
@@ -201,16 +221,16 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 	session = result.session;
 	sm = manager;
 	cwd = effectiveCwd;
-	unsubscribe = session.subscribe((event: AgentSessionEvent) => {
+	unsubscribe = session.subscribe(async (event: AgentSessionEvent) => {
 		broadcast({ type: "event", event });
 		// context usage changes when a turn ends or after compaction — push fresh state.
 		// Must be agent_settled (not agent_end): pi clears its run-active flag only in
 		// _emitAgentSettled, so a state() snapshot on agent_end still reports streaming:true
 		// and would override the UI's just-cleared idle state.
-		if (event.type === "agent_settled" || event.type === "compaction_end") broadcast({ type: "state", ...state() });
+		if (event.type === "agent_settled" || event.type === "compaction_end") broadcast({ type: "state", ...(await state()) });
 	});
 	if (result.modelFallbackMessage) broadcast({ type: "event", event: { type: "custom_message", customType: "mobile", content: result.modelFallbackMessage, display: true, id: "fallback", parentId: null, timestamp: new Date().toISOString() } });
-	broadcast({ type: "state", ...state() });
+	broadcast({ type: "state", ...(await state()) });
 }
 
 async function helloPayload() {
@@ -219,7 +239,7 @@ async function helloPayload() {
 	if (rt) {
 		models = (await rt.getAvailable().catch(() => [])).map((m) => ({ provider: m.provider, id: m.id, name: m.name }));
 	}
-	return { type: "hello", state: state(), history: buildHistory(), models };
+	return { type: "hello", state: await state(), history: buildHistory(), models };
 }
 
 // ---------------------------------------------------------------------------
@@ -297,7 +317,7 @@ const server = http.createServer(async (req, res) => {
 		if (!checkAuth(req, url)) return sendJson(res, 401, { error: "unauthorized" });
 
 		if (req.method === "GET" && url.pathname === "/api/state") {
-			return sendJson(res, 200, { ...state(), token: NO_AUTH ? null : TOKEN });
+			return sendJson(res, 200, { ...(await state()), token: NO_AUTH ? null : TOKEN });
 		}
 
 		if (req.method === "GET" && url.pathname === "/api/browse") {
@@ -431,7 +451,7 @@ function withStatus(sessions: any[]) {
 			const body = JSON.parse((await readBody(req)) || "{}");
 			if (!body.cwd) return sendJson(res, 400, { error: "cwd required" });
 			await withExclusive(async () => { await openSession(body.cwd, body.sessionFile); });
-			return sendJson(res, 200, { ok: true, ...state() });
+			return sendJson(res, 200, { ok: true, ...(await state()) });
 		}
 
 		if (req.method === "POST" && url.pathname === "/api/close") {
@@ -565,13 +585,13 @@ wss.on("connection", (ws, req) => {
 					const model = rt.getModel(msg.provider, msg.id);
 					if (!model) return ws.send(JSON.stringify({ type: "error", message: `Model not found: ${msg.provider}/${msg.id}` }));
 					await session.setModel(model);
-					broadcast({ type: "state", ...state() });
+					broadcast({ type: "state", ...(await state()) });
 					break;
 				}
 				case "thinking": {
 					if (!session) break;
 					session.setThinkingLevel(msg.level);
-					broadcast({ type: "state", ...state() });
+					broadcast({ type: "state", ...(await state()) });
 					break;
 				}
 				case "compact": {
