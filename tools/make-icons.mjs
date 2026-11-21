@@ -101,7 +101,7 @@ function makeIcon(size, { maskable = false } = {}) {
 	return makePng(size, pixel);
 }
 
-const outDir = path.join(import.meta.dirname, "web");
+const outDir = path.join(import.meta.dirname, "..", "web");
 fs.mkdirSync(outDir, { recursive: true });
 const targets = [
 	["icon-192.png", 192, {}],

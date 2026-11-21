@@ -23,9 +23,9 @@ fi
 
 # 2. Run the suites (tests read PI_MOBILE_TEST_PORT themselves)
 cd "$DIR"
-PI_MOBILE_TEST_PORT="${TEST_PORT}" node ws-test.mjs
+PI_MOBILE_TEST_PORT="${TEST_PORT}" node test/ws-test.mjs
 WS=$?
-PI_MOBILE_TEST_PORT="${TEST_PORT}" node logic-test.mjs
+PI_MOBILE_TEST_PORT="${TEST_PORT}" node test/logic-test.mjs
 LG=$?
 
 echo "=============================================="
