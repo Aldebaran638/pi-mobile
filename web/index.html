@@ -2,6 +2,13 @@
 <html lang="zh">
 <head>
 	<meta charset="utf-8">
+	<script>/* 首帧前定主题,防闪烁 */
+	try {
+		var pt = localStorage.getItem("pi-theme");
+		if (pt !== "light" && pt !== "dark") pt = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+		document.documentElement.dataset.theme = pt;
+	} catch (e) { document.documentElement.dataset.theme = "dark"; }
+	</script>
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 	<meta name="theme-color" content="#0b0f1d">
 	<meta name="apple-mobile-web-app-capable" content="yes">
@@ -32,6 +39,7 @@
 				<span class="logo-sm">π</span><span class="title">pi mobile</span>
 				<span class="spacer"></span>
 				<span id="conn-dot" class="dot off" role="status" aria-label="连接状态" title="连接状态"></span>
+				<button class="icon-btn theme-btn" aria-label="切换日间/夜间模式"></button>
 			</header>
 			<div class="home-actions">
 				<button id="btn-browse" class="big-action"><span class="big-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4L11 8h8a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17V7z"/></svg></span>选择工作目录</button>
@@ -47,6 +55,7 @@
 			<header class="topbar">
 				<button id="browse-back" class="icon-btn" aria-label="返回主页" title="返回主页"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg></button>
 				<span class="title">选择工作目录</span>
+				<button class="icon-btn theme-btn" aria-label="切换日间/夜间模式"></button>
 			</header>
 			<div id="browse-path" class="path-bar" aria-label="当前路径"></div>
 			<div id="browse-list" class="list"></div>
@@ -60,6 +69,7 @@
 			<header class="topbar">
 				<button id="sessions-back" class="icon-btn" aria-label="返回主页" title="返回主页"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg></button>
 				<span class="title" id="sessions-title">历史会话</span>
+				<button class="icon-btn theme-btn" aria-label="切换日间/夜间模式"></button>
 			</header>
 			<div class="sessions-new">
 				<button id="new-session" class="big-action"><span class="big-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg></span>新会话</button>
@@ -72,6 +82,7 @@
 			<header class="topbar">
 				<button id="ports-back" class="icon-btn" aria-label="返回主页" title="返回主页"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg></button>
 				<span class="title">端口转发 · PortProxy</span>
+				<button class="icon-btn theme-btn" aria-label="切换日间/夜间模式"></button>
 			</header>
 			<div id="ports-wslip" class="ports-wslip"></div>
 			<div id="ports-warn" class="ports-warn hidden"></div>

@@ -17,6 +17,24 @@
 	--safe-t: env(safe-area-inset-top, 0px);
 }
 
+/* 日间模式:只覆盖变量,组件全部自动换肤 */
+[data-theme="light"] {
+	--bg: #f2f4fa;
+	--bg2: #ffffff;
+	--bg3: #e8ecf6;
+	--border: #d3d9e8;
+	--text: #1d2437;
+	--muted: #67718c;
+	--accent: #3554d1;
+	--accent2: #6d4fd6;
+	--green: #1e8e3e;
+	--red: #d93025;
+	--yellow: #8a6100;
+	--user-bg: #d9e3ff;
+	--tool-bg: #f0f2f9;
+}
+[data-theme="light"] .ports-warn { background: rgba(255, 209, 102, .22); }
+
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; margin: 0; }
 body {

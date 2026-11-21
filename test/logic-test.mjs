@@ -436,6 +436,27 @@ check("model line populated", (window.document.querySelector("#chat-model").text
 	check("4l: ui shows the 4780 rule", rows.some((r) => (r.querySelector(".row-title")?.textContent || "").includes("4780")));
 }
 
+// ---------------------------------------------------------------------------
+// 4m — day/night theme: boot default, toggle, persistence
+// ---------------------------------------------------------------------------
+{
+	const html = window.document.documentElement;
+	check("4m: boot theme applied (system default dark)", html.dataset.theme === "dark" || html.dataset.theme === "light");
+	const btn = window.document.querySelector("#screen-ports .theme-btn");
+	check("4m: theme buttons present with icon + aria", !!btn && !!btn.querySelector("svg") && !!btn.getAttribute("aria-label"));
+	const before = html.dataset.theme;
+	btn.click();
+	await sleep(50);
+	const after = html.dataset.theme;
+	check("4m: click toggles theme", after !== before && (after === "light" || after === "dark"));
+	check("4m: toggle persisted to localStorage", window.localStorage.getItem("pi-theme") === after);
+	const expected = after === "light" ? "切换到夜间模式" : "切换到日间模式";
+	check("4m: all topbar buttons show the inverse action label", [...window.document.querySelectorAll(".theme-btn")].every((b) => b.getAttribute("aria-label") === expected));
+	btn.click();
+	await sleep(50);
+	check("4m: second click restores previous theme", html.dataset.theme === before && window.localStorage.getItem("pi-theme") === before);
+}
+
 const failed = results.filter(([, ok]) => !ok);
 console.log(failed.length ? `E2E LOGIC: ${failed.length} FAILURES` : "E2E LOGIC: ALL PASS");
 process.exit(failed.length ? 1 : 0);
