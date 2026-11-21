@@ -457,6 +457,51 @@ check("model line populated", (window.document.querySelector("#chat-model").text
 	check("4m: second click restores previous theme", html.dataset.theme === before && window.localStorage.getItem("pi-theme") === before);
 }
 
+// ---------------------------------------------------------------------------
+// 4n — session refresh: external file writes become visible after btn-refresh
+// ---------------------------------------------------------------------------
+{
+	const nDir = path.join(process.env.HOME ?? "/home/aldebaran", ".pi", "agent", "sessions", "--tmp-pi-jsdom-test--");
+	const nFile = path.join(nDir, "2026-11-21T06-00-00-000Z_00000000-0000-4000-8000-00000000000n.jsonl");
+	const H = "00000000-0000-4000-8000-00000000000n", U = "10000000-0000-4000-8000-000000000001", A = "10000000-0000-4000-8000-000000000002";
+	const now = new Date().toISOString();
+	fs.mkdirSync(nDir, { recursive: true });
+	fs.rmSync(nFile, { force: true });
+	fs.writeFileSync(nFile, [
+		JSON.stringify({ type: "session", version: 3, id: H, timestamp: now, cwd: SCRATCH }),
+		JSON.stringify({ type: "message", id: U, parentId: null, timestamp: now, cwd: SCRATCH, message: { role: "user", content: "4n 刷新前" } }),
+		JSON.stringify({ type: "message", id: A, parentId: U, timestamp: now, cwd: SCRATCH, message: { role: "assistant", content: [{ type: "text", text: "4n 收到" }], model: "test/model", stopReason: "stop" } }),
+	].join("\n") + "\n");
+	// open it through the UI like a user would
+	window.document.querySelector("#ports-back").click();
+	await sleep(200);
+	window.document.querySelector("#btn-browse").click();
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home/aldebaran", "browse reset n");
+	await clickRow("..");
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home", "path /home n");
+	await clickRow("..");
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === "/", "path / n");
+	await clickRow("tmp");
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === "/tmp", "path /tmp n");
+	await clickRow("pi-jsdom-test");
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === SCRATCH, "path scratch n");
+	window.document.querySelector("#browse-open").click();
+	await waitFor(() => [...window.document.querySelectorAll("#sessions-list .row")].some((r) => (r.querySelector(".row-title")?.textContent || "").includes("4n 刷新前")), "4n fixture row");
+	[...window.document.querySelectorAll("#sessions-list .row")].find((r) => (r.querySelector(".row-title")?.textContent || "").includes("4n 刷新前")).click();
+	await waitFor(() => visible("#screen-chat") && window.document.querySelector("#chat-messages").textContent.includes("4n 收到"), "4n chat opened");
+	check("4n: fixture session renders pre-edit history", window.document.querySelector("#chat-messages").textContent.includes("4n 刷新前"));
+	// external write: append a new user entry to the file (as a TUI on the same machine would)
+	const E = "10000000-0000-4000-8000-000000000003";
+	fs.appendFileSync(nFile, JSON.stringify({ type: "message", id: E, parentId: A, timestamp: new Date().toISOString(), cwd: SCRATCH, message: { role: "user", content: "4n 外部追加的消息" } }) + "\n");
+	await sleep(300);
+	check("4n: external write is NOT visible before refresh", !window.document.querySelector("#chat-messages").textContent.includes("4n 外部追加"));
+	window.document.querySelector("#btn-refresh").click();
+	await waitFor(() => window.document.querySelector("#chat-messages").textContent.includes("4n 外部追加的消息"), "refresh picks up external write");
+	check("4n: refresh re-renders history from the file", true);
+	check("4n: pre-edit history survived the refresh", window.document.querySelector("#chat-messages").textContent.includes("4n 刷新前"));
+	fs.rmSync(nFile, { force: true });
+}
+
 const failed = results.filter(([, ok]) => !ok);
 console.log(failed.length ? `E2E LOGIC: ${failed.length} FAILURES` : "E2E LOGIC: ALL PASS");
 process.exit(failed.length ? 1 : 0);
