@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
+import { execFile } from "node:child_process";
 import { WebSocketServer, WebSocket } from "ws";
 import {
 	createAgentSession,
@@ -302,6 +303,61 @@ const server = http.createServer(async (req, res) => {
 		if (req.method === "GET" && url.pathname === "/api/browse") {
 			return await handleBrowse(url, res);
 		}
+
+		if (req.method === "GET" && url.pathname === "/api/portproxy") {
+			return sendJson(res, 200, await handlePortproxy());
+		}
+
+/**
+ * Windows netsh portproxy table, read via WSL interop (read-only queries
+ * need no admin). Powers the 端口转发 panel: which ports are being
+ * forwarded into WSL, and whether any rule still points at a stale WSL IP.
+ */
+interface PpRule {
+	listenAddress: string; listenPort: number;
+	connectAddress: string; connectPort: number;
+	status: "ok" | "stale" | "windows" | "external";
+}
+function netshExe(...args: string[]): Promise<string> {
+	return new Promise((resolve) => {
+		execFile("netsh.exe", args, { timeout: 8000, encoding: "latin1" }, (err, stdout) => {
+			resolve(err && !stdout ? "" : stdout ?? "");
+		});
+	});
+}
+function currentWslIp(): string | null {
+	for (const ifaces of Object.values(os.networkInterfaces())) {
+		for (const i of ifaces ?? []) {
+			if (i.family === "IPv4" && !i.internal) return i.address;
+		}
+	}
+	return null;
+}
+function isIpLike(s: string): boolean {
+	return /^\d{1,3}(\.\d{1,3}){3}$/.test(s) || s.includes(":");
+}
+function ruleStatus(connectAddress: string, wslIp: string | null): PpRule["status"] {
+	if (connectAddress === "127.0.0.1" || connectAddress === "::1") return "windows";
+	// WSL NAT addresses always live in 172.16.0.0/12; anything else in that
+	// range than the current one is a stale rule (WSL was restarted).
+	if (/^172\.(1[6-9]|2\d|3[01])\./.test(connectAddress)) return connectAddress === wslIp ? "ok" : "stale";
+	return "external";
+}
+async function handlePortproxy(): Promise<{ wslIp: string | null; rules: PpRule[]; firewallRule: boolean }> {
+	const wslIp = currentWslIp();
+	const out = await netshExe("interface", "portproxy", "show", "all");
+	const rules: PpRule[] = [];
+	for (const line of out.split(/\r?\n/)) {
+		const t = line.trim().split(/\s+/);
+		if (t.length < 4) continue;
+		const [la, lp, ca, cp] = t;
+		if (!/^\d+$/.test(lp) || !/^\d+$/.test(cp)) continue; // skips headers/dashes
+		if (!isIpLike(la) || !isIpLike(ca)) continue;
+		rules.push({ listenAddress: la, listenPort: +lp, connectAddress: ca, connectPort: +cp, status: ruleStatus(ca, wslIp) });
+	}
+	const fwOut = await netshExe("advfirewall", "firewall", "show", "rule", "name=pi-mobile-4780");
+	return { wslIp, rules, firewallRule: fwOut.includes("pi-mobile-4780") };
+}
 
 /**
  * Whether the last turn of a session file ended cleanly.
