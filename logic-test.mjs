@@ -189,6 +189,41 @@ const bashEntries = lines.filter((l) => l.type === "message" && l.message?.role 
 check("bang mode-1 command logged (fed to model)", bashEntries.some((b) => b.message.command === "echo 手机指令测试" && b.message.excludeFromContext !== true));
 check("!! command logged with excludeFromContext", bashEntries.some((b) => b.message.command === "echo 隐藏指令测试" && b.message.excludeFromContext === true));
 
+// 4i. leaving the chat screen and re-entering the SAME open session must not
+// tear it down (user report: exiting the session screen "terminated" the
+// session — the server unconditionally tore down before every open).
+// note: window.eval can't reach app.js internals (strict-mode eval keeps its
+// own scope), so this drives the real UI path: home → browse → sessions → row.
+{
+	const bubblesBefore = window.document.querySelectorAll(".msg").length;
+	window.document.querySelector("#chat-home").click();
+	await sleep(200);
+	check("left chat screen", !visible("#screen-chat"));
+	window.document.querySelector("#btn-browse").click();
+	await waitFor(() => visible("#screen-browse"), "browse screen (re-entry)");
+	// wait for the reset to actually complete — the list briefly shows the
+	// previous directory's stale rows until the new fetch lands
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home/aldebaran", "browse reset to ~ (re-entry)");
+	await waitFor(() => window.document.querySelectorAll("#browse-list .row").length > 0, "browse home 3");
+	await clickRow("..");
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home", "path /home (re-entry)");
+	await clickRow("..");
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === "/", "path / (re-entry)");
+	await clickRow("tmp");
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === "/tmp", "path /tmp (re-entry)");
+	await clickRow("pi-jsdom-test");
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === SCRATCH, "path scratch (re-entry)");
+	window.document.querySelector("#browse-open").click();
+	await waitFor(() => visible("#screen-sessions") && window.document.querySelectorAll("#sessions-list .row").length > 0, "sessions list (re-entry)");
+	// sessions are sorted newest-first; the open session is the most recently written
+	window.document.querySelector("#sessions-list .row").click();
+	await sleep(400);
+	check("re-enter same session -> chat stays open (no teardown)", visible("#screen-chat"));
+	const st2 = await (await fetch(BASE + "/api/state?token=" + TOKEN)).json();
+	check("re-enter same session -> same session file", st2.sessionFile === sf);
+	check("re-enter same session -> conversation intact", window.document.querySelectorAll(".msg").length >= bubblesBefore);
+}
+
 
 // 5. menu: models + thinking chips render
 window.document.querySelector("#chat-menu").click();
