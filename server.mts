@@ -52,7 +52,12 @@ async function getRuntime() {
 
 function broadcast(msg: unknown) {
 	const data = JSON.stringify(msg);
-	for (const ws of clients) if (ws.readyState === WebSocket.OPEN) ws.send(data);
+	for (const ws of clients) {
+		if (ws.readyState !== WebSocket.OPEN) { clients.delete(ws); continue; }
+		// a socket can die between the readyState check and the write; a throw here
+		// would otherwise break the loop and starve every client after this one.
+		try { ws.send(data); } catch { clients.delete(ws); }
+	}
 }
 
 function sessionName(): string | undefined {
@@ -68,6 +73,7 @@ function state() {
 		streaming: session?.isStreaming ?? false,
 		model: session?.model ? { provider: session.model.provider, id: session.model.id, name: session.model.name } : null,
 		thinkingLevel: session?.thinkingLevel,
+		contextUsage: session?.getContextUsage() ?? null,
 	};
 }
 
@@ -121,7 +127,7 @@ function buildHistory() {
 					const text = (m.content ?? []).map((b) => (b.type === "text" ? b.text : "")).join("\n");
 					items.push({ kind: "toolResult", toolCallId: m.toolCallId, toolName: m.toolName, text, isError: m.isError, details: m.details, timestamp: ts });
 				} else if (m.role === "bashExecution") {
-					items.push({ kind: "bash", command: m.command, output: m.output, exitCode: m.exitCode, cancelled: m.cancelled, timestamp: ts });
+					items.push({ kind: "bash", command: m.command, output: m.output, exitCode: m.exitCode, cancelled: m.cancelled, excluded: m.excludeFromContext, truncated: m.truncated, timestamp: ts });
 				} else if (m.role === "custom") {
 					const text = typeof m.content === "string" ? m.content : (m.content ?? []).map((b) => (b.type === "text" ? b.text : "")).join("\n");
 					if (m.display) items.push({ kind: "custom", customType: m.customType, text, timestamp: ts });
@@ -189,7 +195,14 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 	session = result.session;
 	sm = manager;
 	cwd = effectiveCwd;
-	unsubscribe = session.subscribe((event: AgentSessionEvent) => broadcast({ type: "event", event }));
+	unsubscribe = session.subscribe((event: AgentSessionEvent) => {
+		broadcast({ type: "event", event });
+		// context usage changes when a turn ends or after compaction — push fresh state.
+		// Must be agent_settled (not agent_end): pi clears its run-active flag only in
+		// _emitAgentSettled, so a state() snapshot on agent_end still reports streaming:true
+		// and would override the UI's just-cleared idle state.
+		if (event.type === "agent_settled" || event.type === "compaction_end") broadcast({ type: "state", ...state() });
+	});
 	if (result.modelFallbackMessage) broadcast({ type: "event", event: { type: "custom_message", customType: "mobile", content: result.modelFallbackMessage, display: true, id: "fallback", parentId: null, timestamp: new Date().toISOString() } });
 	broadcast({ type: "state", ...state() });
 }
@@ -324,6 +337,36 @@ const server = http.createServer(async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// Bang (!command / !!command) — mirrors the TUI's handleBashCommand:
+// user_bash extension event, then session.executeBash() which records the
+// bashExecution entry in the session log (identical to TUI behavior).
+// ---------------------------------------------------------------------------
+async function runBang(s: NonNullable<typeof session>, command: string, isExcluded: boolean): Promise<void> {
+	broadcast({ type: "bash_start", command, excluded: isExcluded });
+
+	const eventResult = await s.extensionRunner.emitUserBash({
+		type: "user_bash",
+		command,
+		extcludeFromContext: isExcluded,
+		cwd,
+	});
+
+	if (eventResult?.result) {
+		// extension handled it — record in session exactly like the TUI
+		s.recordBashResult(command, eventResult.result, { excludeFromContext: isExcluded });
+		broadcast({ type: "bash_result", output: eventResult.result.output, exitCode: eventResult.result.exitCode, cancelled: eventResult.result.cancelled, truncated: !!eventResult.result.truncated });
+		return;
+	}
+
+	const result = await s.executeBash(
+		command,
+		(chunk) => broadcast({ type: "bash_chunk", chunk }),
+		{ excludeFromContext: isExcluded, operations: eventResult?.operations },
+	);
+	broadcast({ type: "bash_result", output: result.output, exitCode: result.exitCode, cancelled: result.cancelled, truncated: result.truncated });
+}
+
+// ---------------------------------------------------------------------------
 // WebSocket
 // ---------------------------------------------------------------------------
 const wss = new WebSocketServer({ server, path: "/ws" });
@@ -348,6 +391,21 @@ wss.on("connection", (ws, req) => {
 					if (!session) return ws.send(JSON.stringify({ type: "error", message: "No session open" }));
 					const text = String(msg.text ?? "");
 					if (!text.trim()) break;
+					const trimmed = text.trimStart();
+					const bangMode = msg.bang === 2 ? 2 : msg.bang === 1 ? 1 : 0;
+					if (bangMode || trimmed.startsWith("!")) {
+						// bang mode — same path as the TUI: session.executeBash() so the
+						// bashExecution entry lands in the session log exactly like the TUI.
+						const isExcluded = bangMode === 2 ? true : trimmed.startsWith("!!");
+						const command = bangMode ? text.trim() : (isExcluded ? trimmed.slice(2) : trimmed.slice(1)).trim();
+						if (!command) break;
+						try {
+							await runBang(session, command, isExcluded);
+						} catch (e) {
+							broadcast({ type: "error", message: e instanceof Error ? e.message : String(e) });
+						}
+						break;
+					}
 					const streaming = session.isStreaming;
 					const behavior = streaming ? (msg.queue === "followUp" ? "followUp" : "steer") : undefined;
 					broadcast({ type: "user_prompt", text, queued: behavior });
@@ -360,6 +418,10 @@ wss.on("connection", (ws, req) => {
 				}
 				case "abort": {
 					if (session?.isStreaming) await session.abort();
+					break;
+				}
+				case "bash_abort": {
+					session?.abortBash();
 					break;
 				}
 				case "model": {

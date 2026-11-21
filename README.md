@@ -50,10 +50,42 @@ service worker 缓存,manifest 已配好)。
    - `!!` bash 直执行、压缩(compaction)、自动重试、转向/跟进队列横幅
    - 模型切换(菜单里选可用模型)、思考级别(off…max)、手动压缩
    - 流式时发消息 = 转向(steer),「排队」按钮 = 跟进(followUp),
-     与 TUI 中 Ctrl 行为一致;「停止」= abort
+     与 TUI 中 Ctrl 行为一致;「停止」= abort(真实发送 abort 消息)
+4. **任何网络下可达(ZeroTier 纯内网)** — 手机与电脑加入同一 ZeroTier
+   网络;Windows 宿主机用 `netsh interface portproxy` 把 4780 转到 WSL
+   的 NAT 地址(`windows-portproxy.ps1` / `portproxy-4780.bat` 一键配置),
+   手机直接访问 `http://<windows-zerotier-ip>:4780/?token=...`。
+   5G/酒店/公司 WiFi 均可,不走公网。前提:电脑开机 + WSL 运行中 +
+   `bash run.sh` 活着;ZeroTier 需在手机保持后台常驻(电池优化无限制)。
+5. **移动端 UI 优化** —
+   - 思考块默认收起,展开后标题栏吸顶(sticky),长思考可边读边滚;
+   - 上滑即脱离吸底(触摸/滚轮意图检测),浮出「回到底部」按钮,
+     点击或滚回底部才重新跟随;
+   - 顶栏上下文占用指示(进度条+百分比,`session.getContextUsage()`,
+     绿/黄/红三档,压缩后可知时显示);
+   - 「命令模式」按钮三态切换:`>_`(普通,灰)→ `!`(主色,输出喂模型)
+     → `!!`(绿色,只记日志不喂模型)→ 还原;状态只在按钮上呈现,
+     不往输入框写入任何字符,发送时以独立的 `bang` 字段传给服务器;
+   - **Enter = 换行,发送只走按钮**(发送/转向/跟进),与手机键盘习惯一致。
 
 ## 前端质量标准(真机验证)
 
+- **思考块默认收起**:assistant 流式与历史回放都不自动展开思考;
+  展开后 `details summary` 吸顶(`position: sticky`),长思考边读边滚。
+- **吸底意图检测**:不再按「距底 90px」判断,改为 touch/wheel/scroll
+  delta 检测用户主动上滑,立即解除跟随;「回到底部」按钮浮动于输入框
+  上方,滚回底部或点击后自动隐藏。
+- **上下文占用指示**:`session.getContextUsage()` 由服务器放进 state
+  广播,前端零计算;进度条 ok(<80%) / warn(80–95%) / danger(>95%)
+  三档着色,未知时(压缩后无 usage)隐藏。
+- **命令模式按钮三态**:`>_` 终端提示符(灰)→ 单叹号(主色蓝,
+  输出喂模型)→ 双叹号(绿色,只记日志不喂模型)→ 还原。输入框
+  边框随模式变色作辅助提示,但永不插入字符;手动输入 `!`/`!!` 前缀
+  仍然有效(与 TUI 同一解析路径)。
+- **Enter 换行 / 按钮发送**:textarea 原生换行,无 keydown 劫持;
+  发送/转向/跟进三个按钮是仅有的发送入口。
+- **停止按钮真修复**:流式中点红色按钮真实发送 `abort`(此前从未发过,
+  只走了普通发送路径);bash 运行时点它发 `bash_abort`。
 - **纯 SVG 图标体系**:`I()` 函数 + `ICON` 映射,24 viewBox、
   stroke=currentColor、圆角端点;所有操作图标不用 emoji。
   工具卡片按工具名映射图标(bash=终端、read=书本、write=文件+、
@@ -111,9 +143,16 @@ service worker 缓存,manifest 已配好)。
   恢复历史会话。
 - `logic-test.mjs` — **前端逻辑级 E2E**(jsdom + 真服务器 + 真模型 + 真
   WebSocket):启动→主页→逐层浏览目录→会话列表→新会话→发 prompt→
-  流式工具卡片与助手回复→模型菜单/思考级别→返回主页→恢复当前这个
-  对话的历史(断言消息/工具卡片数量,且**工具卡片必须非空**:头部有
-  文本、body 存在)。已全绿通过。
+  流式工具卡片与助手回复→思考默认收起断言→上下文占用 state+顶栏 chip
+  断言→上滑浮出回到底部按钮/点击重吸断言→命令模式三态断言(按钮变
+  `!`/`!!`、输入框不插字符)→Enter 不换发断言→`!`/`!!` 发送(bang
+  字段)→**日志一致性断言**:两条命令都以 `bashExecution` 落进会话
+  jsonl,`!!` 那条 `excludeFromContext === true`(与 TUI 完全同源)→
+  模型菜单/思考级别→返回主页→恢复历史(断言消息/工具卡片数量,工具
+  卡片必须非空,历史思考全部收起)。已全绿通过。
+- `run-test.sh` — **一键测试**:在专用测试端口 4781 上拉起独立的测试
+  服务器(若未运行),然后依次跑 ws-test + logic-test。用户的 4780
+  生产服务器全程不碰。
 - `e2e-test.mjs` — puppeteer 手机视口(390×844)渲染级 E2E,输出各屏幕
   截图到 `/tmp/shots/`。注意:本机的 WSL 内核(6.18.33.2-microsoft-standard-WSL2)
   对 Chrome 网络服务的出站 TCP 存在挂起缺陷(curl/Node/Python 均正常,
@@ -131,17 +170,24 @@ service worker 缓存,manifest 已配好)。
      flex 布局把卡片压成 1.7px 细线——已加 `.messages > * { flex: none }`。
 
 ```bash
-node ws-test.mjs      # 后端冒烟
-node logic-test.mjs   # 前端逻辑 E2E(jsdom)
+bash run-test.sh         # 一键:4781 测试服务器 + ws-test + logic-test
+node ws-test.mjs         # 后端冒烟(指向测试端口 4781)
+node logic-test.mjs      # 前端逻辑 E2E(jsdom, 指向测试端口 4781)
 WSLOG=1 node logic-test.mjs   # 带 WS 消息日志
 SRVLOG=1 bash run.sh          # 服务器请求日志
+PI_MOBILE_TEST_PORT=4782 node logic-test.mjs   # 换测试端口
 ```
+
+端口约定:**4780 = 生产(手机在用,永不跑测试)**,4781 = 测试专用。
+测试服务器与生产共享 `~/.pi/agent/sessions`(只读回放历史,互不干扰),
+测试会话落在 `/tmp/pi-jsdom-test` 的独立目录。
 
 ## 文件
 
 ```
 server.mts            服务器(HTTP + WS + pi SDK 桥接)
 run.sh                启动脚本(pi-stable tsx + 环境复刻)
+run-test.sh           一键测试(4781 专用测试服务器 + 两套测试)
 web/                  PWA(index/app.js/styles/manifest/sw/图标)
 make-icons.mjs        图标生成(无依赖 PNG 编码器)
 ws-test.mjs           后端冒烟测试
@@ -149,6 +195,7 @@ logic-test.mjs        前端逻辑级 E2E(jsdom, 无额外浏览器依赖)
 e2e-test.mjs          前端渲染级 E2E(需 puppeteer + Chrome, devDependency)
 ```
 
-环境变量:`PI_MOBILE_PORT`(默认 4780)、`PI_MOBILE_HOST`(默认 0.0.0.0)、
+环境变量:`PI_MOBILE_PORT`(默认 4780,生产)、`PI_MOBILE_TEST_PORT`(
+默认 4781,测试)、`PI_MOBILE_HOST`(默认 0.0.0.0)、
 `PI_MOBILE_NO_AUTH`、`PI_STABLE`(pi-stable 路径,默认
 /home/aldebaran/apps/pi-stable)。

@@ -69,6 +69,10 @@ const state = {
 	currentAssistant: null,
 	assistantParts: new Map(), // "text:0" -> element
 	stick: true,
+	bangMode: 0,        // 0=普通 1=!（喂模型） 2=!!（只记日志）
+	bashRunning: false,
+	bashItem: null,
+	contextUsage: null,
 	queue: { steering: [], followUp: [] },
 	browsePath: null,
 	sessionsCwd: null,    // cwd of the session list screen (null = global)
@@ -388,16 +392,45 @@ function enterChat() {
 // chat rendering
 // ---------------------------------------------------------------------------
 const chatEl = () => $("#chat-messages");
+const jumpBtn = () => $("#btn-jump");
 function scrollBottom(force) {
 	if (force) state.stick = true;
 	if (!state.stick) return;
 	const el = chatEl();
 	el.scrollTop = el.scrollHeight;
+	updateJumpBtn();
+}
+// 吸底跟随意图优先：用户主动上滑立即脱钉（不再和自动滚动较劲），
+// 滚回最底部或点“回到底部”按钮才重新跟随。
+let lastTop = 0;
+function atBottom() {
+	const el = chatEl();
+	return el.scrollHeight - el.scrollTop - el.clientHeight < 8;
+}
+function updateJumpBtn() {
+	jumpBtn().classList.toggle("hidden", state.stick);
 }
 chatEl().addEventListener("scroll", () => {
 	const el = chatEl();
-	state.stick = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+	const top = el.scrollTop;
+	const delta = top - lastTop;
+	lastTop = top;
+	if (delta < -3) state.stick = false;
+	else if (atBottom()) state.stick = true;
+	updateJumpBtn();
 });
+chatEl().addEventListener("wheel", (e) => {
+	if (e.deltaY < -2) { state.stick = false; updateJumpBtn(); }
+}, { passive: true });
+let touchY = null;
+chatEl().addEventListener("touchstart", (e) => { touchY = e.touches[0].clientY; }, { passive: true });
+chatEl().addEventListener("touchmove", (e) => {
+	if (touchY === null) return;
+	if (touchY - e.touches[0].clientY > 14) { state.stick = false; updateJumpBtn(); }
+}, { passive: true });
+chatEl().addEventListener("touchend", () => { touchY = null; }, { passive: true });
+chatEl().addEventListener("touchcancel", () => { touchY = null; }, { passive: true });
+jumpBtn().addEventListener("click", () => scrollBottom(true));
 
 function addUserItem(text) {
 	const d = document.createElement("div");
@@ -417,6 +450,34 @@ function sysItem(iconName, text, tone) {
 	chatEl().appendChild(d);
 	scrollBottom();
 }
+// 实时 bash 卡片（! / !! 指令模式，流式回显）
+function liveBashItem(command, excluded) {
+	const card = document.createElement("div");
+	card.className = "tool bash running";
+	const head = document.createElement("div");
+	head.className = "tool-head";
+	head.innerHTML = `<span class="tool-name">${ICON.terminal}<span>${excluded ? "!!" : "!"} bash</span></span><span class="tool-args"></span><span class="status" role="status"></span>`;
+	head.querySelector(".tool-args").textContent = command;
+	const body = document.createElement("div");
+	body.className = "tool-body";
+	const item = { card, head, bodyEl: body, statusEl: head.querySelector(".status") };
+	setToolStatus(item, "run");
+	card.append(head, body);
+	chatEl().appendChild(card);
+	scrollBottom();
+	return item;
+}
+function finishLiveBash(item, exitCode, cancelled, truncated) {
+	item.card.className = "tool bash " + (cancelled || exitCode !== 0 ? "error" : "ok");
+	setToolStatus(item, cancelled || exitCode !== 0 ? "error" : "ok");
+	if (truncated) {
+		const note = document.createElement("div");
+		note.className = "tool-trunc";
+		note.textContent = "（输出过长已截断）";
+		item.bodyEl.insertAdjacentElement("afterend", note);
+	}
+	attachLongToggle(item.bodyEl);
+}
 function customItem(customType, text) {
 	const d = document.createElement("div");
 	d.className = "custom-msg";
@@ -431,7 +492,7 @@ function bashItem(m) {
 	card.className = "tool bash " + (m.cancelled ? "error" : m.exitCode === 0 ? "ok" : "error");
 	const head = document.createElement("div");
 	head.className = "tool-head";
-	head.innerHTML = `<span class="tool-name">${ICON.terminal}<span>!! bash</span></span><span class="tool-args"></span><span class="status ${m.cancelled ? "error" : m.exitCode === 0 ? "ok" : "error"}" aria-label="${m.cancelled ? "已取消" : "退出码 " + (m.exitCode ?? "?")}"></span>`;
+	head.innerHTML = `<span class="tool-name">${ICON.terminal}<span>${m.excluded ? "!!" : "!"} bash</span></span><span class="tool-args"></span><span class="status ${m.cancelled ? "error" : m.exitCode === 0 ? "ok" : "error"}" aria-label="${m.cancelled ? "已取消" : "退出码 " + (m.exitCode ?? "?")}"></span>`;
 	head.querySelector(".status").innerHTML = m.cancelled ? ICON.xSm : ICON.checkSm;
 	head.querySelector(".tool-args").textContent = m.command;
 	const body = document.createElement("div");
@@ -573,7 +634,6 @@ function assistantAppend(contentIndex, type, delta) {
 		if (!det) {
 			det = document.createElement("details");
 			det.className = "thinking";
-			det.open = true;
 			det.innerHTML = `<summary>${ICON.chevRightSm}<span class="tlabel">思考中…</span></summary><div class='thinking-body'></div>`;
 			const prev = ia.md.querySelector(".md-part");
 			ia.md.insertBefore(det, prev || ia.cursor);
@@ -653,6 +713,7 @@ function onEvent(ev) {
 	switch (ev.type) {
 		case "agent_start": setStreaming(true); break;
 		case "agent_end": setStreaming(false); break;
+		case "agent_settled": setStreaming(false); break; // pi's true end-of-turn signal (run-active flag cleared)
 		case "message_start": {
 			const m = ev.message;
 			if (m.role === "user") addUserItem(userText(m.content));
@@ -735,6 +796,19 @@ function updateHeader() {
 	$("#chat-cwd").textContent = shortCwd(state.cwd) + (state.sessionName ? " · " + state.sessionName : "");
 	const m = state.model;
 	$("#chat-model").textContent = m ? `${m.name || m.id}（${m.provider}/${m.id}）· 思考 ${state.thinkingLevel ?? "?"}` : "无模型";
+	const cu = state.contextUsage;
+	const chip = $("#ctx-chip");
+	if (cu && typeof cu.percent === "number") {
+		const pct = Math.min(100, Math.max(0, Math.round(cu.percent)));
+		chip.classList.remove("hidden");
+		chip.classList.toggle("warn", pct >= 60 && pct < 85);
+		chip.classList.toggle("danger", pct >= 85);
+		$("#ctx-fill").style.width = pct + "%";
+		$("#ctx-label").textContent = pct + "%";
+		chip.title = `上下文 ${fmtTokens(cu.tokens)}/${fmtTokens(cu.contextWindow)} tokens（${pct}%）`;
+	} else {
+		chip.classList.add("hidden");
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -749,16 +823,34 @@ function autosize() {
 function sendText(queue) {
 	const text = input().value.trim();
 	if (!text || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
-	state.ws.send(JSON.stringify({ type: "prompt", text, queue }));
+	const bang = state.bangMode || undefined;
+	state.ws.send(JSON.stringify({ type: "prompt", text, queue, bang }));
+	state.bangMode = 0;
+	syncBangUI();
 	input().value = "";
 	autosize();
 	input().focus();
 }
 input().addEventListener("input", autosize);
-input().addEventListener("keydown", (e) => {
-	if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendText(null); }
-});
-$("#btn-send").onclick = () => sendText(null);
+// Enter = 换行；发送只走按钮（发送/转向/跟进）
+// 感叹号三态切换：普通 → !（喂模型）→ !!（只记日志）→ 普通；状态只在按钮上，不往输入框里写字符
+const bangBtn = () => $("#btn-bang");
+bangBtn().addEventListener("click", () => { state.bangMode = (state.bangMode + 1) % 3; syncBangUI(); });
+function syncBangUI() {
+	const n = state.bangMode;
+	const b = bangBtn();
+	b.classList.toggle("mode-0", n === 0);
+	b.classList.toggle("mode-1", n === 1);
+	b.classList.toggle("mode-2", n === 2);
+	input().classList.toggle("cmd-1", n === 1);
+	input().classList.toggle("cmd-2", n === 2);
+	b.setAttribute("aria-label", n === 0 ? "切换指令模式" : n === 1 ? "指令模式一：输出喂给模型" : "指令模式二：只记日志不喂模型");
+}
+$("#btn-send").onclick = () => {
+	if (state.bashRunning) state.ws?.send(JSON.stringify({ type: "bash_abort" }));
+	else if (state.streaming) state.ws?.send(JSON.stringify({ type: "abort" }));
+	else sendText(null);
+};
 $("#btn-queue").onclick = () => sendText("followUp");
 $("#btn-steer").onclick = () => sendText(null);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#menu-overlay").classList.add("hidden"); });
@@ -808,6 +900,7 @@ function applyHello(p) {
 	state.sessionName = p.state.sessionName;
 	state.model = p.state.model;
 	state.thinkingLevel = p.state.thinkingLevel;
+	state.contextUsage = p.state.contextUsage ?? null;
 	state.models = p.models || [];
 	setConn(true);
 	if (p.state.open) {
@@ -895,11 +988,25 @@ function connect() {
 		else if (p.type === "state") {
 			state.open = p.open; state.cwd = p.cwd; state.model = p.model;
 			state.thinkingLevel = p.thinkingLevel; state.sessionName = p.sessionName;
-			state.sessionFile = p.sessionFile;
+			state.sessionFile = p.sessionFile; state.contextUsage = p.contextUsage ?? null;
 			setStreaming(p.streaming);
 			updateHeader();
 		} else if (p.type === "user_prompt") {
 			if (p.queued) sysItem(p.queued === "followUp" ? "queue" : "zap", p.queued === "followUp" ? "已排入跟进队列" : "已排入转向队列", "warn");
+		} else if (p.type === "bash_start") {
+			state.bashRunning = true;
+			state.bashItem = liveBashItem(p.command, p.excluded);
+		} else if (p.type === "bash_chunk") {
+			if (state.bashItem) state.bashItem.bodyEl.textContent += p.chunk;
+			scrollBottom();
+		} else if (p.type === "bash_result") {
+			if (state.bashItem) {
+				if (!state.bashItem.bodyEl.textContent && p.output) state.bashItem.bodyEl.textContent = p.output;
+				finishLiveBash(state.bashItem, p.exitCode, p.cancelled, p.truncated);
+			}
+			state.bashItem = null;
+			state.bashRunning = false;
+			scrollBottom();
 		} else if (p.type === "closed") {
 			state.open = false; state.cwd = null; state.model = null; state.sessionFile = null;
 			setStreaming(false);
