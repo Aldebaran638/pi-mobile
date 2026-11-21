@@ -1221,15 +1221,15 @@ async function openPortsScreen() {
 	try {
 		const res = await api("/api/portproxy");
 		if (!res.ok) throw new Error((await res.json()).error || res.status);
-		const { wslIp, rules, firewallRule } = await res.json();
+		const { wslIp, rules, firewallRule, firewallLan } = await res.json();
 		$("#ports-wslip").textContent = "WSL IP：" + (wslIp || "未知");
 		const warn = $("#ports-warn");
 		const staleN = rules.filter((r) => r.status === "stale").length;
 		if (staleN) {
 			warn.textContent = `有 ${staleN} 条规则指向旧的 WSL IP —— 在 Windows 上以管理员重跑 win/portproxy-4780.bat 即可修复`;
 			warn.classList.remove("hidden");
-		} else if (rules.length && !firewallRule) {
-			warn.textContent = "未找到防火墙规则 pi-mobile-4780 —— 局域网访问会被 Windows 防火墙拦掉,重跑一次管理员 bat";
+		} else if (rules.length && !firewallRule && !firewallLan) {
+			warn.textContent = "未找到防火墙放行规则 —— 局域网访问会被 Windows 防火墙拦掉,在 Windows 上以管理员重跑 win/portproxy-4780.bat";
 			warn.classList.remove("hidden");
 		}
 		renderPorts(rules);
