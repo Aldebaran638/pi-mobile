@@ -6,14 +6,13 @@
 	"description": "Phone app (PWA) for controlling pi coding agent over WSL",
 	"scripts": {
 		"start": "bash run.sh",
-		"icons": "node make-icons.mjs"
+		"test": "bash run-test.sh",
+		"icons": "node tools/make-icons.mjs"
 	},
 	"dependencies": {
 		"ws": "^8.18.0"
 	},
 	"devDependencies": {
-		"jsdom": "^31.0.1",
-		"puppeteer": "^25.18.1",
-		"yauzl": "^3.4.0"
+		"jsdom": "^31.0.1"
 	}
 }

@@ -30,7 +30,7 @@ class FakeWS {
 	close(code, reason) { this._real.close(code, reason); }
 }
 
-const dom = new JSDOM(fs.readFileSync(path.join(import.meta.dirname, "web", "index.html"), "utf8"), {
+const dom = new JSDOM(fs.readFileSync(path.join(import.meta.dirname, "..", "web", "index.html"), "utf8"), {
 	url: `${BASE}/?token=${TOKEN}`,
 	runScripts: "outside-only",
 	pretendToBeVisual: true,
@@ -42,7 +42,7 @@ window.navigator.clipboard = { writeText: async () => {} };
 window.WebSocket = FakeWS;
 window.fetch = (url, opts) => fetch(new URL(url, BASE).toString(), opts);
 
-const script = fs.readFileSync(path.join(import.meta.dirname, "web", "app.js"), "utf8");
+const script = fs.readFileSync(path.join(import.meta.dirname, "..", "web", "app.js"), "utf8");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const visible = (id) => !window.document.querySelector(id).classList.contains("hidden");
 const waitFor = async (fn, what, timeout = 120000) => {
@@ -123,7 +123,7 @@ window.document.querySelector("#btn-send").click();
 // URLs) previously stretched the message area into horizontal scrolling.
 // (jsdom loads no external stylesheets, so assert on the artifact itself)
 {
-	const cssText = fs.readFileSync(path.join(import.meta.dirname, "web", "styles.css"), "utf8");
+	const cssText = fs.readFileSync(path.join(import.meta.dirname, "..", "web", "styles.css"), "utf8");
 	check("raw streaming text wraps (no horizontal chat swipe)", /\.md-part\s+\.raw\s*\{[^}]*white-space:\s*pre-wrap/.test(cssText) && /\.messages\s*\{[^}]*overflow-x:\s*hidden/.test(cssText));
 	check("row title/sub are block-level (ellipsis can work on them)", /\.row \.row-title\s*\{[^}]*display:\s*block/.test(cssText) && /\.row \.row-sub\s*\{[^}]*display:\s*block/.test(cssText));
 }
