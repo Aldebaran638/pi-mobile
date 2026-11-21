@@ -306,10 +306,13 @@ const server = http.createServer(async (req, res) => {
 /**
  * Whether the last turn of a session file ended cleanly.
  * Reads only the tail of the file (last 64KB), so huge sessions stay cheap.
- * "Clean" = the last message entry is an assistant message with a terminal
- * stopReason (stop/aborted/length). A trailing user/toolResult/bash/custom
- * message, or an assistant message with stopReason toolUse, means the turn
- * was cut off mid-flight (server restart, app killed, ...).
+ * "Clean" = the last message entry is an assistant message with
+ * stopReason "stop" (the model finished the turn on its own). Anything else
+ * means the turn never finished: aborted (manual stop / kill — pi writes
+ * the partial assistant message with stopReason "aborted"), length (cut by
+ * the token cap), toolUse (crashed after the tool call, before its result),
+ * error, or a missing stopReason (killed mid-write). A trailing
+ * user/toolResult entry is cut off before the model's next message.
  */
 function sessionCompleted(file: string): boolean {
 	try {
@@ -326,7 +329,13 @@ function sessionCompleted(file: string): boolean {
 			try { e = JSON.parse(lines[i]); } catch { continue; }
 			if (e.type !== "message" || !e.message) continue;
 			const m = e.message;
-			if (m.role === "assistant") return ["stop", "aborted", "length"].includes(m.stopReason);
+			if (m.role === "assistant") {
+				// only a normally-finished turn counts as completed. aborted
+				// (manual stop / crash), length (token cap), toolCalls (crash
+				// after the tool call, before its result) and missing stopReason
+				// (killed mid-write) all mean the last turn never finished.
+				return m.stopReason === "stop";
+			}
 			// bashExecution/custom records are only written after they finished —
 			// a session ending on one has no pending model work (bang commands
 			// run synchronously after the turn completed)

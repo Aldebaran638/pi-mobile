@@ -65,6 +65,9 @@ const state = {
 	models: [],
 	thinkingLevel: null,
 	items: [],            // display items (chat screen only)
+	h: {                 // history windowing state (see windowing section)
+		items: [], start: 0, end: 0, batches: [], tailSpacer: null, io: null,
+	},
 	toolItems: new Map(), // toolCallId -> {el, bodyEl, statusEl, done, isError}
 	currentAssistant: null,
 	assistantParts: new Map(), // "text:0" -> element
@@ -429,6 +432,7 @@ chatEl().addEventListener("scroll", () => {
 	if (delta < -3) state.stick = false;
 	else if (atBottom()) state.stick = true;
 	updateJumpBtn();
+	hMaybeReclaim();
 });
 chatEl().addEventListener("wheel", (e) => {
 	if (e.deltaY < -2) { state.stick = false; updateJumpBtn(); }
@@ -443,22 +447,24 @@ chatEl().addEventListener("touchend", () => { touchY = null; }, { passive: true 
 chatEl().addEventListener("touchcancel", () => { touchY = null; }, { passive: true });
 jumpBtn().addEventListener("click", () => scrollBottom(true));
 
-function addUserItem(text) {
+function addUserItem(text, parent) {
 	const d = document.createElement("div");
 	d.className = "msg-user";
 	d.textContent = text;
-	chatEl().appendChild(d);
 	state.items.push({ kind: "user", text });
+	if (parent) { parent.appendChild(d); return; }
+	hAppendNode(d);
 	scrollBottom();
 }
-function sysItem(iconName, text, tone) {
+function sysItem(iconName, text, tone, parent) {
 	const d = document.createElement("div");
 	d.className = "sys" + (tone ? " " + tone : "");
 	if (iconName) {
 		d.innerHTML = ICON[iconName] + "<span></span>";
 		d.querySelector("span").textContent = text;
 	} else d.textContent = text;
-	chatEl().appendChild(d);
+	if (parent) { parent.appendChild(d); return; }
+	hAppendNode(d);
 	scrollBottom();
 }
 // 实时 bash 卡片（! / !! 指令模式，流式回显）
@@ -474,7 +480,7 @@ function liveBashItem(command, excluded) {
 	const item = { card, head, bodyEl: body, statusEl: head.querySelector(".status") };
 	setToolStatus(item, "run");
 	card.append(head, body);
-	chatEl().appendChild(card);
+	hAppendNode(card);
 	scrollBottom();
 	return item;
 }
@@ -489,13 +495,14 @@ function finishLiveBash(item, exitCode, cancelled, truncated) {
 	}
 	attachLongToggle(item.bodyEl);
 }
-function customItem(customType, text) {
+function customItem(customType, text, parent) {
 	const d = document.createElement("div");
 	d.className = "custom-msg";
 	d.innerHTML = `<span class="custom-type"></span>`;
 	d.querySelector(".custom-type").textContent = customType;
 	d.appendChild(document.createTextNode(text));
-	chatEl().appendChild(d);
+	if (parent) { parent.appendChild(d); return; }
+	hAppendNode(d);
 	scrollBottom();
 }
 function bashItem(m) {
@@ -511,10 +518,11 @@ function bashItem(m) {
 	body.textContent = m.output || "(无输出)";
 	attachLongToggle(body);
 	card.append(head, body);
-	chatEl().appendChild(card);
+	if (parent) { parent.appendChild(card); return; }
+	hAppendNode(card);
 	scrollBottom();
 }
-function makeToolCard(toolCallId, name, args, done, isError, text, details) {
+function makeToolCard(toolCallId, name, args, done, isError, text, details, parent) {
 	if (state.toolItems.has(toolCallId)) return state.toolItems.get(toolCallId);
 	const card = document.createElement("div");
 	card.className = "tool " + (done ? (isError ? "error" : "ok") : "running");
@@ -529,8 +537,8 @@ function makeToolCard(toolCallId, name, args, done, isError, text, details) {
 	setToolStatus(item, "run");
 	finishToolCard(item, text, details, isError);
 	card.append(head, body);
-	chatEl().appendChild(card);
-	scrollBottom();
+	if (parent) { parent.appendChild(card); }
+	else { hAppendNode(card); scrollBottom(); }
 	return item;
 }
 function describeArgs(name, args) {
@@ -598,8 +606,8 @@ function attachLongToggle(bodyEl) {
 // ---------------------------------------------------------------------------
 // assistant streaming
 // ---------------------------------------------------------------------------
-function startAssistantTurn() {
-	if (state.currentAssistant) return;
+function startAssistantTurn(parent) {
+	if (state.currentAssistant) return state.currentAssistant;
 	const turn = document.createElement("div");
 	turn.className = "turn";
 	const bubble = document.createElement("div");
@@ -611,10 +619,11 @@ function startAssistantTurn() {
 	md.append(cursor);
 	bubble.appendChild(md);
 	turn.appendChild(bubble);
-	chatEl().appendChild(turn);
+	if (parent) { parent.appendChild(turn); }
+	else { hAppendNode(turn); scrollBottom(); }
 	state.currentAssistant = { turn, bubble, md, cursor, thinking: new Map() };
 	state.assistantParts.clear();
-	scrollBottom();
+	return state.currentAssistant;
 }
 function assistantTextEl(contentIndex) {
 	const key = "text:" + contentIndex;
@@ -913,6 +922,139 @@ $("#menu-new").onclick = () => { $("#menu-overlay").classList.add("hidden"); if 
 $("#menu-close").onclick = () => { $("#menu-overlay").classList.add("hidden"); if (confirm("关闭当前会话？")) state.ws?.send(JSON.stringify({ type: "close" })); };
 
 // ---------------------------------------------------------------------------
+// history windowing — 长会话内存控制。
+// DOM 里只保留一段窗口:开会话时渲染最近 H_WINDOW 条,窗口外的范围用
+// 占位块(.h-spacer)表示——estimate 块高为估值,folded 块高为被折叠批次
+// 的实测高度。向上/向下滚动到块附近时按批次懒渲染(IO 触发),离开两个
+// 视口以上的批次被折叠回占位块。滚动定位用 scrollHeight 增量修正,
+// 任何情况下不跳。原始消息数据整体留在 state.h.items(纯 JSON,远小于
+// DOM 树),渲染只是其中一段窗口的映射。
+// ---------------------------------------------------------------------------
+const H_WINDOW = 40;    // 开会话时渲染的条目数
+const H_BATCH = 30;     // 每次懒渲染的条目数
+const H_ITEM_H = 90;    // 未实测条目的高度估值(px/条)
+const H_RECLAIM_VH = 2; // 距视口超过 N 个视口高的批次可被折叠
+
+function hReset(items) {
+	const el = chatEl();
+	el.innerHTML = "";
+	const h = state.h;
+	h.items = items || [];
+	h.batches = [];
+	h.tailSpacer = null;
+	state.toolItems.clear();
+	state.currentAssistant = null;
+	const n = h.items.length;
+	h.start = Math.max(0, n - H_WINDOW);
+	h.end = n;
+	if (h.start > 0) hMakeSpacer("estimate", 0, h.start, h.start * H_ITEM_H, null);
+	if (n > h.start) hRenderRange(h.start, n, null, "push");
+	hEnsureIO();
+}
+function hMakeSpacer(kind, start, count, height, beforeEl) {
+	const s = document.createElement("div");
+	s.className = "h-spacer";
+	s.dataset.kind = kind;
+	s.dataset.start = String(start);
+	s.dataset.count = String(count);
+	s.style.height = Math.max(0, height) + "px";
+	s.setAttribute("aria-hidden", "true");
+	chatEl().insertBefore(s, beforeEl || null);
+	state.h.io?.observe(s);
+	return s;
+}
+function hRenderRange(s, e, beforeEl, batchSide) {
+	const frag = document.createDocumentFragment();
+	const els = [];
+	for (let i = s; i < e; i++) {
+		const before = frag.childElementCount;
+		applyHistoryItem(state.h.items[i], frag);
+		for (let k = before; k < frag.childElementCount; k++) els.push(frag.childNodes[k]);
+	}
+	chatEl().insertBefore(frag, beforeEl || null);
+	const batch = { start: s, end: e, els };
+	if (batchSide === "unshift") state.h.batches.unshift(batch); else state.h.batches.push(batch);
+	return batch;
+}
+// 活消息统一入口:尾部存在折叠占位块时先物化它,再追加。
+function hAppendNode(node) {
+	if (state.h.tailSpacer) hMaterializeTail();
+	chatEl().appendChild(node);
+	return node;
+}
+function hMaterializeTail() {
+	const sp = state.h.tailSpacer;
+	if (!sp || !sp.isConnected) { state.h.tailSpacer = null; return; }
+	const start = +sp.dataset.start, count = +sp.dataset.count;
+	hRenderRange(start, start + count, sp, "push");
+	sp.remove();
+	state.h.end = start + count;
+	state.h.tailSpacer = null;
+	state.h.io?.unobserve(sp);
+}
+function hFillSpacer(sp) {
+	const h = state.h;
+	if (!sp.isConnected || sp.dataset.done) return;
+	const start = +sp.dataset.start, count = +sp.dataset.count;
+	const isEstimate = sp.dataset.kind === "estimate";
+	const n = isEstimate ? Math.min(H_BATCH, count) : count;
+	const el = chatEl();
+	// 占位块整体在视口上方 → 渲染后需修正 scrollTop 钉住当前内容
+	const sr = sp.getBoundingClientRect(), er = el.getBoundingClientRect();
+	const above = sr.bottom <= er.top + 1;
+	const prevTop = el.scrollTop, prevHeight = el.scrollHeight;
+	// DOM 中只有占位块在它前面 → 头部填充;否则是尾部填充
+	let p = sp.previousElementSibling, headSide = true;
+	while (p) { if (!p.classList.contains("h-spacer")) { headSide = false; break; } p = p.previousElementSibling; }
+	hRenderRange(start, start + n, sp, headSide ? "unshift" : "push");
+	if (isEstimate && count - n > 0) {
+		sp.dataset.count = String(count - n);
+		sp.style.height = ((count - n) * H_ITEM_H) + "px";
+	} else { sp.remove(); h.io?.unobserve(sp); }
+	if (headSide) h.start = Math.min(h.start, start);
+	else { h.end = Math.max(h.end, start + n); if (h.tailSpacer === sp) h.tailSpacer = null; }
+	if (above) el.scrollTop = prevTop + (el.scrollHeight - prevHeight);
+}
+function hFoldBatch(batch, side) {
+	const h = state.h;
+	const first = batch.els[0], last = batch.els[batch.els.length - 1];
+	const height = batch.els.reduce((s, e) => s + e.offsetHeight, 0) || batch.els.length * H_ITEM_H;
+	const before = side === "head" ? first : last.nextElementSibling;
+	const sp = hMakeSpacer("folded", batch.start, batch.els.length, height, before);
+	for (const e of batch.els) e.remove();
+	for (const [id, it] of [...state.toolItems]) if (it.el && batch.els.includes(it.el)) state.toolItems.delete(id);
+	h.batches.splice(h.batches.indexOf(batch), 1);
+	if (side === "head") h.start = batch.start;
+	else { h.end = batch.start; h.tailSpacer = sp; }
+	return sp;
+}
+let reclaimTick = false;
+function hMaybeReclaim() {
+	if (reclaimTick) return;
+	reclaimTick = true;
+	requestAnimationFrame(() => { reclaimTick = false; hReclaimStep(); });
+}
+function hReclaimStep() {
+	const el = chatEl(); const h = state.h;
+	if (!h.batches.length) return;
+	const cr = el.getBoundingClientRect();
+	const margin = ((cr.height || el.clientHeight || 600) * H_RECLAIM_VH);
+	const b0 = h.batches[0];
+	if (b0.els[b0.els.length - 1].getBoundingClientRect().bottom < cr.top - margin) { hFoldBatch(b0, "head"); return; }
+	const b1 = h.batches[h.batches.length - 1];
+	if (b1 !== b0 && b1.els[0].getBoundingClientRect().top > cr.bottom + margin) hFoldBatch(b1, "tail");
+}
+function hEnsureIO() {
+	if (state.h.io || typeof IntersectionObserver === "undefined") return;
+	state.h.io = new IntersectionObserver((entries) => {
+		for (const en of entries) if (en.isIntersecting && en.target.classList.contains("h-spacer")) hFillSpacer(en.target);
+	}, { root: chatEl(), rootMargin: "480px 0px 480px 0px" });
+	for (const s of chatEl().querySelectorAll(".h-spacer")) state.h.io.observe(s);
+}
+// 测试缝:logic-test 在 jsdom 里无法产生真实布局,用它驱动折叠/填充。
+window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, state: () => state.h };
+
+// ---------------------------------------------------------------------------
 // websocket
 // ---------------------------------------------------------------------------
 function applyHello(p) {
@@ -926,13 +1068,7 @@ function applyHello(p) {
 	state.models = p.models || [];
 	setConn(true);
 	if (p.state.open) {
-		if (state.screen !== "chat") {
-			chatEl().innerHTML = "";
-			state.items = [];
-			state.toolItems.clear();
-			state.currentAssistant = null;
-		}
-		for (const item of p.history || []) applyHistoryItem(item);
+		hReset(p.history || []);
 		queueBanner([], []);
 		setStreaming(p.state.streaming);
 		updateHeader();
@@ -942,11 +1078,11 @@ function applyHello(p) {
 		if (state.screen !== "home") show("home");
 	}
 }
-function applyHistoryItem(item) {
+function applyHistoryItem(item, parent) {
 	switch (item.kind) {
-		case "user": addUserItem(item.text); break;
+		case "user": addUserItem(item.text, parent); break;
 		case "assistant": {
-			startAssistantTurn();
+			startAssistantTurn(parent);
 			const ia = state.currentAssistant;
 			ia.md.innerHTML = "";
 			let hasText = false;
@@ -959,7 +1095,7 @@ function applyHistoryItem(item) {
 					det.querySelector(".thinking-body").textContent = b.text;
 					ia.md.prepend(det);
 				} else if (b.type === "toolCall") {
-					makeToolCard(b.toolCallId, b.toolName, b.args, false, false, null, null);
+					makeToolCard(b.toolCallId, b.toolName, b.args, false, false, null, null, parent);
 				}
 			}
 			if (!hasText && !ia.md.children.length) ia.md.textContent = "(空回复)";
@@ -980,14 +1116,14 @@ function applyHistoryItem(item) {
 			break;
 		}
 		case "toolResult": attachToolResult(item); break;
-		case "bash": bashItem(item); break;
-		case "custom": customItem(item.customType, item.text); break;
+		case "bash": bashItem(item, parent); break;
+		case "custom": customItem(item.customType, item.text, parent); break;
 		case "system": {
 			let text = item.text || "";
 			let icon = null;
 			if (item.tone === "label") { icon = "pin"; text = text.replace(/^\u{1F4CC}\s*/u, ""); }
 			else if (item.tone === "compaction" || item.tone === "branch") icon = "compress";
-			sysItem(icon, text, item.tone === "compaction" ? "compaction" : item.tone === "label" ? "label-pin" : item.tone === "warn" ? "warn" : "");
+			sysItem(icon, text, item.tone === "compaction" ? "compaction" : item.tone === "label" ? "label-pin" : item.tone === "warn" ? "warn" : "", parent);
 			break;
 		}
 	}

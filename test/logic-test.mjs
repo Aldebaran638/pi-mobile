@@ -40,6 +40,16 @@ window.confirm = () => true;
 window.alert = (m) => console.log("ALERT:", m);
 window.navigator.clipboard = { writeText: async () => {} };
 window.WebSocket = FakeWS;
+// jsdom has no IntersectionObserver — the app's history windowing uses it to
+// lazy-fill spacers. Fake: records instances so the test can trigger fills.
+window.__ioInstances = [];
+window.IntersectionObserver = class {
+	constructor(cb, opts) { this.cb = cb; this.opts = opts; this.els = new Set(); window.__ioInstances.push(this); }
+	observe(el) { this.els.add(el); }
+	unobserve(el) { this.els.delete(el); }
+	disconnect() { this.els.clear(); }
+	trigger(el, intersecting = true) { this.cb([{ isIntersecting: intersecting, target: el }], this); }
+};
 window.fetch = (url, opts) => fetch(new URL(url, BASE).toString(), opts);
 
 const script = fs.readFileSync(path.join(import.meta.dirname, "..", "web", "app.js"), "utf8");
@@ -252,9 +262,30 @@ check("!! command logged with excludeFromContext", bashEntries.some((b) => b.mes
 		JSON.stringify({ type: "session", version: 3, id: "00000000-0000-4000-8000-000000000001", timestamp: now, cwd: SCRATCH }),
 		JSON.stringify({ type: "message", id: "u1", parentId: null, timestamp: now, message: { role: "user", content: [{ type: "text", text: "中断夹具" }] } }),
 	].join("\n") + "\n");
+	// aborted fixture: manual stop — pi records the partial assistant message
+	// with stopReason "aborted"; that must count as interrupted.
+	const fixtureAb = path.join(fixtureDir, "2026-11-21T06-00-00-000Z_00000000-0000-4000-8000-000000000002.jsonl");
+	fs.rmSync(fixtureAb, { force: true });
+	fs.writeFileSync(fixtureAb, [
+		JSON.stringify({ type: "session", version: 3, id: "00000000-0000-4000-8000-000000000002", timestamp: now, cwd: SCRATCH }),
+		JSON.stringify({ type: "message", id: "u2", parentId: null, timestamp: now, message: { role: "user", content: [{ type: "text", text: "中止夹具" }] } }),
+		JSON.stringify({ type: "message", id: "a2", parentId: "u2", timestamp: now, message: { role: "assistant", content: [{ type: "text", text: "（生成到一半被手动停止）" }], stopReason: "aborted" } }),
+	].join("\n") + "\n");
+	// length fixture: cut off by the token cap — the turn never finished.
+	const fixtureLen = path.join(fixtureDir, "2026-11-21T06-00-00-000Z_00000000-0000-4000-8000-000000000003.jsonl");
+	fs.rmSync(fixtureLen, { force: true });
+	fs.writeFileSync(fixtureLen, [
+		JSON.stringify({ type: "session", version: 3, id: "00000000-0000-4000-8000-000000000003", timestamp: now, cwd: SCRATCH }),
+		JSON.stringify({ type: "message", id: "u3", parentId: null, timestamp: now, message: { role: "user", content: [{ type: "text", text: "截断夹具" }] } }),
+		JSON.stringify({ type: "message", id: "a3", parentId: "u3", timestamp: now, message: { role: "assistant", content: [{ type: "text", text: "（被 token 上限截断的回复" }], stopReason: "length" } }),
+	].join("\n") + "\n");
 	const list2 = await (await fetch(BASE + "/api/sessions?cwd=" + encodeURIComponent(SCRATCH) + "&token=" + TOKEN)).json();
 	const fixEntry = list2.sessions.find((s) => s.path === fixture);
 	check("api: interrupted session detected", !!fixEntry && fixEntry.interrupted === true && fixEntry.open === false);
+	const fixAb = list2.sessions.find((s) => s.path === fixtureAb);
+	check("api: manually-stopped (aborted) session flagged interrupted", !!fixAb && fixAb.interrupted === true);
+	const fixLen = list2.sessions.find((s) => s.path === fixtureLen);
+	check("api: token-truncated (length) session flagged interrupted", !!fixLen && fixLen.interrupted === true);
 	// frontend: re-render the list, expect dot on the open row and flag on the fixture row
 	window.document.querySelector("#sessions-back").click();
 	await sleep(200);
@@ -271,7 +302,11 @@ check("!! command logged with excludeFromContext", bashEntries.some((b) => b.mes
 	const rows = [...window.document.querySelectorAll("#sessions-list .row")];
 	const fixtureRow = rows.find((r) => (r.querySelector(".row-title")?.textContent || "").includes("中断夹具"));
 	check("ui: interrupted session shows flag (on the fixture row)", !!fixtureRow && !!fixtureRow.querySelector(".row-flag"));
-	fs.rmSync(fixture, { force: true }); // don't leave the fixture in the real session dir
+	const fixAbRow = rows.find((r) => (r.querySelector(".row-title")?.textContent || "").includes("中止夹具"));
+	check("ui: manually-stopped session shows flag", !!fixAbRow && !!fixAbRow.querySelector(".row-flag"));
+	fs.rmSync(fixture, { force: true }); // don't leave the fixtures in the real session dir
+	fs.rmSync(fixtureAb, { force: true });
+	fs.rmSync(fixtureLen, { force: true });
 	// back to the open session (its row is the one carrying the dot) — steps 5/6 need the chat screen
 	window.document.querySelector("#sessions-list .row-dot").closest(".row").click();
 	await waitFor(() => visible("#screen-chat"), "back to chat after indicator checks");
@@ -308,13 +343,79 @@ window.document.querySelector("#browse-open").click();
 await waitFor(() => visible("#screen-sessions") && window.document.querySelectorAll("#sessions-list .row").length > 0, "session rows");
 const firstSession = window.document.querySelector("#sessions-list .row");
 firstSession.click();
-await waitFor(() => visible("#screen-chat") && window.document.querySelectorAll(".assistant-bubble").length > 10, "resumed history");
-check("resumed history bubbles", window.document.querySelectorAll(".assistant-bubble").length > 10);
-check("resumed history tools", window.document.querySelectorAll(".tool").length > 10);
+await waitFor(() => visible("#screen-chat") && window.document.querySelectorAll(".assistant-bubble").length >= 3, "resumed history");
+const msgBox = window.document.querySelector("#chat-messages");
+check("resumed history windowed (≤ 40 rendered items + at most 1 spacer)", msgBox.childElementCount <= 41);
+check("resumed history bubbles", window.document.querySelectorAll(".assistant-bubble").length >= 3);
+check("resumed history tools", window.document.querySelectorAll(".tool").length >= 1);
 check("resumed tool cards non-empty", [...window.document.querySelectorAll(".tool")].slice(0, 20).every((t) => (t.querySelector(".tool-head")?.textContent || "").trim().length > 0 && t.querySelector(".tool-body") !== null));
 check("resumed thinking closed by default", [...window.document.querySelectorAll("details.thinking")].every((d) => !d.open));
-check("resumed user msgs", window.document.querySelectorAll(".msg-user").length >= 3);
+check("resumed history has content", window.document.querySelectorAll(".msg-user, .turn, .tool").length >= 5);
 check("model line populated", (window.document.querySelector("#chat-model").textContent || "").includes("qwen-lan"));
+
+// 4k. history windowing: a long session renders a bounded DOM window,
+// lazy-fills spacers on scroll, reclaims abandoned batches, refills on return
+{
+	const fix2 = path.join(process.env.HOME ?? "/home/aldebaran", ".pi", "agent", "sessions", "--tmp-pi-jsdom-test--", "2026-11-21T06-00-00-000Z_00000000-0000-4000-8000-0000000000f0.jsonl");
+	fs.rmSync(fix2, { force: true });
+	const now2 = new Date().toISOString();
+	const lines = [JSON.stringify({ type: "session", version: 3, id: "00000000-0000-4000-8000-0000000000f0", timestamp: now2, cwd: SCRATCH })];
+	let prev = null;
+	for (let i = 1; i <= 30; i++) {
+		const uid = "00000000-0000-4000-8000-" + String(i).padStart(12, "0");
+		const aid = "00000000-0000-4000-8000-" + String(100 + i).padStart(12, "0");
+		lines.push(JSON.stringify({ type: "message", id: uid, parentId: prev, timestamp: now2, message: { role: "user", content: [{ type: "text", text: "用户消息 " + i }] } }));
+		prev = uid;
+		lines.push(JSON.stringify({ type: "message", id: aid, parentId: prev, timestamp: now2, message: { role: "assistant", content: [{ type: "text", text: "助手回复 " + i }], stopReason: "stop" } }));
+		prev = aid;
+	}
+	fs.writeFileSync(fix2, lines.join("\n") + "\n");
+	window.document.querySelector("#chat-home").click();
+	await sleep(300);
+	window.document.querySelector("#btn-browse").click();
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home/aldebaran", "browse reset (4k)");
+	await clickRow(".."); await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home", "path /home (4k)");
+	await clickRow(".."); await waitFor(() => window.document.querySelector("#browse-path").textContent === "/", "path / (4k)");
+	await clickRow("tmp"); await waitFor(() => window.document.querySelector("#browse-path").textContent === "/tmp", "path /tmp (4k)");
+	await clickRow("pi-jsdom-test"); await waitFor(() => window.document.querySelector("#browse-path").textContent === SCRATCH, "path scratch (4k)");
+	window.document.querySelector("#browse-open").click();
+	await waitFor(() => window.document.querySelectorAll("#sessions-list .row").length >= 1, "sessions (4k)");
+	const fixRow2 = [...window.document.querySelectorAll("#sessions-list .row")].find((r) => (r.querySelector(".row-title")?.textContent || "").includes("用户消息 1"));
+	check("4k: fixture session row present", !!fixRow2);
+	fixRow2.click();
+	const messages = window.document.querySelector("#chat-messages");
+	await waitFor(() => visible("#screen-chat") && messages.childElementCount >= 40, "windowed chat rendered");
+	// pi writes model_change/thinking_level_change entries on open, so the
+	// history is longer than the 60 fixture messages — assert relative counts.
+	check("4k: initial render is a window (40 items + exactly 1 spacer)", messages.childElementCount === 41 && messages.querySelectorAll(".h-spacer").length === 1);
+	const est = messages.querySelector(".h-spacer[data-kind=estimate]");
+	const estCount = est ? +est.dataset.count : -1;
+	check("4k: head estimate spacer present with positive count", estCount > 0);
+	const userTexts = () => [...messages.querySelectorAll(".msg-user")].map((m) => m.textContent);
+	check("4k: newest item rendered, oldest hidden", userTexts().includes("用户消息 30") && !userTexts().includes("用户消息 1"));
+	// scroll up: the IO fires on the spacer, it fills with the next batch
+	window.__ioInstances[0].trigger(est);
+	await sleep(200);
+	const n = messages.childElementCount;
+	check("4k: estimate spacer filled (all rendered, spacer gone)", n >= 60 && !messages.querySelector(".h-spacer"));
+	check("4k: spacer count matched the hidden items", estCount === n - 40);
+	check("4k: oldest message now rendered", userTexts().includes("用户消息 1"));
+	// scroll away: the oldest batch folds back into a spacer
+	// (jsdom has no layout, so patch getBoundingClientRect to fake positions)
+	const hT = window.__hTest;
+	const b0els = hT.state().batches[0].els;
+	for (const el of b0els) el.getBoundingClientRect = () => ({ top: -6000, bottom: -5900, left: 0, right: 390, width: 390, height: 100, x: -6000, y: -5900 });
+	messages.getBoundingClientRect = () => ({ top: 0, bottom: 800, left: 0, right: 390, width: 390, height: 800, x: 0, y: 0 });
+	hT.reclaimStep();
+	await sleep(100);
+	const folded = messages.querySelector(".h-spacer[data-kind=folded]");
+	check("4k: abandoned batch folded into a spacer", !!folded && folded.dataset.count === String(b0els.length) && messages.childElementCount === n - b0els.length + 1);
+	// scroll back: the folded spacer refills in place
+	hT.fillSpacer(folded);
+	await sleep(100);
+	check("4k: folded spacer refilled (window restored)", messages.childElementCount === n && !messages.querySelector(".h-spacer"));
+	fs.rmSync(fix2, { force: true });
+}
 
 const failed = results.filter(([, ok]) => !ok);
 console.log(failed.length ? `E2E LOGIC: ${failed.length} FAILURES` : "E2E LOGIC: ALL PASS");
