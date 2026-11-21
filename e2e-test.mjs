@@ -24,7 +24,7 @@ const clickText = async (sel, text) => {
 	if (!ok) throw new Error("click failed: " + text);
 };
 
-await page.goto(`http://127.0.0.1:4780/?token=${TOKEN}`, { waitUntil: "load" });
+await page.goto(`http://127.0.0.1:${process.env.PI_MOBILE_TEST_PORT || 4781}/?token=${TOKEN}`, { waitUntil: "load" });
 await page.waitForFunction(() => !document.querySelector("#screen-home").classList.contains("hidden"), { timeout: 20000 });
 await new Promise((r) => setTimeout(r, 1000));
 await shot(page, "home");

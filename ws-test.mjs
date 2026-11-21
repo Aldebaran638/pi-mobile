@@ -3,7 +3,8 @@ import WebSocket from "ws";
 import fs from "node:fs";
 
 const TOKEN = fs.readFileSync(process.env.HOME + "/.pi-mobile/token", "utf8").trim();
-const ws = new WebSocket(`ws://127.0.0.1:4780/ws?token=${TOKEN}`);
+const TEST_PORT = process.env.PI_MOBILE_TEST_PORT || 4781;
+const ws = new WebSocket(`ws://127.0.0.1:${TEST_PORT}/ws?token=${TOKEN}`);
 let step = "connect";
 let agentEnds = 0;
 const timeout = setTimeout(() => { console.error("TIMEOUT at step", step); process.exit(2); }, 180000);
