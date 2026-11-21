@@ -224,6 +224,50 @@ check("!! command logged with excludeFromContext", bashEntries.some((b) => b.mes
 	check("re-enter same session -> conversation intact", window.document.querySelectorAll(".msg").length >= bubblesBefore);
 }
 
+// 4j. session status indicators: live dot on the open session, 中断 flag on
+// sessions whose last turn was cut off mid-flight
+{
+	const list1 = await (await fetch(BASE + "/api/sessions?cwd=" + encodeURIComponent(SCRATCH) + "&token=" + TOKEN)).json();
+	const openEntry = list1.sessions.find((s) => s.path === sf);
+	check("api: open session flagged open, not interrupted", !!openEntry && openEntry.open === true && openEntry.interrupted === false);
+	check("api: exactly one open session", list1.sessions.filter((s) => s.open).length === 1);
+	// interrupted fixture: header + a lone user message (turn never completed).
+	// session files live in pi's session dir, not the project dir. pi sorts the
+	// list by the last entry's timestamp (not mtime), so stamp it "now" to put
+	// the fixture first in the rendered list.
+	const fixtureDir = path.join(process.env.HOME ?? "/home/aldebaran", ".pi", "agent", "sessions", "--tmp-pi-jsdom-test--");
+	const fixture = path.join(fixtureDir, "2026-11-21T06-00-00-000Z_00000000-0000-4000-8000-000000000001.jsonl");
+	fs.mkdirSync(fixtureDir, { recursive: true });
+	fs.rmSync(fixture, { force: true });
+	const now = new Date().toISOString();
+	fs.writeFileSync(fixture, [
+		JSON.stringify({ type: "session", version: 3, id: "00000000-0000-4000-8000-000000000001", timestamp: now, cwd: SCRATCH }),
+		JSON.stringify({ type: "message", id: "u1", parentId: null, timestamp: now, message: { role: "user", content: [{ type: "text", text: "中断夹具" }] } }),
+	].join("\n") + "\n");
+	const list2 = await (await fetch(BASE + "/api/sessions?cwd=" + encodeURIComponent(SCRATCH) + "&token=" + TOKEN)).json();
+	const fixEntry = list2.sessions.find((s) => s.path === fixture);
+	check("api: interrupted session detected", !!fixEntry && fixEntry.interrupted === true && fixEntry.open === false);
+	// frontend: re-render the list, expect dot on the open row and flag on the fixture row
+	window.document.querySelector("#sessions-back").click();
+	await sleep(200);
+	window.document.querySelector("#btn-browse").click();
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home/aldebaran", "browse reset (ind)");
+	await clickRow(".."); await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home", "path /home (ind)");
+	await clickRow(".."); await waitFor(() => window.document.querySelector("#browse-path").textContent === "/", "path / (ind)");
+	await clickRow("tmp"); await waitFor(() => window.document.querySelector("#browse-path").textContent === "/tmp", "path /tmp (ind)");
+	await clickRow("pi-jsdom-test"); await waitFor(() => window.document.querySelector("#browse-path").textContent === SCRATCH, "path scratch (ind)");
+	window.document.querySelector("#browse-open").click();
+	await waitFor(() => window.document.querySelectorAll("#sessions-list .row").length >= 2, "sessions with fixture");
+	check("ui: open session shows status dot", !!window.document.querySelector("#sessions-list .row-dot"));
+	// fixture was written last -> newest mtime -> first row; the flag must be on that row
+	const fixtureRow = window.document.querySelector("#sessions-list .row");
+	check("ui: interrupted session shows flag (on the fixture row)", !!fixtureRow && !!fixtureRow.querySelector(".row-flag"));
+	fs.rmSync(fixture, { force: true }); // don't leave the fixture in the real session dir
+	// back to the open session (its row is the one carrying the dot) — steps 5/6 need the chat screen
+	window.document.querySelector("#sessions-list .row-dot").closest(".row").click();
+	await waitFor(() => visible("#screen-chat"), "back to chat after indicator checks");
+}
+
 
 // 5. menu: models + thinking chips render
 window.document.querySelector("#chat-menu").click();

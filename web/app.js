@@ -328,7 +328,13 @@ async function openSessionsScreen(cwd, global) {
 function sessionRow(s) {
 	const b = document.createElement("button");
 	b.className = "row";
-	b.innerHTML = `<span class="row-icon">${ICON.chat}</span><span class="row-main"><span class="row-title"></span><span class="row-sub"></span></span><span class="row-badge">${ICON.chevRight}</span>`;
+	// status dot: the one session the server holds live. pulsing while it is
+	// generating, static while open but idle.
+	const dot = s.open
+		? `<span class="row-dot ${state.streaming ? "live" : "idle"}" aria-label="${state.streaming ? "生成中" : "会话打开中"}"></span>`
+		: "";
+	const flag = s.interrupted ? '<span class="row-flag">中断</span>' : "";
+	b.innerHTML = `<span class="row-icon">${ICON.chat}</span><span class="row-main"><span class="row-title"></span><span class="row-sub"></span></span><span class="row-badge">${dot}${flag}${ICON.chevRight}</span>`;
 	b.querySelector(".row-title").textContent = s.name || (s.firstMessage || "(无消息)").replace(/\s+/g, " ").slice(0, 60);
 	b.querySelector(".row-sub").textContent = `${relTime(s.modified)} · ${s.messageCount} 条消息` + (s.cwd ? " · " + shortCwd(s.cwd) : "");
 	b.onclick = () => resumeSession(s);

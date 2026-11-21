@@ -303,16 +303,62 @@ const server = http.createServer(async (req, res) => {
 			return await handleBrowse(url, res);
 		}
 
+/**
+ * Whether the last turn of a session file ended cleanly.
+ * Reads only the tail of the file (last 64KB), so huge sessions stay cheap.
+ * "Clean" = the last message entry is an assistant message with a terminal
+ * stopReason (stop/aborted/length). A trailing user/toolResult/bash/custom
+ * message, or an assistant message with stopReason toolUse, means the turn
+ * was cut off mid-flight (server restart, app killed, ...).
+ */
+function sessionCompleted(file: string): boolean {
+	try {
+		const stat = fs.statSync(file);
+		if (stat.size === 0) return true;
+		const fd = fs.openSync(file, "r");
+		const chunk = Math.min(stat.size, 65536);
+		const buf = Buffer.alloc(chunk);
+		fs.readSync(fd, buf, 0, chunk, stat.size - chunk);
+		fs.closeSync(fd);
+		const lines = buf.toString("utf8").split("\n").filter((l) => l.trim());
+		for (let i = lines.length - 1; i >= 0; i--) {
+			let e: any;
+			try { e = JSON.parse(lines[i]); } catch { continue; }
+			if (e.type !== "message" || !e.message) continue;
+			const m = e.message;
+			if (m.role === "assistant") return ["stop", "aborted", "length"].includes(m.stopReason);
+			// bashExecution/custom records are only written after they finished —
+			// a session ending on one has no pending model work (bang commands
+			// run synchronously after the turn completed)
+			if (m.role === "bashExecution" || m.role === "custom") return true;
+			return false; // user / toolResult: cut off before the model's next message
+		}
+		return true; // header only, nothing said yet
+	} catch {
+		return true; // unreadable file: don't flag
+	}
+}
+
+function withStatus(sessions: any[]) {
+	const openFile = session?.sessionFile;
+	return sessions.map((s) => ({
+		...s,
+		open: s.path === openFile,
+		// the open session is mid-stream by definition — never flag it
+		interrupted: s.path !== openFile && !sessionCompleted(s.path),
+	}));
+}
+
 		if (req.method === "GET" && url.pathname === "/api/sessions") {
 			const cwd = url.searchParams.get("cwd");
 			if (!cwd) return sendJson(res, 400, { error: "cwd required" });
 			const sessions = await SessionManager.list(path.resolve(cwd));
-			return sendJson(res, 200, { sessions });
+			return sendJson(res, 200, { sessions: withStatus(sessions) });
 		}
 
 		if (req.method === "GET" && url.pathname === "/api/sessions-all") {
 			const sessions = await SessionManager.listAll();
-			return sendJson(res, 200, { sessions });
+			return sendJson(res, 200, { sessions: withStatus(sessions) });
 		}
 
 		if (req.method === "POST" && url.pathname === "/api/open") {
