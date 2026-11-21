@@ -5,6 +5,32 @@ const $ = (sel) => document.querySelector(sel);
 const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 
 // ---------------------------------------------------------------------------
+// theme — 夜间/日间,默认跟随系统,手动切换后持久化
+// ---------------------------------------------------------------------------
+function currentTheme() { return document.documentElement.dataset.theme || "dark"; }
+function setTheme(t, save = true) {
+	document.documentElement.dataset.theme = t;
+	const m = document.querySelector('meta[name="theme-color"]');
+	if (m) m.content = t === "light" ? "#f2f4fa" : "#0b0f1d";
+	if (save) try { localStorage.setItem("pi-theme", t); } catch { /* ignore */ }
+	syncThemeBtns();
+}
+function syncThemeBtns() {
+	const t = currentTheme();
+	for (const b of document.querySelectorAll(".theme-btn")) {
+		b.innerHTML = t === "light" ? ICON.moon : ICON.sun;
+		b.setAttribute("aria-label", t === "light" ? "切换到夜间模式" : "切换到日间模式");
+		b.title = b.getAttribute("aria-label");
+	}
+}
+function addThemeBtn(topbar) {
+	const b = document.createElement("button");
+	b.className = "icon-btn theme-btn";
+	b.onclick = () => setTheme(currentTheme() === "light" ? "dark" : "light");
+	topbar.appendChild(b);
+}
+
+// ---------------------------------------------------------------------------
 // icons — 统一风格的内联 SVG（stroke=currentColor，24 视图盒）
 // ---------------------------------------------------------------------------
 function I(paths, s = 20, cls = "") {
@@ -16,6 +42,8 @@ const ICON = {
 	moreV: I('<circle cx="12" cy="5.2" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="18.8" r="1.7" fill="currentColor" stroke="none"/>'),
 	send: I('<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>', 22),
 	stop: I('<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/>', 22),
+	sun: I('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4-1.4 1.4"/>'),
+	moon: I('<path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/>'),
 	zap: I('<path d="M13 3 5.5 13H11l-1 8 7.5-10H12l1-8z"/>', 22),
 	zapSm: I('<path d="M13 3 5.5 13H11l-1 8 7.5-10H12l1-8z"/>', 14),
 	queue: I('<path d="M4 6h10M4 12h10M4 18h7"/><path d="M16.5 13.5v6M13.5 16.5h6"/>', 22),
@@ -1275,6 +1303,15 @@ document.addEventListener("click", (e) => {
 		setTimeout(() => { btn.classList.remove("ok"); btn.innerHTML = ICON.copy; }, 1200);
 	});
 });
+
+// 主题初始化:localStorage 优先,其次跟随系统,默认夜间
+(function initTheme() {
+	let t = null;
+	try { t = localStorage.getItem("pi-theme"); } catch { /* ignore */ }
+	if (t !== "light" && t !== "dark") t = (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+	setTheme(t, false);
+})();
+for (const b of document.querySelectorAll(".theme-btn")) b.onclick = () => setTheme(currentTheme() === "light" ? "dark" : "light");
 
 // PWA service worker
 if ("serviceWorker" in navigator) {
