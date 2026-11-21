@@ -834,8 +834,19 @@ function sendText(queue) {
 input().addEventListener("input", autosize);
 // Enter = 换行；发送只走按钮（发送/转向/跟进）
 // 感叹号三态切换：普通 → !（喂模型）→ !!（只记日志）→ 普通；状态只在按钮上，不往输入框里写字符
+// 手机上点按钮会让焦点离开输入框、软键盘收起——点完后把焦点和光标位置还给输入框
 const bangBtn = () => $("#btn-bang");
-bangBtn().addEventListener("click", () => { state.bangMode = (state.bangMode + 1) % 3; syncBangUI(); });
+let caret = { s: 0, e: 0 };
+const trackCaret = () => { const t = input(); caret = { s: t.selectionStart ?? 0, e: t.selectionEnd ?? 0 }; };
+input().addEventListener("input", trackCaret);
+input().addEventListener("click", trackCaret);
+input().addEventListener("keyup", trackCaret);
+bangBtn().addEventListener("click", () => {
+	state.bangMode = (state.bangMode + 1) % 3;
+	syncBangUI();
+	input().focus();
+	try { input().setSelectionRange(caret.s, caret.e); } catch { /* readonly/不支持 */ }
+});
 function syncBangUI() {
 	const n = state.bangMode;
 	const b = bangBtn();
