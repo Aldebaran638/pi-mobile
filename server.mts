@@ -504,6 +504,24 @@ wss.on("connection", (ws, req) => {
 					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
 					break;
 				}
+				case "refresh": {
+					// Re-read the session file from disk: SessionManager keeps its
+				// entries in memory after open, so external writes (TUI on the same
+			// machine, compaction rewrites, manual edits) are invisible until the
+			// file is re-opened. Same semantics as the TUI's footer refresh icon.
+					const file = session?.sessionFile;
+					const dir = cwd;
+					if (!session || !file || !dir) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
+					if (session.isStreaming) { ws.send(JSON.stringify({ type: "error", message: "会话进行中,先停止再刷新" })); break; }
+					try {
+						await withExclusive(async () => { await teardown(); await openSession(dir, file); });
+						const payload = await helloPayload();
+						if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
+					} catch (e) {
+						ws.send(JSON.stringify({ type: "error", message: "刷新失败:" + (e instanceof Error ? e.message : String(e)) }));
+					}
+					break;
+				}
 				case "prompt": {
 					if (!session) return ws.send(JSON.stringify({ type: "error", message: "No session open" }));
 					const text = String(msg.text ?? "");

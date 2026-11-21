@@ -912,6 +912,14 @@ $("#btn-send").onclick = () => {
 };
 $("#btn-queue").onclick = () => sendText("followUp");
 $("#btn-steer").onclick = () => sendText(null);
+function refreshSession() {
+	if (!state.open) { toast("没有打开的会话"); return; }
+	if (state.streaming || state.bashRunning) { toast("会话进行中,先停止再刷新", "error"); return; }
+	if (!state.ws || state.ws.readyState !== WebSocket.OPEN) { toast("未连接", "error"); return; }
+	toast("正在从会话文件重新加载…");
+	state.ws.send(JSON.stringify({ type: "refresh" }));
+}
+$("#btn-refresh").onclick = refreshSession;
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#menu-overlay").classList.add("hidden"); });
 
 // ---------------------------------------------------------------------------
