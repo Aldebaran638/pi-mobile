@@ -301,7 +301,7 @@ async function handleBrowse(url: URL, res: http.ServerResponse) {
 const server = http.createServer(async (req, res) => {
 	const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
 	const t0 = Date.now();
-	if (process.env.SRVLOG) console.log("[srv]", req.method, url.pathname);
+	if (process.env.SRVLOG) console.log("[srv]", new Date().toISOString().slice(11, 19), req.socket.remoteAddress ?? "?", req.method, url.pathname);
 	try {
 		if (req.method === "GET" && !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/ws")) {
 			const file = url.pathname === "/" ? "index.html" : url.pathname.replace(/^\/+/, "");
@@ -510,7 +510,9 @@ const wss = new WebSocketServer({ server, path: "/ws" });
 wss.on("connection", (ws, req) => {
 	try {
 		const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
-		if (!checkAuth(req, url)) { ws.close(4401, "unauthorized"); return; }
+		const authed = checkAuth(req, url);
+		if (process.env.SRVLOG) console.log("[srv] WS", new Date().toISOString().slice(11, 19), req.socket.remoteAddress ?? "?", authed ? "auth ok" : "4401 REJECTED");
+		if (!authed) { ws.close(4401, "unauthorized"); return; }
 		clients.add(ws);
 		ws.on("close", () => clients.delete(ws));
 		ws.on("error", () => clients.delete(ws));

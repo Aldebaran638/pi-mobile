@@ -134,12 +134,13 @@ window.document.querySelector("#btn-send").click();
 // (jsdom loads no external stylesheets, so assert on the artifact itself)
 {
 	const cssText = fs.readFileSync(path.join(import.meta.dirname, "..", "web", "styles.css"), "utf8");
-	check("raw streaming text wraps (no horizontal chat swipe)", /\.md-part\s+\.raw\s*\{[^}]*white-space:\s*pre-wrap/.test(cssText) && /\.messages\s*\{[^}]*overflow-x:\s*hidden/.test(cssText));
+	check("raw streaming text hidden, render layer visible (no horizontal chat swipe)", /\.md-part\s+\.raw\s*\{[^}]*display:\s*none/.test(cssText) && /\.messages\s*\{[^}]*overflow-x:\s*hidden/.test(cssText));
 	check("row title/sub are block-level (ellipsis can work on them)", /\.row \.row-title\s*\{[^}]*display:\s*block/.test(cssText) && /\.row \.row-sub\s*\{[^}]*display:\s*block/.test(cssText));
 }
 await waitFor(() => { const t = window.document.querySelector(".tool"); return t && t.querySelector(".tool-head") && (t.querySelector(".tool-head").textContent || "").trim().length > 0; }, "tool card with content");
 await waitFor(() => window.document.querySelector(".tool.ok, .tool.error"), "tool finished");
 let lastDbg = 0;
+const rendersBefore = window.__hTest.liveRenders();
 await waitFor(() => {
 	const ok = window.document.querySelectorAll(".assistant-bubble .md").length >= 1 && window.document.querySelector("#btn-send").getAttribute("aria-label") === "发送";
 	if (!ok && Date.now() - lastDbg > 10000) { lastDbg = Date.now(); console.log("DBG: bubbles=" + window.document.querySelectorAll(".assistant-bubble").length, "mds=" + window.document.querySelectorAll(".assistant-bubble .md").length, "tools=" + window.document.querySelectorAll(".tool").length, "aria=" + window.document.querySelector("#btn-send").getAttribute("aria-label"), "mdtext=" + (window.document.querySelector(".assistant-bubble .md")?.textContent || "").slice(0, 60)); }
@@ -147,7 +148,24 @@ await waitFor(() => {
 }, "assistant reply + idle");
 check("user msg rendered", window.document.querySelectorAll(".msg-user").length >= 1);
 check("assistant bubble has content", (window.document.querySelector(".assistant-bubble .md")?.textContent || "").length > 0);
+// 确定性判定:rAF 计数器证明流式期间渲染过 markdown。(.rendered 层在回合结束
+// 时被 finishAssistant 拆掉,DOM 轮询可能错过短回复的整个流式窗口。)
+check("live markdown rendered during streaming (not only at turn end)", window.__hTest.liveRenders() > rendersBefore);
 check("code block or text present", window.document.querySelectorAll(".codeblock").length >= 0);
+// 4x. 展开按钮:attachLongToggle 曾引用不存在的 ICON.chevDown,模板插值把字面量
+// "undefined" 渲染在按钮标签前。jsdom 里 scrollHeight 恒为 0,按钮在正常流程
+// 中永远不会挂载——必须手动桩掉 scrollHeight 强制走长输出路径才能测到。
+{
+	const body = window.document.querySelector(".tool.ok .tool-body, .tool.error .tool-body");
+	if (body) {
+		Object.defineProperty(body, "scrollHeight", { value: 300, configurable: true });
+		window.__hTest.attachLongToggle(body);
+		const btn = body.nextElementSibling;
+		check("long-output expand button present", !!(btn && btn.classList && btn.classList.contains("expand-btn")));
+		check("expand button has no leaked undefined text", !!(btn && !(btn.textContent || "").includes("undefined")));
+		check("expand button label correct", !!(btn && (btn.querySelector("span").textContent || "") === "展开完整输出"));
+	}
+}
 
 // 4b. thinking blocks must be closed by default (none auto-expanded)
 check("thinking blocks closed by default", [...window.document.querySelectorAll("details.thinking")].every((d) => !d.open));

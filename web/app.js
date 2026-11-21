@@ -1,6 +1,24 @@
 // pi mobile — phone UI for the pi coding agent
 "use strict";
 
+// Surface any boot-time crash on the token page instead of silently hanging.
+// A throw anywhere in this script (or an unhandled rejection) used to leave
+// the app stuck on the token screen with no explanation.
+window.addEventListener("error", (e) => {
+	const el = document.getElementById("boot-error");
+	if (el) {
+		el.textContent = "启动错误: " + (e.message || "未知错误") + (e.lineno ? " (第" + e.lineno + "行)" : "");
+		el.classList.remove("hidden");
+	}
+});
+window.addEventListener("unhandledrejection", (e) => {
+	const el = document.getElementById("boot-error");
+	if (el) {
+		el.textContent = "启动错误: " + ((e.reason && e.reason.message) || String(e.reason));
+		el.classList.remove("hidden");
+	}
+});
+
 const $ = (sel) => document.querySelector(sel);
 const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 
@@ -52,6 +70,7 @@ const ICON = {
 	archive: I('<path d="M4 5.5h16v4H4z"/><path d="M5.5 9.5v9A1.5 1.5 0 0 0 7 20h10a1.5 1.5 0 0 0 1.5-1.5v-9"/><path d="M10 13.5h4"/>'),
 	chat: I('<path d="M20.5 11.5a7 7 0 0 1-7 7H8l-4.5 3.5V11.5a7 7 0 0 1 7-7h3a7 7 0 0 1 7 7z"/>'),
 	chevRight: I('<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>', 18),
+	chevDown: I('<path d="m5.5 9.5 6.5 6.5 6.5-6.5"/>', 18),
 	chevRightSm: I('<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>', 14),
 	terminal: I('<path d="m5.5 7.5 4.5 4.5-4.5 4.5"/><path d="M12.5 16.5h6"/>', 16),
 	book: I('<path d="M12 6.8C10.2 5.4 7.8 4.8 4.5 4.8v12.9c3.3 0 5.7.6 7.5 2 1.8-1.4 4.2-2 7.5-2V4.8c-3.3 0-5.7.6-7.5 2z"/><path d="M12 6.8v12.9"/>', 16),
@@ -658,10 +677,12 @@ function assistantTextEl(contentIndex) {
 	if (state.assistantParts.has(key)) return state.assistantParts.get(key);
 	const el = document.createElement("div");
 	el.className = "md-part";
-	// text part: raw text, re-rendered as markdown on finish
+	// text part: .raw accumulates raw text (data, hidden); .rendered shows live markdown
 	const raw = document.createElement("span");
 	raw.className = "raw";
-	el.appendChild(raw);
+	const rendered = document.createElement("div");
+	rendered.className = "md rendered";
+	el.append(raw, rendered);
 	state.assistantParts.set(key, el);
 	// insert before cursor, keeping order by contentIndex
 	const ia = state.currentAssistant;
@@ -674,6 +695,31 @@ function assistantTextEl(contentIndex) {
 	}
 	if (!inserted) ia.md.insertBefore(el, ia.cursor);
 	return el;
+}
+// --- live markdown rendering during streaming -------------------------------
+// Text deltas land in the hidden .raw span; a throttled frame re-renders every
+// dirty part as markdown so the bubble formats while tokens stream in instead
+// of snapping to markdown only on turn end. An unclosed code fence is balanced
+// with a temporary closing fence so half-streamed code already looks like a
+// code block (self-heals next frame). finishAssistant() still rebuilds from
+// the final message, so streaming and finished output always match.
+const dirtyParts = new Set();
+let liveRaf = 0;
+let liveRenderCount = 0; // how many rAF frames actually rendered streamed markdown
+function scheduleLiveRender(el) {
+	dirtyParts.add(el);
+	if (liveRaf) return;
+	const run = () => {
+		liveRaf = 0;
+		for (const p of dirtyParts) {
+			let text = p.querySelector(".raw").textContent;
+			if ((text.match(/^```/gm) || []).length % 2 === 1) text += "\n```";
+			p.querySelector(".rendered").innerHTML = mdToHtml(text);
+		}
+		if (dirtyParts.size) liveRenderCount += dirtyParts.size;
+		dirtyParts.clear();
+	};
+	liveRaf = (window.requestAnimationFrame || ((f) => setTimeout(f, 60)))(run);
 }
 function assistantAppend(contentIndex, type, delta) {
 	const ia = state.currentAssistant;
@@ -691,6 +737,7 @@ function assistantAppend(contentIndex, type, delta) {
 	} else {
 		const el = assistantTextEl(contentIndex);
 		el.querySelector(".raw").textContent += delta;
+		scheduleLiveRender(el);
 	}
 	scrollBottom();
 }
@@ -1107,7 +1154,7 @@ function hEnsureIO() {
 	for (const s of chatEl().querySelectorAll(".h-spacer")) state.h.io.observe(s);
 }
 // 测试缝:logic-test 在 jsdom 里无法产生真实布局,用它驱动折叠/填充。
-window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, state: () => state.h };
+window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, state: () => state.h, liveRenders: () => liveRenderCount };
 
 // ---------------------------------------------------------------------------
 // websocket
