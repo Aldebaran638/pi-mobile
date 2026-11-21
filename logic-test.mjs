@@ -125,6 +125,7 @@ window.document.querySelector("#btn-send").click();
 {
 	const cssText = fs.readFileSync(path.join(import.meta.dirname, "web", "styles.css"), "utf8");
 	check("raw streaming text wraps (no horizontal chat swipe)", /\.md-part\s+\.raw\s*\{[^}]*white-space:\s*pre-wrap/.test(cssText) && /\.messages\s*\{[^}]*overflow-x:\s*hidden/.test(cssText));
+	check("row title/sub are block-level (ellipsis can work on them)", /\.row \.row-title\s*\{[^}]*display:\s*block/.test(cssText) && /\.row \.row-sub\s*\{[^}]*display:\s*block/.test(cssText));
 }
 await waitFor(() => { const t = window.document.querySelector(".tool"); return t && t.querySelector(".tool-head") && (t.querySelector(".tool-head").textContent || "").trim().length > 0; }, "tool card with content");
 await waitFor(() => window.document.querySelector(".tool.ok, .tool.error"), "tool finished");
@@ -266,8 +267,9 @@ check("!! command logged with excludeFromContext", bashEntries.some((b) => b.mes
 	window.document.querySelector("#browse-open").click();
 	await waitFor(() => window.document.querySelectorAll("#sessions-list .row").length >= 2, "sessions with fixture");
 	check("ui: open session shows status dot", !!window.document.querySelector("#sessions-list .row-dot"));
-	// fixture was written last -> newest mtime -> first row; the flag must be on that row
-	const fixtureRow = window.document.querySelector("#sessions-list .row");
+	// locate the fixture row by its title text — robust against list sort races
+	const rows = [...window.document.querySelectorAll("#sessions-list .row")];
+	const fixtureRow = rows.find((r) => (r.querySelector(".row-title")?.textContent || "").includes("中断夹具"));
 	check("ui: interrupted session shows flag (on the fixture row)", !!fixtureRow && !!fixtureRow.querySelector(".row-flag"));
 	fs.rmSync(fixture, { force: true }); // don't leave the fixture in the real session dir
 	// back to the open session (its row is the one carrying the dot) — steps 5/6 need the chat screen
