@@ -864,8 +864,8 @@ function onEvent(ev) {
 			break;
 		}
 		case "queue_update": queueBanner(ev.steering, ev.followUp); break;
-		case "compaction_start": sysItem("compress", "正在压缩上下文…", "warn"); break;
-		case "compaction_end": sysItem(ev.aborted ? "x" : "check", ev.aborted ? "压缩已中止" : "上下文已压缩" + (ev.errorMessage ? "：" + ev.errorMessage : ""), ev.aborted ? "warn" : "compaction"); break;
+		case "compaction_start": sysItem("compress", "正在压缩上下文…", "warn"); document.getElementById("btn-compact")?.classList.add("busy"); break;
+		case "compaction_end": sysItem(ev.aborted ? "x" : "check", ev.aborted ? "压缩已中止" : "上下文已压缩" + (ev.errorMessage ? "：" + ev.errorMessage : ""), ev.aborted ? "warn" : "compaction"); document.getElementById("btn-compact")?.classList.remove("busy"); break;
 		case "auto_retry_start": sysItem("refresh", `自动重试 ${ev.attempt}/${ev.maxAttempts}：${ev.errorMessage}`, "warn"); break;
 		case "auto_retry_end": sysItem(ev.success ? "check" : "x", ev.success ? "重试成功" : "重试失败：" + (ev.finalError || ""), ev.success ? "" : "warn"); break;
 		case "summarization_retry_scheduled": sysItem("refresh", `摘要重试 ${ev.attempt}/${ev.maxAttempts}…`, "warn"); break;
@@ -996,6 +996,10 @@ setInterval(async () => {
 	} catch { /* transient — next tick retries */ }
 }, 4000);
 $("#btn-refresh").onclick = refreshSession;
+$("#btn-compact").onclick = () => {
+	if (!state.ws || state.ws.readyState !== WebSocket.OPEN) { toast("未连接", "error"); return; }
+	state.ws.send(JSON.stringify({ type: "compact" }));
+};
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#menu-overlay").classList.add("hidden"); });
 
 // ---------------------------------------------------------------------------

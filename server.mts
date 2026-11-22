@@ -584,10 +584,23 @@ wss.on("connection", (ws, req) => {
 				}
 				case "abort": {
 					if (session?.isStreaming) await session.abort();
+					// 停止按钮兼作压缩取消: 没有进行中的压缩时是空操作
+					session?.abortCompaction();
 					break;
 				}
 				case "bash_abort": {
 					session?.abortBash();
+					break;
+				}
+				case "compact": {
+					if (!session) break;
+					if (session.isCompacting) { ws.send(JSON.stringify({ type: "error", message: "压缩已在进行中" })); break; }
+					// pi 语义: compact() 会先中止进行中的回合再压缩;
+					// compaction_start/end 事件由 subscribe 广播, 前端据此显示反馈
+					void (async () => {
+						try { await session.compact(); }
+						catch (e) { broadcast({ type: "error", message: "压缩失败: " + (e instanceof Error ? e.message : String(e)) }); }
+					})();
 					break;
 				}
 				case "model": {
