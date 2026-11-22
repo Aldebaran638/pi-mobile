@@ -726,6 +726,23 @@ function scheduleLiveRender(el) {
 			if ((text.match(/^```/gm) || []).length % 2 === 1) text += "\n```";
 			p.querySelector(".rendered").innerHTML = mdToHtml(text);
 		}
+		// 光标跟随: innerHTML 重建会毁掉旧位置, 每次渲染后把光标移到
+		// 最新文本的末尾(最后一个 .rendered 的最后一个块内)——光标永远
+		// 贴在最新生成的文字背后, 而不是掉到下一行
+		const ia = state.currentAssistant;
+		if (ia) {
+			const rendered = ia.md.querySelectorAll(".md-part .rendered");
+			const last = rendered[rendered.length - 1];
+			if (last) {
+				const block = last.lastElementChild;
+				let target = block || last;
+				if (block) {
+					if (block.classList.contains("codeblock")) target = block.querySelector("code") || block.querySelector("pre") || block;
+					else if (block.tagName === "UL" || block.tagName === "OL") target = block.lastElementChild || block; // 进最后一个 <li>
+				}
+				target.appendChild(ia.cursor);
+			}
+		}
 		if (dirtyParts.size) liveRenderCount += dirtyParts.size;
 		dirtyParts.clear();
 	};
