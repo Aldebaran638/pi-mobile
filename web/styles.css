@@ -239,10 +239,11 @@ details.group .row { border: none; background: var(--bg); }
 .md-part .raw { display: none; }
 
 .msg-user {
-	/* 通栏: 左边 -12px 抵消内边距; 右边还要再抵消布局滚动条占的 5px,
-	   否则灰色条左贴墙右不贴。无圆角无宽度限制, 文字靠右 */
-	align-self: stretch; width: 100%;
-	margin: 0 calc(-12px - var(--scrollbar-w)) 0 -12px;
+	/* 通栏: 盒宽 = 内容盒 + 两侧内边距 + 布局滚动条, 左缘 -12px 贴左墙,
+	   右缘正好顶到右墙(无滚动条时多出的 5px 被 overflow-x 裁掉, 照样贴墙)。
+	   注意: 负右边距挪不动固定宽盒子的右缘, 必须算进 width 里 */
+	width: calc(100% + 24px + var(--scrollbar-w));
+	margin-left: -12px;
 	background: var(--user-bg);
 	padding: 10px 14px; font-size: 15.5px; text-align: right;
 	white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
