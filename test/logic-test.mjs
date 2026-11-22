@@ -423,6 +423,14 @@ check("model line populated", (window.document.querySelector("#chat-model").text
 		prev = uid;
 		lines.push(JSON.stringify({ type: "message", id: aid, parentId: prev, timestamp: now2, message: { role: "assistant", content: [{ type: "text", text: "助手回复 " + i }], stopReason: "stop" } }));
 		prev = aid;
+		// bash history items: the windowed renderer must pass its parent (fragment)
+		// through to bashItem — regression for the missing `parent` parameter that
+		// made bashItem use window.parent (no appendChild) and crash on real devices
+		if (i === 5 || i === 25) {
+			const bid = "00000000-0000-4000-8000-" + String(200 + i).padStart(12, "0");
+			lines.push(JSON.stringify({ type: "message", id: bid, parentId: prev, timestamp: now2, message: { role: "bashExecution", command: "fixture-bash " + i, output: "fixture output " + i, exitCode: 0 } }));
+			prev = bid;
+		}
 	}
 	fs.writeFileSync(fix2, lines.join("\n") + "\n");
 	window.document.querySelector("#chat-home").click();
@@ -455,6 +463,8 @@ check("model line populated", (window.document.querySelector("#chat-model").text
 	check("4k: estimate spacer filled (all rendered, spacer gone)", n >= 60 && !messages.querySelector(".h-spacer"));
 	check("4k: spacer count matched the hidden items", estCount === n - 40);
 	check("4k: oldest message now rendered", userTexts().includes("用户消息 1"));
+	check("4k: bash history items rendered as tool cards (parent-param regression)",
+		messages.querySelectorAll(".tool.bash").length === 2 && messages.textContent.includes("fixture-bash 5") && messages.textContent.includes("fixture-bash 25"));
 	// scroll away: the oldest batch folds back into a spacer
 	// (jsdom has no layout, so patch getBoundingClientRect to fake positions)
 	const hT = window.__hTest;

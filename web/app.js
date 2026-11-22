@@ -556,7 +556,7 @@ function customItem(customType, text, parent) {
 	hAppendNode(d);
 	scrollBottom();
 }
-function bashItem(m) {
+function bashItem(m, parent) {
 	const card = document.createElement("div");
 	card.className = "tool bash " + (m.cancelled ? "error" : m.exitCode === 0 ? "ok" : "error");
 	const head = document.createElement("div");
