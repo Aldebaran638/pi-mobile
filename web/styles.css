@@ -284,22 +284,26 @@ details.group .row { border: none; background: var(--bg); }
 .copy-btn.ok { color: var(--green); }
 .codeblock pre { margin: 0; padding: 10px 12px; overflow-x: auto; font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace; -webkit-user-select: text; user-select: text; }
 
-/* thinking（不写 overflow:hidden：展开时 summary 才能 sticky 吸顶在聊天区顶部） */
-details.thinking { border: 1px solid var(--border); border-radius: 10px; background: #101527; }
+/* thinking（不写 overflow:hidden：展开时 summary 才能 sticky 吸顶在聊天区顶部）
+   去气泡化: 无底色无边框, 与白色聊天区融为一体;
+   展开后正文左边一条竖线标示思考区域; 字体比正文小一号 */
+details.thinking { background: none; }
 details.thinking[open] summary {
 	position: sticky; top: 0; z-index: 5;
-	background: #101527;
-	border-radius: 9px 9px 0 0;
-	box-shadow: 0 3px 8px rgba(0,0,0,.35);
+	background: var(--chat-bg);
 }
 details.thinking summary {
-	padding: 8px 12px; color: var(--accent2); font-size: 13px; cursor: pointer;
+	padding: 6px 0; color: var(--accent2); font-size: 12.5px; cursor: pointer;
 	list-style: none; display: flex; align-items: center; gap: 6px; min-height: 40px;
 }
 details.thinking summary::-webkit-details-marker { display: none; }
 details.thinking summary .ic { color: var(--accent2); transition: transform .15s; }
 details.thinking[open] summary .ic { transform: rotate(90deg); }
-details.thinking .thinking-body { padding: 2px 12px 10px; color: #b9a8e8; font-size: 13.5px; white-space: pre-wrap; word-break: break-word; font-style: italic; }
+details.thinking .thinking-body {
+	padding: 2px 0 8px 12px;
+	border-left: 2px solid var(--accent2);
+	color: var(--muted); font-size: 13px; white-space: pre-wrap; word-break: break-word; font-style: italic;
+}
 
 /* tool cards */
 .tool {
