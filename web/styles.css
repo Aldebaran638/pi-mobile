@@ -239,10 +239,13 @@ details.group .row { border: none; background: var(--bg); }
 .md-part .raw { display: none; }
 
 .msg-user {
-	align-self: flex-end; max-width: 86%;
+	/* 通栏: 负外边距抵消 .messages 的 12px 横向内边距, 灰色条横跨整个屏幕,
+	   无圆角无宽度限制, 文字靠右 */
+	align-self: stretch; width: 100%;
+	margin: 0 -12px;
 	background: var(--user-bg);
-	border-radius: 8px;
-	padding: 10px 13px; font-size: 15.5px; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
+	padding: 10px 14px; font-size: 15.5px; text-align: right;
+	white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
 }
 
 .turn { display: flex; flex-direction: column; gap: 8px; }
