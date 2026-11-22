@@ -516,6 +516,9 @@ wss.on("connection", (ws, req) => {
 		clients.add(ws);
 		ws.on("close", () => clients.delete(ws));
 		ws.on("error", () => clients.delete(ws));
+		// keepalive liveness flag (reaped by the ping interval below)
+		(ws as any).isAlive = true;
+		ws.on("pong", () => { (ws as any).isAlive = true; });
 	ws.on("message", async (raw) => {
 		let msg: any;
 		try { msg = JSON.parse(String(raw)); } catch { return; }
@@ -633,6 +636,22 @@ wss.on("connection", (ws, req) => {
 		try { ws.close(1011); } catch {}
 	}
 });
+// Ping/pong keepalive: idle TCP connections on relayed/NAT paths (phone screen
+// sleep, ZeroTier relay, carrier NAT) are dropped silently. Without a heartbeat
+// the server would keep broadcasting to dead sockets and the client would only
+// notice on its next write. One missed pong = terminate, so dead clients are
+// reaped within ~30s and the app's reconnect guard takes over cleanly.
+setInterval(() => {
+	for (const c of wss.clients) {
+		if ((c as any).isAlive === false) {
+			clients.delete(c);
+			try { c.terminate(); } catch {}
+			continue;
+		}
+		(c as any).isAlive = false;
+		try { c.ping(); } catch {}
+	}
+}, 30000).unref();
 process.on("uncaughtException", (e) => console.error("uncaught:", e));
 process.on("unhandledRejection", (e) => console.error("unhandled rejection:", e));
 

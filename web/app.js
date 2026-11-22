@@ -1237,6 +1237,14 @@ function applyHistoryItem(item, parent) {
 }
 function connect() {
 	if (!state.token) { show("token"); return; }
+	// Guard: a half-dead socket (network flap, screen sleep) may still be
+	// nominally OPEN when the reconnect timer or a page restore fires. Without
+	// this, two live sockets both receive hellos/states and each schedules its
+	// own reconnect — the 4-way reconnect storms seen on flaky ZeroTier links.
+	const old = state.ws;
+	if (old && (old.readyState === WebSocket.CONNECTING || old.readyState === WebSocket.OPEN)) {
+		try { old.onclose = null; old.onerror = null; old.close(); } catch {}
+	}
 	const proto = location.protocol === "https:" ? "wss" : "ws";
 	const ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(state.token)}`);
 	state.ws = ws;
