@@ -392,10 +392,9 @@ details.thinking .thinking-body {
 #btn-compact.busy svg { animation: loadpulse 1s ease-in-out infinite; }
 .adv-btn.bang .ic { display: none; }
 .adv-btn.bang.mode-0 .ic-m0 { display: block; color: var(--muted); }
+/* 状态只靠图标颜色表达, 无背景气泡 */
 .adv-btn.bang.mode-1 .ic-m1 { display: block; color: var(--accent); }
 .adv-btn.bang.mode-2 .ic-m2 { display: block; color: var(--green); }
-.adv-btn.bang.mode-1 { border-color: var(--accent); background: #16203c; }
-.adv-btn.bang.mode-2 { border-color: var(--green); background: #10241a; }
 .composer-main textarea.cmd-1 { border-color: var(--accent); }
 .composer-main textarea.cmd-2 { border-color: var(--green); }
 .composer-main { display: flex; gap: 8px; align-items: flex-end; }
