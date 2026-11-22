@@ -298,16 +298,16 @@ details.thinking summary .tri {
 }
 details.thinking[open] summary .tri { transform: rotate(90deg); }
 details.thinking summary {
-	padding: 6px 0; color: var(--accent2); font-size: 12.5px; cursor: pointer;
+	padding: 6px 0; color: var(--text); font-size: 12.5px; cursor: pointer;
 	list-style: none; display: flex; align-items: center; gap: 6px; min-height: 40px;
 }
 details.thinking summary::-webkit-details-marker { display: none; }
-details.thinking summary .ic { color: var(--accent2); transition: transform .15s; }
+details.thinking summary .ic { color: var(--text); transition: transform .15s; }
 details.thinking[open] summary .ic { transform: rotate(90deg); }
 details.thinking .thinking-body {
 	padding: 2px 0 8px 12px;
 	border-left: 2px solid var(--accent2);
-	color: var(--muted); font-size: 13px; white-space: pre-wrap; word-break: break-word; font-style: italic;
+	color: var(--text); font-size: 13px; white-space: pre-wrap; word-break: break-word; font-style: italic;
 }
 
 /* tool cards */
