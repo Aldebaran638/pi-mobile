@@ -14,7 +14,7 @@ for pid in $(ss -tlnp 2>/dev/null | grep ":${TEST_PORT} " | grep -o "pid=[0-9]*"
 done
 sleep 1
 echo "[run-test] starting fresh test server on ${TEST_PORT} ..."
-PI_MOBILE_PORT="${TEST_PORT}" nohup bash "$DIR/run.sh" > /tmp/pimobile-test.log 2>&1 &
+PI_MOBILE_PORT="${TEST_PORT}" SRVLOG=1 nohup bash "$DIR/run.sh" > /tmp/pimobile-test.log 2>&1 &
 for i in $(seq 1 30); do
   sleep 1
   if curl -s -m 2 -o /dev/null "http://127.0.0.1:${TEST_PORT}/api/state?token=$(cat "$TOKEN_FILE")"; then

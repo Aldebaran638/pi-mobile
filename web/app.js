@@ -238,12 +238,16 @@ function mdToHtml(src) {
 			continue;
 		}
 		const cells = line.trim().startsWith("|") && line.trim().endsWith("|") ? line.trim().slice(1, -1).split("|").map((c) => c.trim()) : null;
-		if (cells && !cells.every((c) => /^:?-+:?$/.test(c))) {
+		if (cells) {
+			// GFM separator row (|---|---|, optionally with alignment colons):
+			// skip it — it must not close the table being built, otherwise the
+			// header gets flushed alone and every body row starts a new table.
+			if (cells.every((c) => /^:?-+:?$/.test(c))) continue;
 			flushPara(); flushList();
 			if (!table) { html += "<table><tbody>"; table = []; }
-			const row = table.length === 0 ? "<thead><tr>" : "<tr>";
-			const tag = table.length === 0 ? "th" : "td";
-			html += row + cells.map((c) => `<${tag}>${c}</${tag}>`).join("") + "</tr>" + (table.length === 0 ? "</thead>" : "");
+			const isHead = table.length === 0;
+			const tag = isHead ? "th" : "td";
+			html += (isHead ? "<thead><tr>" : "<tr>") + cells.map((c) => `<${tag}>${c}</${tag}>`).join("") + "</tr>" + (isHead ? "</thead>" : "");
 			table.push(cells);
 			continue;
 		}
@@ -1154,7 +1158,7 @@ function hEnsureIO() {
 	for (const s of chatEl().querySelectorAll(".h-spacer")) state.h.io.observe(s);
 }
 // 测试缝:logic-test 在 jsdom 里无法产生真实布局,用它驱动折叠/填充。
-window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, state: () => state.h, liveRenders: () => liveRenderCount };
+window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount };
 
 // ---------------------------------------------------------------------------
 // websocket

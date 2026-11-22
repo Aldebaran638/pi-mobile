@@ -1,5 +1,5 @@
 // jsdom logic-level E2E: full UI flow against the real server + real pi model.
-import { JSDOM } from "jsdom";
+import { JSDOM, VirtualConsole } from "jsdom";
 import RealWS from "ws";
 import fs from "node:fs";
 import path from "node:path";
@@ -30,12 +30,23 @@ class FakeWS {
 	close(code, reason) { this._real.close(code, reason); }
 }
 
+// Without a wired-up virtualConsole, errors thrown inside event callbacks
+// (WS onmessage, rAF, fetch then) are silently swallowed by jsdom — leaving
+// the app stuck on some screen with no clue what crashed. Surface them.
+const vc = new VirtualConsole();
+vc.on("jsdomError", (e) => console.log("JSDOM ERROR:", e.message, e.detail ?? ""));
+vc.on("error", (...a) => console.log("console.error:", ...a));
+vc.on("warn", (...a) => console.log("console.warn:", ...a));
+
 const dom = new JSDOM(fs.readFileSync(path.join(import.meta.dirname, "..", "web", "index.html"), "utf8"), {
 	url: `${BASE}/?token=${TOKEN}`,
 	runScripts: "outside-only",
 	pretendToBeVisual: true,
+	virtualConsole: vc,
 });
 const { window } = dom;
+// Catch errors thrown inside window event callbacks (WS onmessage, rAF, etc.)
+window.addEventListener("error", (e) => console.log("WINDOW ERROR:", e.message, e.error && e.error.stack || ""));
 window.confirm = () => true;
 window.alert = (m) => console.log("ALERT:", m);
 window.navigator.clipboard = { writeText: async () => {} };
@@ -73,7 +84,16 @@ window.eval(script);
 await fetch(`${BASE}/api/close?token=${TOKEN}`, { method: "POST" }).catch(() => {});
 
 // 1. boot -> home (no session open)
-await waitFor(() => visible("#screen-home"), "home screen");
+let bootDbg = 0;
+await waitFor(() => {
+	if (Date.now() - bootDbg > 10000) {
+		bootDbg = Date.now();
+		const screens = [...window.document.querySelectorAll(".screen")].filter((s) => !s.classList.contains("hidden")).map((s) => s.id).join(",") || "none";
+		const err = window.document.getElementById("boot-error");
+		console.log("BOOT DBG: screens=" + screens, "conn-off=" + window.document.querySelector("#conn-dot").classList.contains("off"), err && !err.classList.contains("hidden") ? "boot-error=" + err.textContent : "no-boot-error");
+	}
+	return visible("#screen-home");
+}, "home screen");
 check("boot shows home", true);
 check("conn dot on", !window.document.querySelector("#conn-dot").classList.contains("off"));
 
@@ -152,6 +172,18 @@ check("assistant bubble has content", (window.document.querySelector(".assistant
 // 时被 finishAssistant 拆掉,DOM 轮询可能错过短回复的整个流式窗口。)
 check("live markdown rendered during streaming (not only at turn end)", window.__hTest.liveRenders() > rendersBefore);
 check("code block or text present", window.document.querySelectorAll(".codeblock").length >= 0);
+// 4w. Markdown 表格:|---|---| 分隔行曾被当成"全是横线的表格行"排除,并顺带 flushTable——
+// 表头单独成表、每个数据行各开一个新表格。分隔行现在被跳过,整表保持一个 <table>。
+{
+	const t = window.__hTest.md("| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |");
+	check("table: exactly one table element", (t.match(/<table>/g) || []).length === 1);
+	check("table: header row uses th", /<thead><tr><th>a<\/th><th>b<\/th><\/tr><\/thead>/.test(t));
+	check("table: body rows use td (4 cells)", (t.match(/<td>/g) || []).length === 4);
+	check("table: separator row not leaked as text", !t.includes("---"));
+	// 流式中途:不完整的分隔行(|-- 还没收到结尾的 |)不能崩,也不能误关已开的表
+	const partial = window.__hTest.md("| a | b |\n|---");
+	check("table: partial separator row tolerated", (partial.match(/<table>/g) || []).length === 1 && partial.includes("<th>a</th>"));
+}
 // 4x. 展开按钮:attachLongToggle 曾引用不存在的 ICON.chevDown,模板插值把字面量
 // "undefined" 渲染在按钮标签前。jsdom 里 scrollHeight 恒为 0,按钮在正常流程
 // 中永远不会挂载——必须手动桩掉 scrollHeight 强制走长输出路径才能测到。
