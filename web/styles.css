@@ -306,7 +306,7 @@ details.thinking summary .ic { color: var(--text); transition: transform .15s; }
 details.thinking[open] summary .ic { transform: rotate(90deg); }
 details.thinking .thinking-body {
 	padding: 2px 0 8px 12px;
-	border-left: 2px solid var(--accent2);
+	border-left: 2px solid var(--text);
 	color: var(--text); font-size: 13px; white-space: pre-wrap; word-break: break-word; font-style: italic;
 }
 
