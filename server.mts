@@ -239,7 +239,7 @@ async function helloPayload() {
 	if (rt) {
 		models = (await rt.getAvailable().catch(() => [])).map((m) => ({ provider: m.provider, id: m.id, name: m.name }));
 	}
-	return { type: "hello", state: await state(), history: buildHistory(), models };
+	return { type: "hello", dev: process.env.DEV === "1", state: await state(), history: buildHistory(), models };
 }
 
 // ---------------------------------------------------------------------------
@@ -669,4 +669,12 @@ server.listen(PORT, HOST, () => {
 	line(`    open http://<windows-host-ip>:${PORT}/?token=${TOKEN}`);
 	line("  WSL2 note: Windows 11 forwards WSL2 localhost ports to the");
 	line("  Windows host, so the phone can use the host's LAN IP.");
+	if (process.env.DEV === "1") {
+		line("  dev:      live-reload ON (fs.watch on web/, __dev_reload broadcast)");
+		fs.watch("web", (event, filename) => {
+			if (!filename) return;
+			console.log("[dev]", event, filename);
+			broadcast({ type: "__dev_reload", file: String(filename) });
+		});
+	}
 });

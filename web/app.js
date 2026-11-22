@@ -102,6 +102,7 @@ const state = {
 	token: null,
 	ws: null,
 	reconnectMs: 500,
+	dev: false,
 	screen: null,
 	open: false,
 	cwd: null,
@@ -1163,7 +1164,24 @@ window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLon
 // ---------------------------------------------------------------------------
 // websocket
 // ---------------------------------------------------------------------------
+function enableDevMode() {
+	// dev server: never let a cached Service Worker stand between the
+	// phone and the fresh files — unregister everything already active.
+	if ("serviceWorker" in navigator) {
+		navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
+	}
+	let b = document.getElementById("dev-badge");
+	if (!b) {
+		b = document.createElement("div");
+		b.id = "dev-badge";
+		b.textContent = "DEV · live reload";
+		document.body.appendChild(b);
+	}
+	b.hidden = false;
+}
 function applyHello(p) {
+	state.dev = !!p.dev;
+	if (state.dev) enableDevMode();
 	state.open = p.state.open;
 	state.cwd = p.state.cwd;
 	state.sessionFile = p.state.sessionFile;
@@ -1287,6 +1305,12 @@ function connect() {
 			show("home");
 		} else if (p.type === "error") {
 			sysItem("x", p.message, "warn");
+		} else if (p.type === "__dev_reload") {
+			// dev-only: server's fs.watch fired on a web/ file change.
+			// Full reload is safe: token lives in localStorage, the session
+			// lives server-side, hello restores the scene after reconnect.
+			sysItem("zap", "DEV: " + p.file + " 变更,刷新中…", "warn");
+			setTimeout(() => location.reload(), 400);
 		}
 	};
 	ws.onclose = (e) => {

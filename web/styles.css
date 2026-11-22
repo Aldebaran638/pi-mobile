@@ -461,3 +461,19 @@ details.thinking .thinking-body { padding: 2px 12px 10px; color: #b9a8e8; font-s
 #btn-refresh { color: var(--muted); }
 #btn-refresh.drift { color: var(--yellow); background: rgba(255, 209, 102, .14); box-shadow: inset 0 0 0 1px var(--yellow); }
 [data-theme="light"] #btn-refresh.drift { background: rgba(255, 209, 102, .3); }
+
+/* dev live-reload badge (only shown when the server hello carries dev:true) */
+#dev-badge {
+	position: fixed;
+	top: 10px;
+	right: 10px;
+	z-index: 999;
+	background: #e05d5d;
+	color: #fff;
+	font-size: 10px;
+	letter-spacing: 0.04em;
+	padding: 3px 8px;
+	border-radius: 10px;
+	pointer-events: none;
+	font-family: ui-monospace, monospace;
+}
