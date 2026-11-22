@@ -38,7 +38,7 @@
 [data-theme="light"] .ports-warn { background: rgba(255, 209, 102, .22); }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { height: 100%; margin: 0; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
 body {
 	background: var(--bg);
 	color: var(--text);
