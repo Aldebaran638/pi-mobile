@@ -10,7 +10,8 @@
 	--green: #3ddc84;
 	--red: #ff6b6b;
 	--yellow: #ffd166;
-	--user-bg: #22305c;
+	--user-bg: #1c2540;
+	--chat-bg: #0b0f1d;
 	--tool-bg: #121829;
 	--radius: 14px;
 	--safe-b: env(safe-area-inset-bottom, 0px);
@@ -30,7 +31,8 @@
 	--green: #1e8e3e;
 	--red: #d93025;
 	--yellow: #8a6100;
-	--user-bg: #d9e3ff;
+	--user-bg: #e3e6ed;
+	--chat-bg: #ffffff;
 	--tool-bg: #f0f2f9;
 }
 [data-theme="light"] .ports-warn { background: rgba(255, 209, 102, .22); }
@@ -199,7 +201,7 @@ details.group .row { border: none; background: var(--bg); }
 .ctx-chip.danger .ctx-label { color: var(--red); }
 .ctx-label { flex: none; font-family: ui-monospace, monospace; }
 
-.chat-area { flex: 1; min-height: 0; position: relative; display: flex; }
+.chat-area { flex: 1; min-height: 0; position: relative; display: flex; background: var(--chat-bg); }
 
 /* 排队横幅：覆盖在消息区顶部，不占布局、不推动任何元素 */
 .queue-banner {
@@ -237,16 +239,20 @@ details.group .row { border: none; background: var(--bg); }
 .md-part .raw { display: none; }
 
 .msg-user {
-	align-self: flex-end; max-width: 86%;
-	background: var(--user-bg); border: 1px solid #33427a;
-	border-radius: var(--radius) var(--radius) 4px var(--radius);
-	padding: 10px 13px; font-size: 15.5px; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
+	/* 通栏: 用 100vw(视口宽)而非 100%(包含块宽) —— 实测窄视口下 Chrome 对 flex
+	   子项百分比的包含块解析会短几像素, 100vw 与包含块无关, 恒定 = 视口宽。
+	   左缘 -12px 贴左墙; 右缘故意多 2px, 被 overflow-x:hidden 裁掉, 永远贴右墙 */
+	width: calc(100vw + 2px);
+	margin-left: -12px;
+	background: var(--user-bg);
+	padding: 10px 14px; font-size: 15.5px; text-align: right;
+	white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
 }
 
 .turn { display: flex; flex-direction: column; gap: 8px; }
 .assistant-bubble {
-	background: var(--bg2); border: 1px solid var(--border);
-	border-radius: var(--radius); padding: 11px 13px;
+	background: var(--bg2);
+	border-radius: 8px; padding: 11px 13px;
 	font-size: 15.5px; word-break: break-word; overflow-wrap: anywhere;
 	-webkit-user-select: text; user-select: text;
 }
@@ -336,12 +342,14 @@ details.thinking .thinking-body { padding: 2px 12px 10px; color: #b9a8e8; font-s
 /* system lines */
 .sys {
 	align-self: center; color: var(--muted); font-size: 12.5px; text-align: center;
-	max-width: 92%; padding: 5px 12px; border-radius: 999px; background: var(--bg2);
+	max-width: 92%; padding: 5px 12px; border-radius: 8px; background: var(--bg2);
 	display: flex; align-items: center; gap: 6px;
 }
 .sys .ic { color: inherit; }
 .sys.warn { color: var(--yellow); background: #221d0d; }
 .sys.compaction { color: var(--accent2); background: #191530; }
+[data-theme="light"] .sys.warn { color: #8a6100; background: #f7ecd4; }
+[data-theme="light"] .sys.compaction { color: #6d4fd6; background: #e9e4f8; }
 .sys.label-pin { color: var(--yellow); }
 
 .custom-msg { background: #14202e; border: 1px solid #1f4a66; border-radius: 10px; padding: 8px 12px; font-size: 14px; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
@@ -443,7 +451,8 @@ details.thinking .thinking-body { padding: 2px 12px 10px; color: #b9a8e8; font-s
 .menu-actions .ma-ico { display: inline-flex; }
 
 /* ---------- 滚动条：细、透明轨道，不挤占内容 ---------- */
-::-webkit-scrollbar { width: 5px; height: 5px; }
+:root { --scrollbar-w: 5px; }
+::-webkit-scrollbar { width: var(--scrollbar-w); height: var(--scrollbar-w); }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: #35406a; }
