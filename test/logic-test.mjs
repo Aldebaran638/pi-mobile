@@ -1,5 +1,5 @@
 // jsdom logic-level E2E: full UI flow against the real server + real pi model.
-import { JSDOM } from "jsdom";
+import { JSDOM, VirtualConsole } from "jsdom";
 import RealWS from "ws";
 import fs from "node:fs";
 import path from "node:path";
@@ -30,16 +30,37 @@ class FakeWS {
 	close(code, reason) { this._real.close(code, reason); }
 }
 
+// Without a wired-up virtualConsole, errors thrown inside event callbacks
+// (WS onmessage, rAF, fetch then) are silently swallowed by jsdom — leaving
+// the app stuck on some screen with no clue what crashed. Surface them.
+const vc = new VirtualConsole();
+vc.on("jsdomError", (e) => console.log("JSDOM ERROR:", e.message, e.detail ?? ""));
+vc.on("error", (...a) => console.log("console.error:", ...a));
+vc.on("warn", (...a) => console.log("console.warn:", ...a));
+
 const dom = new JSDOM(fs.readFileSync(path.join(import.meta.dirname, "..", "web", "index.html"), "utf8"), {
 	url: `${BASE}/?token=${TOKEN}`,
 	runScripts: "outside-only",
 	pretendToBeVisual: true,
+	virtualConsole: vc,
 });
 const { window } = dom;
+// Catch errors thrown inside window event callbacks (WS onmessage, rAF, etc.)
+window.addEventListener("error", (e) => console.log("WINDOW ERROR:", e.message, e.error && e.error.stack || ""));
 window.confirm = () => true;
 window.alert = (m) => console.log("ALERT:", m);
 window.navigator.clipboard = { writeText: async () => {} };
 window.WebSocket = FakeWS;
+// jsdom has no IntersectionObserver — the app's history windowing uses it to
+// lazy-fill spacers. Fake: records instances so the test can trigger fills.
+window.__ioInstances = [];
+window.IntersectionObserver = class {
+	constructor(cb, opts) { this.cb = cb; this.opts = opts; this.els = new Set(); window.__ioInstances.push(this); }
+	observe(el) { this.els.add(el); }
+	unobserve(el) { this.els.delete(el); }
+	disconnect() { this.els.clear(); }
+	trigger(el, intersecting = true) { this.cb([{ isIntersecting: intersecting, target: el }], this); }
+};
 window.fetch = (url, opts) => fetch(new URL(url, BASE).toString(), opts);
 
 const script = fs.readFileSync(path.join(import.meta.dirname, "..", "web", "app.js"), "utf8");
@@ -63,7 +84,16 @@ window.eval(script);
 await fetch(`${BASE}/api/close?token=${TOKEN}`, { method: "POST" }).catch(() => {});
 
 // 1. boot -> home (no session open)
-await waitFor(() => visible("#screen-home"), "home screen");
+let bootDbg = 0;
+await waitFor(() => {
+	if (Date.now() - bootDbg > 10000) {
+		bootDbg = Date.now();
+		const screens = [...window.document.querySelectorAll(".screen")].filter((s) => !s.classList.contains("hidden")).map((s) => s.id).join(",") || "none";
+		const err = window.document.getElementById("boot-error");
+		console.log("BOOT DBG: screens=" + screens, "conn-off=" + window.document.querySelector("#conn-dot").classList.contains("off"), err && !err.classList.contains("hidden") ? "boot-error=" + err.textContent : "no-boot-error");
+	}
+	return visible("#screen-home");
+}, "home screen");
 check("boot shows home", true);
 check("conn dot on", !window.document.querySelector("#conn-dot").classList.contains("off"));
 
@@ -124,12 +154,13 @@ window.document.querySelector("#btn-send").click();
 // (jsdom loads no external stylesheets, so assert on the artifact itself)
 {
 	const cssText = fs.readFileSync(path.join(import.meta.dirname, "..", "web", "styles.css"), "utf8");
-	check("raw streaming text wraps (no horizontal chat swipe)", /\.md-part\s+\.raw\s*\{[^}]*white-space:\s*pre-wrap/.test(cssText) && /\.messages\s*\{[^}]*overflow-x:\s*hidden/.test(cssText));
+	check("raw streaming text hidden, render layer visible (no horizontal chat swipe)", /\.md-part\s+\.raw\s*\{[^}]*display:\s*none/.test(cssText) && /\.messages\s*\{[^}]*overflow-x:\s*hidden/.test(cssText));
 	check("row title/sub are block-level (ellipsis can work on them)", /\.row \.row-title\s*\{[^}]*display:\s*block/.test(cssText) && /\.row \.row-sub\s*\{[^}]*display:\s*block/.test(cssText));
 }
 await waitFor(() => { const t = window.document.querySelector(".tool"); return t && t.querySelector(".tool-head") && (t.querySelector(".tool-head").textContent || "").trim().length > 0; }, "tool card with content");
 await waitFor(() => window.document.querySelector(".tool.ok, .tool.error"), "tool finished");
 let lastDbg = 0;
+const rendersBefore = window.__hTest.liveRenders();
 await waitFor(() => {
 	const ok = window.document.querySelectorAll(".assistant-bubble .md").length >= 1 && window.document.querySelector("#btn-send").getAttribute("aria-label") === "发送";
 	if (!ok && Date.now() - lastDbg > 10000) { lastDbg = Date.now(); console.log("DBG: bubbles=" + window.document.querySelectorAll(".assistant-bubble").length, "mds=" + window.document.querySelectorAll(".assistant-bubble .md").length, "tools=" + window.document.querySelectorAll(".tool").length, "aria=" + window.document.querySelector("#btn-send").getAttribute("aria-label"), "mdtext=" + (window.document.querySelector(".assistant-bubble .md")?.textContent || "").slice(0, 60)); }
@@ -137,7 +168,36 @@ await waitFor(() => {
 }, "assistant reply + idle");
 check("user msg rendered", window.document.querySelectorAll(".msg-user").length >= 1);
 check("assistant bubble has content", (window.document.querySelector(".assistant-bubble .md")?.textContent || "").length > 0);
+// 确定性判定:rAF 计数器证明流式期间渲染过 markdown。(.rendered 层在回合结束
+// 时被 finishAssistant 拆掉,DOM 轮询可能错过短回复的整个流式窗口。)
+check("live markdown rendered during streaming (not only at turn end)", window.__hTest.liveRenders() > rendersBefore);
 check("code block or text present", window.document.querySelectorAll(".codeblock").length >= 0);
+// 4w. Markdown 表格:|---|---| 分隔行曾被当成"全是横线的表格行"排除,并顺带 flushTable——
+// 表头单独成表、每个数据行各开一个新表格。分隔行现在被跳过,整表保持一个 <table>。
+{
+	const t = window.__hTest.md("| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |");
+	check("table: exactly one table element", (t.match(/<table>/g) || []).length === 1);
+	check("table: header row uses th", /<thead><tr><th>a<\/th><th>b<\/th><\/tr><\/thead>/.test(t));
+	check("table: body rows use td (4 cells)", (t.match(/<td>/g) || []).length === 4);
+	check("table: separator row not leaked as text", !t.includes("---"));
+	// 流式中途:不完整的分隔行(|-- 还没收到结尾的 |)不能崩,也不能误关已开的表
+	const partial = window.__hTest.md("| a | b |\n|---");
+	check("table: partial separator row tolerated", (partial.match(/<table>/g) || []).length === 1 && partial.includes("<th>a</th>"));
+}
+// 4x. 展开按钮:attachLongToggle 曾引用不存在的 ICON.chevDown,模板插值把字面量
+// "undefined" 渲染在按钮标签前。jsdom 里 scrollHeight 恒为 0,按钮在正常流程
+// 中永远不会挂载——必须手动桩掉 scrollHeight 强制走长输出路径才能测到。
+{
+	const body = window.document.querySelector(".tool.ok .tool-body, .tool.error .tool-body");
+	if (body) {
+		Object.defineProperty(body, "scrollHeight", { value: 300, configurable: true });
+		window.__hTest.attachLongToggle(body);
+		const btn = body.nextElementSibling;
+		check("long-output expand button present", !!(btn && btn.classList && btn.classList.contains("expand-btn")));
+		check("expand button has no leaked undefined text", !!(btn && !(btn.textContent || "").includes("undefined")));
+		check("expand button label correct", !!(btn && (btn.querySelector("span").textContent || "") === "展开完整输出"));
+	}
+}
 
 // 4b. thinking blocks must be closed by default (none auto-expanded)
 check("thinking blocks closed by default", [...window.document.querySelectorAll("details.thinking")].every((d) => !d.open));
@@ -252,9 +312,30 @@ check("!! command logged with excludeFromContext", bashEntries.some((b) => b.mes
 		JSON.stringify({ type: "session", version: 3, id: "00000000-0000-4000-8000-000000000001", timestamp: now, cwd: SCRATCH }),
 		JSON.stringify({ type: "message", id: "u1", parentId: null, timestamp: now, message: { role: "user", content: [{ type: "text", text: "中断夹具" }] } }),
 	].join("\n") + "\n");
+	// aborted fixture: manual stop — pi records the partial assistant message
+	// with stopReason "aborted"; that must count as interrupted.
+	const fixtureAb = path.join(fixtureDir, "2026-11-21T06-00-00-000Z_00000000-0000-4000-8000-000000000002.jsonl");
+	fs.rmSync(fixtureAb, { force: true });
+	fs.writeFileSync(fixtureAb, [
+		JSON.stringify({ type: "session", version: 3, id: "00000000-0000-4000-8000-000000000002", timestamp: now, cwd: SCRATCH }),
+		JSON.stringify({ type: "message", id: "u2", parentId: null, timestamp: now, message: { role: "user", content: [{ type: "text", text: "中止夹具" }] } }),
+		JSON.stringify({ type: "message", id: "a2", parentId: "u2", timestamp: now, message: { role: "assistant", content: [{ type: "text", text: "（生成到一半被手动停止）" }], stopReason: "aborted" } }),
+	].join("\n") + "\n");
+	// length fixture: cut off by the token cap — the turn never finished.
+	const fixtureLen = path.join(fixtureDir, "2026-11-21T06-00-00-000Z_00000000-0000-4000-8000-000000000003.jsonl");
+	fs.rmSync(fixtureLen, { force: true });
+	fs.writeFileSync(fixtureLen, [
+		JSON.stringify({ type: "session", version: 3, id: "00000000-0000-4000-8000-000000000003", timestamp: now, cwd: SCRATCH }),
+		JSON.stringify({ type: "message", id: "u3", parentId: null, timestamp: now, message: { role: "user", content: [{ type: "text", text: "截断夹具" }] } }),
+		JSON.stringify({ type: "message", id: "a3", parentId: "u3", timestamp: now, message: { role: "assistant", content: [{ type: "text", text: "（被 token 上限截断的回复" }], stopReason: "length" } }),
+	].join("\n") + "\n");
 	const list2 = await (await fetch(BASE + "/api/sessions?cwd=" + encodeURIComponent(SCRATCH) + "&token=" + TOKEN)).json();
 	const fixEntry = list2.sessions.find((s) => s.path === fixture);
 	check("api: interrupted session detected", !!fixEntry && fixEntry.interrupted === true && fixEntry.open === false);
+	const fixAb = list2.sessions.find((s) => s.path === fixtureAb);
+	check("api: manually-stopped (aborted) session flagged interrupted", !!fixAb && fixAb.interrupted === true);
+	const fixLen = list2.sessions.find((s) => s.path === fixtureLen);
+	check("api: token-truncated (length) session flagged interrupted", !!fixLen && fixLen.interrupted === true);
 	// frontend: re-render the list, expect dot on the open row and flag on the fixture row
 	window.document.querySelector("#sessions-back").click();
 	await sleep(200);
@@ -271,7 +352,11 @@ check("!! command logged with excludeFromContext", bashEntries.some((b) => b.mes
 	const rows = [...window.document.querySelectorAll("#sessions-list .row")];
 	const fixtureRow = rows.find((r) => (r.querySelector(".row-title")?.textContent || "").includes("中断夹具"));
 	check("ui: interrupted session shows flag (on the fixture row)", !!fixtureRow && !!fixtureRow.querySelector(".row-flag"));
-	fs.rmSync(fixture, { force: true }); // don't leave the fixture in the real session dir
+	const fixAbRow = rows.find((r) => (r.querySelector(".row-title")?.textContent || "").includes("中止夹具"));
+	check("ui: manually-stopped session shows flag", !!fixAbRow && !!fixAbRow.querySelector(".row-flag"));
+	fs.rmSync(fixture, { force: true }); // don't leave the fixtures in the real session dir
+	fs.rmSync(fixtureAb, { force: true });
+	fs.rmSync(fixtureLen, { force: true });
 	// back to the open session (its row is the one carrying the dot) — steps 5/6 need the chat screen
 	window.document.querySelector("#sessions-list .row-dot").closest(".row").click();
 	await waitFor(() => visible("#screen-chat"), "back to chat after indicator checks");
@@ -308,13 +393,170 @@ window.document.querySelector("#browse-open").click();
 await waitFor(() => visible("#screen-sessions") && window.document.querySelectorAll("#sessions-list .row").length > 0, "session rows");
 const firstSession = window.document.querySelector("#sessions-list .row");
 firstSession.click();
-await waitFor(() => visible("#screen-chat") && window.document.querySelectorAll(".assistant-bubble").length > 10, "resumed history");
-check("resumed history bubbles", window.document.querySelectorAll(".assistant-bubble").length > 10);
-check("resumed history tools", window.document.querySelectorAll(".tool").length > 10);
+await waitFor(() => visible("#screen-chat") && window.document.querySelectorAll(".assistant-bubble").length >= 3, "resumed history");
+const msgBox = window.document.querySelector("#chat-messages");
+// window invariant: ≤ 40 items rendered (an assistant entry with toolCall
+// parts renders as turn + separate tool cards, so node count ≠ item count)
+const hState = window.__hTest.state();
+const renderedItems = (hState.end ?? hState.items.length) - hState.start;
+check("resumed history windowed (≤ 40 items + spacer when there is more history)",
+	renderedItems <= 40 && (!!msgBox.querySelector(".h-spacer") === hState.items.length > 40));
+check("resumed history bubbles", window.document.querySelectorAll(".assistant-bubble").length >= 3);
+check("resumed history tools", window.document.querySelectorAll(".tool").length >= 1);
 check("resumed tool cards non-empty", [...window.document.querySelectorAll(".tool")].slice(0, 20).every((t) => (t.querySelector(".tool-head")?.textContent || "").trim().length > 0 && t.querySelector(".tool-body") !== null));
 check("resumed thinking closed by default", [...window.document.querySelectorAll("details.thinking")].every((d) => !d.open));
-check("resumed user msgs", window.document.querySelectorAll(".msg-user").length >= 3);
+check("resumed history has content", window.document.querySelectorAll(".msg-user, .turn, .tool").length >= 5);
 check("model line populated", (window.document.querySelector("#chat-model").textContent || "").includes("qwen-lan"));
+
+// 4k. history windowing: a long session renders a bounded DOM window,
+// lazy-fills spacers on scroll, reclaims abandoned batches, refills on return
+{
+	const fix2 = path.join(process.env.HOME ?? "/home/aldebaran", ".pi", "agent", "sessions", "--tmp-pi-jsdom-test--", "2026-11-21T06-00-00-000Z_00000000-0000-4000-8000-0000000000f0.jsonl");
+	fs.rmSync(fix2, { force: true });
+	const now2 = new Date().toISOString();
+	const lines = [JSON.stringify({ type: "session", version: 3, id: "00000000-0000-4000-8000-0000000000f0", timestamp: now2, cwd: SCRATCH })];
+	let prev = null;
+	for (let i = 1; i <= 30; i++) {
+		const uid = "00000000-0000-4000-8000-" + String(i).padStart(12, "0");
+		const aid = "00000000-0000-4000-8000-" + String(100 + i).padStart(12, "0");
+		lines.push(JSON.stringify({ type: "message", id: uid, parentId: prev, timestamp: now2, message: { role: "user", content: [{ type: "text", text: "用户消息 " + i }] } }));
+		prev = uid;
+		lines.push(JSON.stringify({ type: "message", id: aid, parentId: prev, timestamp: now2, message: { role: "assistant", content: [{ type: "text", text: "助手回复 " + i }], stopReason: "stop" } }));
+		prev = aid;
+	}
+	fs.writeFileSync(fix2, lines.join("\n") + "\n");
+	window.document.querySelector("#chat-home").click();
+	await sleep(300);
+	window.document.querySelector("#btn-browse").click();
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home/aldebaran", "browse reset (4k)");
+	await clickRow(".."); await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home", "path /home (4k)");
+	await clickRow(".."); await waitFor(() => window.document.querySelector("#browse-path").textContent === "/", "path / (4k)");
+	await clickRow("tmp"); await waitFor(() => window.document.querySelector("#browse-path").textContent === "/tmp", "path /tmp (4k)");
+	await clickRow("pi-jsdom-test"); await waitFor(() => window.document.querySelector("#browse-path").textContent === SCRATCH, "path scratch (4k)");
+	window.document.querySelector("#browse-open").click();
+	await waitFor(() => window.document.querySelectorAll("#sessions-list .row").length >= 1, "sessions (4k)");
+	const fixRow2 = [...window.document.querySelectorAll("#sessions-list .row")].find((r) => (r.querySelector(".row-title")?.textContent || "").includes("用户消息 1"));
+	check("4k: fixture session row present", !!fixRow2);
+	fixRow2.click();
+	const messages = window.document.querySelector("#chat-messages");
+	await waitFor(() => visible("#screen-chat") && messages.childElementCount >= 40, "windowed chat rendered");
+	// pi writes model_change/thinking_level_change entries on open, so the
+	// history is longer than the 60 fixture messages — assert relative counts.
+	check("4k: initial render is a window (40 items + exactly 1 spacer)", messages.childElementCount === 41 && messages.querySelectorAll(".h-spacer").length === 1);
+	const est = messages.querySelector(".h-spacer[data-kind=estimate]");
+	const estCount = est ? +est.dataset.count : -1;
+	check("4k: head estimate spacer present with positive count", estCount > 0);
+	const userTexts = () => [...messages.querySelectorAll(".msg-user")].map((m) => m.textContent);
+	check("4k: newest item rendered, oldest hidden", userTexts().includes("用户消息 30") && !userTexts().includes("用户消息 1"));
+	// scroll up: the IO fires on the spacer, it fills with the next batch
+	window.__ioInstances[0].trigger(est);
+	await sleep(200);
+	const n = messages.childElementCount;
+	check("4k: estimate spacer filled (all rendered, spacer gone)", n >= 60 && !messages.querySelector(".h-spacer"));
+	check("4k: spacer count matched the hidden items", estCount === n - 40);
+	check("4k: oldest message now rendered", userTexts().includes("用户消息 1"));
+	// scroll away: the oldest batch folds back into a spacer
+	// (jsdom has no layout, so patch getBoundingClientRect to fake positions)
+	const hT = window.__hTest;
+	const b0els = hT.state().batches[0].els;
+	for (const el of b0els) el.getBoundingClientRect = () => ({ top: -6000, bottom: -5900, left: 0, right: 390, width: 390, height: 100, x: -6000, y: -5900 });
+	messages.getBoundingClientRect = () => ({ top: 0, bottom: 800, left: 0, right: 390, width: 390, height: 800, x: 0, y: 0 });
+	hT.reclaimStep();
+	await sleep(100);
+	const folded = messages.querySelector(".h-spacer[data-kind=folded]");
+	check("4k: abandoned batch folded into a spacer", !!folded && folded.dataset.count === String(b0els.length) && messages.childElementCount === n - b0els.length + 1);
+	// scroll back: the folded spacer refills in place
+	hT.fillSpacer(folded);
+	await sleep(100);
+	check("4k: folded spacer refilled (window restored)", messages.childElementCount === n && !messages.querySelector(".h-spacer"));
+	fs.rmSync(fix2, { force: true });
+}
+
+// ---------------------------------------------------------------------------
+// 4l — portproxy panel (Windows netsh table read via WSL interop)
+// ---------------------------------------------------------------------------
+{
+	const pp = await (await fetch(BASE + "/api/portproxy?token=" + TOKEN)).json();
+	check("4l: api returns rule list", Array.isArray(pp.rules) && typeof pp.wslIp === "string" && pp.wslIp.length > 0);
+	check("4l: api includes the 4780 rule", pp.rules.some((r) => r.listenPort === 4780 && r.connectPort === 4780));
+	window.document.querySelector("#btn-ports").click();
+	await waitFor(() => window.document.querySelector("#ports-list .row"), "ports rows rendered");
+	const rows = [...window.document.querySelectorAll("#ports-list .row")];
+	check("4l: ui lists rules with status badges", rows.length >= 1 && rows.every((r) => !!r.querySelector(".pp-status")));
+	check("4l: ui shows the 4780 rule", rows.some((r) => (r.querySelector(".row-title")?.textContent || "").includes("4780")));
+}
+
+// ---------------------------------------------------------------------------
+// 4m — day/night theme: boot default, toggle, persistence
+// ---------------------------------------------------------------------------
+{
+	const html = window.document.documentElement;
+	check("4m: boot theme applied (system default dark)", html.dataset.theme === "dark" || html.dataset.theme === "light");
+	const btn = window.document.querySelector("#screen-ports .theme-btn");
+	check("4m: theme buttons present with icon + aria", !!btn && !!btn.querySelector("svg") && !!btn.getAttribute("aria-label"));
+	const before = html.dataset.theme;
+	btn.click();
+	await sleep(50);
+	const after = html.dataset.theme;
+	check("4m: click toggles theme", after !== before && (after === "light" || after === "dark"));
+	check("4m: toggle persisted to localStorage", window.localStorage.getItem("pi-theme") === after);
+	const expected = after === "light" ? "切换到夜间模式" : "切换到日间模式";
+	check("4m: all topbar buttons show the inverse action label", [...window.document.querySelectorAll(".theme-btn")].every((b) => b.getAttribute("aria-label") === expected));
+	btn.click();
+	await sleep(50);
+	check("4m: second click restores previous theme", html.dataset.theme === before && window.localStorage.getItem("pi-theme") === before);
+}
+
+// ---------------------------------------------------------------------------
+// 4n — session refresh: external file writes become visible after btn-refresh
+// ---------------------------------------------------------------------------
+{
+	const nDir = path.join(process.env.HOME ?? "/home/aldebaran", ".pi", "agent", "sessions", "--tmp-pi-jsdom-test--");
+	const nFile = path.join(nDir, "2026-11-21T06-00-00-000Z_00000000-0000-4000-8000-00000000000n.jsonl");
+	const H = "00000000-0000-4000-8000-00000000000n", U = "10000000-0000-4000-8000-000000000001", A = "10000000-0000-4000-8000-000000000002";
+	const now = new Date().toISOString();
+	fs.mkdirSync(nDir, { recursive: true });
+	fs.rmSync(nFile, { force: true });
+	fs.writeFileSync(nFile, [
+		JSON.stringify({ type: "session", version: 3, id: H, timestamp: now, cwd: SCRATCH }),
+		JSON.stringify({ type: "message", id: U, parentId: null, timestamp: now, cwd: SCRATCH, message: { role: "user", content: "4n 刷新前" } }),
+		JSON.stringify({ type: "message", id: A, parentId: U, timestamp: now, cwd: SCRATCH, message: { role: "assistant", content: [{ type: "text", text: "4n 收到" }], model: "test/model", stopReason: "stop" } }),
+	].join("\n") + "\n");
+	// open it through the UI like a user would
+	window.document.querySelector("#ports-back").click();
+	await sleep(200);
+	window.document.querySelector("#btn-browse").click();
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home/aldebaran", "browse reset n");
+	await clickRow("..");
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home", "path /home n");
+	await clickRow("..");
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === "/", "path / n");
+	await clickRow("tmp");
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === "/tmp", "path /tmp n");
+	await clickRow("pi-jsdom-test");
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === SCRATCH, "path scratch n");
+	window.document.querySelector("#browse-open").click();
+	await waitFor(() => [...window.document.querySelectorAll("#sessions-list .row")].some((r) => (r.querySelector(".row-title")?.textContent || "").includes("4n 刷新前")), "4n fixture row");
+	[...window.document.querySelectorAll("#sessions-list .row")].find((r) => (r.querySelector(".row-title")?.textContent || "").includes("4n 刷新前")).click();
+	await waitFor(() => visible("#screen-chat") && window.document.querySelector("#chat-messages").textContent.includes("4n 收到"), "4n chat opened");
+	check("4n: fixture session renders pre-edit history", window.document.querySelector("#chat-messages").textContent.includes("4n 刷新前"));
+	// external write: append a new user entry to the file (as a TUI on the same machine would)
+	const E = "10000000-0000-4000-8000-000000000003";
+	fs.appendFileSync(nFile, JSON.stringify({ type: "message", id: E, parentId: A, timestamp: new Date().toISOString(), cwd: SCRATCH, message: { role: "user", content: "4n 外部追加的消息" } }) + "\n");
+	await sleep(300);
+	check("4n: external write is NOT visible before refresh", !window.document.querySelector("#chat-messages").textContent.includes("4n 外部追加"));
+	// drift polling (4s) must light the refresh button yellow
+	await waitFor(() => window.document.querySelector("#btn-refresh").classList.contains("drift"), "drift indicator yellow");
+	check("4n: drift detected, button turns yellow", true);
+	window.document.querySelector("#btn-refresh").click();
+	await waitFor(() => window.document.querySelector("#chat-messages").textContent.includes("4n 外部追加的消息"), "refresh picks up external write");
+	check("4n: refresh re-renders history from the file", true);
+	check("4n: pre-edit history survived the refresh", window.document.querySelector("#chat-messages").textContent.includes("4n 刷新前"));
+	// after refresh the file tail and the in-memory node match again → button back to normal
+	await waitFor(() => !window.document.querySelector("#btn-refresh").classList.contains("drift"), "drift cleared after refresh");
+	check("4n: drift cleared after refresh", true);
+	fs.rmSync(nFile, { force: true });
+}
 
 const failed = results.filter(([, ok]) => !ok);
 console.log(failed.length ? `E2E LOGIC: ${failed.length} FAILURES` : "E2E LOGIC: ALL PASS");

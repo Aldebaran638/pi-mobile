@@ -6,20 +6,22 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TEST_PORT="${PI_MOBILE_TEST_PORT:-4781}"
 TOKEN_FILE="$HOME/.pi-mobile/token"
 
-# 1. Make sure a test server is running on the test port
-if curl -s -m 2 -o /dev/null "http://127.0.0.1:${TEST_PORT}/api/state?token=$(cat "$TOKEN_FILE")"; then
-  echo "[run-test] test server already up on ${TEST_PORT}"
-else
-  echo "[run-test] starting test server on ${TEST_PORT} ..."
-  PI_MOBILE_PORT="${TEST_PORT}" nohup bash "$DIR/run.sh" > /tmp/pimobile-test.log 2>&1 &
-  for i in $(seq 1 30); do
-    sleep 1
-    if curl -s -m 2 -o /dev/null "http://127.0.0.1:${TEST_PORT}/api/state?token=$(cat "$TOKEN_FILE")"; then
-      echo "[run-test] test server up after ${i}s"
-      break
-    fi
-  done
-fi
+# 1. Always start a FRESH test server: a reused server carries leftover open
+# sessions from crashed/finished runs, and that stale state causes flaky
+# re-entry/bang assertions. Kill whatever is on the test port first.
+for pid in $(ss -tlnp 2>/dev/null | grep ":${TEST_PORT} " | grep -o "pid=[0-9]*" | cut -d= -f2 | sort -u); do
+  kill "$pid" 2>/dev/null || true
+done
+sleep 1
+echo "[run-test] starting fresh test server on ${TEST_PORT} ..."
+PI_MOBILE_PORT="${TEST_PORT}" SRVLOG=1 nohup bash "$DIR/run.sh" > /tmp/pimobile-test.log 2>&1 &
+for i in $(seq 1 30); do
+  sleep 1
+  if curl -s -m 2 -o /dev/null "http://127.0.0.1:${TEST_PORT}/api/state?token=$(cat "$TOKEN_FILE")"; then
+    echo "[run-test] test server up after ${i}s"
+    break
+  fi
+done
 
 # 2. Run the suites (tests read PI_MOBILE_TEST_PORT themselves)
 cd "$DIR"

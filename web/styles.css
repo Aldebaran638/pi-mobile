@@ -17,6 +17,24 @@
 	--safe-t: env(safe-area-inset-top, 0px);
 }
 
+/* 日间模式:只覆盖变量,组件全部自动换肤 */
+[data-theme="light"] {
+	--bg: #f2f4fa;
+	--bg2: #ffffff;
+	--bg3: #e8ecf6;
+	--border: #d3d9e8;
+	--text: #1d2437;
+	--muted: #67718c;
+	--accent: #3554d1;
+	--accent2: #6d4fd6;
+	--green: #1e8e3e;
+	--red: #d93025;
+	--yellow: #8a6100;
+	--user-bg: #d9e3ff;
+	--tool-bg: #f0f2f9;
+}
+[data-theme="light"] .ports-warn { background: rgba(255, 209, 102, .22); }
+
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; margin: 0; }
 body {
@@ -72,6 +90,10 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
 }
 .token-box input:focus { outline: none; border-color: var(--accent); }
 .hint { color: var(--muted); font-size: 12px; margin-top: 14px; }
+.boot-error {
+	color: var(--error, #ff6b6b); font-size: 12px; margin-top: 10px;
+	word-break: break-word; line-height: 1.4;
+}
 
 /* ---------- buttons ---------- */
 button { font: inherit; cursor: pointer; }
@@ -207,10 +229,12 @@ details.group .row { border: none; background: var(--bg); }
 	-webkit-user-select: text; user-select: text;
 }
 .messages > * { flex: none; }
+/* 历史窗口化占位块:未渲染范围的高度代理,不参与交互 */
+.h-spacer { width: 100%; pointer-events: none; }
 
-/* 流式阶段的裸文本（完成前还不是 markdown）：必须与最终渲染同样折行，
-   否则长命令/长路径/长 URL 会撑宽消息区，造成整块能左右滑 */
-.md-part .raw { white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
+/* 流式文本: .raw 是隐藏的原文存档(数据层), .rendered 是实时 markdown 渲染层;
+   渲染层带 md 类, 自动套用上方的 .assistant-bubble .md 样式 */
+.md-part .raw { display: none; }
 
 .msg-user {
 	align-self: flex-end; max-width: 86%;
@@ -423,3 +447,17 @@ details.thinking .thinking-body { padding: 2px 12px 10px; color: #b9a8e8; font-s
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: #35406a; }
+
+/* ---------- 端口转发面板 ---------- */
+.ports-wslip { padding: 10px 14px 0; font-size: 12.5px; color: var(--muted); }
+.ports-warn { margin: 10px 12px 0; padding: 10px 12px; border-radius: var(--radius); background: rgba(255,209,102,.1); border: 1px solid var(--yellow); color: var(--yellow); font-size: 12.5px; line-height: 1.5; }
+.pp-status { font-size: 11px; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+.pp-status.ok { background: rgba(61,220,132,.14); color: var(--green); }
+.pp-status.stale { background: rgba(255,209,102,.14); color: var(--yellow); }
+.pp-status.windows { background: rgba(108,140,255,.14); color: var(--accent); }
+.pp-status.external { background: rgba(143,123,255,.14); color: var(--accent2); }
+
+/* ---------- 会话刷新按钮:drift 黄色态 ---------- */
+#btn-refresh { color: var(--muted); }
+#btn-refresh.drift { color: var(--yellow); background: rgba(255, 209, 102, .14); box-shadow: inset 0 0 0 1px var(--yellow); }
+[data-theme="light"] #btn-refresh.drift { background: rgba(255, 209, 102, .3); }

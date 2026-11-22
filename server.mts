@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
+import { execFile } from "node:child_process";
 import { WebSocketServer, WebSocket } from "ws";
 import {
 	createAgentSession,
@@ -14,6 +15,7 @@ import {
 	type AgentSession,
 	type AgentSessionEvent,
 } from "@earendil-works/pi-coding-agent";
+import { readSessionTailId } from "@earendil-works/pi-coding-agent/core/session-manager.ts";
 
 const PORT = Number(process.env.PI_MOBILE_PORT || 4780);
 const HOST = process.env.PI_MOBILE_HOST || "0.0.0.0";
@@ -64,7 +66,25 @@ function sessionName(): string | undefined {
 	return sm?.getSessionName();
 }
 
-function state() {
+// Drift = the in-memory session node differs from the last entry in the file
+// (same condition the TUI footer refresh icon reacts to). External writers
+// (TUI on the same machine, manual edits, compaction rewrites) advance the
+// file tail without touching our SessionManager's in-memory tree.
+async function sessionDrift(): Promise<boolean> {
+	if (!sm || !session?.sessionFile) return false;
+	try {
+		const size = fs.statSync(session.sessionFile).size;
+		const tailId = await readSessionTailId(session.sessionFile, size);
+		if (tailId === undefined) return false;
+		const branch = sm.getBranch();
+		const current = branch.length ? branch[branch.length - 1].id : null;
+		return tailId !== current;
+	} catch {
+		return false;
+	}
+}
+
+async function state() {
 	return {
 		open: !!session,
 		cwd,
@@ -74,6 +94,7 @@ function state() {
 		model: session?.model ? { provider: session.model.provider, id: session.model.id, name: session.model.name } : null,
 		thinkingLevel: session?.thinkingLevel,
 		contextUsage: session?.getContextUsage() ?? null,
+		drift: await sessionDrift(),
 	};
 }
 
@@ -200,16 +221,16 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 	session = result.session;
 	sm = manager;
 	cwd = effectiveCwd;
-	unsubscribe = session.subscribe((event: AgentSessionEvent) => {
+	unsubscribe = session.subscribe(async (event: AgentSessionEvent) => {
 		broadcast({ type: "event", event });
 		// context usage changes when a turn ends or after compaction — push fresh state.
 		// Must be agent_settled (not agent_end): pi clears its run-active flag only in
 		// _emitAgentSettled, so a state() snapshot on agent_end still reports streaming:true
 		// and would override the UI's just-cleared idle state.
-		if (event.type === "agent_settled" || event.type === "compaction_end") broadcast({ type: "state", ...state() });
+		if (event.type === "agent_settled" || event.type === "compaction_end") broadcast({ type: "state", ...(await state()) });
 	});
 	if (result.modelFallbackMessage) broadcast({ type: "event", event: { type: "custom_message", customType: "mobile", content: result.modelFallbackMessage, display: true, id: "fallback", parentId: null, timestamp: new Date().toISOString() } });
-	broadcast({ type: "state", ...state() });
+	broadcast({ type: "state", ...(await state()) });
 }
 
 async function helloPayload() {
@@ -218,7 +239,7 @@ async function helloPayload() {
 	if (rt) {
 		models = (await rt.getAvailable().catch(() => [])).map((m) => ({ provider: m.provider, id: m.id, name: m.name }));
 	}
-	return { type: "hello", state: state(), history: buildHistory(), models };
+	return { type: "hello", state: await state(), history: buildHistory(), models };
 }
 
 // ---------------------------------------------------------------------------
@@ -280,7 +301,7 @@ async function handleBrowse(url: URL, res: http.ServerResponse) {
 const server = http.createServer(async (req, res) => {
 	const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
 	const t0 = Date.now();
-	if (process.env.SRVLOG) console.log("[srv]", req.method, url.pathname);
+	if (process.env.SRVLOG) console.log("[srv]", new Date().toISOString().slice(11, 19), req.socket.remoteAddress ?? "?", req.method, url.pathname);
 	try {
 		if (req.method === "GET" && !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/ws")) {
 			const file = url.pathname === "/" ? "index.html" : url.pathname.replace(/^\/+/, "");
@@ -296,20 +317,79 @@ const server = http.createServer(async (req, res) => {
 		if (!checkAuth(req, url)) return sendJson(res, 401, { error: "unauthorized" });
 
 		if (req.method === "GET" && url.pathname === "/api/state") {
-			return sendJson(res, 200, { ...state(), token: NO_AUTH ? null : TOKEN });
+			return sendJson(res, 200, { ...(await state()), token: NO_AUTH ? null : TOKEN });
 		}
 
 		if (req.method === "GET" && url.pathname === "/api/browse") {
 			return await handleBrowse(url, res);
 		}
 
+		if (req.method === "GET" && url.pathname === "/api/portproxy") {
+			return sendJson(res, 200, await handlePortproxy());
+		}
+
+/**
+ * Windows netsh portproxy table, read via WSL interop (read-only queries
+ * need no admin). Powers the 端口转发 panel: which ports are being
+ * forwarded into WSL, and whether any rule still points at a stale WSL IP.
+ */
+interface PpRule {
+	listenAddress: string; listenPort: number;
+	connectAddress: string; connectPort: number;
+	status: "ok" | "stale" | "windows" | "external";
+}
+function netshExe(...args: string[]): Promise<string> {
+	return new Promise((resolve) => {
+		execFile("netsh.exe", args, { timeout: 8000, encoding: "latin1" }, (err, stdout) => {
+			resolve(err && !stdout ? "" : stdout ?? "");
+		});
+	});
+}
+function currentWslIp(): string | null {
+	for (const ifaces of Object.values(os.networkInterfaces())) {
+		for (const i of ifaces ?? []) {
+			if (i.family === "IPv4" && !i.internal) return i.address;
+		}
+	}
+	return null;
+}
+function isIpLike(s: string): boolean {
+	return /^\d{1,3}(\.\d{1,3}){3}$/.test(s) || s.includes(":");
+}
+function ruleStatus(connectAddress: string, wslIp: string | null): PpRule["status"] {
+	if (connectAddress === "127.0.0.1" || connectAddress === "::1") return "windows";
+	// WSL NAT addresses always live in 172.16.0.0/12; anything else in that
+	// range than the current one is a stale rule (WSL was restarted).
+	if (/^172\.(1[6-9]|2\d|3[01])\./.test(connectAddress)) return connectAddress === wslIp ? "ok" : "stale";
+	return "external";
+}
+async function handlePortproxy(): Promise<{ wslIp: string | null; rules: PpRule[]; firewallRule: boolean; firewallLan: boolean }> {
+	const wslIp = currentWslIp();
+	const out = await netshExe("interface", "portproxy", "show", "all");
+	const rules: PpRule[] = [];
+	for (const line of out.split(/\r?\n/)) {
+		const t = line.trim().split(/\s+/);
+		if (t.length < 4) continue;
+		const [la, lp, ca, cp] = t;
+		if (!/^\d+$/.test(lp) || !/^\d+$/.test(cp)) continue; // skips headers/dashes
+		if (!isIpLike(la) || !isIpLike(ca)) continue;
+		rules.push({ listenAddress: la, listenPort: +lp, connectAddress: ca, connectPort: +cp, status: ruleStatus(ca, wslIp) });
+	}
+	const fwLan = await netshExe("advfirewall", "firewall", "show", "rule", "name=pi-mobile-4780-lan");
+	const fwOld = await netshExe("advfirewall", "firewall", "show", "rule", "name=pi-mobile-4780");
+	return { wslIp, rules, firewallRule: fwOld.includes("pi-mobile-4780"), firewallLan: fwLan.includes("pi-mobile-4780-lan") };
+}
+
 /**
  * Whether the last turn of a session file ended cleanly.
  * Reads only the tail of the file (last 64KB), so huge sessions stay cheap.
- * "Clean" = the last message entry is an assistant message with a terminal
- * stopReason (stop/aborted/length). A trailing user/toolResult/bash/custom
- * message, or an assistant message with stopReason toolUse, means the turn
- * was cut off mid-flight (server restart, app killed, ...).
+ * "Clean" = the last message entry is an assistant message with
+ * stopReason "stop" (the model finished the turn on its own). Anything else
+ * means the turn never finished: aborted (manual stop / kill — pi writes
+ * the partial assistant message with stopReason "aborted"), length (cut by
+ * the token cap), toolUse (crashed after the tool call, before its result),
+ * error, or a missing stopReason (killed mid-write). A trailing
+ * user/toolResult entry is cut off before the model's next message.
  */
 function sessionCompleted(file: string): boolean {
 	try {
@@ -326,7 +406,13 @@ function sessionCompleted(file: string): boolean {
 			try { e = JSON.parse(lines[i]); } catch { continue; }
 			if (e.type !== "message" || !e.message) continue;
 			const m = e.message;
-			if (m.role === "assistant") return ["stop", "aborted", "length"].includes(m.stopReason);
+			if (m.role === "assistant") {
+				// only a normally-finished turn counts as completed. aborted
+				// (manual stop / crash), length (token cap), toolCalls (crash
+				// after the tool call, before its result) and missing stopReason
+				// (killed mid-write) all mean the last turn never finished.
+				return m.stopReason === "stop";
+			}
 			// bashExecution/custom records are only written after they finished —
 			// a session ending on one has no pending model work (bang commands
 			// run synchronously after the turn completed)
@@ -365,7 +451,7 @@ function withStatus(sessions: any[]) {
 			const body = JSON.parse((await readBody(req)) || "{}");
 			if (!body.cwd) return sendJson(res, 400, { error: "cwd required" });
 			await withExclusive(async () => { await openSession(body.cwd, body.sessionFile); });
-			return sendJson(res, 200, { ok: true, ...state() });
+			return sendJson(res, 200, { ok: true, ...(await state()) });
 		}
 
 		if (req.method === "POST" && url.pathname === "/api/close") {
@@ -424,7 +510,9 @@ const wss = new WebSocketServer({ server, path: "/ws" });
 wss.on("connection", (ws, req) => {
 	try {
 		const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
-		if (!checkAuth(req, url)) { ws.close(4401, "unauthorized"); return; }
+		const authed = checkAuth(req, url);
+		if (process.env.SRVLOG) console.log("[srv] WS", new Date().toISOString().slice(11, 19), req.socket.remoteAddress ?? "?", authed ? "auth ok" : "4401 REJECTED");
+		if (!authed) { ws.close(4401, "unauthorized"); return; }
 		clients.add(ws);
 		ws.on("close", () => clients.delete(ws));
 		ws.on("error", () => clients.delete(ws));
@@ -434,8 +522,28 @@ wss.on("connection", (ws, req) => {
 		try {
 			switch (msg.type) {
 				case "hello": {
-					const payload = await helloPayload();
+					// Serialize with open/teardown: an async helloPayload captured
+					// across a concurrent close would deliver a stale open=true
+					// hello that yanks the client back into the chat screen.
+					const payload = await withExclusive(helloPayload);
 					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
+					break;
+				}
+				case "refresh": {
+					// Re-read the session file from disk: SessionManager keeps its
+				// entries in memory after open, so external writes (TUI on the same
+			// machine, compaction rewrites, manual edits) are invisible until the
+			// file is re-opened. Same semantics as the TUI's footer refresh icon.
+					const file = session?.sessionFile;
+					const dir = cwd;
+					if (!session || !file || !dir) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
+					if (session.isStreaming) { ws.send(JSON.stringify({ type: "error", message: "会话进行中,先停止再刷新" })); break; }
+					try {
+						const payload = await withExclusive(async () => { await teardown(); await openSession(dir, file); return helloPayload(); });
+						if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
+					} catch (e) {
+						ws.send(JSON.stringify({ type: "error", message: "刷新失败:" + (e instanceof Error ? e.message : String(e)) }));
+					}
 					break;
 				}
 				case "prompt": {
@@ -481,13 +589,13 @@ wss.on("connection", (ws, req) => {
 					const model = rt.getModel(msg.provider, msg.id);
 					if (!model) return ws.send(JSON.stringify({ type: "error", message: `Model not found: ${msg.provider}/${msg.id}` }));
 					await session.setModel(model);
-					broadcast({ type: "state", ...state() });
+					broadcast({ type: "state", ...(await state()) });
 					break;
 				}
 				case "thinking": {
 					if (!session) break;
 					session.setThinkingLevel(msg.level);
-					broadcast({ type: "state", ...state() });
+					broadcast({ type: "state", ...(await state()) });
 					break;
 				}
 				case "compact": {
@@ -507,8 +615,7 @@ wss.on("connection", (ws, req) => {
 				}
 				case "open": {
 					if (!msg.cwd) return ws.send(JSON.stringify({ type: "error", message: "cwd required" }));
-					await withExclusive(async () => { await openSession(msg.cwd, msg.sessionFile); });
-					const payload = await helloPayload();
+					const payload = await withExclusive(async () => { await openSession(msg.cwd, msg.sessionFile); return helloPayload(); });
 					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
 					break;
 				}
@@ -519,7 +626,7 @@ wss.on("connection", (ws, req) => {
 			ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) }));
 		}
 	});
-		const payload = helloPayload().catch((e) => ({ type: "error", message: e.message }));
+		const payload = withExclusive(helloPayload).catch((e) => ({ type: "error", message: e.message }));
 		payload.then((p) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(p)); });
 	} catch (e) {
 		console.error("WS connection error:", e);

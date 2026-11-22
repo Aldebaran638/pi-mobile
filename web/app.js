@@ -1,8 +1,52 @@
 // pi mobile — phone UI for the pi coding agent
 "use strict";
 
+// Surface any boot-time crash on the token page instead of silently hanging.
+// A throw anywhere in this script (or an unhandled rejection) used to leave
+// the app stuck on the token screen with no explanation.
+window.addEventListener("error", (e) => {
+	const el = document.getElementById("boot-error");
+	if (el) {
+		el.textContent = "启动错误: " + (e.message || "未知错误") + (e.lineno ? " (第" + e.lineno + "行)" : "");
+		el.classList.remove("hidden");
+	}
+});
+window.addEventListener("unhandledrejection", (e) => {
+	const el = document.getElementById("boot-error");
+	if (el) {
+		el.textContent = "启动错误: " + ((e.reason && e.reason.message) || String(e.reason));
+		el.classList.remove("hidden");
+	}
+});
+
 const $ = (sel) => document.querySelector(sel);
 const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
+
+// ---------------------------------------------------------------------------
+// theme — 夜间/日间,默认跟随系统,手动切换后持久化
+// ---------------------------------------------------------------------------
+function currentTheme() { return document.documentElement.dataset.theme || "dark"; }
+function setTheme(t, save = true) {
+	document.documentElement.dataset.theme = t;
+	const m = document.querySelector('meta[name="theme-color"]');
+	if (m) m.content = t === "light" ? "#f2f4fa" : "#0b0f1d";
+	if (save) try { localStorage.setItem("pi-theme", t); } catch { /* ignore */ }
+	syncThemeBtns();
+}
+function syncThemeBtns() {
+	const t = currentTheme();
+	for (const b of document.querySelectorAll(".theme-btn")) {
+		b.innerHTML = t === "light" ? ICON.moon : ICON.sun;
+		b.setAttribute("aria-label", t === "light" ? "切换到夜间模式" : "切换到日间模式");
+		b.title = b.getAttribute("aria-label");
+	}
+}
+function addThemeBtn(topbar) {
+	const b = document.createElement("button");
+	b.className = "icon-btn theme-btn";
+	b.onclick = () => setTheme(currentTheme() === "light" ? "dark" : "light");
+	topbar.appendChild(b);
+}
 
 // ---------------------------------------------------------------------------
 // icons — 统一风格的内联 SVG（stroke=currentColor，24 视图盒）
@@ -16,6 +60,8 @@ const ICON = {
 	moreV: I('<circle cx="12" cy="5.2" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="18.8" r="1.7" fill="currentColor" stroke="none"/>'),
 	send: I('<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>', 22),
 	stop: I('<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/>', 22),
+	sun: I('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4-1.4 1.4"/>'),
+	moon: I('<path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/>'),
 	zap: I('<path d="M13 3 5.5 13H11l-1 8 7.5-10H12l1-8z"/>', 22),
 	zapSm: I('<path d="M13 3 5.5 13H11l-1 8 7.5-10H12l1-8z"/>', 14),
 	queue: I('<path d="M4 6h10M4 12h10M4 18h7"/><path d="M16.5 13.5v6M13.5 16.5h6"/>', 22),
@@ -24,6 +70,7 @@ const ICON = {
 	archive: I('<path d="M4 5.5h16v4H4z"/><path d="M5.5 9.5v9A1.5 1.5 0 0 0 7 20h10a1.5 1.5 0 0 0 1.5-1.5v-9"/><path d="M10 13.5h4"/>'),
 	chat: I('<path d="M20.5 11.5a7 7 0 0 1-7 7H8l-4.5 3.5V11.5a7 7 0 0 1 7-7h3a7 7 0 0 1 7 7z"/>'),
 	chevRight: I('<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>', 18),
+	chevDown: I('<path d="m5.5 9.5 6.5 6.5 6.5-6.5"/>', 18),
 	chevRightSm: I('<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>', 14),
 	terminal: I('<path d="m5.5 7.5 4.5 4.5-4.5 4.5"/><path d="M12.5 16.5h6"/>', 16),
 	book: I('<path d="M12 6.8C10.2 5.4 7.8 4.8 4.5 4.8v12.9c3.3 0 5.7.6 7.5 2 1.8-1.4 4.2-2 7.5-2V4.8c-3.3 0-5.7.6-7.5 2z"/><path d="M12 6.8v12.9"/>', 16),
@@ -65,6 +112,9 @@ const state = {
 	models: [],
 	thinkingLevel: null,
 	items: [],            // display items (chat screen only)
+	h: {                 // history windowing state (see windowing section)
+		items: [], start: 0, end: 0, batches: [], tailSpacer: null, io: null,
+	},
 	toolItems: new Map(), // toolCallId -> {el, bodyEl, statusEl, done, isError}
 	currentAssistant: null,
 	assistantParts: new Map(), // "text:0" -> element
@@ -188,12 +238,16 @@ function mdToHtml(src) {
 			continue;
 		}
 		const cells = line.trim().startsWith("|") && line.trim().endsWith("|") ? line.trim().slice(1, -1).split("|").map((c) => c.trim()) : null;
-		if (cells && !cells.every((c) => /^:?-+:?$/.test(c))) {
+		if (cells) {
+			// GFM separator row (|---|---|, optionally with alignment colons):
+			// skip it — it must not close the table being built, otherwise the
+			// header gets flushed alone and every body row starts a new table.
+			if (cells.every((c) => /^:?-+:?$/.test(c))) continue;
 			flushPara(); flushList();
 			if (!table) { html += "<table><tbody>"; table = []; }
-			const row = table.length === 0 ? "<thead><tr>" : "<tr>";
-			const tag = table.length === 0 ? "th" : "td";
-			html += row + cells.map((c) => `<${tag}>${c}</${tag}>`).join("") + "</tr>" + (table.length === 0 ? "</thead>" : "");
+			const isHead = table.length === 0;
+			const tag = isHead ? "th" : "td";
+			html += (isHead ? "<thead><tr>" : "<tr>") + cells.map((c) => `<${tag}>${c}</${tag}>`).join("") + "</tr>" + (isHead ? "</thead>" : "");
 			table.push(cells);
 			continue;
 		}
@@ -429,6 +483,7 @@ chatEl().addEventListener("scroll", () => {
 	if (delta < -3) state.stick = false;
 	else if (atBottom()) state.stick = true;
 	updateJumpBtn();
+	hMaybeReclaim();
 });
 chatEl().addEventListener("wheel", (e) => {
 	if (e.deltaY < -2) { state.stick = false; updateJumpBtn(); }
@@ -443,22 +498,24 @@ chatEl().addEventListener("touchend", () => { touchY = null; }, { passive: true 
 chatEl().addEventListener("touchcancel", () => { touchY = null; }, { passive: true });
 jumpBtn().addEventListener("click", () => scrollBottom(true));
 
-function addUserItem(text) {
+function addUserItem(text, parent) {
 	const d = document.createElement("div");
 	d.className = "msg-user";
 	d.textContent = text;
-	chatEl().appendChild(d);
 	state.items.push({ kind: "user", text });
+	if (parent) { parent.appendChild(d); return; }
+	hAppendNode(d);
 	scrollBottom();
 }
-function sysItem(iconName, text, tone) {
+function sysItem(iconName, text, tone, parent) {
 	const d = document.createElement("div");
 	d.className = "sys" + (tone ? " " + tone : "");
 	if (iconName) {
 		d.innerHTML = ICON[iconName] + "<span></span>";
 		d.querySelector("span").textContent = text;
 	} else d.textContent = text;
-	chatEl().appendChild(d);
+	if (parent) { parent.appendChild(d); return; }
+	hAppendNode(d);
 	scrollBottom();
 }
 // 实时 bash 卡片（! / !! 指令模式，流式回显）
@@ -474,7 +531,7 @@ function liveBashItem(command, excluded) {
 	const item = { card, head, bodyEl: body, statusEl: head.querySelector(".status") };
 	setToolStatus(item, "run");
 	card.append(head, body);
-	chatEl().appendChild(card);
+	hAppendNode(card);
 	scrollBottom();
 	return item;
 }
@@ -489,13 +546,14 @@ function finishLiveBash(item, exitCode, cancelled, truncated) {
 	}
 	attachLongToggle(item.bodyEl);
 }
-function customItem(customType, text) {
+function customItem(customType, text, parent) {
 	const d = document.createElement("div");
 	d.className = "custom-msg";
 	d.innerHTML = `<span class="custom-type"></span>`;
 	d.querySelector(".custom-type").textContent = customType;
 	d.appendChild(document.createTextNode(text));
-	chatEl().appendChild(d);
+	if (parent) { parent.appendChild(d); return; }
+	hAppendNode(d);
 	scrollBottom();
 }
 function bashItem(m) {
@@ -511,10 +569,11 @@ function bashItem(m) {
 	body.textContent = m.output || "(无输出)";
 	attachLongToggle(body);
 	card.append(head, body);
-	chatEl().appendChild(card);
+	if (parent) { parent.appendChild(card); return; }
+	hAppendNode(card);
 	scrollBottom();
 }
-function makeToolCard(toolCallId, name, args, done, isError, text, details) {
+function makeToolCard(toolCallId, name, args, done, isError, text, details, parent) {
 	if (state.toolItems.has(toolCallId)) return state.toolItems.get(toolCallId);
 	const card = document.createElement("div");
 	card.className = "tool " + (done ? (isError ? "error" : "ok") : "running");
@@ -529,8 +588,8 @@ function makeToolCard(toolCallId, name, args, done, isError, text, details) {
 	setToolStatus(item, "run");
 	finishToolCard(item, text, details, isError);
 	card.append(head, body);
-	chatEl().appendChild(card);
-	scrollBottom();
+	if (parent) { parent.appendChild(card); }
+	else { hAppendNode(card); scrollBottom(); }
 	return item;
 }
 function describeArgs(name, args) {
@@ -598,8 +657,8 @@ function attachLongToggle(bodyEl) {
 // ---------------------------------------------------------------------------
 // assistant streaming
 // ---------------------------------------------------------------------------
-function startAssistantTurn() {
-	if (state.currentAssistant) return;
+function startAssistantTurn(parent) {
+	if (state.currentAssistant) return state.currentAssistant;
 	const turn = document.createElement("div");
 	turn.className = "turn";
 	const bubble = document.createElement("div");
@@ -611,20 +670,23 @@ function startAssistantTurn() {
 	md.append(cursor);
 	bubble.appendChild(md);
 	turn.appendChild(bubble);
-	chatEl().appendChild(turn);
+	if (parent) { parent.appendChild(turn); }
+	else { hAppendNode(turn); scrollBottom(); }
 	state.currentAssistant = { turn, bubble, md, cursor, thinking: new Map() };
 	state.assistantParts.clear();
-	scrollBottom();
+	return state.currentAssistant;
 }
 function assistantTextEl(contentIndex) {
 	const key = "text:" + contentIndex;
 	if (state.assistantParts.has(key)) return state.assistantParts.get(key);
 	const el = document.createElement("div");
 	el.className = "md-part";
-	// text part: raw text, re-rendered as markdown on finish
+	// text part: .raw accumulates raw text (data, hidden); .rendered shows live markdown
 	const raw = document.createElement("span");
 	raw.className = "raw";
-	el.appendChild(raw);
+	const rendered = document.createElement("div");
+	rendered.className = "md rendered";
+	el.append(raw, rendered);
 	state.assistantParts.set(key, el);
 	// insert before cursor, keeping order by contentIndex
 	const ia = state.currentAssistant;
@@ -637,6 +699,31 @@ function assistantTextEl(contentIndex) {
 	}
 	if (!inserted) ia.md.insertBefore(el, ia.cursor);
 	return el;
+}
+// --- live markdown rendering during streaming -------------------------------
+// Text deltas land in the hidden .raw span; a throttled frame re-renders every
+// dirty part as markdown so the bubble formats while tokens stream in instead
+// of snapping to markdown only on turn end. An unclosed code fence is balanced
+// with a temporary closing fence so half-streamed code already looks like a
+// code block (self-heals next frame). finishAssistant() still rebuilds from
+// the final message, so streaming and finished output always match.
+const dirtyParts = new Set();
+let liveRaf = 0;
+let liveRenderCount = 0; // how many rAF frames actually rendered streamed markdown
+function scheduleLiveRender(el) {
+	dirtyParts.add(el);
+	if (liveRaf) return;
+	const run = () => {
+		liveRaf = 0;
+		for (const p of dirtyParts) {
+			let text = p.querySelector(".raw").textContent;
+			if ((text.match(/^```/gm) || []).length % 2 === 1) text += "\n```";
+			p.querySelector(".rendered").innerHTML = mdToHtml(text);
+		}
+		if (dirtyParts.size) liveRenderCount += dirtyParts.size;
+		dirtyParts.clear();
+	};
+	liveRaf = (window.requestAnimationFrame || ((f) => setTimeout(f, 60)))(run);
 }
 function assistantAppend(contentIndex, type, delta) {
 	const ia = state.currentAssistant;
@@ -654,6 +741,7 @@ function assistantAppend(contentIndex, type, delta) {
 	} else {
 		const el = assistantTextEl(contentIndex);
 		el.querySelector(".raw").textContent += delta;
+		scheduleLiveRender(el);
 	}
 	scrollBottom();
 }
@@ -875,6 +963,33 @@ $("#btn-send").onclick = () => {
 };
 $("#btn-queue").onclick = () => sendText("followUp");
 $("#btn-steer").onclick = () => sendText(null);
+function refreshSession() {
+	if (!state.open) { toast("没有打开的会话"); return; }
+	if (state.streaming || state.bashRunning) { toast("会话进行中,先停止再刷新", "error"); return; }
+	if (!state.ws || state.ws.readyState !== WebSocket.OPEN) { toast("未连接", "error"); return; }
+	toast("正在从会话文件重新加载…");
+	state.ws.send(JSON.stringify({ type: "refresh" }));
+}
+function syncRefreshBtn(drift) {
+	const b = document.getElementById("btn-refresh");
+	if (!b) return;
+	b.classList.toggle("drift", drift);
+	b.title = drift ? "会话文件已被外部修改,点击重新从磁盘加载" : "会话文件被外部修改过(TUI、压缩、手工编辑)时,重新从磁盘加载。黄色 = 内存节点与文件末尾不一致";
+}
+// Drift polling: external file writes fire no server event, so while a session
+// is open we poll /api/state (cheap tail read server-side) to keep the button's
+// yellow indicator current — the mobile equivalent of the TUI footer checking
+// on every redraw.
+setInterval(async () => {
+	if (!state.open || state.screen !== "chat" || state.streaming) return;
+	try {
+		const res = await fetchWithTimeout("/api/state?token=" + encodeURIComponent(state.token));
+		if (!res.ok) return;
+		const s = await res.json();
+		syncRefreshBtn(!!s.drift);
+	} catch { /* transient — next tick retries */ }
+}, 4000);
+$("#btn-refresh").onclick = refreshSession;
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#menu-overlay").classList.add("hidden"); });
 
 // ---------------------------------------------------------------------------
@@ -913,6 +1028,139 @@ $("#menu-new").onclick = () => { $("#menu-overlay").classList.add("hidden"); if 
 $("#menu-close").onclick = () => { $("#menu-overlay").classList.add("hidden"); if (confirm("关闭当前会话？")) state.ws?.send(JSON.stringify({ type: "close" })); };
 
 // ---------------------------------------------------------------------------
+// history windowing — 长会话内存控制。
+// DOM 里只保留一段窗口:开会话时渲染最近 H_WINDOW 条,窗口外的范围用
+// 占位块(.h-spacer)表示——estimate 块高为估值,folded 块高为被折叠批次
+// 的实测高度。向上/向下滚动到块附近时按批次懒渲染(IO 触发),离开两个
+// 视口以上的批次被折叠回占位块。滚动定位用 scrollHeight 增量修正,
+// 任何情况下不跳。原始消息数据整体留在 state.h.items(纯 JSON,远小于
+// DOM 树),渲染只是其中一段窗口的映射。
+// ---------------------------------------------------------------------------
+const H_WINDOW = 40;    // 开会话时渲染的条目数
+const H_BATCH = 30;     // 每次懒渲染的条目数
+const H_ITEM_H = 90;    // 未实测条目的高度估值(px/条)
+const H_RECLAIM_VH = 2; // 距视口超过 N 个视口高的批次可被折叠
+
+function hReset(items) {
+	const el = chatEl();
+	el.innerHTML = "";
+	const h = state.h;
+	h.items = items || [];
+	h.batches = [];
+	h.tailSpacer = null;
+	state.toolItems.clear();
+	state.currentAssistant = null;
+	const n = h.items.length;
+	h.start = Math.max(0, n - H_WINDOW);
+	h.end = n;
+	if (h.start > 0) hMakeSpacer("estimate", 0, h.start, h.start * H_ITEM_H, null);
+	if (n > h.start) hRenderRange(h.start, n, null, "push");
+	hEnsureIO();
+}
+function hMakeSpacer(kind, start, count, height, beforeEl) {
+	const s = document.createElement("div");
+	s.className = "h-spacer";
+	s.dataset.kind = kind;
+	s.dataset.start = String(start);
+	s.dataset.count = String(count);
+	s.style.height = Math.max(0, height) + "px";
+	s.setAttribute("aria-hidden", "true");
+	chatEl().insertBefore(s, beforeEl || null);
+	state.h.io?.observe(s);
+	return s;
+}
+function hRenderRange(s, e, beforeEl, batchSide) {
+	const frag = document.createDocumentFragment();
+	const els = [];
+	for (let i = s; i < e; i++) {
+		const before = frag.childElementCount;
+		applyHistoryItem(state.h.items[i], frag);
+		for (let k = before; k < frag.childElementCount; k++) els.push(frag.childNodes[k]);
+	}
+	chatEl().insertBefore(frag, beforeEl || null);
+	const batch = { start: s, end: e, els };
+	if (batchSide === "unshift") state.h.batches.unshift(batch); else state.h.batches.push(batch);
+	return batch;
+}
+// 活消息统一入口:尾部存在折叠占位块时先物化它,再追加。
+function hAppendNode(node) {
+	if (state.h.tailSpacer) hMaterializeTail();
+	chatEl().appendChild(node);
+	return node;
+}
+function hMaterializeTail() {
+	const sp = state.h.tailSpacer;
+	if (!sp || !sp.isConnected) { state.h.tailSpacer = null; return; }
+	const start = +sp.dataset.start, count = +sp.dataset.count;
+	hRenderRange(start, start + count, sp, "push");
+	sp.remove();
+	state.h.end = start + count;
+	state.h.tailSpacer = null;
+	state.h.io?.unobserve(sp);
+}
+function hFillSpacer(sp) {
+	const h = state.h;
+	if (!sp.isConnected || sp.dataset.done) return;
+	const start = +sp.dataset.start, count = +sp.dataset.count;
+	const isEstimate = sp.dataset.kind === "estimate";
+	const n = isEstimate ? Math.min(H_BATCH, count) : count;
+	const el = chatEl();
+	// 占位块整体在视口上方 → 渲染后需修正 scrollTop 钉住当前内容
+	const sr = sp.getBoundingClientRect(), er = el.getBoundingClientRect();
+	const above = sr.bottom <= er.top + 1;
+	const prevTop = el.scrollTop, prevHeight = el.scrollHeight;
+	// DOM 中只有占位块在它前面 → 头部填充;否则是尾部填充
+	let p = sp.previousElementSibling, headSide = true;
+	while (p) { if (!p.classList.contains("h-spacer")) { headSide = false; break; } p = p.previousElementSibling; }
+	hRenderRange(start, start + n, sp, headSide ? "unshift" : "push");
+	if (isEstimate && count - n > 0) {
+		sp.dataset.count = String(count - n);
+		sp.style.height = ((count - n) * H_ITEM_H) + "px";
+	} else { sp.remove(); h.io?.unobserve(sp); }
+	if (headSide) h.start = Math.min(h.start, start);
+	else { h.end = Math.max(h.end, start + n); if (h.tailSpacer === sp) h.tailSpacer = null; }
+	if (above) el.scrollTop = prevTop + (el.scrollHeight - prevHeight);
+}
+function hFoldBatch(batch, side) {
+	const h = state.h;
+	const first = batch.els[0], last = batch.els[batch.els.length - 1];
+	const height = batch.els.reduce((s, e) => s + e.offsetHeight, 0) || batch.els.length * H_ITEM_H;
+	const before = side === "head" ? first : last.nextElementSibling;
+	const sp = hMakeSpacer("folded", batch.start, batch.els.length, height, before);
+	for (const e of batch.els) e.remove();
+	for (const [id, it] of [...state.toolItems]) if (it.el && batch.els.includes(it.el)) state.toolItems.delete(id);
+	h.batches.splice(h.batches.indexOf(batch), 1);
+	if (side === "head") h.start = batch.start;
+	else { h.end = batch.start; h.tailSpacer = sp; }
+	return sp;
+}
+let reclaimTick = false;
+function hMaybeReclaim() {
+	if (reclaimTick) return;
+	reclaimTick = true;
+	requestAnimationFrame(() => { reclaimTick = false; hReclaimStep(); });
+}
+function hReclaimStep() {
+	const el = chatEl(); const h = state.h;
+	if (!h.batches.length) return;
+	const cr = el.getBoundingClientRect();
+	const margin = ((cr.height || el.clientHeight || 600) * H_RECLAIM_VH);
+	const b0 = h.batches[0];
+	if (b0.els[b0.els.length - 1].getBoundingClientRect().bottom < cr.top - margin) { hFoldBatch(b0, "head"); return; }
+	const b1 = h.batches[h.batches.length - 1];
+	if (b1 !== b0 && b1.els[0].getBoundingClientRect().top > cr.bottom + margin) hFoldBatch(b1, "tail");
+}
+function hEnsureIO() {
+	if (state.h.io || typeof IntersectionObserver === "undefined") return;
+	state.h.io = new IntersectionObserver((entries) => {
+		for (const en of entries) if (en.isIntersecting && en.target.classList.contains("h-spacer")) hFillSpacer(en.target);
+	}, { root: chatEl(), rootMargin: "480px 0px 480px 0px" });
+	for (const s of chatEl().querySelectorAll(".h-spacer")) state.h.io.observe(s);
+}
+// 测试缝:logic-test 在 jsdom 里无法产生真实布局,用它驱动折叠/填充。
+window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount };
+
+// ---------------------------------------------------------------------------
 // websocket
 // ---------------------------------------------------------------------------
 function applyHello(p) {
@@ -926,15 +1174,10 @@ function applyHello(p) {
 	state.models = p.models || [];
 	setConn(true);
 	if (p.state.open) {
-		if (state.screen !== "chat") {
-			chatEl().innerHTML = "";
-			state.items = [];
-			state.toolItems.clear();
-			state.currentAssistant = null;
-		}
-		for (const item of p.history || []) applyHistoryItem(item);
+		hReset(p.history || []);
 		queueBanner([], []);
 		setStreaming(p.state.streaming);
+		syncRefreshBtn(!!p.state.drift);
 		updateHeader();
 		show("chat");
 		scrollBottom(true);
@@ -942,11 +1185,11 @@ function applyHello(p) {
 		if (state.screen !== "home") show("home");
 	}
 }
-function applyHistoryItem(item) {
+function applyHistoryItem(item, parent) {
 	switch (item.kind) {
-		case "user": addUserItem(item.text); break;
+		case "user": addUserItem(item.text, parent); break;
 		case "assistant": {
-			startAssistantTurn();
+			startAssistantTurn(parent);
 			const ia = state.currentAssistant;
 			ia.md.innerHTML = "";
 			let hasText = false;
@@ -959,7 +1202,7 @@ function applyHistoryItem(item) {
 					det.querySelector(".thinking-body").textContent = b.text;
 					ia.md.prepend(det);
 				} else if (b.type === "toolCall") {
-					makeToolCard(b.toolCallId, b.toolName, b.args, false, false, null, null);
+					makeToolCard(b.toolCallId, b.toolName, b.args, false, false, null, null, parent);
 				}
 			}
 			if (!hasText && !ia.md.children.length) ia.md.textContent = "(空回复)";
@@ -980,14 +1223,14 @@ function applyHistoryItem(item) {
 			break;
 		}
 		case "toolResult": attachToolResult(item); break;
-		case "bash": bashItem(item); break;
-		case "custom": customItem(item.customType, item.text); break;
+		case "bash": bashItem(item, parent); break;
+		case "custom": customItem(item.customType, item.text, parent); break;
 		case "system": {
 			let text = item.text || "";
 			let icon = null;
 			if (item.tone === "label") { icon = "pin"; text = text.replace(/^\u{1F4CC}\s*/u, ""); }
 			else if (item.tone === "compaction" || item.tone === "branch") icon = "compress";
-			sysItem(icon, text, item.tone === "compaction" ? "compaction" : item.tone === "label" ? "label-pin" : item.tone === "warn" ? "warn" : "");
+			sysItem(icon, text, item.tone === "compaction" ? "compaction" : item.tone === "label" ? "label-pin" : item.tone === "warn" ? "warn" : "", parent);
 			break;
 		}
 	}
@@ -1011,6 +1254,7 @@ function connect() {
 			state.open = p.open; state.cwd = p.cwd; state.model = p.model;
 			state.thinkingLevel = p.thinkingLevel; state.sessionName = p.sessionName;
 			state.sessionFile = p.sessionFile; state.contextUsage = p.contextUsage ?? null;
+			syncRefreshBtn(!!p.drift);
 			setStreaming(p.streaming);
 			updateHeader();
 		} else if (p.type === "user_prompt") {
@@ -1069,9 +1313,59 @@ $("#token-go").onclick = () => {
 };
 $("#token-input").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#token-go").click(); });
 
+const PP_STATUS = {
+	ok: { label: "生效中", sub: "转发到当前 WSL" },
+	stale: { label: "已失效", sub: "目标 WSL IP 已变化(WSL 重启过)" },
+	windows: { label: "Windows 本机", sub: "转发到 Windows 上的服务" },
+	external: { label: "外部主机", sub: "转发到其他主机" },
+};
+async function openPortsScreen() {
+	show("ports");
+	const list = $("#ports-list");
+	list.innerHTML = "";
+	list.appendChild(loadingEl());
+	$("#ports-warn").classList.add("hidden");
+	$("#ports-wslip").textContent = "";
+	try {
+		const res = await api("/api/portproxy");
+		if (!res.ok) throw new Error((await res.json()).error || res.status);
+		const { wslIp, rules, firewallRule, firewallLan } = await res.json();
+		$("#ports-wslip").textContent = "WSL IP：" + (wslIp || "未知");
+		const warn = $("#ports-warn");
+		const staleN = rules.filter((r) => r.status === "stale").length;
+		if (staleN) {
+			warn.textContent = `有 ${staleN} 条规则指向旧的 WSL IP —— 在 Windows 上以管理员重跑 win/portproxy-4780.bat 即可修复`;
+			warn.classList.remove("hidden");
+		} else if (rules.length && !firewallRule && !firewallLan) {
+			warn.textContent = "未找到防火墙放行规则 —— 局域网访问会被 Windows 防火墙拦掉,在 Windows 上以管理员重跑 win/portproxy-4780.bat";
+			warn.classList.remove("hidden");
+		}
+		renderPorts(rules);
+	} catch (e) {
+		list.innerHTML = "";
+		list.appendChild(emptyEl("x", "读取失败：" + e.message));
+	}
+}
+function renderPorts(rules) {
+	const list = $("#ports-list");
+	list.innerHTML = "";
+	if (!rules.length) { list.appendChild(emptyEl("x", "没有任何转发规则")); return; }
+	for (const r of rules) {
+		const s = PP_STATUS[r.status] || PP_STATUS.external;
+		const b = document.createElement("div");
+		b.className = "row";
+		b.innerHTML = `<span class="row-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13m0 0-3-3m3 3-3 3"/><path d="M20 16H7m0 0 3-3m-3 3 3 3"/></svg></span><span class="row-main"><span class="row-title"></span><span class="row-sub"></span></span><span class="row-badge"><span class="pp-status ${r.status}">${s.label}</span></span>`;
+		b.querySelector(".row-title").textContent = `${r.listenAddress}:${r.listenPort} → ${r.connectAddress}:${r.connectPort}`;
+		b.querySelector(".row-sub").textContent = s.sub;
+		list.appendChild(b);
+	}
+}
+
 $("#btn-browse").onclick = () => { show("browse"); browse("~"); };
+$("#btn-ports").onclick = openPortsScreen;
 $("#btn-all-sessions").onclick = () => openSessionsScreen(null, true);
 $("#browse-back").onclick = () => show("home");
+$("#ports-back").onclick = () => show("home");
 $("#browse-open").onclick = () => { if (state.browsePath) openSessionsScreen(state.browsePath, false); };
 $("#sessions-back").onclick = () => show("home");
 $("#new-session").onclick = () => { if (state.sessionsCwd) startNewSession(state.sessionsCwd); };
@@ -1089,6 +1383,15 @@ document.addEventListener("click", (e) => {
 		setTimeout(() => { btn.classList.remove("ok"); btn.innerHTML = ICON.copy; }, 1200);
 	});
 });
+
+// 主题初始化:localStorage 优先,其次跟随系统,默认夜间
+(function initTheme() {
+	let t = null;
+	try { t = localStorage.getItem("pi-theme"); } catch { /* ignore */ }
+	if (t !== "light" && t !== "dark") t = (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+	setTheme(t, false);
+})();
+for (const b of document.querySelectorAll(".theme-btn")) b.onclick = () => setTheme(currentTheme() === "light" ? "dark" : "light");
 
 // PWA service worker
 if ("serviceWorker" in navigator) {
