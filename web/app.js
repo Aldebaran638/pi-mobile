@@ -463,7 +463,12 @@ function scrollBottom(force) {
 	if (force) state.stick = true;
 	if (!state.stick) return;
 	const el = chatEl();
+	// 程序化贴底必须瞬时到位: 长历史的平滑动画会让每次刷新/进屏都看到
+	// 视口从顶部一路滑到底, 观感像页面坏了。smooth 只留给用户主动滚动。
+	const prev = el.style.scrollBehavior;
+	if (force) el.style.scrollBehavior = "auto";
 	el.scrollTop = el.scrollHeight;
+	if (force) el.style.scrollBehavior = prev;
 	updateJumpBtn();
 }
 // 吸底跟随意图优先：用户主动上滑立即脱钉（不再和自动滚动较劲），
