@@ -109,7 +109,7 @@ button { font: inherit; cursor: pointer; }
 	background: var(--bg3); color: var(--text); border: 1px solid var(--border);
 	border-radius: 12px; padding: 10px 14px;
 }
-.danger { background: none; border: 1px solid var(--red); color: var(--red); border-radius: 12px; padding: 10px 14px; width: 100%; }
+/* .danger 不再全局: 它曾被上下文芯片复用(≥85% 加 danger 类), 导致芯片出现红色边框。只限菜单按钮。 */
 .big { padding: 12px 20px; font-size: 16px; }
 .big-action {
 	display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
@@ -458,7 +458,7 @@ details.thinking .thinking-body {
 	border-radius: 12px; padding: 12px 14px; font-size: 14.5px; width: 100%; min-height: 48px;
 }
 .menu-actions button:active { background: var(--bg3); }
-.menu-actions .danger { background: none; border-color: var(--red); color: var(--red); }
+.menu-actions .danger { background: none; border: 1px solid var(--red); color: var(--red); border-radius: 12px; padding: 10px 14px; width: 100%; }
 .menu-actions .ma-ico { display: inline-flex; }
 
 /* ---------- 滚动条：细、透明轨道，不挤占内容 ---------- */

@@ -1223,6 +1223,8 @@ function applyHello(p) {
 	state.model = p.state.model;
 	state.thinkingLevel = p.state.thinkingLevel;
 	state.contextUsage = p.state.contextUsage ?? null;
+	state.compacting = !!p.state.compacting;
+	setCompactBtnBusy(!!p.state.compacting);
 	state.models = p.models || [];
 	setConn(true);
 	if (p.state.open) {
@@ -1315,6 +1317,7 @@ function connect() {
 			state.thinkingLevel = p.thinkingLevel; state.sessionName = p.sessionName;
 			state.sessionFile = p.sessionFile; state.contextUsage = p.contextUsage ?? null;
 			state.compacting = !!p.compacting;
+			setCompactBtnBusy(!!p.compacting);
 			syncRefreshBtn(!!p.drift);
 			setStreaming(p.streaming);
 			updateHeader();

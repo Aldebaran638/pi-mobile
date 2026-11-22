@@ -594,7 +594,7 @@ wss.on("connection", (ws, req) => {
 					break;
 				}
 				case "compact": {
-					if (!session) break;
+					if (!session) { ws.send(JSON.stringify({ type: "error", message: "没有打开的会话" })); break; }
 					if (session.isCompacting) { ws.send(JSON.stringify({ type: "error", message: "压缩已在进行中" })); break; }
 					// pi 语义: compact() 会先中止进行中的回合再压缩;
 					// compaction_start/end 事件由 subscribe 广播, 前端据此显示反馈
@@ -617,11 +617,6 @@ wss.on("connection", (ws, req) => {
 					if (!session) break;
 					session.setThinkingLevel(msg.level);
 					broadcast({ type: "state", ...(await state()) });
-					break;
-				}
-				case "compact": {
-					if (!session) break;
-					await session.compact();
 					break;
 				}
 				case "new-session": {
