@@ -333,8 +333,9 @@ details.thinking .thinking-body {
 	animation: loadpulse 1s ease-in-out infinite;
 }
 .tool-body { padding: 9px 12px; font: 12.5px/1.5 ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; color: #c9d2ea; -webkit-user-select: text; user-select: text; }
-.tool-body .diff-add { color: var(--green); background: #12271c; display: block; }
-.tool-body .diff-del { color: var(--red); background: #2a1216; display: block; }
+/* diff 行背景不设色: 与卡片内部其他部分一致, 只靠文字颜色区分增删 */
+.tool-body .diff-add { color: var(--green); display: block; }
+.tool-body .diff-del { color: var(--red); display: block; }
 .tool-body .diff-ctx { color: var(--muted); display: block; }
 .tool-body.long { max-height: 190px; overflow-y: auto; position: relative; }
 .tool-trunc { color: var(--muted); font-size: 11px; padding: 4px 12px 8px; }
