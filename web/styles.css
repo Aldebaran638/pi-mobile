@@ -10,7 +10,7 @@
 	--green: #3ddc84;
 	--red: #ff6b6b;
 	--yellow: #ffd166;
-	--user-bg: #22305c;
+	--user-bg: #1c2540;
 	--tool-bg: #121829;
 	--radius: 14px;
 	--safe-b: env(safe-area-inset-bottom, 0px);
@@ -30,7 +30,7 @@
 	--green: #1e8e3e;
 	--red: #d93025;
 	--yellow: #8a6100;
-	--user-bg: #d9e3ff;
+	--user-bg: #e3e6ed;
 	--tool-bg: #f0f2f9;
 }
 [data-theme="light"] .ports-warn { background: rgba(255, 209, 102, .22); }
@@ -238,15 +238,15 @@ details.group .row { border: none; background: var(--bg); }
 
 .msg-user {
 	align-self: flex-end; max-width: 86%;
-	background: var(--user-bg); border: 1px solid #33427a;
-	border-radius: var(--radius) var(--radius) 4px var(--radius);
+	background: var(--user-bg);
+	border-radius: 8px;
 	padding: 10px 13px; font-size: 15.5px; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
 }
 
 .turn { display: flex; flex-direction: column; gap: 8px; }
 .assistant-bubble {
-	background: var(--bg2); border: 1px solid var(--border);
-	border-radius: var(--radius); padding: 11px 13px;
+	background: var(--bg2);
+	border-radius: 8px; padding: 11px 13px;
 	font-size: 15.5px; word-break: break-word; overflow-wrap: anywhere;
 	-webkit-user-select: text; user-select: text;
 }
