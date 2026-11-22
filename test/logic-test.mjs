@@ -483,6 +483,61 @@ check("model line populated", (window.document.querySelector("#chat-model").text
 }
 
 // ---------------------------------------------------------------------------
+// 4k2. compaction card: 压缩摘要渲染成可折叠卡片(格式化 markdown),
+// 实时路径(compaction_end 事件)和历史路径(会话文件条目)都出卡片。
+// 回归: 压缩详情原先要刷新页面才显示, 且是无格式化的 sys pill。
+// ---------------------------------------------------------------------------
+{
+	const fix3 = path.join(process.env.HOME ?? "/home/aldebaran", ".pi", "agent", "sessions", "--tmp-pi-jsdom-test--", "2026-11-21T07-00-00-000Z_00000000-0000-4000-8000-0000000000f2.jsonl");
+	fs.rmSync(fix3, { force: true });
+	const now3 = new Date().toISOString();
+	const cUid = "00000000-0000-4000-8000-000000000001";
+	const cAid = "00000000-0000-4000-8000-000000000002";
+	const cCid = "00000000-0000-4000-8000-000000000003";
+	const summary = "## Goal\n- 测试条目一\n- 测试条目二\n\n**加粗片段** 和收尾说明。";
+	fs.writeFileSync(fix3, [
+		JSON.stringify({ type: "session", version: 3, id: "00000000-0000-4000-8000-0000000000f2", timestamp: now3, cwd: SCRATCH }),
+		JSON.stringify({ type: "message", id: cUid, parentId: null, timestamp: now3, message: { role: "user", content: [{ type: "text", text: "压缩卡片测试消息" }] } }),
+		JSON.stringify({ type: "message", id: cAid, parentId: cUid, timestamp: now3, message: { role: "assistant", content: [{ type: "text", text: "助手占位回复" }], stopReason: "stop" } }),
+		JSON.stringify({ type: "compaction", id: cCid, parentId: cAid, timestamp: now3, summary, firstKeptEntryId: cAid, tokensBefore: 58928, details: { readFiles: [], modifiedFiles: [] } }),
+	].join("\n") + "\n");
+	window.document.querySelector("#chat-home").click();
+	await sleep(300);
+	window.document.querySelector("#btn-browse").click();
+	await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home/aldebaran", "browse reset (4k2)");
+	await clickRow(".."); await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home", "path /home (4k2)");
+	await clickRow(".."); await waitFor(() => window.document.querySelector("#browse-path").textContent === "/", "path / (4k2)");
+	await clickRow("tmp"); await waitFor(() => window.document.querySelector("#browse-path").textContent === "/tmp", "path /tmp (4k2)");
+	await clickRow("pi-jsdom-test"); await waitFor(() => window.document.querySelector("#browse-path").textContent === SCRATCH, "path scratch (4k2)");
+	window.document.querySelector("#browse-open").click();
+	await waitFor(() => window.document.querySelectorAll("#sessions-list .row").length >= 1, "sessions (4k2)");
+	const fixRow3 = [...window.document.querySelectorAll("#sessions-list .row")].find((r) => (r.querySelector(".row-title")?.textContent || "").includes("压缩卡片测试消息"));
+	check("4k2: fixture session row present", !!fixRow3);
+	fixRow3.click();
+	const messages = window.document.querySelector("#chat-messages");
+	// 历史路径: 会话文件里的压缩条目必须直接渲染成卡片, 不需要刷新页面
+	await waitFor(() => messages.querySelector("details.compaction-card"), "history compaction card");
+	const card = messages.querySelector("details.compaction-card");
+	check("4k2: history compaction renders as a card (not a sys pill)", !!card && !card.classList.contains("sys"));
+	const body = card.querySelector(".cc-body");
+	check("4k2: summary is formatted markdown (h2, list, bold)", body.querySelector("h2")?.textContent === "Goal" && body.querySelectorAll("li").length === 2 && !!body.querySelector("strong"));
+	check("4k2: card collapsed by default (pi TUI parity)", !card.open);
+	check("4k2: header shows token meta", (card.querySelector(".cc-meta")?.textContent || "") === "58.9k tokens");
+	check("4k2: header label is 上下文压缩", (card.querySelector(".cc-label")?.textContent || "") === "上下文压缩");
+	// 展开: 点 summary 切换 open
+	card.querySelector("summary").click();
+	await sleep(50);
+	check("4k2: tapping the header expands the card", card.open);
+	// 实时路径: compaction_end 事件自带 result.summary, 卡片必须立即出现(回归: 原先要刷新)
+	window.__hTest.onEvent({ type: "compaction_end", reason: "manual", result: { summary: "## Live\n- 实时条目", tokensBefore: 12345 }, aborted: false });
+	await sleep(50);
+	const cards = messages.querySelectorAll("details.compaction-card");
+	check("4k2: live compaction_end renders the card immediately", cards.length === 2 && cards[1].querySelector(".cc-body h2")?.textContent === "Live");
+	check("4k2: live card carries its own token meta", (cards[1].querySelector(".cc-meta")?.textContent || "") === "12.3k tokens");
+	fs.rmSync(fix3, { force: true });
+}
+
+// ---------------------------------------------------------------------------
 // 4l — portproxy panel (Windows netsh table read via WSL interop)
 // ---------------------------------------------------------------------------
 {

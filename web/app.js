@@ -524,6 +524,22 @@ function sysItem(iconName, text, tone, parent) {
 	hAppendNode(d);
 	scrollBottom();
 }
+// 压缩卡片: 可折叠的 markdown 摘要(对齐 pi TUI 的 CompactionSummaryMessage:
+// 默认收起, 展开后格式化全文)。几何同思考块: 无气泡、三角形旋转、左边竖线。
+function compactionCard(summary, metaText, label, parent) {
+	const det = document.createElement("details");
+	det.className = "compaction-card";
+	det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M7.5 5.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg><span class="cc-label"></span><span class="cc-meta"></span></summary><div class="cc-body md"></div>`;
+	det.querySelector(".cc-label").textContent = label;
+	const meta = det.querySelector(".cc-meta");
+	meta.textContent = metaText || "";
+	if (!metaText) meta.remove();
+	det.querySelector(".cc-body").innerHTML = mdToHtml(summary || "");
+	if (parent) { parent.appendChild(det); return det; }
+	hAppendNode(det);
+	scrollBottom();
+	return det;
+}
 // 实时 bash 卡片（! / !! 指令模式，流式回显）
 function liveBashItem(command, excluded) {
 	const card = document.createElement("div");
@@ -883,7 +899,14 @@ function onEvent(ev) {
 		case "queue_update": queueBanner(ev.steering, ev.followUp); break;
 		case "compaction_start": sysItem("compress", "正在压缩上下文…", "warn"); state.compacting = true; setCompactBtnBusy(true); break;
 		// 取消/失败不在此处提示: 服务器的 error 广播带原因, 是唯一提示源
-		case "compaction_end": state.compacting = false; setCompactBtnBusy(false); if (!ev.aborted && !ev.errorMessage) sysItem("check", "上下文已压缩", "compaction"); break;
+		case "compaction_end": state.compacting = false; setCompactBtnBusy(false);
+		// 摘要直接在事件里(result.summary)——pi 不会为压缩条目发 entry_appended,
+		// 所以卡片必须在这里出, 这才是"压缩完立即显示"的实时路径
+		if (!ev.aborted && !ev.errorMessage) {
+			if (ev.result?.summary) compactionCard(ev.result.summary, ev.result.tokensBefore ? fmtTokens(ev.result.tokensBefore) + " tokens" : "", "上下文压缩");
+			else sysItem("check", "上下文已压缩", "compaction");
+		}
+		break;
 		case "auto_retry_start": sysItem("refresh", `自动重试 ${ev.attempt}/${ev.maxAttempts}：${ev.errorMessage}`, "warn"); break;
 		case "auto_retry_end": sysItem(ev.success ? "check" : "x", ev.success ? "重试成功" : "重试失败：" + (ev.finalError || ""), ev.success ? "" : "warn"); break;
 		case "summarization_retry_scheduled": sysItem("refresh", `摘要重试 ${ev.attempt}/${ev.maxAttempts}…`, "warn"); break;
@@ -894,8 +917,8 @@ function onEvent(ev) {
 			else if (e.type === "label" && e.label) sysItem("pin", e.label, "label-pin");
 			else if (e.type === "model_change") sysItem(null, "模型 → " + e.provider + "/" + e.modelId);
 			else if (e.type === "thinking_level_change") sysItem(null, "思考级别 → " + e.thinkingLevel);
-			else if (e.type === "compaction") sysItem("compress", "压缩：" + (e.summary || "").slice(0, 120), "compaction");
-			else if (e.type === "branch_summary") sysItem(null, "分支摘要：" + (e.summary || "").slice(0, 120), "compaction");
+			else if (e.type === "compaction") compactionCard(e.summary, e.tokensBefore ? fmtTokens(e.tokensBefore) + " tokens" : "", "上下文压缩"); // 兜底: 若未来 pi 为压缩条目发 entry_appended, 也走卡片
+			else if (e.type === "branch_summary") compactionCard(e.summary, "", "分支摘要");
 			break;
 		}
 		case "session_info_changed": state.sessionName = ev.name; updateHeader(); break;
@@ -1210,7 +1233,7 @@ function hEnsureIO() {
 	for (const s of chatEl().querySelectorAll(".h-spacer")) state.h.io.observe(s);
 }
 // 测试缝:logic-test 在 jsdom 里无法产生真实布局,用它驱动折叠/填充。
-window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount };
+window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, onEvent };
 
 // ---------------------------------------------------------------------------
 // websocket
@@ -1296,12 +1319,13 @@ function applyHistoryItem(item, parent) {
 		case "toolResult": attachToolResult(item); break;
 		case "bash": bashItem(item, parent); break;
 		case "custom": customItem(item.customType, item.text, parent); break;
+		case "compaction": compactionCard(item.summary, item.tokensBefore ? fmtTokens(item.tokensBefore) + " tokens" : "", "上下文压缩", parent); break;
+		case "branch": compactionCard(item.summary, "", "分支摘要", parent); break;
 		case "system": {
 			let text = item.text || "";
 			let icon = null;
 			if (item.tone === "label") { icon = "pin"; text = text.replace(/^\u{1F4CC}\s*/u, ""); }
-			else if (item.tone === "compaction" || item.tone === "branch") icon = "compress";
-			sysItem(icon, text, item.tone === "compaction" ? "compaction" : item.tone === "label" ? "label-pin" : item.tone === "warn" ? "warn" : "", parent);
+			sysItem(icon, text, item.tone === "label" ? "label-pin" : item.tone === "warn" ? "warn" : "", parent);
 			break;
 		}
 	}

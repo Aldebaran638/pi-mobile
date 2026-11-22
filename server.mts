@@ -167,10 +167,12 @@ function buildHistory() {
 				items.push({ kind: "system", tone: "info", text: `Thinking level → ${entry.thinkingLevel}`, timestamp: ts });
 				break;
 			case "compaction":
-				items.push({ kind: "system", tone: "compaction", text: `Compaction: summarized ${entry.tokensBefore} tokens. ${entry.summary ?? ""}`, timestamp: ts });
+				// 结构化载荷: 前端渲染成可折叠的压缩卡片(格式化 markdown 摘要),
+				// 不再是 "Compaction: ..." 拼接的纯文本 sys pill
+				items.push({ kind: "compaction", summary: entry.summary ?? "", tokensBefore: entry.tokensBefore ?? 0, timestamp: ts });
 				break;
 			case "branch_summary":
-				items.push({ kind: "system", tone: "branch", text: `Branch summary: ${entry.summary ?? ""}`, timestamp: ts });
+				items.push({ kind: "branch", summary: entry.summary ?? "", timestamp: ts });
 				break;
 			case "custom_message":
 				if (entry.display) {
