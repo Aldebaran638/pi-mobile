@@ -191,7 +191,7 @@ details.group .row { border: none; background: var(--bg); }
 /* 上下文占用指示：进度条 + 百分比，悬停 tooltip 看精确值 */
 .ctx-chip {
 	display: flex; align-items: center; gap: 8px; margin-top: 4px;
-	font-size: 11px; color: var(--muted); min-width: 0;
+	font-size: 11px; color: var(--text); min-width: 0;
 }
 .ctx-bar { flex: 1; height: 4px; border-radius: 2px; background: var(--bg3); overflow: hidden; min-width: 60px; }
 .ctx-fill { height: 100%; width: 0; background: var(--text); border-radius: 2px; transition: width .3s, background .3s; }
