@@ -1,5 +1,5 @@
 :root {
-	--bg: #0b0f1d;
+	--bg: #000000;
 	--bg2: #111729;
 	--bg3: #1a2138;
 	--border: #262f4a;
@@ -11,7 +11,7 @@
 	--red: #ff6b6b;
 	--yellow: #ffd166;
 	--user-bg: #1c2540;
-	--chat-bg: #0b0f1d;
+	--chat-bg: #000000;
 	--tool-bg: #121829;
 	--radius: 14px;
 	--safe-b: env(safe-area-inset-bottom, 0px);
@@ -248,7 +248,7 @@ details.group .row { border: none; background: var(--bg); }
 
 .turn { display: flex; flex-direction: column; gap: 8px; }
 .assistant-bubble {
-	background: var(--bg2);
+	background: var(--chat-bg); /* 与聊天区同色: 气泡不显形(日间白底、夜间纯黑底行为一致) */
 	border-radius: 8px; padding: 11px 13px;
 	font-size: 15.5px; word-break: break-word; overflow-wrap: anywhere;
 	-webkit-user-select: text; user-select: text;
@@ -289,7 +289,7 @@ details.group .row { border: none; background: var(--bg); }
 details.thinking { background: none; }
 details.thinking[open] summary {
 	position: sticky; top: 0; z-index: 5;
-	background: var(--bg2);
+	background: var(--chat-bg); /* 必须与被盖住的气泡同色(--chat-bg), 否则吸顶时露出色带 */
 }
 details.thinking summary .tri {
 	flex: none; transform-origin: 50% 50%;
