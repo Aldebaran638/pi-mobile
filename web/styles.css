@@ -12,6 +12,8 @@
 	--yellow: #ffd166;
 	--user-bg: #1c2540;
 	--chat-bg: #000000;
+	--chrome-bg: #000000; /* 顶栏/输入区: 纯黑, 与聊天区一致 */
+	--input-bg: #101010; /* 输入框: 比输入区纯黑亮一档, 细微差别不刺眼 */
 	--tool-bg: #121829;
 	--radius: 14px;
 	--safe-b: env(safe-area-inset-bottom, 0px);
@@ -33,6 +35,8 @@
 	--yellow: #8a6100;
 	--user-bg: #e3e6ed;
 	--chat-bg: #ffffff;
+	--chrome-bg: #ffffff; /* 顶栏/输入区: 与聊天区同白 */
+	--input-bg: #f2f4fa; /* 输入框: 原 --bg 浅色, 行为不变 */
 	--tool-bg: #f0f2f9;
 }
 [data-theme="light"] .ports-warn { background: rgba(255, 209, 102, .22); }
@@ -61,7 +65,7 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
 .topbar {
 	display: flex; align-items: center; gap: 8px;
 	padding: calc(8px + var(--safe-t)) 10px 8px;
-	background: linear-gradient(var(--bg2), var(--bg2));
+	background: var(--chrome-bg);
 	border-bottom: 1px solid var(--border);
 	flex: none;
 }
@@ -370,7 +374,7 @@ details.thinking .thinking-body {
 .composer {
 	display: flex; flex-direction: column; gap: 6px;
 	padding: 6px 10px calc(8px + var(--safe-b));
-	border-top: 1px solid var(--border); background: var(--bg2); flex: none;
+	border-top: 1px solid var(--border); background: var(--chrome-bg); flex: none;
 }
 .composer-adv { display: flex; gap: 8px; height: 44px; align-items: center; }
 .adv-btn {
@@ -399,7 +403,7 @@ details.thinking .thinking-body {
 .composer-main { display: flex; gap: 8px; align-items: flex-end; }
 .composer-main textarea {
 	flex: 1; resize: none; max-height: 120px; min-height: 48px;
-	background: var(--bg); color: var(--text); border: 1px solid var(--border);
+	background: var(--input-bg); color: var(--text); border: 1px solid var(--border);
 	border-radius: 14px; padding: 12px 12px; font: inherit; font-size: 15.5px; line-height: 1.4;
 }
 .composer-main textarea:focus { outline: none; border-color: var(--accent); }
