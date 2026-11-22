@@ -375,8 +375,8 @@ details.thinking .thinking-body {
 }
 .composer-adv { display: flex; gap: 8px; height: 44px; align-items: center; }
 .adv-btn {
-	width: 44px; height: 44px; border-radius: 12px;
-	background: var(--bg3); color: var(--text); border: 1px solid var(--border);
+	width: 44px; height: 44px;
+	background: none; color: var(--text); border: none;
 	display: inline-flex; align-items: center; justify-content: center;
 	opacity: 0; pointer-events: none; transform: translateY(4px);
 	transition: opacity .15s, transform .15s;
