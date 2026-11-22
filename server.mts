@@ -91,6 +91,7 @@ async function state() {
 		sessionFile: session?.sessionFile,
 		sessionName: sessionName(),
 		streaming: session?.isStreaming ?? false,
+		compacting: session?.isCompacting ?? false,
 		model: session?.model ? { provider: session.model.provider, id: session.model.id, name: session.model.name } : null,
 		thinkingLevel: session?.thinkingLevel,
 		contextUsage: session?.getContextUsage() ?? null,

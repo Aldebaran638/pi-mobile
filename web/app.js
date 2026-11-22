@@ -864,8 +864,8 @@ function onEvent(ev) {
 			break;
 		}
 		case "queue_update": queueBanner(ev.steering, ev.followUp); break;
-		case "compaction_start": sysItem("compress", "正在压缩上下文…", "warn"); document.getElementById("btn-compact")?.classList.add("busy"); break;
-		case "compaction_end": sysItem(ev.aborted ? "x" : "check", ev.aborted ? "压缩已中止" : "上下文已压缩" + (ev.errorMessage ? "：" + ev.errorMessage : ""), ev.aborted ? "warn" : "compaction"); document.getElementById("btn-compact")?.classList.remove("busy"); break;
+		case "compaction_start": sysItem("compress", "正在压缩上下文…(再点压缩按钮可取消)", "warn"); state.compacting = true; setCompactBtnBusy(true); break;
+		case "compaction_end": sysItem(ev.aborted ? "x" : "check", ev.aborted ? "压缩已中止" : "上下文已压缩" + (ev.errorMessage ? "：" + ev.errorMessage : ""), ev.aborted ? "warn" : "compaction"); state.compacting = false; setCompactBtnBusy(false); break;
 		case "auto_retry_start": sysItem("refresh", `自动重试 ${ev.attempt}/${ev.maxAttempts}：${ev.errorMessage}`, "warn"); break;
 		case "auto_retry_end": sysItem(ev.success ? "check" : "x", ev.success ? "重试成功" : "重试失败：" + (ev.finalError || ""), ev.success ? "" : "warn"); break;
 		case "summarization_retry_scheduled": sysItem("refresh", `摘要重试 ${ev.attempt}/${ev.maxAttempts}…`, "warn"); break;
@@ -971,7 +971,7 @@ $("#btn-queue").onclick = () => sendText("followUp");
 $("#btn-steer").onclick = () => sendText(null);
 function refreshSession() {
 	if (!state.open) { toast("没有打开的会话"); return; }
-	if (state.streaming || state.bashRunning) { toast("会话进行中,先停止再刷新", "error"); return; }
+	if (state.streaming || state.bashRunning || state.compacting) { toast("会话进行中,先停止再刷新", "error"); return; }
 	if (!state.ws || state.ws.readyState !== WebSocket.OPEN) { toast("未连接", "error"); return; }
 	toast("正在从会话文件重新加载…");
 	state.ws.send(JSON.stringify({ type: "refresh" }));
@@ -996,9 +996,17 @@ setInterval(async () => {
 	} catch { /* transient — next tick retries */ }
 }, 4000);
 $("#btn-refresh").onclick = refreshSession;
+// 压缩按钮是开关: 空闲时点 = 开始压缩; 压缩中再点 = 取消(服务器 abort 命令会调 abortCompaction)
+function setCompactBtnBusy(busy) {
+	const b = document.getElementById("btn-compact");
+	if (!b) return;
+	b.classList.toggle("busy", busy);
+	b.setAttribute("aria-label", busy ? "停止压缩" : "压缩上下文");
+	b.title = busy ? "停止压缩" : "压缩上下文(会先中止当前回合);再点一次取消";
+}
 $("#btn-compact").onclick = () => {
 	if (!state.ws || state.ws.readyState !== WebSocket.OPEN) { toast("未连接", "error"); return; }
-	state.ws.send(JSON.stringify({ type: "compact" }));
+	state.ws.send(JSON.stringify(state.compacting ? { type: "abort" } : { type: "compact" }));
 };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#menu-overlay").classList.add("hidden"); });
 
@@ -1289,6 +1297,7 @@ function connect() {
 			state.open = p.open; state.cwd = p.cwd; state.model = p.model;
 			state.thinkingLevel = p.thinkingLevel; state.sessionName = p.sessionName;
 			state.sessionFile = p.sessionFile; state.contextUsage = p.contextUsage ?? null;
+			state.compacting = !!p.compacting;
 			syncRefreshBtn(!!p.drift);
 			setStreaming(p.streaming);
 			updateHeader();
