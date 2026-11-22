@@ -976,6 +976,7 @@ function refreshSession() {
 	if (!state.ws || state.ws.readyState !== WebSocket.OPEN) { toast("未连接", "error"); return; }
 	toast("正在从会话文件重新加载…");
 	state.ws.send(JSON.stringify({ type: "refresh" }));
+	keepInputFocus();
 }
 function syncRefreshBtn(drift) {
 	const b = document.getElementById("btn-refresh");
@@ -1005,9 +1006,15 @@ function setCompactBtnBusy(busy) {
 	b.setAttribute("aria-label", busy ? "停止压缩" : "压缩上下文");
 	b.title = busy ? "停止压缩" : "压缩上下文(会先中止当前回合);再点一次取消";
 }
+// 与 bang 按钮同理: 点完把焦点还给输入框, 键盘不收, 光标原位
+function keepInputFocus() {
+	input().focus();
+	try { input().setSelectionRange(caret.s, caret.e); } catch { /* readonly/不支持 */ }
+}
 $("#btn-compact").onclick = () => {
 	if (!state.ws || state.ws.readyState !== WebSocket.OPEN) { toast("未连接", "error"); return; }
 	state.ws.send(JSON.stringify(state.compacting ? { type: "abort" } : { type: "compact" }));
+	keepInputFocus();
 };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#menu-overlay").classList.add("hidden"); });
 
