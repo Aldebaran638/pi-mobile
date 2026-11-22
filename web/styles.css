@@ -239,10 +239,10 @@ details.group .row { border: none; background: var(--bg); }
 .md-part .raw { display: none; }
 
 .msg-user {
-	/* 通栏: 负外边距抵消 .messages 的 12px 横向内边距, 灰色条横跨整个屏幕,
-	   无圆角无宽度限制, 文字靠右 */
+	/* 通栏: 左边 -12px 抵消内边距; 右边还要再抵消布局滚动条占的 5px,
+	   否则灰色条左贴墙右不贴。无圆角无宽度限制, 文字靠右 */
 	align-self: stretch; width: 100%;
-	margin: 0 -12px;
+	margin: 0 calc(-12px - var(--scrollbar-w)) 0 -12px;
 	background: var(--user-bg);
 	padding: 10px 14px; font-size: 15.5px; text-align: right;
 	white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
@@ -450,7 +450,8 @@ details.thinking .thinking-body { padding: 2px 12px 10px; color: #b9a8e8; font-s
 .menu-actions .ma-ico { display: inline-flex; }
 
 /* ---------- 滚动条：细、透明轨道，不挤占内容 ---------- */
-::-webkit-scrollbar { width: 5px; height: 5px; }
+:root { --scrollbar-w: 5px; }
+::-webkit-scrollbar { width: var(--scrollbar-w); height: var(--scrollbar-w); }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: #35406a; }
