@@ -864,8 +864,9 @@ function onEvent(ev) {
 			break;
 		}
 		case "queue_update": queueBanner(ev.steering, ev.followUp); break;
-		case "compaction_start": sysItem("compress", "正在压缩上下文…(再点压缩按钮可取消)", "warn"); state.compacting = true; setCompactBtnBusy(true); break;
-		case "compaction_end": sysItem(ev.aborted ? "x" : "check", ev.aborted ? "压缩已中止" : "上下文已压缩" + (ev.errorMessage ? "：" + ev.errorMessage : ""), ev.aborted ? "warn" : "compaction"); state.compacting = false; setCompactBtnBusy(false); break;
+		case "compaction_start": sysItem("compress", "正在压缩上下文…", "warn"); state.compacting = true; setCompactBtnBusy(true); break;
+		// 取消/失败不在此处提示: 服务器的 error 广播带原因, 是唯一提示源
+		case "compaction_end": state.compacting = false; setCompactBtnBusy(false); if (!ev.aborted && !ev.errorMessage) sysItem("check", "上下文已压缩", "compaction"); break;
 		case "auto_retry_start": sysItem("refresh", `自动重试 ${ev.attempt}/${ev.maxAttempts}：${ev.errorMessage}`, "warn"); break;
 		case "auto_retry_end": sysItem(ev.success ? "check" : "x", ev.success ? "重试成功" : "重试失败：" + (ev.finalError || ""), ev.success ? "" : "warn"); break;
 		case "summarization_retry_scheduled": sysItem("refresh", `摘要重试 ${ev.attempt}/${ev.maxAttempts}…`, "warn"); break;
