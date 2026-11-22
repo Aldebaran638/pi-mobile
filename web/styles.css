@@ -11,6 +11,7 @@
 	--red: #ff6b6b;
 	--yellow: #ffd166;
 	--user-bg: #1c2540;
+	--chat-bg: #0b0f1d;
 	--tool-bg: #121829;
 	--radius: 14px;
 	--safe-b: env(safe-area-inset-bottom, 0px);
@@ -31,6 +32,7 @@
 	--red: #d93025;
 	--yellow: #8a6100;
 	--user-bg: #e3e6ed;
+	--chat-bg: #ffffff;
 	--tool-bg: #f0f2f9;
 }
 [data-theme="light"] .ports-warn { background: rgba(255, 209, 102, .22); }
@@ -199,7 +201,7 @@ details.group .row { border: none; background: var(--bg); }
 .ctx-chip.danger .ctx-label { color: var(--red); }
 .ctx-label { flex: none; font-family: ui-monospace, monospace; }
 
-.chat-area { flex: 1; min-height: 0; position: relative; display: flex; }
+.chat-area { flex: 1; min-height: 0; position: relative; display: flex; background: var(--chat-bg); }
 
 /* 排队横幅：覆盖在消息区顶部，不占布局、不推动任何元素 */
 .queue-banner {
@@ -336,12 +338,14 @@ details.thinking .thinking-body { padding: 2px 12px 10px; color: #b9a8e8; font-s
 /* system lines */
 .sys {
 	align-self: center; color: var(--muted); font-size: 12.5px; text-align: center;
-	max-width: 92%; padding: 5px 12px; border-radius: 999px; background: var(--bg2);
+	max-width: 92%; padding: 5px 12px; border-radius: 8px; background: var(--bg2);
 	display: flex; align-items: center; gap: 6px;
 }
 .sys .ic { color: inherit; }
 .sys.warn { color: var(--yellow); background: #221d0d; }
 .sys.compaction { color: var(--accent2); background: #191530; }
+[data-theme="light"] .sys.warn { color: #8a6100; background: #f7ecd4; }
+[data-theme="light"] .sys.compaction { color: #6d4fd6; background: #e9e4f8; }
 .sys.label-pin { color: var(--yellow); }
 
 .custom-msg { background: #14202e; border: 1px solid #1f4a66; border-radius: 10px; padding: 8px 12px; font-size: 14px; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
