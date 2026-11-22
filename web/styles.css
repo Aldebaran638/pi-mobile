@@ -90,6 +90,10 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
 }
 .token-box input:focus { outline: none; border-color: var(--accent); }
 .hint { color: var(--muted); font-size: 12px; margin-top: 14px; }
+.boot-error {
+	color: var(--error, #ff6b6b); font-size: 12px; margin-top: 10px;
+	word-break: break-word; line-height: 1.4;
+}
 
 /* ---------- buttons ---------- */
 button { font: inherit; cursor: pointer; }
@@ -228,9 +232,9 @@ details.group .row { border: none; background: var(--bg); }
 /* 历史窗口化占位块:未渲染范围的高度代理,不参与交互 */
 .h-spacer { width: 100%; pointer-events: none; }
 
-/* 流式阶段的裸文本（完成前还不是 markdown）：必须与最终渲染同样折行，
-   否则长命令/长路径/长 URL 会撑宽消息区，造成整块能左右滑 */
-.md-part .raw { white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
+/* 流式文本: .raw 是隐藏的原文存档(数据层), .rendered 是实时 markdown 渲染层;
+   渲染层带 md 类, 自动套用上方的 .assistant-bubble .md 样式 */
+.md-part .raw { display: none; }
 
 .msg-user {
 	align-self: flex-end; max-width: 86%;

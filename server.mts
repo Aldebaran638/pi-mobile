@@ -301,7 +301,7 @@ async function handleBrowse(url: URL, res: http.ServerResponse) {
 const server = http.createServer(async (req, res) => {
 	const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
 	const t0 = Date.now();
-	if (process.env.SRVLOG) console.log("[srv]", req.method, url.pathname);
+	if (process.env.SRVLOG) console.log("[srv]", new Date().toISOString().slice(11, 19), req.socket.remoteAddress ?? "?", req.method, url.pathname);
 	try {
 		if (req.method === "GET" && !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/ws")) {
 			const file = url.pathname === "/" ? "index.html" : url.pathname.replace(/^\/+/, "");
@@ -510,7 +510,9 @@ const wss = new WebSocketServer({ server, path: "/ws" });
 wss.on("connection", (ws, req) => {
 	try {
 		const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
-		if (!checkAuth(req, url)) { ws.close(4401, "unauthorized"); return; }
+		const authed = checkAuth(req, url);
+		if (process.env.SRVLOG) console.log("[srv] WS", new Date().toISOString().slice(11, 19), req.socket.remoteAddress ?? "?", authed ? "auth ok" : "4401 REJECTED");
+		if (!authed) { ws.close(4401, "unauthorized"); return; }
 		clients.add(ws);
 		ws.on("close", () => clients.delete(ws));
 		ws.on("error", () => clients.delete(ws));
@@ -520,7 +522,10 @@ wss.on("connection", (ws, req) => {
 		try {
 			switch (msg.type) {
 				case "hello": {
-					const payload = await helloPayload();
+					// Serialize with open/teardown: an async helloPayload captured
+					// across a concurrent close would deliver a stale open=true
+					// hello that yanks the client back into the chat screen.
+					const payload = await withExclusive(helloPayload);
 					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
 					break;
 				}
@@ -534,8 +539,7 @@ wss.on("connection", (ws, req) => {
 					if (!session || !file || !dir) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
 					if (session.isStreaming) { ws.send(JSON.stringify({ type: "error", message: "会话进行中,先停止再刷新" })); break; }
 					try {
-						await withExclusive(async () => { await teardown(); await openSession(dir, file); });
-						const payload = await helloPayload();
+						const payload = await withExclusive(async () => { await teardown(); await openSession(dir, file); return helloPayload(); });
 						if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
 					} catch (e) {
 						ws.send(JSON.stringify({ type: "error", message: "刷新失败:" + (e instanceof Error ? e.message : String(e)) }));
@@ -611,8 +615,7 @@ wss.on("connection", (ws, req) => {
 				}
 				case "open": {
 					if (!msg.cwd) return ws.send(JSON.stringify({ type: "error", message: "cwd required" }));
-					await withExclusive(async () => { await openSession(msg.cwd, msg.sessionFile); });
-					const payload = await helloPayload();
+					const payload = await withExclusive(async () => { await openSession(msg.cwd, msg.sessionFile); return helloPayload(); });
 					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
 					break;
 				}
@@ -623,7 +626,7 @@ wss.on("connection", (ws, req) => {
 			ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) }));
 		}
 	});
-		const payload = helloPayload().catch((e) => ({ type: "error", message: e.message }));
+		const payload = withExclusive(helloPayload).catch((e) => ({ type: "error", message: e.message }));
 		payload.then((p) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(p)); });
 	} catch (e) {
 		console.error("WS connection error:", e);

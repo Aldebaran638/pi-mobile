@@ -58,7 +58,11 @@ ws.on("message", (raw) => {
 				console.log("    last user msg:", (lastUser?.text || "").slice(0, 60));
 				console.log("OK — all steps passed");
 				clearTimeout(timeout);
-				process.exit(0);
+				// Close the session before exiting: a leftover open session on the
+				// test server would make the next logic-test boot land on the chat
+				// screen (hello with open=true) instead of home, timing out step 1.
+				ws.close();
+				fetch(`http://127.0.0.1:${TEST_PORT}/api/close?token=${TOKEN}`, { method: "POST" }).catch(() => {}).then(() => process.exit(0));
 			} else if (p.type === "error") {
 				console.error("SERVER ERROR:", p.message);
 				process.exit(1);
