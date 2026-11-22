@@ -108,6 +108,7 @@ const state = {
 	cwd: null,
 	sessionFile: null,
 	sessionName: null,
+	sessionTitle: null,
 	streaming: false,
 	model: null,
 	models: [],
@@ -898,7 +899,7 @@ function onEvent(ev) {
 			else if (e.type === "branch_summary") sysItem(null, "分支摘要：" + (e.summary || "").slice(0, 120), "compaction");
 			break;
 		}
-		case "session_info_changed": state.sessionName = ev.name; updateHeader(); break;
+		case "session_info_changed": state.sessionName = ev.name; if (ev.name) state.sessionTitle = ev.name; updateHeader(); break;
 		case "thinking_level_changed": state.thinkingLevel = ev.level; updateHeader(); renderMenu(); break;
 	}
 }
@@ -916,9 +917,12 @@ function setStreaming(on) {
 	$("#screen-chat").classList.toggle("streaming", on);
 }
 function updateHeader() {
-	$("#chat-cwd").textContent = shortCwd(state.cwd) + (state.sessionName ? " · " + state.sessionName : "");
+	// 头部只放会话名; 工作目录和模型信息在右上角菜单的信息区
+	$("#chat-title").textContent = state.sessionTitle || "新会话";
+	// 菜单信息区与头部同源刷新, 永远反映当前 state
+	$("#mi-cwd").textContent = state.cwd || "";
 	const m = state.model;
-	$("#chat-model").textContent = m ? `${m.name || m.id}（${m.provider}/${m.id}）· 思考 ${state.thinkingLevel ?? "?"}` : "无模型";
+	$("#mi-model").textContent = m ? `${m.name || m.id}（${m.provider}/${m.id}）· 思考 ${state.thinkingLevel ?? "?"}` : "无模型";
 	const cu = state.contextUsage;
 	const chip = $("#ctx-chip");
 	if (cu && typeof cu.percent === "number") {
@@ -1237,6 +1241,7 @@ function applyHello(p) {
 	state.cwd = p.state.cwd;
 	state.sessionFile = p.state.sessionFile;
 	state.sessionName = p.state.sessionName;
+	state.sessionTitle = p.state.sessionTitle;
 	state.model = p.state.model;
 	state.thinkingLevel = p.state.thinkingLevel;
 	state.contextUsage = p.state.contextUsage ?? null;
@@ -1332,6 +1337,7 @@ function connect() {
 		else if (p.type === "state") {
 			state.open = p.open; state.cwd = p.cwd; state.model = p.model;
 			state.thinkingLevel = p.thinkingLevel; state.sessionName = p.sessionName;
+			state.sessionTitle = p.sessionTitle;
 			state.sessionFile = p.sessionFile; state.contextUsage = p.contextUsage ?? null;
 			state.compacting = !!p.compacting;
 			setCompactBtnBusy(!!p.compacting);

@@ -143,7 +143,8 @@ check("sessions screen shows", true);
 window.document.querySelector("#new-session").click();
 await waitFor(() => visible("#screen-chat"), "chat screen (new session)");
 check("new session opens chat", true);
-check("chat cwd is scratch", window.document.querySelector("#chat-cwd").textContent.includes("pi-jsdom-test"));
+check("header title is 新会话 for an empty session", window.document.querySelector("#chat-title").textContent === "新会话");
+check("menu info shows the working directory", window.document.querySelector("#mi-cwd").textContent.includes("pi-jsdom-test"));
 
 // 4. send a prompt, wait for tools + assistant
 const input = window.document.querySelector("#chat-input");
@@ -168,6 +169,10 @@ await waitFor(() => {
 }, "assistant reply + idle");
 check("user msg rendered", window.document.querySelectorAll(".msg-user").length >= 1);
 check("assistant bubble has content", (window.document.querySelector(".assistant-bubble .md")?.textContent || "").length > 0);
+// 会话名跟随第一条用户消息更新(服务器端 sessionTitle 重算, state 广播送达)。
+// state 广播在 agent_settled 事件之后一个消息, 用 waitFor 消除竞态。
+await waitFor(() => window.document.querySelector("#chat-title").textContent === "用 bash 工具执行 echo 手机逻辑测试,然后告诉我结果", "header title = first user message");
+check("header title becomes the first user message after the first turn", true);
 // 确定性判定:rAF 计数器证明流式期间渲染过 markdown。(.rendered 层在回合结束
 // 时被 finishAssistant 拆掉,DOM 轮询可能错过短回复的整个流式窗口。)
 check("live markdown rendered during streaming (not only at turn end)", window.__hTest.liveRenders() > rendersBefore);
@@ -406,7 +411,7 @@ check("resumed history tools", window.document.querySelectorAll(".tool").length 
 check("resumed tool cards non-empty", [...window.document.querySelectorAll(".tool")].slice(0, 20).every((t) => (t.querySelector(".tool-head")?.textContent || "").trim().length > 0 && t.querySelector(".tool-body") !== null));
 check("resumed thinking closed by default", [...window.document.querySelectorAll("details.thinking")].every((d) => !d.open));
 check("resumed history has content", window.document.querySelectorAll(".msg-user, .turn, .tool").length >= 5);
-check("model line populated", (window.document.querySelector("#chat-model").textContent || "").includes("qwen-lan"));
+check("menu info model line populated", (window.document.querySelector("#mi-model").textContent || "").includes("qwen-lan"));
 
 // 4k. history windowing: a long session renders a bounded DOM window,
 // lazy-fills spacers on scroll, reclaims abandoned batches, refills on return

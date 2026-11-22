@@ -66,6 +66,21 @@ function sessionName(): string | undefined {
 	return sm?.getSessionName();
 }
 
+// 头部标题: 显式会话名(TUI 里改过名)优先, 否则第一条用户消息
+// (与会话列表行标题同一规则), 最后兜底"新会话"。服务器统一计算,
+// 头部和会话列表永不漂移。
+function sessionTitleOf(): string {
+	const name = sessionName();
+	if (name) return name;
+	for (const e of sm?.getEntries() ?? []) {
+		if (e.type === "message" && e.message?.role === "user") {
+			const text = normalizeUserText(e.message.content).replace(/\s+/g, " ").trim();
+			if (text) return text.slice(0, 60);
+		}
+	}
+	return "新会话";
+}
+
 // Drift = the in-memory session node differs from the last entry in the file
 // (same condition the TUI footer refresh icon reacts to). External writers
 // (TUI on the same machine, manual edits, compaction rewrites) advance the
@@ -90,6 +105,7 @@ async function state() {
 		cwd,
 		sessionFile: session?.sessionFile,
 		sessionName: sessionName(),
+		sessionTitle: sessionTitleOf(),
 		streaming: session?.isStreaming ?? false,
 		compacting: session?.isCompacting ?? false,
 		model: session?.model ? { provider: session.model.provider, id: session.model.id, name: session.model.name } : null,

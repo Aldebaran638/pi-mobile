@@ -189,8 +189,8 @@ details.group .row { border: none; background: var(--bg); }
 /* ---------- chat ---------- */
 .chat-top { padding-top: calc(6px + var(--safe-t)); }
 .chat-top-main { flex: 1; min-width: 0; }
-.chat-cwd { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chat-model { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+/* 头部标题 = 会话名(服务器统一计算); 目录/模型信息在右上角菜单 */
+.chat-title { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 上下文占用指示：进度条 + 百分比，悬停 tooltip 看精确值 */
 .ctx-chip {
@@ -439,6 +439,11 @@ details.thinking .thinking-body {
 .menu-handle { width: 36px; height: 4px; border-radius: 2px; background: var(--border); margin: 4px auto 10px; }
 .menu-panel h3 { margin: 14px 0 8px; font-size: 13px; color: var(--muted); letter-spacing: .05em; }
 .menu-panel h3:first-of-type { margin-top: 6px; }
+/* 菜单信息区: 工作目录 + 当前模型(从头部挪来的只读信息) */
+.menu-info { margin: 8px 0 4px; display: flex; flex-direction: column; gap: 6px; }
+.mi-row { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.mi-ico { flex: none; margin-top: 1px; color: var(--muted); display: inline-flex; }
+.mi-text { word-break: break-all; line-height: 1.35; }
 .menu-models { display: flex; flex-direction: column; gap: 6px; }
 .model-row {
 	display: flex; align-items: center; gap: 10px; width: 100%;

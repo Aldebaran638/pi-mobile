@@ -17,7 +17,7 @@
 	<link rel="manifest" href="manifest.webmanifest">
 	<link rel="icon" href="icon-192.png">
 	<link rel="apple-touch-icon" href="apple-touch-icon.png">
-	<link rel="stylesheet" href="styles.css?v=46">
+	<link rel="stylesheet" href="styles.css?v=47">
 </head>
 <body>
 	<div id="app">
@@ -95,8 +95,7 @@
 			<header class="topbar chat-top">
 				<button id="chat-home" class="icon-btn" aria-label="返回主页" title="返回主页"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg></button>
 				<div class="chat-top-main">
-					<div id="chat-cwd" class="chat-cwd"></div>
-					<div id="chat-model" class="chat-model"></div>
+					<div id="chat-title" class="chat-title"></div>
 					<div id="ctx-chip" class="ctx-chip hidden" role="status" aria-label="上下文占用">
 						<div class="ctx-bar"><div id="ctx-fill" class="ctx-fill"></div></div>
 						<span id="ctx-label" class="ctx-label"></span>
@@ -130,6 +129,10 @@
 			<div id="menu-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="会话选项">
 				<div class="menu-panel">
 					<div class="menu-handle" aria-hidden="true"></div>
+					<div class="menu-info">
+						<div class="mi-row"><span class="mi-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4L11 8h8a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17V7z"/></svg></span><span id="mi-cwd" class="mi-text"></span></div>
+						<div class="mi-row"><span class="mi-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/></svg></span><span id="mi-model" class="mi-text"></span></div>
+					</div>
 					<h3>模型</h3>
 					<div id="menu-models" class="menu-models"></div>
 					<h3>思考级别</h3>
@@ -144,6 +147,6 @@
 		</section>
 	</div>
 	<div id="toast" role="status" aria-live="polite"></div>
-	<script src="app.js?v=46"></script>
+	<script src="app.js?v=47"></script>
 </body>
 </html>
