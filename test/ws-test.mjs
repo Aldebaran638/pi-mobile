@@ -7,7 +7,7 @@ const TEST_PORT = process.env.PI_MOBILE_TEST_PORT || 4781;
 const ws = new WebSocket(`ws://127.0.0.1:${TEST_PORT}/ws?token=${TOKEN}`);
 let step = "connect";
 let agentEnds = 0;
-const timeout = setTimeout(() => { console.error("TIMEOUT at step", step); process.exit(2); }, 180000);
+const timeout = setTimeout(() => { console.error("TIMEOUT at step", step); process.exit(2); }, 300000);
 
 ws.on("message", (raw) => {
 	const p = JSON.parse(String(raw));
@@ -56,16 +56,73 @@ ws.on("message", (raw) => {
 				console.log("[4] resumed. history kinds:", JSON.stringify(kinds), "total:", p.history.length, "cwd:", p.state.cwd);
 				const lastUser = [...p.history].reverse().find((h) => h.kind === "user");
 				console.log("    last user msg:", (lastUser?.text || "").slice(0, 60));
-				console.log("OK — all steps passed");
-				clearTimeout(timeout);
-				// Close the session before exiting: a leftover open session on the
-				// test server would make the next logic-test boot land on the chat
-				// screen (hello with open=true) instead of home, timing out step 1.
-				ws.close();
-				fetch(`http://127.0.0.1:${TEST_PORT}/api/close?token=${TOKEN}`, { method: "POST" }).catch(() => {}).then(() => process.exit(0));
+				// [5] compaction E2E: 大夹具(>80k 字符, 启发式 chars/4 过 20k 门槛)
+				//     真实压缩, 然后断言 compaction_end 之后的 state 广播必须
+				//     compacting:false —— 回归: state() 在 pi 的 finally 清标志前
+				//     同步读 isCompacting, stale 的 true 会让前端按钮永久闪烁。
+				const fixDir = "/tmp/pi-mobile-test";
+				const fixFile = fixDir + "/sessions/2026-11-21T08-00-00-000Z_00000000-0000-4000-8000-0000000000f5.jsonl";
+				fs.mkdirSync(fixDir + "/sessions", { recursive: true });
+				const nowC = new Date().toISOString();
+				const linesC = [JSON.stringify({ type: "session", version: 3, id: "00000000-0000-4000-8000-0000000000f5", timestamp: nowC, cwd: fixDir })];
+				let prevC = null;
+				for (let i = 1; i <= 14; i++) {
+					const uidC = "00000000-0000-4000-8000-" + String(i).padStart(12, "0");
+					const aidC = "00000000-0000-4000-8000-" + String(100 + i).padStart(12, "0");
+					linesC.push(JSON.stringify({ type: "message", id: uidC, parentId: prevC, timestamp: nowC, message: { role: "user", content: [{ type: "text", text: "问题 " + i + "：请详细讨论分布式事务与两阶段提交的权衡。" }] } }));
+					prevC = uidC;
+					const para = "两阶段提交协议要求所有参与者先投票再提交，协调者在全部同意后进入提交阶段。它的优点是强一致性，缺点是在网络分区或协调者宕机时会阻塞整个资源，等待超时或人工介入。在移动应用的离线同步场景中，2PC 的阻塞特性会放大延迟，因此通常需要退而求其次，采用最终一致性加补偿事务的方案。";
+					let replyC = "";
+					while (replyC.length < 6000) replyC += para + " 第" + i + "段。";
+					linesC.push(JSON.stringify({ type: "message", id: aidC, parentId: prevC, timestamp: nowC, message: { role: "assistant", content: [{ type: "text", text: replyC }], stopReason: "stop" } }));
+					prevC = aidC;
+				}
+				fs.writeFileSync(fixFile, linesC.join("\n") + "\n");
+				ws.send(JSON.stringify({ type: "open", cwd: fixDir, sessionFile: fixFile }));
+				step = "compact-opening";
 			} else if (p.type === "error") {
 				console.error("SERVER ERROR:", p.message);
 				process.exit(1);
+			}
+			break;
+		case "compact-opening":
+			if (p.type === "hello") {
+				console.log("[5] fixture session opened, sending compact");
+				ws.send(JSON.stringify({ type: "compact" }));
+				step = "compacting";
+			} else if (p.type === "error") {
+				console.error("SERVER ERROR:", p.message);
+				process.exit(1);
+			}
+			break;
+		case "compacting":
+			if (p.type === "event") {
+				const t = p.event.type;
+				if (t === "compaction_start") console.log("[6] compaction_start");
+				else if (t === "compaction_end") {
+					if (p.event.aborted || p.event.errorMessage) { console.error("compaction failed/aborted:", p.event.errorMessage); process.exit(1); }
+					const len = p.event.result?.summary?.length ?? 0;
+					console.log("[7] compaction_end ok, summary chars:", len);
+					if (len < 50) { console.error("summary too short"); process.exit(1); }
+					step = "compacted-state";
+				}
+			} else if (p.type === "error") {
+				console.error("SERVER ERROR:", p.message);
+				process.exit(1);
+			}
+			break;
+		case "compacted-state":
+			// compaction_end 之后服务器必须广播一次 state(compacting:false);
+			// 若先收到 stale 的 compacting:true 就是按钮永久闪烁的 bug 复现。
+			if (p.type === "state") {
+				if (p.compacting !== false) { console.error("STALE compacting state after compaction_end:", p.compacting); process.exit(1); }
+				console.log("[8] post-compaction state compacting:false ✓");
+				console.log("OK — all steps passed");
+				clearTimeout(timeout);
+				// Close before exit: a leftover open session would make the next
+				// logic-test boot land on the chat screen instead of home.
+				ws.close();
+				fetch(`http://127.0.0.1:${TEST_PORT}/api/close?token=${TOKEN}`, { method: "POST" }).catch(() => {}).then(() => process.exit(0));
 			}
 			break;
 	}

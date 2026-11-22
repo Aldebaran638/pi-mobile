@@ -383,9 +383,10 @@ details.compaction-card .cc-body > :last-child { margin-bottom: 0; }
 	display: flex; align-items: center; gap: 6px;
 }
 .sys .ic { color: inherit; }
-.sys.warn { color: var(--yellow); background: #221d0d; }
+/* 警示 toast 无背景气泡(用户要求), 只靠橙色文字区分 */
+.sys.warn { color: var(--yellow); background: none; }
 .sys.compaction { color: var(--accent2); background: #191530; }
-[data-theme="light"] .sys.warn { color: #8a6100; background: #f7ecd4; }
+[data-theme="light"] .sys.warn { color: #8a6100; background: none; }
 [data-theme="light"] .sys.compaction { color: #6d4fd6; background: #e9e4f8; }
 .sys.label-pin { color: var(--yellow); }
 

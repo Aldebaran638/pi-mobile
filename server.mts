@@ -230,7 +230,15 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 		// Must be agent_settled (not agent_end): pi clears its run-active flag only in
 		// _emitAgentSettled, so a state() snapshot on agent_end still reports streaming:true
 		// and would override the UI's just-cleared idle state.
-		if (event.type === "agent_settled" || event.type === "compaction_end") broadcast({ type: "state", ...(await state()) });
+		if (event.type === "agent_settled" || event.type === "compaction_end") {
+			const s = await state();
+			// pi 在 _emit(compaction_end) 之后的 finally 块里才清除压缩标志,
+			// 而 state() 的 isCompacting 读取发生在 emit 同步路径里(先于 finally),
+			// 快照会永远报告 stale 的 compacting:true → 前端按钮永久闪烁。
+			// 事件是权威信源: compaction_end 就是压缩结束。
+			if (event.type === "compaction_end") s.compacting = false;
+			broadcast({ type: "state", ...s });
+		}
 	});
 	if (result.modelFallbackMessage) broadcast({ type: "event", event: { type: "custom_message", customType: "mobile", content: result.modelFallbackMessage, display: true, id: "fallback", parentId: null, timestamp: new Date().toISOString() } });
 	broadcast({ type: "state", ...(await state()) });
