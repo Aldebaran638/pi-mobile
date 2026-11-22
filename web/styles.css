@@ -239,11 +239,10 @@ details.group .row { border: none; background: var(--bg); }
 .md-part .raw { display: none; }
 
 .msg-user {
-	/* 通栏: 盒宽 = 内容盒 + 两侧内边距 + 布局滚动条 + 2px 安全溢出,
-	   多出的部分被 overflow-x:hidden 裁掉。非整数 DPR(125% 缩放)下
-	   滚动条宽度会舍入出 ~1px 缝, 故意多盖 2px 再裁, 右缘永远贴墙。
-	   左缘 -12px 贴左墙 */
-	width: calc(100% + 24px + var(--scrollbar-w) + 2px);
+	/* 通栏: 用 100vw(视口宽)而非 100%(包含块宽) —— 实测窄视口下 Chrome 对 flex
+	   子项百分比的包含块解析会短几像素, 100vw 与包含块无关, 恒定 = 视口宽。
+	   左缘 -12px 贴左墙; 右缘故意多 2px, 被 overflow-x:hidden 裁掉, 永远贴右墙 */
+	width: calc(100vw + 2px);
 	margin-left: -12px;
 	background: var(--user-bg);
 	padding: 10px 14px; font-size: 15.5px; text-align: right;

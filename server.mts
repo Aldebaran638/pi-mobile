@@ -310,7 +310,11 @@ const server = http.createServer(async (req, res) => {
 				res.writeHead(404, { "Content-Type": "text/plain" });
 				return res.end("not found");
 			}
-			res.writeHead(200, { "Content-Type": MIME[path.extname(full)] ?? "application/octet-stream", "Cache-Control": path.extname(full) === ".html" ? "no-cache" : "public, max-age=300" });
+			// 代码文件(js/css)一律 no-cache: SW 已提供离线兜底, HTTP 缓存只会
+			// 在开发时挡住新代码(实测页面级 HTTP 缓存会把旧 CSS 留到 max-age 到期);
+			// 图标/manifest 等静态资源保留 300s 缓存
+			const ext = path.extname(full);
+			res.writeHead(200, { "Content-Type": MIME[ext] ?? "application/octet-stream", "Cache-Control": (ext === ".js" || ext === ".css" || ext === ".html") ? "no-cache" : "public, max-age=300" });
 			return res.end(fs.readFileSync(full));
 		}
 
