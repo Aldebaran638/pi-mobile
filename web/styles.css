@@ -394,7 +394,7 @@ details.thinking .thinking-body {
 /* 压缩中: 只保留图标脉动动画, 无背景无边框 */
 #btn-compact.busy svg { animation: loadpulse 1s ease-in-out infinite; }
 .adv-btn.bang .ic { display: none; }
-.adv-btn.bang.mode-0 .ic-m0 { display: block; color: var(--muted); }
+.adv-btn.bang.mode-0 .ic-m0 { display: block; color: var(--text); } /* mode-0 也是正文色, 不显灰 */
 /* 状态只靠图标颜色表达, 无背景气泡 */
 .adv-btn.bang.mode-1 .ic-m1 { display: block; color: var(--accent); }
 .adv-btn.bang.mode-2 .ic-m2 { display: block; color: var(--green); }
@@ -482,7 +482,7 @@ details.thinking .thinking-body {
 .pp-status.external { background: rgba(143,123,255,.14); color: var(--accent2); }
 
 /* ---------- 会话刷新按钮:drift 黄色态 ---------- */
-#btn-refresh { color: var(--muted); }
+#btn-refresh { color: var(--text); } /* 与其他按钮同色(正文色); drift 态才变黄 */
 #btn-refresh.drift { color: var(--yellow); background: rgba(255, 209, 102, .14); box-shadow: inset 0 0 0 1px var(--yellow); }
 [data-theme="light"] #btn-refresh.drift { background: rgba(255, 209, 102, .3); }
 
