@@ -239,13 +239,11 @@ details.group .row { border: none; background: var(--bg); }
 .md-part .raw { display: none; }
 
 .msg-user {
-	/* 通栏: 用 100vw(视口宽)而非 100%(包含块宽) —— 实测窄视口下 Chrome 对 flex
-	   子项百分比的包含块解析会短几像素, 100vw 与包含块无关, 恒定 = 视口宽。
-	   左缘 -12px 贴左墙; 右缘故意多 2px, 被 overflow-x:hidden 裁掉, 永远贴右墙 */
-	width: calc(100vw + 2px);
-	margin-left: -12px;
+	/* 左对齐灰色条: 与助手气泡同一套几何(容器 padding 内 100% 宽),
+	   不做通栏 —— 通栏要和滚动条/包含块解析掰扯, 不值得 */
+	width: 100%;
 	background: var(--user-bg);
-	padding: 10px 14px; font-size: 15.5px; text-align: right;
+	padding: 10px 14px; font-size: 15.5px; text-align: left;
 	white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
 }
 
