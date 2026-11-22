@@ -738,7 +738,7 @@ function assistantAppend(contentIndex, type, delta) {
 		if (!det) {
 			det = document.createElement("details");
 			det.className = "thinking";
-			det.innerHTML = `<summary>${ICON.chevRightSm}<span class="tlabel">思考中…</span></summary><div class='thinking-body'></div>`;
+			det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M7.5 5.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg><span class="tlabel">思考中…</span></summary><div class='thinking-body'></div>`;
 			const prev = ia.md.querySelector(".md-part");
 			ia.md.insertBefore(det, prev || ia.cursor);
 			ia.thinking.set(contentIndex, det);
@@ -766,7 +766,7 @@ function finishAssistant(m) {
 		} else if (b.type === "thinking") {
 			const det = document.createElement("details");
 			det.className = "thinking";
-			det.innerHTML = `<summary>${ICON.chevRightSm}<span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
+			det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M7.5 5.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg><span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
 			det.querySelector(".thinking-body").textContent = b.thinking;
 			ia.md.prepend(det);
 		}
