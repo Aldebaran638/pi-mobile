@@ -239,10 +239,11 @@ details.group .row { border: none; background: var(--bg); }
 .md-part .raw { display: none; }
 
 .msg-user {
-	/* 通栏: 盒宽 = 内容盒 + 两侧内边距 + 布局滚动条, 左缘 -12px 贴左墙,
-	   右缘正好顶到右墙(无滚动条时多出的 5px 被 overflow-x 裁掉, 照样贴墙)。
-	   注意: 负右边距挪不动固定宽盒子的右缘, 必须算进 width 里 */
-	width: calc(100% + 24px + var(--scrollbar-w));
+	/* 通栏: 盒宽 = 内容盒 + 两侧内边距 + 布局滚动条 + 2px 安全溢出,
+	   多出的部分被 overflow-x:hidden 裁掉。非整数 DPR(125% 缩放)下
+	   滚动条宽度会舍入出 ~1px 缝, 故意多盖 2px 再裁, 右缘永远贴墙。
+	   左缘 -12px 贴左墙 */
+	width: calc(100% + 24px + var(--scrollbar-w) + 2px);
 	margin-left: -12px;
 	background: var(--user-bg);
 	padding: 10px 14px; font-size: 15.5px; text-align: right;
