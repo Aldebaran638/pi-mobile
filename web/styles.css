@@ -194,10 +194,9 @@ details.group .row { border: none; background: var(--bg); }
 	font-size: 11px; color: var(--muted); min-width: 0;
 }
 .ctx-bar { flex: 1; height: 4px; border-radius: 2px; background: var(--bg3); overflow: hidden; min-width: 60px; }
-.ctx-fill { height: 100%; width: 0; background: var(--accent); border-radius: 2px; transition: width .3s, background .3s; }
-.ctx-chip.warn .ctx-fill { background: var(--yellow); }
+.ctx-fill { height: 100%; width: 0; background: var(--text); border-radius: 2px; transition: width .3s, background .3s; }
+/* 进度条单色(正文色), 警示状态只变文字标签的颜色 */
 .ctx-chip.warn .ctx-label { color: var(--yellow); }
-.ctx-chip.danger .ctx-fill { background: var(--red); }
 .ctx-chip.danger .ctx-label { color: var(--red); }
 .ctx-label { flex: none; font-family: ui-monospace, monospace; }
 
