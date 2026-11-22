@@ -950,8 +950,7 @@ input().addEventListener("keyup", trackCaret);
 bangBtn().addEventListener("click", () => {
 	state.bangMode = (state.bangMode + 1) % 3;
 	syncBangUI();
-	input().focus();
-	try { input().setSelectionRange(caret.s, caret.e); } catch { /* readonly/不支持 */ }
+	guardBang();
 });
 function syncBangUI() {
 	const n = state.bangMode;
@@ -976,7 +975,7 @@ function refreshSession() {
 	if (!state.ws || state.ws.readyState !== WebSocket.OPEN) { toast("未连接", "error"); return; }
 	toast("正在从会话文件重新加载…");
 	state.ws.send(JSON.stringify({ type: "refresh" }));
-	keepInputFocus();
+	guardRefresh();
 }
 function syncRefreshBtn(drift) {
 	const b = document.getElementById("btn-refresh");
@@ -1006,15 +1005,25 @@ function setCompactBtnBusy(busy) {
 	b.setAttribute("aria-label", busy ? "停止压缩" : "压缩上下文");
 	b.title = busy ? "停止压缩" : "压缩上下文(会先中止当前回合);再点一次取消";
 }
-// 与 bang 按钮同理: 点完把焦点还给输入框, 键盘不收, 光标原位
-function keepInputFocus() {
-	input().focus();
-	try { input().setSelectionRange(caret.s, caret.e); } catch { /* readonly/不支持 */ }
+// 焦点守卫: 按钮点击不改变键盘的当前状态。
+// pointerdown 先于焦点变化触发, 记录点击前输入框是否有焦点;
+// 点击后仅当原来有焦点才恢复(键盘不收), 原来没有就不碰(键盘不开)。
+function focusGuard(btn) {
+	let was = false;
+	btn.addEventListener("pointerdown", () => { was = document.activeElement === input(); });
+	return () => {
+		if (!was) return;
+		input().focus();
+		try { input().setSelectionRange(caret.s, caret.e); } catch { /* readonly/不支持 */ }
+	};
 }
+const guardBang = focusGuard(bangBtn());
+const guardCompact = focusGuard($("#btn-compact"));
+const guardRefresh = focusGuard($("#btn-refresh"));
 $("#btn-compact").onclick = () => {
 	if (!state.ws || state.ws.readyState !== WebSocket.OPEN) { toast("未连接", "error"); return; }
 	state.ws.send(JSON.stringify(state.compacting ? { type: "abort" } : { type: "compact" }));
-	keepInputFocus();
+	guardCompact();
 };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#menu-overlay").classList.add("hidden"); });
 
