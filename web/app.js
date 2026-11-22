@@ -1221,7 +1221,7 @@ function applyHistoryItem(item, parent) {
 				else if (b.type === "thinking") {
 					const det = document.createElement("details");
 					det.className = "thinking";
-					det.innerHTML = "<summary>思考</summary><div class='thinking-body'></div>";
+					det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M7.5 5.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg><span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
 					det.querySelector(".thinking-body").textContent = b.text;
 					ia.md.prepend(det);
 				} else if (b.type === "toolCall") {
