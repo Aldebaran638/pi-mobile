@@ -225,7 +225,7 @@ details.group .row { border: none; background: var(--bg); }
 
 /* 回到底部按钮：浮动覆盖在消息区右下角，不占布局空间 */
 .jump-btn {
-	position: absolute; right: 64px; bottom: 14px; z-index: 10;
+	position: absolute; right: 14px; bottom: 14px; z-index: 10;
 	width: 44px; height: 44px; border-radius: 50%;
 	background: var(--bg3); border: 1px solid var(--border); color: var(--accent);
 	display: inline-flex; align-items: center; justify-content: center;
@@ -234,8 +234,8 @@ details.group .row { border: none; background: var(--bg); }
 .jump-btn:active { background: var(--bg2); }
 
 .chat-fab {
-	position: sticky; bottom: 0; align-self: flex-end;
-	width: 44px; height: 44px; padding: 0; margin-bottom: -10px;
+	align-self: flex-end; margin-top: 4px;
+	width: 44px; height: 44px; padding: 0;
 	background: none; border: none; color: var(--text);
 	display: inline-flex; align-items: center; justify-content: center;
 }
