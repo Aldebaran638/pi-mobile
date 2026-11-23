@@ -867,9 +867,9 @@ function queueBanner(steering, followUp) {
 // ---------------------------------------------------------------------------
 function onEvent(ev) {
 	switch (ev.type) {
-		case "agent_start": setStreaming(true); break;
-		case "agent_end": setStreaming(false); break;
-		case "agent_settled": setStreaming(false); break; // pi's true end-of-turn signal (run-active flag cleared)
+		case "agent_start": setStreaming(true); setStarState("idle"); break; // turn 开头尚无活动 → 静止
+		case "agent_end": setStreaming(false); setStarState("idle"); break;
+		case "agent_settled": setStreaming(false); setStarState("idle"); break; // pi's true end-of-turn signal (run-active flag cleared)
 		case "message_start": {
 			const m = ev.message;
 			if (m.role === "user") addUserItem(userText(m.content));
@@ -883,9 +883,9 @@ function onEvent(ev) {
 			const ae = ev.assistantMessageEvent;
 			if (!ae) break;
 			if ((ae.type === "text_delta" || ae.type === "thinking_delta" || ae.type === "toolcall_end") && !state.currentAssistant) startAssistantTurn();
-			if (ae.type === "text_delta") assistantAppend(ae.contentIndex, "text", ae.delta);
-			else if (ae.type === "thinking_delta") assistantAppend(ae.contentIndex, "thinking", ae.delta);
-			else if (ae.type === "toolcall_end") addToolFromToolCall(ae.toolCall.id, ae.toolCall.name, ae.toolCall.arguments);
+			if (ae.type === "text_delta") { assistantAppend(ae.contentIndex, "text", ae.delta); setStarState("generating"); }
+			else if (ae.type === "thinking_delta") { assistantAppend(ae.contentIndex, "thinking", ae.delta); setStarState("thinking"); }
+			else if (ae.type === "toolcall_end") { addToolFromToolCall(ae.toolCall.id, ae.toolCall.name, ae.toolCall.arguments); setStarState("tool"); }
 			break;
 		}
 		case "message_end": {
@@ -894,7 +894,7 @@ function onEvent(ev) {
 			else if (m.role === "toolResult") attachToolResult(m);
 			break;
 		}
-		case "tool_execution_start": addToolFromToolCall(ev.toolCallId, ev.toolName, ev.args); break;
+		case "tool_execution_start": addToolFromToolCall(ev.toolCallId, ev.toolName, ev.args); setStarState("tool"); break;
 		case "tool_execution_update": {
 			let item = state.toolItems.get(ev.toolCallId);
 			if (!item) item = makeToolCard(ev.toolCallId, ev.toolName, ev.args, false, false, null, null);
@@ -907,11 +907,14 @@ function onEvent(ev) {
 		}
 		case "tool_execution_end": {
 			const item = state.toolItems.get(ev.toolCallId);
-			if (!item) break;
-			if (item.done) break;
-			const r = ev.result;
-			const t = r && typeof r !== "string" && Array.isArray(r.content) ? toolResultText(r.content) : (typeof r === "string" ? r : "");
-			finishToolCard(item, t, r?.details, ev.isError);
+			if (item && !item.done) {
+				const r = ev.result;
+				const t = r && typeof r !== "string" && Array.isArray(r.content) ? toolResultText(r.content) : (typeof r === "string" ? r : "");
+				finishToolCard(item, t, r?.details, ev.isError);
+			}
+			// 卡片可能已被 makeToolCard 提前完成(done=true), 但工具执行确实结束了,
+			// 星星必须归位 —— 不依赖卡片 done 状态
+			setStarState("idle");
 			break;
 		}
 		case "queue_update": queueBanner(ev.steering, ev.followUp); break;
@@ -949,6 +952,23 @@ function setStreaming(on) {
 	send.setAttribute("aria-label", on ? "停止生成" : "发送");
 	send.title = on ? "停止生成" : "发送";
 	$("#screen-chat").classList.toggle("streaming", on);
+}
+
+// 星星状态灯: 4 态, 全部由事件直接驱动(无定时器/无推断)。
+// idle 静止 / thinking 思考(thinking_delta) / generating 生成(text_delta)
+// / tool 工具或指令(tool_execution_* 或 bash_*)。
+// 活动间的空档(如 turn 开头等首个 token、工具结束等下一句)无活动 → idle。
+// 优先级: tool 与 thinking/generating 互斥(同一时刻只会有活动在跑),
+// 任何 delta 或工具事件一到就拨到对应态。
+let starState = "idle";
+const STAR_LABEL = { idle: "空闲", thinking: "模型思考中", generating: "模型生成中", tool: "工具执行中" };
+function setStarState(s) {
+	if (starState === s) return;
+	starState = s;
+	const el = $("#chat-fab");
+	el.classList.remove("st-idle", "st-thinking", "st-generating", "st-tool");
+	el.classList.add("st-" + s);
+	el.setAttribute("aria-label", STAR_LABEL[s]);
 }
 function updateHeader() {
 	// 头部只放会话名; 工作目录和模型信息在右上角菜单的信息区
@@ -1284,7 +1304,7 @@ function hEnsureIO() {
 	for (const s of chatEl().querySelectorAll(".h-spacer")) state.h.io.observe(s);
 }
 // 测试缝:logic-test 在 jsdom 里无法产生真实布局,用它驱动折叠/填充。
-window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, ws: () => state.ws };
+window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, ws: () => state.ws, onEvent, starState: () => starState };
 
 // ---------------------------------------------------------------------------
 // websocket
@@ -1324,6 +1344,7 @@ function applyHello(p) {
 		hReset(p.history || []);
 		queueBanner([], []);
 		setStreaming(p.state.streaming);
+		setStarState("idle"); // 重连: 子态是事件流, 快照不带, 等下一个事件再拨
 		syncRefreshBtn(!!p.state.drift);
 		updateHeader();
 		show("chat");
@@ -1420,6 +1441,7 @@ function connect() {
 		} else if (p.type === "bash_start") {
 			state.bashRunning = true;
 			state.bashItem = liveBashItem(p.command, p.excluded);
+			setStarState("tool");
 		} else if (p.type === "bash_chunk") {
 			if (state.bashItem) state.bashItem.bodyEl.textContent += p.chunk;
 			scrollBottom();
@@ -1430,10 +1452,12 @@ function connect() {
 			}
 			state.bashItem = null;
 			state.bashRunning = false;
+			setStarState("idle");
 			scrollBottom();
 		} else if (p.type === "closed") {
 			state.open = false; state.cwd = null; state.model = null; state.sessionFile = null;
 			setStreaming(false);
+			setStarState("idle");
 			show("home");
 		} else if (p.type === "error") {
 			sysItem("x", p.message, "warn");

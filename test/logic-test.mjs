@@ -619,6 +619,28 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	fs.rmSync(nFile, { force: true });
 }
 
+// 4s. 星星状态灯: 4 态全部由事件直接驱动, 无定时器/无推断。
+// 放文件最末, 避免注入的助手/工具元素污染前面的窗口化计数。
+{
+	const fab = window.document.querySelector("#chat-fab");
+	check("4s: star starts idle", fab.classList.contains("st-idle"));
+	window.__hTest.onEvent({ type: "agent_start" });
+	check("4s: agent_start (no activity yet) stays idle", fab.classList.contains("st-idle"));
+	window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "thinking_delta", contentIndex: 0, delta: "t" } });
+	check("4s: thinking_delta -> thinking", fab.classList.contains("st-thinking") && !fab.classList.contains("st-idle"));
+	window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "x" } });
+	check("4s: text_delta -> generating", fab.classList.contains("st-generating") && !fab.classList.contains("st-thinking"));
+	window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "toolcall_end", toolCall: { id: "s1", name: "bash", arguments: {} } } });
+	check("4s: toolcall_end -> tool", fab.classList.contains("st-tool"));
+	window.__hTest.onEvent({ type: "tool_execution_start", toolCallId: "s1", toolName: "bash", args: {} });
+	check("4s: tool_execution_start stays tool", fab.classList.contains("st-tool"));
+	window.__hTest.onEvent({ type: "tool_execution_end", toolCallId: "s1", result: { content: [] }, isError: false });
+	check("4s: tool_execution_end -> idle (gap until next delta)", fab.classList.contains("st-idle"));
+	window.__hTest.onEvent({ type: "agent_settled" });
+	check("4s: agent_settled -> idle", fab.classList.contains("st-idle"));
+	check("4s: starState seam agrees with DOM", window.__hTest.starState() === "idle");
+}
+
 const failed = results.filter(([, ok]) => !ok);
 console.log(failed.length ? `E2E LOGIC: ${failed.length} FAILURES` : "E2E LOGIC: ALL PASS");
 process.exit(failed.length ? 1 : 0);
