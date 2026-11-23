@@ -460,16 +460,20 @@ function enterChat() {
 // ---------------------------------------------------------------------------
 const chatEl = () => $("#chat-messages");
 
+// 模块级持有 fab 的直接引用: hReset 用 innerHTML="" 会把它摘出 DOM,
+// 但元素引用仍然有效, setStarState 靠它直接改 class(不靠 querySelector,
+// 否则摘除期间会拿到 null)。观察器负责把它重挂回消息流队尾。
+const fabEl = $("#chat-fab");
+
 // 呼吸π状态灯: 普通流内元素, 钉在消息流队尾(最新消息正下方, 左对齐);
 // 随内容滚动 —— 上滑翻历史时滚出屏幕, 滑回底部才可见。
 // 任何代码路径 appendChild 新消息后, 把 fab 移回队尾;
 // innerHTML 清空(切会话)也会触发观察器, 自动重新挂载。
 // lastChild 守卫防止自我 append 引发观察器死循环。
 {
-	const fab = $("#chat-fab");
 	const msgs = chatEl();
-	msgs.appendChild(fab);
-	new MutationObserver(() => { if (msgs.lastChild !== fab) msgs.appendChild(fab); }).observe(msgs, { childList: true });
+	msgs.appendChild(fabEl);
+	new MutationObserver(() => { if (msgs.lastChild !== fabEl) msgs.appendChild(fabEl); }).observe(msgs, { childList: true });
 }
 const jumpBtn = () => $("#btn-jump");
 function scrollBottom(force) {
@@ -1046,10 +1050,9 @@ const piIcon = (function () {
 function setStarState(s) {
 	if (starState === s) return;
 	starState = s;
-	const el = $("#chat-fab");
-	el.classList.remove("st-idle", "st-waiting", "st-thinking", "st-generating", "st-tool");
-	el.classList.add("st-" + s);
-	el.setAttribute("aria-label", STAR_LABEL[s]);
+	fabEl.classList.remove("st-idle", "st-waiting", "st-thinking", "st-generating", "st-tool");
+	fabEl.classList.add("st-" + s);
+	fabEl.setAttribute("aria-label", STAR_LABEL[s]);
 	piIcon.setState(STAR_TO_PI[s]); // 颜色(CSS 类) + 运动(阻尼引擎) 同步拨
 }
 function updateHeader() {
@@ -1387,7 +1390,7 @@ function hEnsureIO() {
 	for (const s of chatEl().querySelectorAll(".h-spacer")) state.h.io.observe(s);
 }
 // 测试缝:logic-test 在 jsdom 里无法产生真实布局,用它驱动折叠/填充。
-window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, ws: () => state.ws, onEvent, starState: () => starState, piState: () => piIcon.state(), piCur: () => piIcon.cur() };
+window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, ws: () => state.ws, onEvent, applyHello, starState: () => starState, piState: () => piIcon.state(), piCur: () => piIcon.cur() };
 
 // ---------------------------------------------------------------------------
 // websocket
@@ -1427,7 +1430,9 @@ function applyHello(p) {
 		hReset(p.history || []);
 		queueBanner([], []);
 		setStreaming(p.state.streaming);
-		setStarState("idle"); // 重连: 子态是事件流, 快照不带, 等下一个事件再拨
+		// 重连: 子态(思考/生成/工具)是事件流, 快照不带, 等下一个事件再拨;
+		// 但 streaming 在快照里 —— turn 还在跑就拨"等待"(脉冲), 不能误归空闲
+		setStarState(p.state.streaming ? "waiting" : "idle");
 		syncRefreshBtn(!!p.state.drift);
 		updateHeader();
 		show("chat");

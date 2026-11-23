@@ -627,6 +627,11 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	window.__hTest.onEvent({ type: "agent_start" });
 	check("4s: agent_start -> waiting (pulse, waiting for first token)", fab.classList.contains("st-waiting") && !fab.classList.contains("st-idle"));
 	check("4s: pi engine -> loading on agent_start", window.__hTest.piState() === "loading");
+	// 重连回归: 发送后还在等模型首个 token(streaming=true)时重进,
+	// 快照的 streaming 必须把"等待"态带过去, 不能误归空闲
+	window.__hTest.applyHello({ dev: false, state: { open: true, cwd: "/x", sessionFile: "s.jsonl", sessionName: "t", sessionTitle: "t", model: "m", thinkingLevel: 1, contextUsage: null, compacting: false, streaming: true, drift: false }, models: [], history: [] });
+	check("4s: reconnect (applyHello streaming=true) keeps waiting, not idle", fab.classList.contains("st-waiting") && !fab.classList.contains("st-idle"));
+	check("4s: pi engine -> loading after reconnect", window.__hTest.piState() === "loading");
 	window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "thinking_delta", contentIndex: 0, delta: "t" } });
 	check("4s: thinking_delta -> thinking", fab.classList.contains("st-thinking") && !fab.classList.contains("st-idle"));
 	check("4s: pi engine -> thinking (squash/stretch)", window.__hTest.piState() === "thinking");
