@@ -63,6 +63,7 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
 
 /* ---------- topbar ---------- */
 .topbar {
+	position: relative; z-index: 20; /* 不透明背景盖住从背后滑出的跳转按钮 */
 	display: flex; align-items: center; gap: 8px;
 	padding: calc(8px + var(--safe-t)) 10px 8px;
 	background: var(--chrome-bg);
@@ -223,19 +224,19 @@ details.group .row { border: none; background: var(--bg); }
 .queue-banner .ic { color: var(--yellow); }
 .queue-banner .qsep { color: var(--muted); }
 
-/* 回到底部按钮：顶部区域下方浮现, 平时收在底部输入区背后 */
+/* 回到底部按钮：顶栏下方中央, 平时藏在顶栏背后 */
 .jump-btn {
-	position: absolute; top: 56px; right: 14px; z-index: 10;
+	position: absolute; top: 8px; left: 50%; right: auto; z-index: 10;
 	width: 44px; height: 44px; border-radius: 50%;
 	background: var(--bg3); border: 1px solid var(--border); color: var(--accent);
 	display: inline-flex; align-items: center; justify-content: center;
 	box-shadow: 0 4px 14px rgba(0,0,0,.4);
-	transform: translateY(0);
+	transform: translateX(-50%);
 	transition: transform .28s ease, opacity .22s ease;
 }
 .jump-btn.retracted {
 	opacity: 0;
-	transform: translateY(calc(100dvh + 60px)); /* 收在底部输入区背后 */
+	transform: translateX(-50%) translateY(calc(-100% - 8px)); /* 藏进顶栏背后 */
 	pointer-events: none;
 }
 .jump-btn:active { background: var(--bg2); }

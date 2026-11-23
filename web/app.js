@@ -503,7 +503,7 @@ chatEl().addEventListener("scroll", () => {
 	const delta = top - lastTop;
 	lastTop = top;
 	if (delta < -3) {
-		// 下滑(翻历史): 脱钉, 不在最底部时从底部输入区背后滑出
+		// 下滑(翻历史): 脱钉, 不在最底部时从顶栏背后滑出到顶栏下方中央
 		state.stick = false;
 		if (!atBottom()) setJump(true);
 	} else if (delta > 3) {
