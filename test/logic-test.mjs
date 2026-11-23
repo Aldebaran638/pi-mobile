@@ -480,7 +480,9 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	await waitFor(() => visible("#screen-chat") && messages.childElementCount >= 40, "windowed chat rendered");
 	// pi writes model_change/thinking_level_change entries on open, so the
 	// history is longer than the 60 fixture messages — assert relative counts.
-	check("4k: initial render is a window (40 items + exactly 1 spacer)", messages.childElementCount === 41 && messages.querySelectorAll(".h-spacer").length === 1);
+	// 内容计数排除 #chat-fab (它是 UI 不是消息, 始终钉在队尾)
+	const contentCount = () => [...messages.children].filter((c) => c.id !== "chat-fab").length;
+	check("4k: initial render is a window (40 items + exactly 1 spacer)", contentCount() === 41 && messages.querySelectorAll(".h-spacer").length === 1);
 	const est = messages.querySelector(".h-spacer[data-kind=estimate]");
 	const estCount = est ? +est.dataset.count : -1;
 	check("4k: head estimate spacer present with positive count", estCount > 0);
@@ -489,7 +491,7 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	// scroll up: the IO fires on the spacer, it fills with the next batch
 	window.__ioInstances[0].trigger(est);
 	await sleep(200);
-	const n = messages.childElementCount;
+	const n = contentCount();
 	check("4k: estimate spacer filled (all rendered, spacer gone)", n >= 60 && !messages.querySelector(".h-spacer"));
 	check("4k: spacer count matched the hidden items", estCount === n - 40);
 	check("4k: oldest message now rendered", userTexts().includes("用户消息 1"));
@@ -504,11 +506,11 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	hT.reclaimStep();
 	await sleep(100);
 	const folded = messages.querySelector(".h-spacer[data-kind=folded]");
-	check("4k: abandoned batch folded into a spacer", !!folded && folded.dataset.count === String(b0els.length) && messages.childElementCount === n - b0els.length + 1);
+	check("4k: abandoned batch folded into a spacer", !!folded && folded.dataset.count === String(b0els.length) && contentCount() === n - b0els.length + 1);
 	// scroll back: the folded spacer refills in place
 	hT.fillSpacer(folded);
 	await sleep(100);
-	check("4k: folded spacer refilled (window restored)", messages.childElementCount === n && !messages.querySelector(".h-spacer"));
+	check("4k: folded spacer refilled (window restored)", contentCount() === n && !messages.querySelector(".h-spacer"));
 	fs.rmSync(fix2, { force: true });
 }
 

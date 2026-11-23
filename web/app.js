@@ -459,6 +459,18 @@ function enterChat() {
 // chat rendering
 // ---------------------------------------------------------------------------
 const chatEl = () => $("#chat-messages");
+
+// 占位图标: 始终钉在消息流队尾(最新消息正下方, 右对齐);
+// 上滑翻历史时 sticky 吸附在视口底部不随内容走。
+// 任何代码路径 appendChild 新消息后, 把 fab 移回队尾;
+// innerHTML 清空(切会话)也会触发观察器, 自动重新挂载。
+// lastChild 守卫防止自我 append 引发观察器死循环。
+{
+	const fab = $("#chat-fab");
+	const msgs = chatEl();
+	msgs.appendChild(fab);
+	new MutationObserver(() => { if (msgs.lastChild !== fab) msgs.appendChild(fab); }).observe(msgs, { childList: true });
+}
 const jumpBtn = () => $("#btn-jump");
 function scrollBottom(force) {
 	if (force) state.stick = true;
