@@ -192,6 +192,9 @@ check("header title becomes the first user message after the first turn", true);
 	check("4r: Enter sends the rename command", sent.some((m) => m.type === "rename" && m.name === "改名后的会话"));
 	await waitFor(() => window.document.querySelector("#chat-title").textContent === "改名后的会话", "renamed title");
 	check("4r: header title updated via server round-trip", !titleEl.querySelector("input"));
+	check("4r: success toast shows after server confirmation",
+		window.document.querySelector("#toast").classList.contains("show") &&
+		window.document.querySelector("#toast").textContent === "已改名为「改名后的会话」");
 	ws.send = origSend;
 	input.focus(); // 恢复后续测试的前提: 聊天输入框持有焦点(重命名本身不把焦点抢回聊天框)
 }

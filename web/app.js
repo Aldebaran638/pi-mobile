@@ -899,7 +899,9 @@ function onEvent(ev) {
 			else if (e.type === "branch_summary") sysItem(null, "分支摘要：" + (e.summary || "").slice(0, 120), "compaction");
 			break;
 		}
-		case "session_info_changed": state.sessionName = ev.name; if (ev.name) state.sessionTitle = ev.name; updateHeader(); break;		case "thinking_level_changed": state.thinkingLevel = ev.level; updateHeader(); renderMenu(); break;
+		case "session_info_changed": state.sessionName = ev.name; if (ev.name) state.sessionTitle = ev.name;
+		if (renamePending && ev.name === renamePending) { toast("已改名为「" + ev.name + "」"); renamePending = null; }
+		updateHeader(); break;		case "thinking_level_changed": state.thinkingLevel = ev.level; updateHeader(); renderMenu(); break;
 	}
 }
 
@@ -939,6 +941,7 @@ function updateHeader() {
 // 双击/双击触头部会话名 → 内联输入重命名(TUI 语义: 空名=取消)。
 // Enter 提交(乐观更新标题, 服务器 session_info_changed 回来时自然确认),
 // Esc/失焦 取消。移动端双击 tap 会触发 dblclick。
+let renamePending = null; // 等待服务器回执的新名字, 确认后弹 toast
 $("#chat-title").addEventListener("dblclick", () => {
 	const title = $("#chat-title");
 	if (title.querySelector("input")) return;
@@ -958,7 +961,10 @@ $("#chat-title").addEventListener("dblclick", () => {
 		const next = inp.value.replace(/[\r\n]+/g, " ").trim();
 		if (commit && next && next !== current) {
 			state.sessionTitle = next; // 乐观更新, 服务器回执后自然一致
+			renamePending = next;
 			state.ws?.send(JSON.stringify({ type: "rename", name: next }));
+		} else {
+			renamePending = null;
 		}
 		updateHeader();
 	};
@@ -1273,6 +1279,7 @@ function applyHello(p) {
 	state.sessionFile = p.state.sessionFile;
 	state.sessionName = p.state.sessionName;
 	state.sessionTitle = p.state.sessionTitle;
+	if (renamePending && p.state.sessionTitle === renamePending) renamePending = null; // 断线期间已确认, 静默
 	state.model = p.state.model;
 	state.thinkingLevel = p.state.thinkingLevel;
 	state.contextUsage = p.state.contextUsage ?? null;
