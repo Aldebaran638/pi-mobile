@@ -632,7 +632,7 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	check("4s: pi engine -> thinking (squash/stretch)", window.__hTest.piState() === "thinking");
 	window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "x" } });
 	check("4s: text_delta -> generating", fab.classList.contains("st-generating") && !fab.classList.contains("st-thinking"));
-	check("4s: pi engine -> loading (stroke pulse)", window.__hTest.piState() === "loading");
+	check("4s: pi engine -> thinking form for generating (squash/stretch, same as thinking)", window.__hTest.piState() === "thinking");
 	// 连续多个 text_delta: 生成期全程保持生成态, 不被拨回静止
 	for (let i = 0; i < 5; i++) window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "…" } });
 	check("4s: sustained generation stays generating", fab.classList.contains("st-generating"));

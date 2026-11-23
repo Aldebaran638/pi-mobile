@@ -460,7 +460,7 @@ function enterChat() {
 // ---------------------------------------------------------------------------
 const chatEl = () => $("#chat-messages");
 
-// 占位图标: 普通流内元素, 始终钉在消息流队尾(最新消息正下方, 右对齐);
+// 呼吸π状态灯: 普通流内元素, 钉在消息流队尾(最新消息正下方, 左对齐);
 // 随内容滚动 —— 上滑翻历史时滚出屏幕, 滑回底部才可见。
 // 任何代码路径 appendChild 新消息后, 把 fab 移回队尾;
 // innerHTML 清空(切会话)也会触发观察器, 自动重新挂载。
@@ -965,7 +965,7 @@ function setStreaming(on) {
 //           waiting+generating→loading(笔画脉冲) / tool→tool(轻倾+微光点)。
 let starState = "idle";
 const STAR_LABEL = { idle: "空闲", waiting: "等待模型响应", thinking: "模型思考中", generating: "模型生成中", tool: "工具执行中" };
-const STAR_TO_PI = { idle: "space", waiting: "loading", thinking: "thinking", generating: "loading", tool: "tool" };
+const STAR_TO_PI = { idle: "space", waiting: "loading", thinking: "thinking", generating: "thinking", tool: "tool" };
 
 // 呼吸π核引擎: 参数阻尼插值, 任意两态切换无缝过渡, 静止态自动休眠。
 // 直接操作 HTML 里已有的 <g>/<path>/<circle>, 不重建 DOM(规格书铁律)。
