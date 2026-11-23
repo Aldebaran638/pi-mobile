@@ -248,12 +248,12 @@ details.group .row { border: none; background: var(--bg); }
 	width: 56px; height: 56px; padding: 0;
 	background: none; border: none;
 	display: inline-flex; align-items: center; justify-content: center;
-	color: var(--muted); /* 默认同静止态; π 主体 stroke=currentColor 继承此色 */
+	color: var(--accent); /* π 主体 stroke=currentColor 继承此色; 所有态统一蓝 */
 }
 .chat-fab:active { opacity: .5; }
-/* 呼吸π 5 态: 颜色归 CSS, 运动归 JS 阻尼引擎(rAF+指数阻尼)。
-   动画颜色统一为思考蓝(--accent), 只有静止是灰; 形态靠运动区分(正交通道)。 */
-.chat-fab.st-idle       { color: var(--muted); }
+/* 呼吸π 5 态: 颜色统一为思考蓝(--accent), 运动归 JS 阻尼引擎(rAF+指数阻尼)。
+   静息也是蓝, 只是不动(space 形态); 其余态靠运动区分。 */
+.chat-fab.st-idle       { color: var(--accent); }
 .chat-fab.st-waiting    { color: var(--accent); }
 .chat-fab.st-thinking   { color: var(--accent); }
 .chat-fab.st-generating { color: var(--accent); }
