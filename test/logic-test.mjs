@@ -625,7 +625,8 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	const fab = window.document.querySelector("#chat-fab");
 	check("4s: star starts idle", fab.classList.contains("st-idle"));
 	window.__hTest.onEvent({ type: "agent_start" });
-	check("4s: agent_start (no activity yet) stays idle", fab.classList.contains("st-idle"));
+	check("4s: agent_start -> waiting (pulse, waiting for first token)", fab.classList.contains("st-waiting") && !fab.classList.contains("st-idle"));
+	check("4s: pi engine -> loading on agent_start", window.__hTest.piState() === "loading");
 	window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "thinking_delta", contentIndex: 0, delta: "t" } });
 	check("4s: thinking_delta -> thinking", fab.classList.contains("st-thinking") && !fab.classList.contains("st-idle"));
 	check("4s: pi engine -> thinking (squash/stretch)", window.__hTest.piState() === "thinking");
@@ -641,7 +642,8 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	window.__hTest.onEvent({ type: "tool_execution_start", toolCallId: "s1", toolName: "bash", args: {} });
 	check("4s: tool_execution_start stays tool", fab.classList.contains("st-tool"));
 	window.__hTest.onEvent({ type: "tool_execution_end", toolCallId: "s1", result: { content: [] }, isError: false });
-	check("4s: tool_execution_end -> idle (gap until next delta)", fab.classList.contains("st-idle"));
+	check("4s: tool_execution_end -> waiting (pulse, waiting for next sentence)", fab.classList.contains("st-waiting") && !fab.classList.contains("st-tool"));
+	check("4s: pi engine -> loading after tool", window.__hTest.piState() === "loading");
 	window.__hTest.onEvent({ type: "agent_settled" });
 	check("4s: agent_settled -> idle", fab.classList.contains("st-idle"));
 	check("4s: starState seam agrees with DOM", window.__hTest.starState() === "idle");

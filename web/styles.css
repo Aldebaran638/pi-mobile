@@ -251,8 +251,10 @@ details.group .row { border: none; background: var(--bg); }
 	color: var(--muted); /* 默认同静止态; π 主体 stroke=currentColor 继承此色 */
 }
 .chat-fab:active { opacity: .5; }
-/* 呼吸π四态: 颜色归 CSS, 运动归 JS 阻尼引擎(rAF+指数阻尼), 两通道正交 */
+/* 呼吸π 5 态: 颜色归 CSS, 运动归 JS 阻尼引擎(rAF+指数阻尼), 两通道正交。
+   waiting 与 generating 共享 loading 脉冲形态(同绿), 仅 aria-label 区分。 */
 .chat-fab.st-idle       { color: var(--muted); }
+.chat-fab.st-waiting    { color: var(--green); }
 .chat-fab.st-thinking   { color: var(--accent); }
 .chat-fab.st-generating { color: var(--green); }
 .chat-fab.st-tool       { color: var(--yellow); }

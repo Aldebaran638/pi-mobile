@@ -867,7 +867,7 @@ function queueBanner(steering, followUp) {
 // ---------------------------------------------------------------------------
 function onEvent(ev) {
 	switch (ev.type) {
-		case "agent_start": setStreaming(true); setStarState("idle"); break; // turn 开头尚无活动 → 静止
+		case "agent_start": setStreaming(true); setStarState("waiting"); break; // turn 开始, 等模型首个 token → 等待(脉冲)
 		case "agent_end": setStreaming(false); setStarState("idle"); break;
 		case "agent_settled": setStreaming(false); setStarState("idle"); break; // pi's true end-of-turn signal (run-active flag cleared)
 		case "message_start": {
@@ -913,8 +913,8 @@ function onEvent(ev) {
 				finishToolCard(item, t, r?.details, ev.isError);
 			}
 			// 卡片可能已被 makeToolCard 提前完成(done=true), 但工具执行确实结束了,
-			// 星星必须归位 —— 不依赖卡片 done 状态
-			setStarState("idle");
+			// 等模型下一句 → 等待(脉冲); 星星归位不依赖卡片 done 状态
+			setStarState("waiting");
 			break;
 		}
 		case "queue_update": queueBanner(ev.steering, ev.followUp); break;
@@ -954,15 +954,18 @@ function setStreaming(on) {
 	$("#screen-chat").classList.toggle("streaming", on);
 }
 
-// 星星状态灯: 4 态, 全部由事件直接驱动(无定时器/无推断)。
-// idle 静止 / thinking 思考(thinking_delta) / generating 生成(text_delta)
-// / tool 工具或指令(tool_execution_* 或 bash_*)。活动间空档回 idle。
+// 星星状态灯: 5 态, 全部由事件直接驱动(无定时器/无推断)。
+// idle 静止 / waiting 等待模型响应 / thinking 思考(thinking_delta) /
+// generating 生成(text_delta) / tool 工具或指令(tool_execution_* 或 bash_*)。
+// 等待与生成共享 π 的 loading 脉冲形态(都是“模型连接活跃、数据在流动”),
+// 但 aria-label 不同。等待间隙有明确边界(发送后→首 token、工具后→下一句),
+// 不是模糊推断: = turn 在跑但不在思考也不在调工具。
 // 视觉: 呼吸π核 —— 颜色归 CSS(st-* 类), 运动归下面的阻尼引擎(rAF+指数阻尼)。
 // 引擎映射: idle→space(静止) / thinking→thinking(挤压拉伸) /
-//           generating→loading(笔画脉冲) / tool→tool(轻倾+微光点)。
+//           waiting+generating→loading(笔画脉冲) / tool→tool(轻倾+微光点)。
 let starState = "idle";
-const STAR_LABEL = { idle: "空闲", thinking: "模型思考中", generating: "模型生成中", tool: "工具执行中" };
-const STAR_TO_PI = { idle: "space", thinking: "thinking", generating: "loading", tool: "tool" };
+const STAR_LABEL = { idle: "空闲", waiting: "等待模型响应", thinking: "模型思考中", generating: "模型生成中", tool: "工具执行中" };
+const STAR_TO_PI = { idle: "space", waiting: "loading", thinking: "thinking", generating: "loading", tool: "tool" };
 
 // 呼吸π核引擎: 参数阻尼插值, 任意两态切换无缝过渡, 静止态自动休眠。
 // 直接操作 HTML 里已有的 <g>/<path>/<circle>, 不重建 DOM(规格书铁律)。
@@ -1044,7 +1047,7 @@ function setStarState(s) {
 	if (starState === s) return;
 	starState = s;
 	const el = $("#chat-fab");
-	el.classList.remove("st-idle", "st-thinking", "st-generating", "st-tool");
+	el.classList.remove("st-idle", "st-waiting", "st-thinking", "st-generating", "st-tool");
 	el.classList.add("st-" + s);
 	el.setAttribute("aria-label", STAR_LABEL[s]);
 	piIcon.setState(STAR_TO_PI[s]); // 颜色(CSS 类) + 运动(阻尼引擎) 同步拨
@@ -1121,6 +1124,7 @@ function sendText(queue) {
 	if (!text || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
 	const bang = state.bangMode || undefined;
 	state.ws.send(JSON.stringify({ type: "prompt", text, queue, bang }));
+	if (!bang) setStarState("waiting"); // 普通模型提示: 按下即等待(脉冲), 覆盖发送→agent_start 的间隙; !/!! 指令走 bash_start→tool
 	state.bangMode = 0;
 	syncBangUI();
 	input().value = "";
@@ -1531,7 +1535,7 @@ function connect() {
 			}
 			state.bashItem = null;
 			state.bashRunning = false;
-			setStarState("idle");
+			setStarState("waiting"); // 指令跑完, 等模型消化输出 → 等待(脉冲)
 			scrollBottom();
 		} else if (p.type === "closed") {
 			state.open = false; state.cwd = null; state.model = null; state.sessionFile = null;
