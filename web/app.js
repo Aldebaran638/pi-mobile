@@ -482,7 +482,7 @@ function scrollBottom(force) {
 	if (force) el.style.scrollBehavior = "auto";
 	el.scrollTop = el.scrollHeight;
 	if (force) el.style.scrollBehavior = prev;
-	updateJumpBtn();
+	setJump(false); // 回到底部: 收回
 }
 // 吸底跟随意图优先：用户主动上滑立即脱钉（不再和自动滚动较劲），
 // 滚回最底部或点“回到底部”按钮才重新跟随。
@@ -491,27 +491,48 @@ function atBottom() {
 	const el = chatEl();
 	return el.scrollHeight - el.scrollTop - el.clientHeight < 8;
 }
-function updateJumpBtn() {
-	jumpBtn().classList.toggle("hidden", state.stick);
+let jumpShown = false;
+function setJump(on) {
+	if (jumpShown === on) return;
+	jumpShown = on;
+	jumpBtn().classList.toggle("retracted", !on);
 }
 chatEl().addEventListener("scroll", () => {
 	const el = chatEl();
 	const top = el.scrollTop;
 	const delta = top - lastTop;
 	lastTop = top;
-	if (delta < -3) state.stick = false;
-	else if (atBottom()) state.stick = true;
-	updateJumpBtn();
+	if (delta < -3) {
+		// 下滑(翻历史): 脱钉, 不在最底部时从底部输入区背后滑出
+		state.stick = false;
+		if (!atBottom()) setJump(true);
+	} else if (delta > 3) {
+		// 上滑(朝底部): 收回
+		setJump(false);
+		if (atBottom()) state.stick = true;
+	} else if (atBottom()) {
+		state.stick = true;
+		setJump(false);
+	}
 	hMaybeReclaim();
 });
 chatEl().addEventListener("wheel", (e) => {
-	if (e.deltaY < -2) { state.stick = false; updateJumpBtn(); }
+	if (e.deltaY < -2) { state.stick = false; if (!atBottom()) setJump(true); }
+	else if (e.deltaY > 2) { setJump(false); if (atBottom()) state.stick = true; }
 }, { passive: true });
 let touchY = null;
 chatEl().addEventListener("touchstart", (e) => { touchY = e.touches[0].clientY; }, { passive: true });
 chatEl().addEventListener("touchmove", (e) => {
 	if (touchY === null) return;
-	if (touchY - e.touches[0].clientY > 14) { state.stick = false; updateJumpBtn(); }
+	const dy = e.touches[0].clientY - touchY; // 手指往下为正 = 下滑(翻历史)
+	if (dy > 14) {
+		state.stick = false;
+		if (!atBottom()) setJump(true);
+	} else if (dy < -14) {
+		// 手指往上 = 上滑(朝底部): 收回
+		setJump(false);
+		if (atBottom()) state.stick = true;
+	}
 }, { passive: true });
 chatEl().addEventListener("touchend", () => { touchY = null; }, { passive: true });
 chatEl().addEventListener("touchcancel", () => { touchY = null; }, { passive: true });

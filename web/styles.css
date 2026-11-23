@@ -223,13 +223,20 @@ details.group .row { border: none; background: var(--bg); }
 .queue-banner .ic { color: var(--yellow); }
 .queue-banner .qsep { color: var(--muted); }
 
-/* 回到底部按钮：浮动覆盖在消息区右下角，不占布局空间 */
+/* 回到底部按钮：顶部区域下方浮现, 平时收在底部输入区背后 */
 .jump-btn {
-	position: absolute; right: 14px; bottom: 14px; z-index: 10;
+	position: absolute; top: 56px; right: 14px; z-index: 10;
 	width: 44px; height: 44px; border-radius: 50%;
 	background: var(--bg3); border: 1px solid var(--border); color: var(--accent);
 	display: inline-flex; align-items: center; justify-content: center;
 	box-shadow: 0 4px 14px rgba(0,0,0,.4);
+	transform: translateY(0);
+	transition: transform .28s ease, opacity .22s ease;
+}
+.jump-btn.retracted {
+	opacity: 0;
+	transform: translateY(calc(100dvh + 60px)); /* 收在底部输入区背后 */
+	pointer-events: none;
 }
 .jump-btn:active { background: var(--bg2); }
 

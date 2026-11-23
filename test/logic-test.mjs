@@ -237,14 +237,33 @@ const st = await fetch(`${BASE}/api/state?token=${TOKEN}`).then((r) => r.json())
 check("state carries contextUsage", st.contextUsage && st.contextUsage.contextWindow > 0);
 check("ctx chip visible with percent", !window.document.querySelector("#ctx-chip").classList.contains("hidden") && /\d+%/.test(window.document.querySelector("#ctx-label").textContent));
 
-// 4d. jump-to-bottom: wheel up releases the stick, click re-sticks
+// 4d. jump-to-bottom: 下滑(不在最底)时从底部输入区背后滑出, 上滑/回底时收回
+// jsdom 无布局: scrollHeight/clientHeight 恒 0, atBottom() 恒真,
+// 必须手动强制几何才能触发"不在最底部"分支
 const chatElTest = window.document.querySelector("#chat-messages");
-chatElTest.dispatchEvent(new window.WheelEvent("wheel", { deltaY: -50 }));
+Object.defineProperty(chatElTest, "scrollHeight", { value: 500, configurable: true });
+Object.defineProperty(chatElTest, "clientHeight", { value: 200, configurable: true });
+const jumpTest = window.document.querySelector("#btn-jump");
+chatElTest.dispatchEvent(new window.WheelEvent("wheel", { deltaY: -50 })); // 下滑
 await sleep(100);
-check("jump button appears after scroll-up", visible("#btn-jump"));
-window.document.querySelector("#btn-jump").click();
+check("jump button slides out after scroll-down (not at bottom)", !jumpTest.classList.contains("retracted"));
+chatElTest.dispatchEvent(new window.WheelEvent("wheel", { deltaY: 50 }));  // 上滑: 收回
 await sleep(100);
-check("jump button hides after re-stick", !visible("#btn-jump"));
+check("jump button retracts on scroll-up", jumpTest.classList.contains("retracted"));
+chatElTest.dispatchEvent(new window.WheelEvent("wheel", { deltaY: -50 })); // 再下滑, 点按钮回底
+await sleep(100);
+jumpTest.click();
+await sleep(100);
+check("jump button retracts after re-stick (click → bottom)", jumpTest.classList.contains("retracted"));
+// 触摸下滑(真机主路径): 同样滑出, 且不得抛运行时错误
+// jsdom 无 Touch 构造器, touches 传普通对象即可被监听器读取
+// touch 不驱动滚动, 手动置 scrollTop=0 模拟"已翻到历史"状态
+chatElTest.scrollTop = 0;
+chatElTest.dispatchEvent(new window.TouchEvent("touchstart", { touches: [{ clientY: 500 }] }));
+chatElTest.dispatchEvent(new window.TouchEvent("touchmove", { touches: [{ clientY: 530 }] }));
+chatElTest.dispatchEvent(new window.TouchEvent("touchend", { touches: [] }));
+await sleep(100);
+check("jump button slides out on touch swipe-down", !jumpTest.classList.contains("retracted"));
 
 // 4e. bang button three-state: icon/color change on the button itself, input untouched
 const bangEl = window.document.querySelector("#btn-bang");
