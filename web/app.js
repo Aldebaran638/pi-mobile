@@ -956,12 +956,90 @@ function setStreaming(on) {
 
 // 星星状态灯: 4 态, 全部由事件直接驱动(无定时器/无推断)。
 // idle 静止 / thinking 思考(thinking_delta) / generating 生成(text_delta)
-// / tool 工具或指令(tool_execution_* 或 bash_*)。
-// 活动间的空档(如 turn 开头等首个 token、工具结束等下一句)无活动 → idle。
-// 优先级: tool 与 thinking/generating 互斥(同一时刻只会有活动在跑),
-// 任何 delta 或工具事件一到就拨到对应态。
+// / tool 工具或指令(tool_execution_* 或 bash_*)。活动间空档回 idle。
+// 视觉: 呼吸π核 —— 颜色归 CSS(st-* 类), 运动归下面的阻尼引擎(rAF+指数阻尼)。
+// 引擎映射: idle→space(静止) / thinking→thinking(挤压拉伸) /
+//           generating→loading(笔画脉冲) / tool→tool(轻倾+微光点)。
 let starState = "idle";
 const STAR_LABEL = { idle: "空闲", thinking: "模型思考中", generating: "模型生成中", tool: "工具执行中" };
+const STAR_TO_PI = { idle: "space", thinking: "thinking", generating: "loading", tool: "tool" };
+
+// 呼吸π核引擎: 参数阻尼插值, 任意两态切换无缝过渡, 静止态自动休眠。
+// 直接操作 HTML 里已有的 <g>/<path>/<circle>, 不重建 DOM(规格书铁律)。
+const piIcon = (function () {
+	const btn = $("#chat-fab");
+	const svg = btn && btn.querySelector("svg");
+	const g = svg && svg.querySelector("g");
+	const path = svg && svg.querySelector("path");
+	const dot = svg && svg.querySelector(".pi-spark");
+	if (!g || !path) return { setState() {}, state: () => "space", cur: () => ({}) };
+	const reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+	let state = "space";
+	let cur = { sx: 1, sy: 1, rot: 0, lw: 4.6, spark: 0 };
+	let rafId = null, lastTs = null, time = 0;
+	const DAMP = 12; // ~0.25-0.35s 丝滑收敛
+	function target(t) {
+		if (state === "thinking") { const s = Math.sin(t * 3.6); return { sx: 1 + s * 0.16, sy: 1 - s * 0.14, rot: 0, lw: 4.6, spark: 0 }; }
+		if (state === "tool") { const p = t * 5.2; return { sx: 1, sy: 1, rot: Math.sin(p) * 0.16, lw: 4.6, spark: 0.5 - 0.5 * Math.cos(p) }; }
+		if (state === "loading") { return { sx: 1, sy: 1, rot: 0, lw: 4.6 + Math.sin(t * 5.5) * 1.4, spark: 0 }; }
+		return { sx: 1, sy: 1, rot: 0, lw: 4.6, spark: 0 }; // space
+	}
+	function render() {
+		const deg = (cur.rot * 180) / Math.PI;
+		g.setAttribute("transform", `translate(24 25) rotate(${deg.toFixed(3)}) scale(${cur.sx.toFixed(4)} ${cur.sy.toFixed(4)}) translate(-24 -25)`);
+		path.setAttribute("stroke-width", cur.lw.toFixed(3));
+		if (dot) {
+			if (cur.spark > 0.01) {
+				dot.setAttribute("cy", (7.5 - cur.spark * 2.5).toFixed(3));
+				dot.setAttribute("r", (2.6 * cur.spark).toFixed(3));
+				dot.setAttribute("opacity", Math.min(1, cur.spark * 1.6).toFixed(3));
+			} else { dot.setAttribute("r", "0"); dot.setAttribute("opacity", "0"); }
+		}
+	}
+	function settledSpace() {
+		return state === "space" && Math.abs(cur.sx - 1) < 0.001 && Math.abs(cur.sy - 1) < 0.001
+			&& Math.abs(cur.rot) < 0.001 && Math.abs(cur.lw - 4.6) < 0.01 && cur.spark < 0.005;
+	}
+	function tick(now) {
+		if (lastTs === null) lastTs = now;
+		const dt = Math.max(0, Math.min((now - lastTs) / 1000, 0.05)); // 限帧防切后台跳变
+		lastTs = now;
+		time += dt;
+		const tgt = target(time);
+		const alpha = 1 - Math.exp(-DAMP * dt); // 帧率无关指数阻尼
+		cur.sx += (tgt.sx - cur.sx) * alpha;
+		cur.sy += (tgt.sy - cur.sy) * alpha;
+		cur.rot += (tgt.rot - cur.rot) * alpha;
+		cur.lw += (tgt.lw - cur.lw) * alpha;
+		cur.spark += (tgt.spark - cur.spark) * alpha;
+		if (settledSpace()) { cur = { sx: 1, sy: 1, rot: 0, lw: 4.6, spark: 0 }; render(); rafId = null; return; } // 自动休眠
+		render();
+		rafId = requestAnimationFrame(tick);
+	}
+	function startLoop() {
+		if (rafId !== null) return;
+		if (typeof requestAnimationFrame === "undefined") { render(); return; } // jsdom 无 rAF: 静态渲染
+		lastTs = null;
+		rafId = requestAnimationFrame(tick);
+	}
+	function setState(next) {
+		if (!["space", "thinking", "tool", "loading"].includes(next)) return;
+		state = next;
+		if (reduced) {
+			// 无障碍降级: 不做动画, 直接 snap 到该态的代表性静帧
+			cur = next === "thinking" ? { sx: 1.12, sy: 0.9, rot: 0, lw: 4.6, spark: 0 }
+				: next === "tool" ? { sx: 1, sy: 1, rot: 0.1, lw: 4.6, spark: 0.6 }
+				: next === "loading" ? { sx: 1, sy: 1, rot: 0, lw: 6.0, spark: 0 }
+				: { sx: 1, sy: 1, rot: 0, lw: 4.6, spark: 0 };
+			render();
+			return;
+		}
+		startLoop();
+	}
+	render(); // 初始静止 π
+	return { setState, state: () => state, cur: () => cur };
+})();
+
 function setStarState(s) {
 	if (starState === s) return;
 	starState = s;
@@ -969,6 +1047,7 @@ function setStarState(s) {
 	el.classList.remove("st-idle", "st-thinking", "st-generating", "st-tool");
 	el.classList.add("st-" + s);
 	el.setAttribute("aria-label", STAR_LABEL[s]);
+	piIcon.setState(STAR_TO_PI[s]); // 颜色(CSS 类) + 运动(阻尼引擎) 同步拨
 }
 function updateHeader() {
 	// 头部只放会话名; 工作目录和模型信息在右上角菜单的信息区
@@ -1304,7 +1383,7 @@ function hEnsureIO() {
 	for (const s of chatEl().querySelectorAll(".h-spacer")) state.h.io.observe(s);
 }
 // 测试缝:logic-test 在 jsdom 里无法产生真实布局,用它驱动折叠/填充。
-window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, ws: () => state.ws, onEvent, starState: () => starState };
+window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, ws: () => state.ws, onEvent, starState: () => starState, piState: () => piIcon.state(), piCur: () => piIcon.cur() };
 
 // ---------------------------------------------------------------------------
 // websocket

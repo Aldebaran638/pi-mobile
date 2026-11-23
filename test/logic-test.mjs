@@ -628,13 +628,16 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	check("4s: agent_start (no activity yet) stays idle", fab.classList.contains("st-idle"));
 	window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "thinking_delta", contentIndex: 0, delta: "t" } });
 	check("4s: thinking_delta -> thinking", fab.classList.contains("st-thinking") && !fab.classList.contains("st-idle"));
+	check("4s: pi engine -> thinking (squash/stretch)", window.__hTest.piState() === "thinking");
 	window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "x" } });
 	check("4s: text_delta -> generating", fab.classList.contains("st-generating") && !fab.classList.contains("st-thinking"));
+	check("4s: pi engine -> loading (stroke pulse)", window.__hTest.piState() === "loading");
 	// 连续多个 text_delta: 生成期全程保持生成态, 不被拨回静止
 	for (let i = 0; i < 5; i++) window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "…" } });
 	check("4s: sustained generation stays generating", fab.classList.contains("st-generating"));
 	window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "toolcall_end", toolCall: { id: "s1", name: "bash", arguments: {} } } });
 	check("4s: toolcall_end -> tool", fab.classList.contains("st-tool"));
+	check("4s: pi engine -> tool (tilt + spark)", window.__hTest.piState() === "tool");
 	window.__hTest.onEvent({ type: "tool_execution_start", toolCallId: "s1", toolName: "bash", args: {} });
 	check("4s: tool_execution_start stays tool", fab.classList.contains("st-tool"));
 	window.__hTest.onEvent({ type: "tool_execution_end", toolCallId: "s1", result: { content: [] }, isError: false });
@@ -642,6 +645,8 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	window.__hTest.onEvent({ type: "agent_settled" });
 	check("4s: agent_settled -> idle", fab.classList.contains("st-idle"));
 	check("4s: starState seam agrees with DOM", window.__hTest.starState() === "idle");
+	check("4s: pi engine back to space", window.__hTest.piState() === "space");
+	check("4s: pi svg has path + spark circle", !!fab.querySelector("svg path") && !!fab.querySelector("svg .pi-spark"));
 }
 
 const failed = results.filter(([, ok]) => !ok);

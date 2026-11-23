@@ -10,6 +10,7 @@
 	--green: #3ddc84;
 	--red: #ff6b6b;
 	--yellow: #ffd166;
+	--pi-spark: #22d3ee;
 	--user-bg: #1c2540;
 	--chat-bg: #000000;
 	--chrome-bg: #000000; /* 顶栏/输入区: 纯黑, 与聊天区一致 */
@@ -33,6 +34,7 @@
 	--green: #1e8e3e;
 	--red: #d93025;
 	--yellow: #8a6100;
+	--pi-spark: #0891b2;
 	--user-bg: #e3e6ed;
 	--chat-bg: #ffffff;
 	--chrome-bg: #ffffff; /* 顶栏/输入区: 与聊天区同白 */
@@ -246,17 +248,15 @@ details.group .row { border: none; background: var(--bg); }
 	width: 44px; height: 44px; padding: 0;
 	background: none; border: none;
 	display: inline-flex; align-items: center; justify-content: center;
-	color: var(--muted); /* 默认同静止态 */
+	color: var(--muted); /* 默认同静止态; π 主体 stroke=currentColor 继承此色 */
 }
 .chat-fab:active { opacity: .5; }
-/* 星星状态灯四态: 颜色 + 动画双区分, 尺寸不变。生成=绿色呼吸, 与静止(灰/不动)彻底拉开 */
-.chat-fab.st-idle       { color: var(--muted); animation: none; }
-.chat-fab.st-thinking   { color: var(--accent); animation: star-pulse 1.1s ease-in-out infinite; }
-.chat-fab.st-generating { color: var(--green); animation: star-breathe 1.6s ease-in-out infinite; }
-.chat-fab.st-tool       { color: var(--yellow); animation: star-spin 1.4s linear infinite; }
-@keyframes star-pulse   { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.82); } }
-@keyframes star-breathe { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .75; transform: scale(1.18); } }
-@keyframes star-spin    { to { transform: rotate(360deg); } }
+/* 呼吸π四态: 颜色归 CSS, 运动归 JS 阻尼引擎(rAF+指数阻尼), 两通道正交 */
+.chat-fab.st-idle       { color: var(--muted); }
+.chat-fab.st-thinking   { color: var(--accent); }
+.chat-fab.st-generating { color: var(--green); }
+.chat-fab.st-tool       { color: var(--yellow); }
+.chat-fab .pi-spark { fill: var(--pi-spark); }
 
 .messages {
 	flex: 1; overflow-y: auto; overflow-x: hidden; padding: 14px 12px 10px;
