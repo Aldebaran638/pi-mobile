@@ -630,6 +630,9 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	check("4s: thinking_delta -> thinking", fab.classList.contains("st-thinking") && !fab.classList.contains("st-idle"));
 	window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "x" } });
 	check("4s: text_delta -> generating", fab.classList.contains("st-generating") && !fab.classList.contains("st-thinking"));
+	// 连续多个 text_delta: 生成期全程保持生成态, 不被拨回静止
+	for (let i = 0; i < 5; i++) window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "…" } });
+	check("4s: sustained generation stays generating", fab.classList.contains("st-generating"));
 	window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "toolcall_end", toolCall: { id: "s1", name: "bash", arguments: {} } } });
 	check("4s: toolcall_end -> tool", fab.classList.contains("st-tool"));
 	window.__hTest.onEvent({ type: "tool_execution_start", toolCallId: "s1", toolName: "bash", args: {} });

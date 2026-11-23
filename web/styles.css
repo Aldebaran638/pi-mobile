@@ -249,13 +249,14 @@ details.group .row { border: none; background: var(--bg); }
 	color: var(--muted); /* 默认同静止态 */
 }
 .chat-fab:active { opacity: .5; }
-/* 星星状态灯四态: 颜色 + 动画区分, 尺寸不变 */
+/* 星星状态灯四态: 颜色 + 动画双区分, 尺寸不变。生成=绿色呼吸, 与静止(灰/不动)彻底拉开 */
 .chat-fab.st-idle       { color: var(--muted); animation: none; }
 .chat-fab.st-thinking   { color: var(--accent); animation: star-pulse 1.1s ease-in-out infinite; }
-.chat-fab.st-generating { color: var(--text); animation: none; }
+.chat-fab.st-generating { color: var(--green); animation: star-breathe 1.6s ease-in-out infinite; }
 .chat-fab.st-tool       { color: var(--yellow); animation: star-spin 1.4s linear infinite; }
-@keyframes star-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.82); } }
-@keyframes star-spin  { to { transform: rotate(360deg); } }
+@keyframes star-pulse   { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.82); } }
+@keyframes star-breathe { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .75; transform: scale(1.18); } }
+@keyframes star-spin    { to { transform: rotate(360deg); } }
 
 .messages {
 	flex: 1; overflow-y: auto; overflow-x: hidden; padding: 14px 12px 10px;
