@@ -173,6 +173,28 @@ check("assistant bubble has content", (window.document.querySelector(".assistant
 // state 广播在 agent_settled 事件之后一个消息, 用 waitFor 消除竞态。
 await waitFor(() => window.document.querySelector("#chat-title").textContent === "用 bash 工具执行 echo 手机逻辑测试,然后告诉我结果", "header title = first user message");
 check("header title becomes the first user message after the first turn", true);
+// 4r. 双击标题重命名: 内联输入 → Enter 提交 rename 命令 → 服务器
+// session_info_changed + state 回来 → 标题更新(全链路 E2E)。
+{
+	const ws = window.__hTest.ws();
+	const sent = [];
+	const origSend = ws.send.bind(ws);
+	ws.send = (data) => { sent.push(JSON.parse(data)); return origSend(data); };
+	const titleEl = window.document.querySelector("#chat-title");
+	titleEl.dispatchEvent(new window.MouseEvent("dblclick", { bubbles: true }));
+	await sleep(50);
+	const edit = titleEl.querySelector("input.title-edit");
+	check("4r: dblclick opens the inline rename input", !!edit);
+	check("4r: input prefills the current title", edit ? edit.value === "用 bash 工具执行 echo 手机逻辑测试,然后告诉我结果" : false);
+	edit.value = "改名后的会话";
+	edit.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+	await sleep(50);
+	check("4r: Enter sends the rename command", sent.some((m) => m.type === "rename" && m.name === "改名后的会话"));
+	await waitFor(() => window.document.querySelector("#chat-title").textContent === "改名后的会话", "renamed title");
+	check("4r: header title updated via server round-trip", !titleEl.querySelector("input"));
+	ws.send = origSend;
+	input.focus(); // 恢复后续测试的前提: 聊天输入框持有焦点(重命名本身不把焦点抢回聊天框)
+}
 // 确定性判定:rAF 计数器证明流式期间渲染过 markdown。(.rendered 层在回合结束
 // 时被 finishAssistant 拆掉,DOM 轮询可能错过短回复的整个流式窗口。)
 check("live markdown rendered during streaming (not only at turn end)", window.__hTest.liveRenders() > rendersBefore);

@@ -10,7 +10,8 @@ netsh interface portproxy reset >nul
 netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=4780 connectaddress=%WSLIP% connectport=4780
 netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=4781 connectaddress=%WSLIP% connectport=4781
 rem 探测默认路由所在网卡的子网(跳过 ZeroTier 的 10.x 网卡)
-for /f "usebackq tokens=1" %%s in (`powershell -NoProfile -Command "$r = Get-NetRoute -DestinationPrefix 0.0.0.0/0 ^| Where-Object { -not (Get-NetIPAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue).IPAddress.StartsWith('10.') } ^| Select-Object -First 1; if ($r) { $ip = Get-NetIPAddress -InterfaceIndex $r.ifIndex -AddressFamily IPv4; $a = [byte[]]([System.Net.IPAddress]::Parse($ip.IPAddress)).GetAddressBytes(); $pl = $ip.PrefixLength; for ($i = 0; $i -lt 4; $i++) { $sh = $pl - $i * 8; if ($sh -ge 8) { $pl -= 8 } else { $a[$i] = $a[$i] -band (0xFF -sh (8 - $sh)); $pl = 0 } }; ([System.Net.IPAddress]$a).ToString() + '/' + $ip.PrefixLength }"`) do set LANSUBNET=%%s
+for /f "use
+backq tokens=1" %%s in (`powershell -NoProfile -Command "$r = Get-NetRoute -DestinationPrefix 0.0.0.0/0 ^| Where-Object { -not (Get-NetIPAddress -InterfaceIndex $_.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue).IPAddress.StartsWith('10.') } ^| Select-Object -First 1; if ($r) { $ip = Get-NetIPAddress -InterfaceIndex $r.ifIndex -AddressFamily IPv4; $a = [byte[]]([System.Net.IPAddress]::Parse($ip.IPAddress)).GetAddressBytes(); $pl = $ip.PrefixLength; for ($i = 0; $i -lt 4; $i++) { $sh = $pl - $i * 8; if ($sh -ge 8) { $pl -= 8 } else { $a[$i] = $a[$i] -band (0xFF -sh (8 - $sh)); $pl = 0 } }; ([System.Net.IPAddress]$a).ToString() + '/' + $ip.PrefixLength }"`) do set LANSUBNET=%%s
 netsh advfirewall firewall delete rule name="pi-mobile-4780" >nul 2>&1
 netsh advfirewall firewall delete rule name="pi-mobile-4780-lan" >nul 2>&1
 netsh advfirewall firewall delete rule name="pi-mobile-4780-zt" >nul 2>&1

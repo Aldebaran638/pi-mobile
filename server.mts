@@ -629,6 +629,15 @@ wss.on("connection", (ws, req) => {
 					broadcast({ type: "state", ...(await state()) });
 					break;
 				}
+				case "rename": {
+					if (!session) break;
+					const name = String(msg.name ?? "").replace(/[\r\n]+/g, " ").trim();
+					// TUI 语义: 空名 = 取消, 不用空串清名
+					if (!name) break;
+					session.setSessionName(name); // 内部发 session_info_changed 事件
+					broadcast({ type: "state", ...(await state()) }); // 重算 sessionTitle
+					break;
+				}
 				case "thinking": {
 					if (!session) break;
 					session.setThinkingLevel(msg.level);

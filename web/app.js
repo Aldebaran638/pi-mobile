@@ -899,8 +899,7 @@ function onEvent(ev) {
 			else if (e.type === "branch_summary") sysItem(null, "分支摘要：" + (e.summary || "").slice(0, 120), "compaction");
 			break;
 		}
-		case "session_info_changed": state.sessionName = ev.name; if (ev.name) state.sessionTitle = ev.name; updateHeader(); break;
-		case "thinking_level_changed": state.thinkingLevel = ev.level; updateHeader(); renderMenu(); break;
+		case "session_info_changed": state.sessionName = ev.name; if (ev.name) state.sessionTitle = ev.name; updateHeader(); break;		case "thinking_level_changed": state.thinkingLevel = ev.level; updateHeader(); renderMenu(); break;
 	}
 }
 
@@ -937,6 +936,38 @@ function updateHeader() {
 		chip.classList.add("hidden");
 	}
 }
+// 双击/双击触头部会话名 → 内联输入重命名(TUI 语义: 空名=取消)。
+// Enter 提交(乐观更新标题, 服务器 session_info_changed 回来时自然确认),
+// Esc/失焦 取消。移动端双击 tap 会触发 dblclick。
+$("#chat-title").addEventListener("dblclick", () => {
+	const title = $("#chat-title");
+	if (title.querySelector("input")) return;
+	const current = state.sessionTitle || "";
+	const inp = document.createElement("input");
+	inp.className = "title-edit";
+	inp.value = current;
+	inp.setAttribute("aria-label", "会话名称");
+	title.textContent = "";
+	title.appendChild(inp);
+	inp.focus();
+	inp.select();
+	let done = false;
+	const finish = (commit) => {
+		if (done) return;
+		done = true;
+		const next = inp.value.replace(/[\r\n]+/g, " ").trim();
+		if (commit && next && next !== current) {
+			state.sessionTitle = next; // 乐观更新, 服务器回执后自然一致
+			state.ws?.send(JSON.stringify({ type: "rename", name: next }));
+		}
+		updateHeader();
+	};
+	inp.addEventListener("keydown", (e) => {
+		if (e.key === "Enter") finish(true);
+		else if (e.key === "Escape") finish(false);
+	});
+	inp.addEventListener("blur", () => finish(false));
+});
 
 // ---------------------------------------------------------------------------
 // composer
@@ -1214,7 +1245,7 @@ function hEnsureIO() {
 	for (const s of chatEl().querySelectorAll(".h-spacer")) state.h.io.observe(s);
 }
 // 测试缝:logic-test 在 jsdom 里无法产生真实布局,用它驱动折叠/填充。
-window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount };
+window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, ws: () => state.ws };
 
 // ---------------------------------------------------------------------------
 // websocket

@@ -190,7 +190,13 @@ details.group .row { border: none; background: var(--bg); }
 .chat-top { padding-top: calc(6px + var(--safe-t)); }
 .chat-top-main { flex: 1; min-width: 0; }
 /* 头部标题 = 会话名(服务器统一计算); 目录/模型信息在右上角菜单 */
-.chat-title { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-title { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text; }
+/* 双击重命名的内联输入: 与标题同字体, 只加下划线标识可编辑 */
+.title-edit {
+	width: 100%; min-width: 0; font: inherit; font-weight: 600; color: var(--text);
+	background: none; border: none; border-bottom: 1px solid var(--accent);
+	outline: none; padding: 0 0 1px;
+}
 
 /* 上下文占用指示：进度条 + 百分比，悬停 tooltip 看精确值 */
 .ctx-chip {
