@@ -128,6 +128,9 @@ const state = {
 	queue: { steering: [], followUp: [] },
 	browsePath: null,
 	sessionsCwd: null,    // cwd of the session list screen (null = global)
+	// P3: 每会话实时状态 (path → {running, interrupted})。由 session_status 事件
+	// 实时更新、由 /api/sessions 响应播种。驱动会话列表的"正在跑"灯。
+	sessionStatuses: new Map(),
 	sessionsGlobal: false,
 };
 
@@ -374,6 +377,9 @@ async function openSessionsScreen(cwd, global) {
 		const res = await api(url);
 		if (!res.ok) throw new Error((await res.json()).error || res.status);
 		const { sessions } = await res.json();
+		// P3: seed per-session live status from the authoritative server snapshot
+		// (open/running/interrupted). session_status events update this in real time.
+		for (const s of sessions) state.sessionStatuses.set(s.path, { running: !!s.running, interrupted: !!s.interrupted });
 		renderSessions(sessions, global);
 	} catch (e) {
 		$("#sessions-list").innerHTML = "";
@@ -384,10 +390,14 @@ async function openSessionsScreen(cwd, global) {
 function sessionRow(s) {
 	const b = document.createElement("button");
 	b.className = "row";
-	// status dot: the one session the server holds live. pulsing while it is
-	// generating, static while open but idle.
+	b.dataset.path = s.path; // P3: lets session_status patch this row's lamp in place
+	// P3 status lamp: real-time per-session running state (not just the viewed
+	// session's streaming). pulsing while any session is mid-turn, static while
+	// open but idle. Seeded from /api/sessions, updated by session_status events.
+	const st = state.sessionStatuses.get(s.path);
+	const running = st ? st.running : false;
 	const dot = s.open
-		? `<span class="row-dot ${state.streaming ? "live" : "idle"}" aria-label="${state.streaming ? "生成中" : "会话打开中"}"></span>`
+		? `<span class="row-dot ${running ? "live" : "idle"}" aria-label="${running ? "正在生成" : "会话打开中"}"></span>`
 		: "";
 	const flag = s.interrupted ? '<span class="row-flag">中断</span>' : "";
 	b.innerHTML = `<span class="row-icon">${ICON.chat}</span><span class="row-main"><span class="row-title"></span><span class="row-sub"></span></span><span class="row-badge">${dot}${flag}${ICON.chevRight}</span>`;
@@ -421,6 +431,27 @@ function renderSessions(sessions, global) {
 		det.append(sum, rows);
 		list.appendChild(det);
 	}
+}
+// P3: patch a single session row's lamp in place (no list re-fetch). Called by
+// the session_status handler and exposed via __hTest for deterministic tests.
+function updateSessionLamp(sessionFile, running) {
+	if (state.screen !== "sessions") return;
+	const row = document.querySelector(`#sessions-list .row[data-path="${CSS.escape(sessionFile)}"]`);
+	if (!row) return;
+	const badge = row.querySelector(".row-badge");
+	const dot = badge && badge.querySelector(".row-dot");
+	if (dot) {
+		dot.classList.toggle("live", !!running);
+		dot.classList.toggle("idle", !running);
+		dot.setAttribute("aria-label", running ? "正在生成" : "会话打开中");
+	}
+}
+// P3: 一处入口同时更新每会话状态 map 和该行灯(不重新拉列表)。由 session_status
+// 处理器调用, 也通过 __hTest 暴露给确定性测试。
+function applySessionStatus(sessionFile, running) {
+	const prev = state.sessionStatuses.get(sessionFile) || { interrupted: false };
+	state.sessionStatuses.set(sessionFile, { ...prev, running: !!running });
+	updateSessionLamp(sessionFile, !!running);
 }
 async function resumeSession(s) {
 	const cwd = s.cwd || state.cwd;
@@ -1390,7 +1421,7 @@ function hEnsureIO() {
 	for (const s of chatEl().querySelectorAll(".h-spacer")) state.h.io.observe(s);
 }
 // 测试缝:logic-test 在 jsdom 里无法产生真实布局,用它驱动折叠/填充。
-window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, ws: () => state.ws, onEvent, applyHello, starState: () => starState, piState: () => piIcon.state(), piCur: () => piIcon.cur() };
+window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, ws: () => state.ws, onEvent, applyHello, starState: () => starState, piState: () => piIcon.state(), piCur: () => piIcon.cur(), updateSessionLamp, applySessionStatus, sessionStatuses: () => state.sessionStatuses };
 
 // ---------------------------------------------------------------------------
 // websocket
@@ -1547,6 +1578,9 @@ function connect() {
 			setStreaming(false);
 			setStarState("idle");
 			show("home");
+		} else if (p.type === "session_status") {
+			// P3: 某会话的 streaming 翻转(查看中的或后台的都算)。更新 map + 就地改灯。
+			applySessionStatus(p.sessionFile, !!p.running);
 		} else if (p.type === "error") {
 			sysItem("x", p.message, "warn");
 		} else if (p.type === "__dev_reload") {

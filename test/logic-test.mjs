@@ -347,7 +347,9 @@ check("!! command logged with excludeFromContext", bashEntries.some((b) => b.mes
 	const list1 = await (await fetch(BASE + "/api/sessions?cwd=" + encodeURIComponent(SCRATCH) + "&token=" + TOKEN)).json();
 	const openEntry = list1.sessions.find((s) => s.path === sf);
 	check("api: open session flagged open, not interrupted", !!openEntry && openEntry.open === true && openEntry.interrupted === false);
-	check("api: exactly one open session", list1.sessions.filter((s) => s.open).length === 1);
+	// P1 多会话: open 不再 teardown 上一会话, 所以可能有多个后台会话同时 open。
+	// 单会话时代的"恰好一个 open"不再成立; 只要求 sf 本身 open(上一项已验)。
+	check("api: sf is among the open sessions", list1.sessions.filter((s) => s.open).some((s) => s.path === sf));
 	// interrupted fixture: header + a lone user message (turn never completed).
 	// session files live in pi's session dir, not the project dir. pi sorts the
 	// list by the last entry's timestamp (not mtime), so stamp it "now" to put
@@ -406,8 +408,20 @@ check("!! command logged with excludeFromContext", bashEntries.some((b) => b.mes
 	fs.rmSync(fixture, { force: true }); // don't leave the fixtures in the real session dir
 	fs.rmSync(fixtureAb, { force: true });
 	fs.rmSync(fixtureLen, { force: true });
-	// back to the open session (its row is the one carrying the dot) — steps 5/6 need the chat screen
-	window.document.querySelector("#sessions-list .row-dot").closest(".row").click();
+	// P3: 状态灯 —— running 翻转就地驱动该行的 live/idle(不重新拉列表)。
+	// 此时列表已渲染, 打开会话的行带着 .row-dot(未生成时为 idle)。
+	const openRow = window.document.querySelector("#sessions-list .row-dot").closest(".row");
+	const openPath = openRow.dataset.path;
+	check("4j-lamp: open row dot starts idle (not streaming)", openRow.querySelector(".row-dot").classList.contains("idle") && !openRow.querySelector(".row-dot").classList.contains("live"));
+	window.__hTest.applySessionStatus(openPath, true);
+	check("4j-lamp: running=true turns dot live", openRow.querySelector(".row-dot").classList.contains("live") && !openRow.querySelector(".row-dot").classList.contains("idle"));
+	check("4j-lamp: sessionStatuses reflects running", window.__hTest.sessionStatuses().get(openPath)?.running === true);
+	window.__hTest.applySessionStatus(openPath, false);
+	check("4j-lamp: running=false turns dot back idle", openRow.querySelector(".row-dot").classList.contains("idle") && !openRow.querySelector(".row-dot").classList.contains("live"));
+	check("4j-lamp: sessionStatuses reflects idle", window.__hTest.sessionStatuses().get(openPath)?.running === false);
+	// back to the open session (sf's row, by data-path — robust against multiple
+	// background sessions carrying dots in the multi-session model) — steps 5/6 need the chat screen
+	window.document.querySelector(`#sessions-list .row[data-path="${sf}"]`).click();
 	await waitFor(() => visible("#screen-chat"), "back to chat after indicator checks");
 }
 

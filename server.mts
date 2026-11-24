@@ -50,6 +50,10 @@ interface SessionEntry {
 // All live sessions, keyed by sessionFile path. Multiple can coexist; a
 // background session keeps its turn running even while it is not viewed.
 const sessions = new Map<string, SessionEntry>();
+// P3: 实时"正在跑"状态。key = sessionFile(绝对路径)。agent_start 时加入,
+// agent_settled 时移除。与 viewedKey 无关——后台会话的翻转也会广播给所有连接,
+// 驱动会话列表的状态灯(Q2.B)。
+const running = new Set<string>();
 // The session the connection is currently viewing. (P1: module-level single
 // view; P2 makes this per-connection.)
 let viewedKey: string | undefined;
@@ -150,6 +154,7 @@ async function teardown() {
 	try { e.unsubscribe(); } catch {}
 	try { e.session.dispose(); } catch {}
 	sessions.delete(viewedKey);
+	running.delete(viewedKey);
 	setViewed(undefined);
 	broadcast({ type: "closed" });
 }
@@ -273,6 +278,17 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 	// is the viewed one. Background sessions keep their turns running; their
 	// events persist to the file and are replayed on re-view (P4).
 	entry.unsubscribe = result.session.subscribe(async (event: AgentSessionEvent) => {
+		// P3: streaming flip → update the running set + broadcast session_status to
+		// ALL connections. Drives the session-list lamp (Q2.B) regardless of which
+		// session is currently viewed — background sessions' flips are reported too.
+		if (event.type === "agent_start" && !running.has(key)) {
+			running.add(key);
+			broadcast({ type: "session_status", sessionFile: key, running: true });
+		} else if (event.type === "agent_settled" && running.has(key)) {
+			running.delete(key);
+			broadcast({ type: "session_status", sessionFile: key, running: false });
+		}
+		// forward full events only to the connection currently viewing this session
 		if (viewedKey !== key) return;
 		broadcast({ type: "event", event });
 		// context usage changes when a turn ends or after compaction — push fresh state.
@@ -485,12 +501,15 @@ function sessionCompleted(file: string): boolean {
 
 function withStatus(list: any[]) {
 	return list.map((s) => {
-		const e = sessions.get(path.resolve(s.path));
+		const key = path.resolve(s.path);
+		const e = sessions.get(key);
 		return {
 			...s,
 			open: !!e,
-			// live and mid-turn right now (drives the running lamp, P3)
-			running: !!e?.session.isStreaming,
+			// live and mid-turn right now (drives the running lamp, P3).
+			// Uses the running set — the same source the session_status broadcast uses —
+			// so the list and the real-time lamp always agree.
+			running: running.has(key),
 			// the open session is mid-stream by definition — never flag it
 			interrupted: !e && !sessionCompleted(s.path),
 		};
