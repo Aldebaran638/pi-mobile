@@ -670,6 +670,22 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	check("4s: pi svg has path + spark circle", !!fab.querySelector("svg path") && !!fab.querySelector("svg .pi-spark"));
 }
 
+// 4t: bash 状态跨会话泄漏。A 会话跑 bash(bashRunning=true), 切到空闲的 B,
+// applyHello 必须把 bashRunning 清掉 —— 否则 B 的发送按钮 onclick 会发
+// bash_abort 而不是消息(用户真机碰到的"第二个会话发不了")。
+{
+	window.__hTest.applyHello({ dev: false, state: { open: true, cwd: "/a", sessionFile: "a.jsonl", sessionName: "A", sessionTitle: "A", model: "m", thinkingLevel: 1, contextUsage: null, compacting: false, streaming: false, drift: false }, models: [], history: [] });
+	window.__hTest.onBashStart({ command: "sleep 130", excluded: false });
+	check("4t: bash_start sets bashRunning=true", window.__hTest.bashRunning() === true);
+	// 切到空闲的 B 会话(不同 sessionFile, streaming=false)
+	window.__hTest.applyHello({ dev: false, state: { open: true, cwd: "/b", sessionFile: "b.jsonl", sessionName: "B", sessionTitle: "B", model: "m", thinkingLevel: 1, contextUsage: null, compacting: false, streaming: false, drift: false }, models: [], history: [] });
+	check("4t: switching to B clears leaked bashRunning", window.__hTest.bashRunning() === false);
+	check("4t: B's send button is 发送 (not 停止生成)", window.document.querySelector("#btn-send").getAttribute("aria-label") === "发送");
+	// 反向: 切回正在跑 bash 的 A —— streaming=true 让按钮显示停止, abort 仍可停掉 bash
+	window.__hTest.applyHello({ dev: false, state: { open: true, cwd: "/a", sessionFile: "a.jsonl", sessionName: "A", sessionTitle: "A", model: "m", thinkingLevel: 1, contextUsage: null, compacting: false, streaming: true, drift: false }, models: [], history: [] });
+	check("4t: switching back to running A shows 停止 (via streaming)", window.document.querySelector("#btn-send").getAttribute("aria-label") === "停止生成");
+}
+
 const failed = results.filter(([, ok]) => !ok);
 console.log(failed.length ? `E2E LOGIC: ${failed.length} FAILURES` : "E2E LOGIC: ALL PASS");
 process.exit(failed.length ? 1 : 0);

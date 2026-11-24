@@ -989,6 +989,13 @@ function setStreaming(on) {
 	$("#screen-chat").classList.toggle("streaming", on);
 }
 
+// 从 WS 处理器抽出, 让确定性测试走同一条 bash_start 路径(置位 bashRunning + 建 live item)。
+function onBashStart(p) {
+	state.bashRunning = true;
+	state.bashItem = liveBashItem(p.command, p.excluded);
+	setStarState("tool");
+}
+
 // 星星状态灯: 5 态, 全部由事件直接驱动(无定时器/无推断)。
 // idle 静止 / waiting 等待模型响应 / thinking 思考(thinking_delta) /
 // generating 生成(text_delta) / tool 工具或指令(tool_execution_* 或 bash_*)。
@@ -1421,7 +1428,7 @@ function hEnsureIO() {
 	for (const s of chatEl().querySelectorAll(".h-spacer")) state.h.io.observe(s);
 }
 // 测试缝:logic-test 在 jsdom 里无法产生真实布局,用它驱动折叠/填充。
-window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, ws: () => state.ws, onEvent, applyHello, starState: () => starState, piState: () => piIcon.state(), piCur: () => piIcon.cur(), updateSessionLamp, applySessionStatus, sessionStatuses: () => state.sessionStatuses };
+window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, ws: () => state.ws, onEvent, applyHello, starState: () => starState, piState: () => piIcon.state(), piCur: () => piIcon.cur(), updateSessionLamp, applySessionStatus, sessionStatuses: () => state.sessionStatuses, bashRunning: () => state.bashRunning, onBashStart };
 
 // ---------------------------------------------------------------------------
 // websocket
@@ -1452,6 +1459,12 @@ function applyHello(p) {
 	if (renamePending && p.state.sessionTitle === renamePending) renamePending = null; // 断线期间已确认, 静默
 	state.model = p.state.model;
 	state.thinkingLevel = p.state.thinkingLevel;
+	// 多会话: bashRunning 是全局客户端状态, 只被 bash_start/bash_result 改, 不被
+	// state 广播重置。切会话后旧会话的 bash_result 不再路由过来, bashRunning 会卡死
+	// 在 true → 新会话发送按钮误显示"停止", 点击发 bash_abort 而非消息。必须在
+	// 应用新会话快照时清掉(当前查看会话的 live bash 由它自己的 bash_start 重建)。
+	state.bashRunning = false;
+	state.bashItem = null;
 	state.contextUsage = p.state.contextUsage ?? null;
 	state.compacting = !!p.state.compacting;
 	setCompactBtnBusy(!!p.state.compacting);
@@ -1558,9 +1571,7 @@ function connect() {
 		} else if (p.type === "user_prompt") {
 			if (p.queued) sysItem(p.queued === "followUp" ? "queue" : "zap", p.queued === "followUp" ? "已排入跟进队列" : "已排入转向队列", "warn");
 		} else if (p.type === "bash_start") {
-			state.bashRunning = true;
-			state.bashItem = liveBashItem(p.command, p.excluded);
-			setStarState("tool");
+			onBashStart(p);
 		} else if (p.type === "bash_chunk") {
 			if (state.bashItem) state.bashItem.bodyEl.textContent += p.chunk;
 			scrollBottom();
