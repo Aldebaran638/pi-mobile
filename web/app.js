@@ -458,9 +458,9 @@ async function resumeSession(s) {
 	if (!cwd) { toast("该会话没有记录工作目录，无法恢复", "error"); return; }
 	pushRecent(cwd);
 	// same session still open on the server: go back to the live chat without
-	// re-opening (a re-open would tear down the running session and kill
-	// any in-flight turn). events keep updating the hidden chat view, so
-	// everything is exactly where the user left it.
+	// re-opening. P1 多会话后重开不再 teardown(后台安全), 但没必要 —— 直接
+	// 复用当前查看的会话, 省去一次往返。events keep updating the hidden chat
+	// view, so everything is exactly where the user left it.
 	if (state.open && state.sessionFile === s.path) { show("chat"); return; }
 	try {
 		const res = await api("/api/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cwd, sessionFile: s.path }) });

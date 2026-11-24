@@ -46,6 +46,8 @@ interface SessionEntry {
 	sm: InstanceType<typeof SessionManager>;
 	cwd: string;
 	unsubscribe: () => void;
+	// P5: 最后活动时间。回收器靠它判定"闲置多久"; 任何事件都会刷新它。
+	lastActive: number;
 }
 // All live sessions, keyed by sessionFile path. Multiple can coexist; a
 // background session keeps its turn running even while it is not viewed.
@@ -273,11 +275,12 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 	});
 	const key = result.session.sessionFile;
 	if (!key) throw new Error("session has no file path");
-	const entry: SessionEntry = { session: result.session, sm: manager, cwd: effectiveCwd, unsubscribe: () => {} };
+	const entry: SessionEntry = { session: result.session, sm: manager, cwd: effectiveCwd, unsubscribe: () => {}, lastActive: Date.now() };
 	// Session-aware subscription: forward full events ONLY while this session
 	// is the viewed one. Background sessions keep their turns running; their
 	// events persist to the file and are replayed on re-view (P4).
 	entry.unsubscribe = result.session.subscribe(async (event: AgentSessionEvent) => {
+		entry.lastActive = Date.now(); // P5: 任何事件都算活动, 推迟回收
 		// P3: streaming flip → update the running set + broadcast session_status to
 		// ALL connections. Drives the session-list lamp (Q2.B) regardless of which
 		// session is currently viewed — background sessions' flips are reported too.
@@ -734,6 +737,25 @@ wss.on("connection", (ws, req) => {
 		try { ws.close(1011); } catch {}
 	}
 });
+// P5: 后台会话回收。streaming 中的会话永不回收; 查看中的会话永不回收;
+// 闲置(无活动)超 5 分钟且非查看的会话才回收(历史已在文件里, LLM 会话重开可还原)。
+// 纯 bash 会话不落盘, 回收后其 bash 历史丢失 —— 可接受(bash 是临时的)。
+const REAP_IDLE_MS = Number(process.env.PI_MOBILE_REAP_IDLE_MS || 5 * 60 * 1000);
+const REAP_INTERVAL_MS = Number(process.env.PI_MOBILE_REAP_INTERVAL_MS || 30 * 1000);
+setInterval(() => {
+	const now = Date.now();
+	for (const [key, e] of [...sessions]) {
+		if (key === viewedKey) continue;          // 查看中的不回收
+		if (running.has(key)) continue;            // 正在跑的不回收
+		if (e.session.isStreaming) continue;       // 双保险: pi 自己的 streaming 标志
+		if (now - e.lastActive < REAP_IDLE_MS) continue; // 还不够闲
+		try { e.unsubscribe(); } catch {}
+		try { e.session.dispose(); } catch {}
+		sessions.delete(key);
+		running.delete(key);
+		console.error("[reap] 回收闲置后台会话:", key.split("/").pop());
+	}
+}, REAP_INTERVAL_MS).unref();
 // Ping/pong keepalive: idle TCP connections on relayed/NAT paths (phone screen
 // sleep, ZeroTier relay, carrier NAT) are dropped silently. Without a heartbeat
 // the server would keep broadcasting to dead sockets and the client would only
