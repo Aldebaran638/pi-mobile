@@ -41,10 +41,33 @@ const TOKEN = loadToken();
 // Session state
 // ---------------------------------------------------------------------------
 let modelRuntime: Awaited<ReturnType<typeof ModelRuntime.create>> | undefined;
+interface SessionEntry {
+	session: AgentSession;
+	sm: InstanceType<typeof SessionManager>;
+	cwd: string;
+	unsubscribe: () => void;
+}
+// All live sessions, keyed by sessionFile path. Multiple can coexist; a
+// background session keeps its turn running even while it is not viewed.
+const sessions = new Map<string, SessionEntry>();
+// The session the connection is currently viewing. (P1: module-level single
+// view; P2 makes this per-connection.)
+let viewedKey: string | undefined;
+// Viewed-session aliases so the bulk of existing code that reads
+// `session`/`sm`/`cwd`/`unsubscribe` keeps working unchanged. They always
+// point at the viewed entry; background sessions are read via the Map.
 let session: AgentSession | undefined;
 let sm: InstanceType<typeof SessionManager> | undefined;
 let cwd: string | undefined;
 let unsubscribe: (() => void) | undefined;
+function setViewed(key?: string) {
+	viewedKey = key;
+	const e = key ? sessions.get(key) : undefined;
+	session = e?.session;
+	sm = e?.sm;
+	cwd = e?.cwd;
+	unsubscribe = e?.unsubscribe;
+}
 const clients = new Set<WebSocket>();
 
 async function getRuntime() {
@@ -62,19 +85,19 @@ function broadcast(msg: unknown) {
 	}
 }
 
-function sessionName(): string | undefined {
-	return sm?.getSessionName();
+function sessionName(e?: SessionEntry): string | undefined {
+	return (e?.sm ?? sm)?.getSessionName();
 }
 
 // 头部标题: 显式会话名(TUI 里改过名)优先, 否则第一条用户消息
 // (与会话列表行标题同一规则), 最后兜底"新会话"。服务器统一计算,
 // 头部和会话列表永不漂移。
-function sessionTitleOf(): string {
-	const name = sessionName();
+function sessionTitleOf(e?: SessionEntry): string {
+	const name = sessionName(e);
 	if (name) return name;
-	for (const e of sm?.getEntries() ?? []) {
-		if (e.type === "message" && e.message?.role === "user") {
-			const text = normalizeUserText(e.message.content).replace(/\s+/g, " ").trim();
+	for (const en of (e?.sm ?? sm)?.getEntries() ?? []) {
+		if (en.type === "message" && en.message?.role === "user") {
+			const text = normalizeUserText(en.message.content).replace(/\s+/g, " ").trim();
 			if (text) return text.slice(0, 60);
 		}
 	}
@@ -85,13 +108,15 @@ function sessionTitleOf(): string {
 // (same condition the TUI footer refresh icon reacts to). External writers
 // (TUI on the same machine, manual edits, compaction rewrites) advance the
 // file tail without touching our SessionManager's in-memory tree.
-async function sessionDrift(): Promise<boolean> {
-	if (!sm || !session?.sessionFile) return false;
+async function sessionDrift(e?: SessionEntry): Promise<boolean> {
+	const mgr = e?.sm ?? sm;
+	const sess = e?.session ?? session;
+	if (!mgr || !sess?.sessionFile) return false;
 	try {
-		const size = fs.statSync(session.sessionFile).size;
-		const tailId = await readSessionTailId(session.sessionFile, size);
+		const size = fs.statSync(sess.sessionFile).size;
+		const tailId = await readSessionTailId(sess.sessionFile, size);
 		if (tailId === undefined) return false;
-		const branch = sm.getBranch();
+		const branch = mgr.getBranch();
 		const current = branch.length ? branch[branch.length - 1].id : null;
 		return tailId !== current;
 	} catch {
@@ -99,30 +124,33 @@ async function sessionDrift(): Promise<boolean> {
 	}
 }
 
-async function state() {
+async function stateOf(e?: SessionEntry) {
+	const sess = e?.session ?? session;
 	return {
-		open: !!session,
-		cwd,
-		sessionFile: session?.sessionFile,
-		sessionName: sessionName(),
-		sessionTitle: sessionTitleOf(),
-		streaming: session?.isStreaming ?? false,
-		compacting: session?.isCompacting ?? false,
-		model: session?.model ? { provider: session.model.provider, id: session.model.id, name: session.model.name } : null,
-		thinkingLevel: session?.thinkingLevel,
-		contextUsage: session?.getContextUsage() ?? null,
-		drift: await sessionDrift(),
+		open: !!sess,
+		cwd: e?.cwd ?? cwd,
+		sessionFile: sess?.sessionFile,
+		sessionName: sessionName(e),
+		sessionTitle: sessionTitleOf(e),
+		streaming: sess?.isStreaming ?? false,
+		compacting: sess?.isCompacting ?? false,
+		model: sess?.model ? { provider: sess.model.provider, id: sess.model.id, name: sess.model.name } : null,
+		thinkingLevel: sess?.thinkingLevel,
+		contextUsage: sess?.getContextUsage() ?? null,
+		drift: await sessionDrift(e),
 	};
 }
+// Backward-compatible: state of the viewed session.
+async function state() { return stateOf(); }
 
 async function teardown() {
-	if (!session) return;
-	try { unsubscribe?.(); } catch {}
-	unsubscribe = undefined;
-	try { session.dispose(); } catch {}
-	session = undefined;
-	sm = undefined;
-	cwd = undefined;
+	if (!viewedKey) return;
+	const e = sessions.get(viewedKey);
+	if (!e) { setViewed(undefined); return; }
+	try { e.unsubscribe(); } catch {}
+	try { e.session.dispose(); } catch {}
+	sessions.delete(viewedKey);
+	setViewed(undefined);
 	broadcast({ type: "closed" });
 }
 
@@ -215,12 +243,15 @@ function normalizeUserText(content: string | unknown[]): string {
 }
 
 async function openSession(targetCwd: string, sessionFile?: string): Promise<void> {
-	// Idempotent re-open: if the exact same session is already open, keep it —
-	// tearing it down would abort any in-flight turn and drop queued follow-ups.
-	if (sessionFile && session?.sessionFile && path.resolve(sessionFile) === path.resolve(session.sessionFile)) {
-		return;
+	// If the exact same session is already live in the Map, just re-view it —
+	// re-creating would abort any in-flight turn and drop queued follow-ups.
+	// (Unlike the old single-session model, opening a DIFFERENT session no
+	// longer tears the previous one down: it stays in the Map running in the
+	// background. That is the whole point of multi-session.)
+	if (sessionFile) {
+		const key = path.resolve(sessionFile);
+		if (sessions.has(key)) { setViewed(key); return; }
 	}
-	await teardown();
 	const rt = await getRuntime();
 	const resolvedCwd = path.resolve(targetCwd);
 	if (!fs.statSync(resolvedCwd, { throwIfNoEntry: false })?.isDirectory()) {
@@ -235,19 +266,25 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 		modelRuntime: rt,
 		sessionManager: manager,
 	});
-	session = result.session;
-	sm = manager;
-	cwd = effectiveCwd;
-	unsubscribe = session.subscribe(async (event: AgentSessionEvent) => {
+	const key = result.session.sessionFile;
+	if (!key) throw new Error("session has no file path");
+	const entry: SessionEntry = { session: result.session, sm: manager, cwd: effectiveCwd, unsubscribe: () => {} };
+	// Session-aware subscription: forward full events ONLY while this session
+	// is the viewed one. Background sessions keep their turns running; their
+	// events persist to the file and are replayed on re-view (P4).
+	entry.unsubscribe = result.session.subscribe(async (event: AgentSessionEvent) => {
+		if (viewedKey !== key) return;
 		broadcast({ type: "event", event });
 		// context usage changes when a turn ends or after compaction — push fresh state.
 		// Must be agent_settled (not agent_end): pi clears its run-active flag only in
 		// _emitAgentSettled, so a state() snapshot on agent_end still reports streaming:true
 		// and would override the UI's just-cleared idle state.
-		if (event.type === "agent_settled" || event.type === "compaction_end") broadcast({ type: "state", ...(await state()) });
+		if (event.type === "agent_settled" || event.type === "compaction_end") broadcast({ type: "state", ...(await stateOf(entry)) });
 	});
+	sessions.set(key, entry);
+	setViewed(key);
 	if (result.modelFallbackMessage) broadcast({ type: "event", event: { type: "custom_message", customType: "mobile", content: result.modelFallbackMessage, display: true, id: "fallback", parentId: null, timestamp: new Date().toISOString() } });
-	broadcast({ type: "state", ...(await state()) });
+	broadcast({ type: "state", ...(await stateOf(entry)) });
 }
 
 async function helloPayload() {
@@ -446,14 +483,18 @@ function sessionCompleted(file: string): boolean {
 	}
 }
 
-function withStatus(sessions: any[]) {
-	const openFile = session?.sessionFile;
-	return sessions.map((s) => ({
-		...s,
-		open: s.path === openFile,
-		// the open session is mid-stream by definition — never flag it
-		interrupted: s.path !== openFile && !sessionCompleted(s.path),
-	}));
+function withStatus(list: any[]) {
+	return list.map((s) => {
+		const e = sessions.get(path.resolve(s.path));
+		return {
+			...s,
+			open: !!e,
+			// live and mid-turn right now (drives the running lamp, P3)
+			running: !!e?.session.isStreaming,
+			// the open session is mid-stream by definition — never flag it
+			interrupted: !e && !sessionCompleted(s.path),
+		};
+	});
 }
 
 		if (req.method === "GET" && url.pathname === "/api/sessions") {
