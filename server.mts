@@ -250,6 +250,7 @@ function normalizeUserText(content: string | unknown[]): string {
 }
 
 async function openSession(targetCwd: string, sessionFile?: string): Promise<void> {
+	const resolvedCwd = path.resolve(targetCwd);
 	// If the exact same session is already live in the Map, just re-view it —
 	// re-creating would abort any in-flight turn and drop queued follow-ups.
 	// (Unlike the old single-session model, opening a DIFFERENT session no
@@ -258,9 +259,15 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 	if (sessionFile) {
 		const key = path.resolve(sessionFile);
 		if (sessions.has(key)) { setViewed(key); return; }
+	} else {
+		// Open by cwd (no explicit file): resume the live session for this cwd
+		// if one exists (switching back to a directory you were just in), else
+		// create a fresh session. Without this, re-opening a cwd silently created
+		// a brand-new empty session and the user's prior work in that directory
+		// was orphaned in the background.
+		for (const [key, e] of sessions) if (e.cwd === resolvedCwd) { setViewed(key); return; }
 	}
 	const rt = await getRuntime();
-	const resolvedCwd = path.resolve(targetCwd);
 	if (!fs.statSync(resolvedCwd, { throwIfNoEntry: false })?.isDirectory()) {
 		throw new Error(`Not a directory: ${resolvedCwd}`);
 	}
