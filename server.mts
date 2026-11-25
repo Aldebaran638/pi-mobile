@@ -305,7 +305,16 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 		// Must be agent_settled (not agent_end): pi clears its run-active flag only in
 		// _emitAgentSettled, so a state() snapshot on agent_end still reports streaming:true
 		// and would override the UI's just-cleared idle state.
-		if (event.type === "agent_settled" || event.type === "compaction_end") broadcast({ type: "state", ...(await stateOf(entry)) });
+		if (event.type === "agent_settled") {
+			broadcast({ type: "state", ...(await stateOf(entry)) });
+		} else if (event.type === "compaction_end") {
+			// 压缩刚结束(成功或取消)。pi 在 _emit(compaction_end) 里同步回调本 handler,
+			// 而清 _compactionAbortController(让 isCompacting 变 false)在 _emit 返回之后才做,
+			// 所以此刻 stateOf 的快照仍读到 stale 的 compacting:true —— 它会盖掉客户端
+			// compaction_end 事件刚置的 false, 让压缩按钮永久转圈、再点只发 abort 无反应。
+			// 强制 compacting:false, 与 pi 的"压缩已结束"语义一致。
+			broadcast({ type: "state", ...(await stateOf(entry)), compacting: false });
+		}
 	});
 	sessions.set(key, entry);
 	setViewed(key);
