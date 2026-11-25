@@ -108,6 +108,7 @@ const state = {
 	cwd: null,
 	sessionFile: null,
 	sessionName: null,
+	sessionTitle: null,
 	streaming: false,
 	model: null,
 	models: [],
@@ -127,6 +128,9 @@ const state = {
 	queue: { steering: [], followUp: [] },
 	browsePath: null,
 	sessionsCwd: null,    // cwd of the session list screen (null = global)
+	// P3: 每会话实时状态 (path → {running, interrupted})。由 session_status 事件
+	// 实时更新、由 /api/sessions 响应播种。驱动会话列表的"正在跑"灯。
+	sessionStatuses: new Map(),
 	sessionsGlobal: false,
 };
 
@@ -373,6 +377,9 @@ async function openSessionsScreen(cwd, global) {
 		const res = await api(url);
 		if (!res.ok) throw new Error((await res.json()).error || res.status);
 		const { sessions } = await res.json();
+		// P3: seed per-session live status from the authoritative server snapshot
+		// (open/running/interrupted). session_status events update this in real time.
+		for (const s of sessions) state.sessionStatuses.set(s.path, { running: !!s.running, interrupted: !!s.interrupted });
 		renderSessions(sessions, global);
 	} catch (e) {
 		$("#sessions-list").innerHTML = "";
@@ -383,10 +390,14 @@ async function openSessionsScreen(cwd, global) {
 function sessionRow(s) {
 	const b = document.createElement("button");
 	b.className = "row";
-	// status dot: the one session the server holds live. pulsing while it is
-	// generating, static while open but idle.
+	b.dataset.path = s.path; // P3: lets session_status patch this row's lamp in place
+	// P3 status lamp: real-time per-session running state (not just the viewed
+	// session's streaming). pulsing while any session is mid-turn, static while
+	// open but idle. Seeded from /api/sessions, updated by session_status events.
+	const st = state.sessionStatuses.get(s.path);
+	const running = st ? st.running : false;
 	const dot = s.open
-		? `<span class="row-dot ${state.streaming ? "live" : "idle"}" aria-label="${state.streaming ? "生成中" : "会话打开中"}"></span>`
+		? `<span class="row-dot ${running ? "live" : "idle"}" aria-label="${running ? "正在生成" : "会话打开中"}"></span>`
 		: "";
 	const flag = s.interrupted ? '<span class="row-flag">中断</span>' : "";
 	b.innerHTML = `<span class="row-icon">${ICON.chat}</span><span class="row-main"><span class="row-title"></span><span class="row-sub"></span></span><span class="row-badge">${dot}${flag}${ICON.chevRight}</span>`;
@@ -421,14 +432,35 @@ function renderSessions(sessions, global) {
 		list.appendChild(det);
 	}
 }
+// P3: patch a single session row's lamp in place (no list re-fetch). Called by
+// the session_status handler and exposed via __hTest for deterministic tests.
+function updateSessionLamp(sessionFile, running) {
+	if (state.screen !== "sessions") return;
+	const row = document.querySelector(`#sessions-list .row[data-path="${CSS.escape(sessionFile)}"]`);
+	if (!row) return;
+	const badge = row.querySelector(".row-badge");
+	const dot = badge && badge.querySelector(".row-dot");
+	if (dot) {
+		dot.classList.toggle("live", !!running);
+		dot.classList.toggle("idle", !running);
+		dot.setAttribute("aria-label", running ? "正在生成" : "会话打开中");
+	}
+}
+// P3: 一处入口同时更新每会话状态 map 和该行灯(不重新拉列表)。由 session_status
+// 处理器调用, 也通过 __hTest 暴露给确定性测试。
+function applySessionStatus(sessionFile, running) {
+	const prev = state.sessionStatuses.get(sessionFile) || { interrupted: false };
+	state.sessionStatuses.set(sessionFile, { ...prev, running: !!running });
+	updateSessionLamp(sessionFile, !!running);
+}
 async function resumeSession(s) {
 	const cwd = s.cwd || state.cwd;
 	if (!cwd) { toast("该会话没有记录工作目录，无法恢复", "error"); return; }
 	pushRecent(cwd);
 	// same session still open on the server: go back to the live chat without
-	// re-opening (a re-open would tear down the running session and kill
-	// any in-flight turn). events keep updating the hidden chat view, so
-	// everything is exactly where the user left it.
+	// re-opening. P1 多会话后重开不再 teardown(后台安全), 但没必要 —— 直接
+	// 复用当前查看的会话, 省去一次往返。events keep updating the hidden chat
+	// view, so everything is exactly where the user left it.
 	if (state.open && state.sessionFile === s.path) { show("chat"); return; }
 	try {
 		const res = await api("/api/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cwd, sessionFile: s.path }) });
@@ -458,6 +490,22 @@ function enterChat() {
 // chat rendering
 // ---------------------------------------------------------------------------
 const chatEl = () => $("#chat-messages");
+
+// 模块级持有 fab 的直接引用: hReset 用 innerHTML="" 会把它摘出 DOM,
+// 但元素引用仍然有效, setStarState 靠它直接改 class(不靠 querySelector,
+// 否则摘除期间会拿到 null)。观察器负责把它重挂回消息流队尾。
+const fabEl = $("#chat-fab");
+
+// 呼吸π状态灯: 普通流内元素, 钉在消息流队尾(最新消息正下方, 左对齐);
+// 随内容滚动 —— 上滑翻历史时滚出屏幕, 滑回底部才可见。
+// 任何代码路径 appendChild 新消息后, 把 fab 移回队尾;
+// innerHTML 清空(切会话)也会触发观察器, 自动重新挂载。
+// lastChild 守卫防止自我 append 引发观察器死循环。
+{
+	const msgs = chatEl();
+	msgs.appendChild(fabEl);
+	new MutationObserver(() => { if (msgs.lastChild !== fabEl) msgs.appendChild(fabEl); }).observe(msgs, { childList: true });
+}
 const jumpBtn = () => $("#btn-jump");
 function scrollBottom(force) {
 	if (force) state.stick = true;
@@ -469,7 +517,7 @@ function scrollBottom(force) {
 	if (force) el.style.scrollBehavior = "auto";
 	el.scrollTop = el.scrollHeight;
 	if (force) el.style.scrollBehavior = prev;
-	updateJumpBtn();
+	setJump(false); // 回到底部: 收回
 }
 // 吸底跟随意图优先：用户主动上滑立即脱钉（不再和自动滚动较劲），
 // 滚回最底部或点“回到底部”按钮才重新跟随。
@@ -478,27 +526,48 @@ function atBottom() {
 	const el = chatEl();
 	return el.scrollHeight - el.scrollTop - el.clientHeight < 8;
 }
-function updateJumpBtn() {
-	jumpBtn().classList.toggle("hidden", state.stick);
+let jumpShown = false;
+function setJump(on) {
+	if (jumpShown === on) return;
+	jumpShown = on;
+	jumpBtn().classList.toggle("retracted", !on);
 }
 chatEl().addEventListener("scroll", () => {
 	const el = chatEl();
 	const top = el.scrollTop;
 	const delta = top - lastTop;
 	lastTop = top;
-	if (delta < -3) state.stick = false;
-	else if (atBottom()) state.stick = true;
-	updateJumpBtn();
+	if (delta < -3) {
+		// 下滑(翻历史): 脱钉, 不在最底部时从顶栏背后滑出到顶栏下方中央
+		state.stick = false;
+		if (!atBottom()) setJump(true);
+	} else if (delta > 3) {
+		// 上滑(朝底部): 收回
+		setJump(false);
+		if (atBottom()) state.stick = true;
+	} else if (atBottom()) {
+		state.stick = true;
+		setJump(false);
+	}
 	hMaybeReclaim();
 });
 chatEl().addEventListener("wheel", (e) => {
-	if (e.deltaY < -2) { state.stick = false; updateJumpBtn(); }
+	if (e.deltaY < -2) { state.stick = false; if (!atBottom()) setJump(true); }
+	else if (e.deltaY > 2) { setJump(false); if (atBottom()) state.stick = true; }
 }, { passive: true });
 let touchY = null;
 chatEl().addEventListener("touchstart", (e) => { touchY = e.touches[0].clientY; }, { passive: true });
 chatEl().addEventListener("touchmove", (e) => {
 	if (touchY === null) return;
-	if (touchY - e.touches[0].clientY > 14) { state.stick = false; updateJumpBtn(); }
+	const dy = e.touches[0].clientY - touchY; // 手指往下为正 = 下滑(翻历史)
+	if (dy > 14) {
+		state.stick = false;
+		if (!atBottom()) setJump(true);
+	} else if (dy < -14) {
+		// 手指往上 = 上滑(朝底部): 收回
+		setJump(false);
+		if (atBottom()) state.stick = true;
+	}
 }, { passive: true });
 chatEl().addEventListener("touchend", () => { touchY = null; }, { passive: true });
 chatEl().addEventListener("touchcancel", () => { touchY = null; }, { passive: true });
@@ -849,9 +918,9 @@ function queueBanner(steering, followUp) {
 // ---------------------------------------------------------------------------
 function onEvent(ev) {
 	switch (ev.type) {
-		case "agent_start": setStreaming(true); break;
-		case "agent_end": setStreaming(false); break;
-		case "agent_settled": setStreaming(false); break; // pi's true end-of-turn signal (run-active flag cleared)
+		case "agent_start": setStreaming(true); setStarState("waiting"); break; // turn 开始, 等模型首个 token → 等待(脉冲)
+		case "agent_end": setStreaming(false); setStarState("idle"); break;
+		case "agent_settled": setStreaming(false); setStarState("idle"); break; // pi's true end-of-turn signal (run-active flag cleared)
 		case "message_start": {
 			const m = ev.message;
 			if (m.role === "user") addUserItem(userText(m.content));
@@ -865,9 +934,9 @@ function onEvent(ev) {
 			const ae = ev.assistantMessageEvent;
 			if (!ae) break;
 			if ((ae.type === "text_delta" || ae.type === "thinking_delta" || ae.type === "toolcall_end") && !state.currentAssistant) startAssistantTurn();
-			if (ae.type === "text_delta") assistantAppend(ae.contentIndex, "text", ae.delta);
-			else if (ae.type === "thinking_delta") assistantAppend(ae.contentIndex, "thinking", ae.delta);
-			else if (ae.type === "toolcall_end") addToolFromToolCall(ae.toolCall.id, ae.toolCall.name, ae.toolCall.arguments);
+			if (ae.type === "text_delta") { assistantAppend(ae.contentIndex, "text", ae.delta); setStarState("generating"); }
+			else if (ae.type === "thinking_delta") { assistantAppend(ae.contentIndex, "thinking", ae.delta); setStarState("thinking"); }
+			else if (ae.type === "toolcall_end") { addToolFromToolCall(ae.toolCall.id, ae.toolCall.name, ae.toolCall.arguments); setStarState("tool"); }
 			break;
 		}
 		case "message_end": {
@@ -876,7 +945,7 @@ function onEvent(ev) {
 			else if (m.role === "toolResult") attachToolResult(m);
 			break;
 		}
-		case "tool_execution_start": addToolFromToolCall(ev.toolCallId, ev.toolName, ev.args); break;
+		case "tool_execution_start": addToolFromToolCall(ev.toolCallId, ev.toolName, ev.args); setStarState("tool"); break;
 		case "tool_execution_update": {
 			let item = state.toolItems.get(ev.toolCallId);
 			if (!item) item = makeToolCard(ev.toolCallId, ev.toolName, ev.args, false, false, null, null);
@@ -889,11 +958,14 @@ function onEvent(ev) {
 		}
 		case "tool_execution_end": {
 			const item = state.toolItems.get(ev.toolCallId);
-			if (!item) break;
-			if (item.done) break;
-			const r = ev.result;
-			const t = r && typeof r !== "string" && Array.isArray(r.content) ? toolResultText(r.content) : (typeof r === "string" ? r : "");
-			finishToolCard(item, t, r?.details, ev.isError);
+			if (item && !item.done) {
+				const r = ev.result;
+				const t = r && typeof r !== "string" && Array.isArray(r.content) ? toolResultText(r.content) : (typeof r === "string" ? r : "");
+				finishToolCard(item, t, r?.details, ev.isError);
+			}
+			// 卡片可能已被 makeToolCard 提前完成(done=true), 但工具执行确实结束了,
+			// 等模型下一句 → 等待(脉冲); 星星归位不依赖卡片 done 状态
+			setStarState("waiting");
 			break;
 		}
 		case "queue_update": queueBanner(ev.steering, ev.followUp); break;
@@ -921,8 +993,9 @@ function onEvent(ev) {
 			else if (e.type === "branch_summary") compactionCard(e.summary, "", "分支摘要");
 			break;
 		}
-		case "session_info_changed": state.sessionName = ev.name; updateHeader(); break;
-		case "thinking_level_changed": state.thinkingLevel = ev.level; updateHeader(); renderMenu(); break;
+		case "session_info_changed": state.sessionName = ev.name; if (ev.name) state.sessionTitle = ev.name;
+		if (renamePending && ev.name === renamePending) { toast("已改名为「" + ev.name + "」"); renamePending = null; }
+		updateHeader(); break;		case "thinking_level_changed": state.thinkingLevel = ev.level; updateHeader(); renderMenu(); break;
 	}
 }
 
@@ -938,10 +1011,118 @@ function setStreaming(on) {
 	send.title = on ? "停止生成" : "发送";
 	$("#screen-chat").classList.toggle("streaming", on);
 }
+
+// 从 WS 处理器抽出, 让确定性测试走同一条 bash_start 路径(置位 bashRunning + 建 live item)。
+function onBashStart(p) {
+	state.bashRunning = true;
+	state.bashItem = liveBashItem(p.command, p.excluded);
+	setStarState("tool");
+}
+
+// 星星状态灯: 5 态, 全部由事件直接驱动(无定时器/无推断)。
+// idle 静止 / waiting 等待模型响应 / thinking 思考(thinking_delta) /
+// generating 生成(text_delta) / tool 工具或指令(tool_execution_* 或 bash_*)。
+// 等待与生成共享 π 的 loading 脉冲形态(都是“模型连接活跃、数据在流动”),
+// 但 aria-label 不同。等待间隙有明确边界(发送后→首 token、工具后→下一句),
+// 不是模糊推断: = turn 在跑但不在思考也不在调工具。
+// 视觉: 呼吸π核 —— 颜色归 CSS(st-* 类), 运动归下面的阻尼引擎(rAF+指数阻尼)。
+// 引擎映射: idle→space(静止) / thinking→thinking(挤压拉伸) /
+//           waiting+generating→loading(笔画脉冲) / tool→tool(轻倾+微光点)。
+let starState = "idle";
+const STAR_LABEL = { idle: "空闲", waiting: "等待模型响应", thinking: "模型思考中", generating: "模型生成中", tool: "工具执行中" };
+const STAR_TO_PI = { idle: "space", waiting: "loading", thinking: "thinking", generating: "thinking", tool: "tool" };
+
+// 呼吸π核引擎: 参数阻尼插值, 任意两态切换无缝过渡, 静止态自动休眠。
+// 直接操作 HTML 里已有的 <g>/<path>/<circle>, 不重建 DOM(规格书铁律)。
+const piIcon = (function () {
+	const btn = $("#chat-fab");
+	const svg = btn && btn.querySelector("svg");
+	const g = svg && svg.querySelector("g");
+	const path = svg && svg.querySelector("path");
+	const dot = svg && svg.querySelector(".pi-spark");
+	if (!g || !path) return { setState() {}, state: () => "space", cur: () => ({}) };
+	const reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+	let state = "space";
+	let cur = { sx: 1, sy: 1, rot: 0, lw: 4.6, spark: 0 };
+	let rafId = null, lastTs = null, time = 0;
+	const DAMP = 12; // ~0.25-0.35s 丝滑收敛
+	function target(t) {
+		if (state === "thinking") { const s = Math.sin(t * 3.6); return { sx: 1 + s * 0.16, sy: 1 - s * 0.14, rot: 0, lw: 4.6, spark: 0 }; }
+		if (state === "tool") { const p = t * 5.2; return { sx: 1, sy: 1, rot: Math.sin(p) * 0.16, lw: 4.6, spark: 0.5 - 0.5 * Math.cos(p) }; }
+		if (state === "loading") { return { sx: 1, sy: 1, rot: 0, lw: 4.6 + Math.sin(t * 5.5) * 1.4, spark: 0 }; }
+		return { sx: 1, sy: 1, rot: 0, lw: 4.6, spark: 0 }; // space
+	}
+	function render() {
+		const deg = (cur.rot * 180) / Math.PI;
+		g.setAttribute("transform", `translate(24 25) rotate(${deg.toFixed(3)}) scale(${cur.sx.toFixed(4)} ${cur.sy.toFixed(4)}) translate(-24 -25)`);
+		path.setAttribute("stroke-width", cur.lw.toFixed(3));
+		if (dot) {
+			if (cur.spark > 0.01) {
+				dot.setAttribute("cy", (7.5 - cur.spark * 2.5).toFixed(3));
+				dot.setAttribute("r", (2.6 * cur.spark).toFixed(3));
+				dot.setAttribute("opacity", Math.min(1, cur.spark * 1.6).toFixed(3));
+			} else { dot.setAttribute("r", "0"); dot.setAttribute("opacity", "0"); }
+		}
+	}
+	function settledSpace() {
+		return state === "space" && Math.abs(cur.sx - 1) < 0.001 && Math.abs(cur.sy - 1) < 0.001
+			&& Math.abs(cur.rot) < 0.001 && Math.abs(cur.lw - 4.6) < 0.01 && cur.spark < 0.005;
+	}
+	function tick(now) {
+		if (lastTs === null) lastTs = now;
+		const dt = Math.max(0, Math.min((now - lastTs) / 1000, 0.05)); // 限帧防切后台跳变
+		lastTs = now;
+		time += dt;
+		const tgt = target(time);
+		const alpha = 1 - Math.exp(-DAMP * dt); // 帧率无关指数阻尼
+		cur.sx += (tgt.sx - cur.sx) * alpha;
+		cur.sy += (tgt.sy - cur.sy) * alpha;
+		cur.rot += (tgt.rot - cur.rot) * alpha;
+		cur.lw += (tgt.lw - cur.lw) * alpha;
+		cur.spark += (tgt.spark - cur.spark) * alpha;
+		if (settledSpace()) { cur = { sx: 1, sy: 1, rot: 0, lw: 4.6, spark: 0 }; render(); rafId = null; return; } // 自动休眠
+		render();
+		rafId = requestAnimationFrame(tick);
+	}
+	function startLoop() {
+		if (rafId !== null) return;
+		if (typeof requestAnimationFrame === "undefined") { render(); return; } // jsdom 无 rAF: 静态渲染
+		lastTs = null;
+		rafId = requestAnimationFrame(tick);
+	}
+	function setState(next) {
+		if (!["space", "thinking", "tool", "loading"].includes(next)) return;
+		state = next;
+		if (reduced) {
+			// 无障碍降级: 不做动画, 直接 snap 到该态的代表性静帧
+			cur = next === "thinking" ? { sx: 1.12, sy: 0.9, rot: 0, lw: 4.6, spark: 0 }
+				: next === "tool" ? { sx: 1, sy: 1, rot: 0.1, lw: 4.6, spark: 0.6 }
+				: next === "loading" ? { sx: 1, sy: 1, rot: 0, lw: 6.0, spark: 0 }
+				: { sx: 1, sy: 1, rot: 0, lw: 4.6, spark: 0 };
+			render();
+			return;
+		}
+		startLoop();
+	}
+	render(); // 初始静止 π
+	return { setState, state: () => state, cur: () => cur };
+})();
+
+function setStarState(s) {
+	if (starState === s) return;
+	starState = s;
+	fabEl.classList.remove("st-idle", "st-waiting", "st-thinking", "st-generating", "st-tool");
+	fabEl.classList.add("st-" + s);
+	fabEl.setAttribute("aria-label", STAR_LABEL[s]);
+	piIcon.setState(STAR_TO_PI[s]); // 颜色(CSS 类) + 运动(阻尼引擎) 同步拨
+}
 function updateHeader() {
-	$("#chat-cwd").textContent = shortCwd(state.cwd) + (state.sessionName ? " · " + state.sessionName : "");
+	// 头部只放会话名; 工作目录和模型信息在右上角菜单的信息区
+	$("#chat-title").textContent = state.sessionTitle || "新会话";
+	// 菜单信息区与头部同源刷新, 永远反映当前 state
+	$("#mi-cwd").textContent = state.cwd || "";
 	const m = state.model;
-	$("#chat-model").textContent = m ? `${m.name || m.id}（${m.provider}/${m.id}）· 思考 ${state.thinkingLevel ?? "?"}` : "无模型";
+	$("#mi-model").textContent = m ? `${m.name || m.id}（${m.provider}/${m.id}）· 思考 ${state.thinkingLevel ?? "?"}` : "无模型";
 	const cu = state.contextUsage;
 	const chip = $("#ctx-chip");
 	if (cu && typeof cu.percent === "number") {
@@ -956,6 +1137,42 @@ function updateHeader() {
 		chip.classList.add("hidden");
 	}
 }
+// 双击/双击触头部会话名 → 内联输入重命名(TUI 语义: 空名=取消)。
+// Enter 提交(乐观更新标题, 服务器 session_info_changed 回来时自然确认),
+// Esc/失焦 取消。移动端双击 tap 会触发 dblclick。
+let renamePending = null; // 等待服务器回执的新名字, 确认后弹 toast
+$("#chat-title").addEventListener("dblclick", () => {
+	const title = $("#chat-title");
+	if (title.querySelector("input")) return;
+	const current = state.sessionTitle || "";
+	const inp = document.createElement("input");
+	inp.className = "title-edit";
+	inp.value = current;
+	inp.setAttribute("aria-label", "会话名称");
+	title.textContent = "";
+	title.appendChild(inp);
+	inp.focus();
+	inp.select();
+	let done = false;
+	const finish = (commit) => {
+		if (done) return;
+		done = true;
+		const next = inp.value.replace(/[\r\n]+/g, " ").trim();
+		if (commit && next && next !== current) {
+			state.sessionTitle = next; // 乐观更新, 服务器回执后自然一致
+			renamePending = next;
+			state.ws?.send(JSON.stringify({ type: "rename", name: next }));
+		} else {
+			renamePending = null;
+		}
+		updateHeader();
+	};
+	inp.addEventListener("keydown", (e) => {
+		if (e.key === "Enter") finish(true);
+		else if (e.key === "Escape") finish(false);
+	});
+	inp.addEventListener("blur", () => finish(false));
+});
 
 // ---------------------------------------------------------------------------
 // composer
@@ -971,6 +1188,7 @@ function sendText(queue) {
 	if (!text || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
 	const bang = state.bangMode || undefined;
 	state.ws.send(JSON.stringify({ type: "prompt", text, queue, bang }));
+	if (!bang) setStarState("waiting"); // 普通模型提示: 按下即等待(脉冲), 覆盖发送→agent_start 的间隙; !/!! 指令走 bash_start→tool
 	state.bangMode = 0;
 	syncBangUI();
 	input().value = "";
@@ -1233,7 +1451,7 @@ function hEnsureIO() {
 	for (const s of chatEl().querySelectorAll(".h-spacer")) state.h.io.observe(s);
 }
 // 测试缝:logic-test 在 jsdom 里无法产生真实布局,用它驱动折叠/填充。
-window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, onEvent };
+window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, ws: () => state.ws, onEvent, applyHello, starState: () => starState, piState: () => piIcon.state(), piCur: () => piIcon.cur(), updateSessionLamp, applySessionStatus, sessionStatuses: () => state.sessionStatuses, bashRunning: () => state.bashRunning, onBashStart };
 
 // ---------------------------------------------------------------------------
 // websocket
@@ -1260,8 +1478,16 @@ function applyHello(p) {
 	state.cwd = p.state.cwd;
 	state.sessionFile = p.state.sessionFile;
 	state.sessionName = p.state.sessionName;
+	state.sessionTitle = p.state.sessionTitle;
+	if (renamePending && p.state.sessionTitle === renamePending) renamePending = null; // 断线期间已确认, 静默
 	state.model = p.state.model;
 	state.thinkingLevel = p.state.thinkingLevel;
+	// 多会话: bashRunning 是全局客户端状态, 只被 bash_start/bash_result 改, 不被
+	// state 广播重置。切会话后旧会话的 bash_result 不再路由过来, bashRunning 会卡死
+	// 在 true → 新会话发送按钮误显示"停止", 点击发 bash_abort 而非消息。必须在
+	// 应用新会话快照时清掉(当前查看会话的 live bash 由它自己的 bash_start 重建)。
+	state.bashRunning = false;
+	state.bashItem = null;
 	state.contextUsage = p.state.contextUsage ?? null;
 	state.compacting = !!p.state.compacting;
 	setCompactBtnBusy(!!p.state.compacting);
@@ -1271,6 +1497,9 @@ function applyHello(p) {
 		hReset(p.history || []);
 		queueBanner([], []);
 		setStreaming(p.state.streaming);
+		// 重连: 子态(思考/生成/工具)是事件流, 快照不带, 等下一个事件再拨;
+		// 但 streaming 在快照里 —— turn 还在跑就拨"等待"(脉冲), 不能误归空闲
+		setStarState(p.state.streaming ? "waiting" : "idle");
 		syncRefreshBtn(!!p.state.drift);
 		updateHeader();
 		show("chat");
@@ -1356,6 +1585,7 @@ function connect() {
 		else if (p.type === "state") {
 			state.open = p.open; state.cwd = p.cwd; state.model = p.model;
 			state.thinkingLevel = p.thinkingLevel; state.sessionName = p.sessionName;
+			state.sessionTitle = p.sessionTitle;
 			state.sessionFile = p.sessionFile; state.contextUsage = p.contextUsage ?? null;
 			state.compacting = !!p.compacting;
 			setCompactBtnBusy(!!p.compacting);
@@ -1365,8 +1595,7 @@ function connect() {
 		} else if (p.type === "user_prompt") {
 			if (p.queued) sysItem(p.queued === "followUp" ? "queue" : "zap", p.queued === "followUp" ? "已排入跟进队列" : "已排入转向队列", "warn");
 		} else if (p.type === "bash_start") {
-			state.bashRunning = true;
-			state.bashItem = liveBashItem(p.command, p.excluded);
+			onBashStart(p);
 		} else if (p.type === "bash_chunk") {
 			if (state.bashItem) state.bashItem.bodyEl.textContent += p.chunk;
 			scrollBottom();
@@ -1377,11 +1606,16 @@ function connect() {
 			}
 			state.bashItem = null;
 			state.bashRunning = false;
+			setStarState("waiting"); // 指令跑完, 等模型消化输出 → 等待(脉冲)
 			scrollBottom();
 		} else if (p.type === "closed") {
 			state.open = false; state.cwd = null; state.model = null; state.sessionFile = null;
 			setStreaming(false);
+			setStarState("idle");
 			show("home");
+		} else if (p.type === "session_status") {
+			// P3: 某会话的 streaming 翻转(查看中的或后台的都算)。更新 map + 就地改灯。
+			applySessionStatus(p.sessionFile, !!p.running);
 		} else if (p.type === "error") {
 			sysItem("x", p.message, "warn");
 		} else if (p.type === "__dev_reload") {

@@ -41,10 +41,39 @@ const TOKEN = loadToken();
 // Session state
 // ---------------------------------------------------------------------------
 let modelRuntime: Awaited<ReturnType<typeof ModelRuntime.create>> | undefined;
+interface SessionEntry {
+	session: AgentSession;
+	sm: InstanceType<typeof SessionManager>;
+	cwd: string;
+	unsubscribe: () => void;
+	// P5: 最后活动时间。回收器靠它判定"闲置多久"; 任何事件都会刷新它。
+	lastActive: number;
+}
+// All live sessions, keyed by sessionFile path. Multiple can coexist; a
+// background session keeps its turn running even while it is not viewed.
+const sessions = new Map<string, SessionEntry>();
+// P3: 实时"正在跑"状态。key = sessionFile(绝对路径)。agent_start 时加入,
+// agent_settled 时移除。与 viewedKey 无关——后台会话的翻转也会广播给所有连接,
+// 驱动会话列表的状态灯(Q2.B)。
+const running = new Set<string>();
+// The session the connection is currently viewing. (P1: module-level single
+// view; P2 makes this per-connection.)
+let viewedKey: string | undefined;
+// Viewed-session aliases so the bulk of existing code that reads
+// `session`/`sm`/`cwd`/`unsubscribe` keeps working unchanged. They always
+// point at the viewed entry; background sessions are read via the Map.
 let session: AgentSession | undefined;
 let sm: InstanceType<typeof SessionManager> | undefined;
 let cwd: string | undefined;
 let unsubscribe: (() => void) | undefined;
+function setViewed(key?: string) {
+	viewedKey = key;
+	const e = key ? sessions.get(key) : undefined;
+	session = e?.session;
+	sm = e?.sm;
+	cwd = e?.cwd;
+	unsubscribe = e?.unsubscribe;
+}
 const clients = new Set<WebSocket>();
 
 async function getRuntime() {
@@ -62,21 +91,38 @@ function broadcast(msg: unknown) {
 	}
 }
 
-function sessionName(): string | undefined {
-	return sm?.getSessionName();
+function sessionName(e?: SessionEntry): string | undefined {
+	return (e?.sm ?? sm)?.getSessionName();
+}
+
+// 头部标题: 显式会话名(TUI 里改过名)优先, 否则第一条用户消息
+// (与会话列表行标题同一规则), 最后兜底"新会话"。服务器统一计算,
+// 头部和会话列表永不漂移。
+function sessionTitleOf(e?: SessionEntry): string {
+	const name = sessionName(e);
+	if (name) return name;
+	for (const en of (e?.sm ?? sm)?.getEntries() ?? []) {
+		if (en.type === "message" && en.message?.role === "user") {
+			const text = normalizeUserText(en.message.content).replace(/\s+/g, " ").trim();
+			if (text) return text.slice(0, 60);
+		}
+	}
+	return "新会话";
 }
 
 // Drift = the in-memory session node differs from the last entry in the file
 // (same condition the TUI footer refresh icon reacts to). External writers
 // (TUI on the same machine, manual edits, compaction rewrites) advance the
 // file tail without touching our SessionManager's in-memory tree.
-async function sessionDrift(): Promise<boolean> {
-	if (!sm || !session?.sessionFile) return false;
+async function sessionDrift(e?: SessionEntry): Promise<boolean> {
+	const mgr = e?.sm ?? sm;
+	const sess = e?.session ?? session;
+	if (!mgr || !sess?.sessionFile) return false;
 	try {
-		const size = fs.statSync(session.sessionFile).size;
-		const tailId = await readSessionTailId(session.sessionFile, size);
+		const size = fs.statSync(sess.sessionFile).size;
+		const tailId = await readSessionTailId(sess.sessionFile, size);
 		if (tailId === undefined) return false;
-		const branch = sm.getBranch();
+		const branch = mgr.getBranch();
 		const current = branch.length ? branch[branch.length - 1].id : null;
 		return tailId !== current;
 	} catch {
@@ -84,29 +130,34 @@ async function sessionDrift(): Promise<boolean> {
 	}
 }
 
-async function state() {
+async function stateOf(e?: SessionEntry) {
+	const sess = e?.session ?? session;
 	return {
-		open: !!session,
-		cwd,
-		sessionFile: session?.sessionFile,
-		sessionName: sessionName(),
-		streaming: session?.isStreaming ?? false,
-		compacting: session?.isCompacting ?? false,
-		model: session?.model ? { provider: session.model.provider, id: session.model.id, name: session.model.name } : null,
-		thinkingLevel: session?.thinkingLevel,
-		contextUsage: session?.getContextUsage() ?? null,
-		drift: await sessionDrift(),
+		open: !!sess,
+		cwd: e?.cwd ?? cwd,
+		sessionFile: sess?.sessionFile,
+		sessionName: sessionName(e),
+		sessionTitle: sessionTitleOf(e),
+		streaming: sess?.isStreaming ?? false,
+		compacting: sess?.isCompacting ?? false,
+		model: sess?.model ? { provider: sess.model.provider, id: sess.model.id, name: sess.model.name } : null,
+		thinkingLevel: sess?.thinkingLevel,
+		contextUsage: sess?.getContextUsage() ?? null,
+		drift: await sessionDrift(e),
 	};
 }
+// Backward-compatible: state of the viewed session.
+async function state() { return stateOf(); }
 
 async function teardown() {
-	if (!session) return;
-	try { unsubscribe?.(); } catch {}
-	unsubscribe = undefined;
-	try { session.dispose(); } catch {}
-	session = undefined;
-	sm = undefined;
-	cwd = undefined;
+	if (!viewedKey) return;
+	const e = sessions.get(viewedKey);
+	if (!e) { setViewed(undefined); return; }
+	try { e.unsubscribe(); } catch {}
+	try { e.session.dispose(); } catch {}
+	sessions.delete(viewedKey);
+	running.delete(viewedKey);
+	setViewed(undefined);
 	broadcast({ type: "closed" });
 }
 
@@ -201,14 +252,24 @@ function normalizeUserText(content: string | unknown[]): string {
 }
 
 async function openSession(targetCwd: string, sessionFile?: string): Promise<void> {
-	// Idempotent re-open: if the exact same session is already open, keep it —
-	// tearing it down would abort any in-flight turn and drop queued follow-ups.
-	if (sessionFile && session?.sessionFile && path.resolve(sessionFile) === path.resolve(session.sessionFile)) {
-		return;
-	}
-	await teardown();
-	const rt = await getRuntime();
 	const resolvedCwd = path.resolve(targetCwd);
+	// If the exact same session is already live in the Map, just re-view it —
+	// re-creating would abort any in-flight turn and drop queued follow-ups.
+	// (Unlike the old single-session model, opening a DIFFERENT session no
+	// longer tears the previous one down: it stays in the Map running in the
+	// background. That is the whole point of multi-session.)
+	if (sessionFile) {
+		const key = path.resolve(sessionFile);
+		if (sessions.has(key)) { setViewed(key); return; }
+	} else {
+		// Open by cwd (no explicit file): resume the live session for this cwd
+		// if one exists (switching back to a directory you were just in), else
+		// create a fresh session. Without this, re-opening a cwd silently created
+		// a brand-new empty session and the user's prior work in that directory
+		// was orphaned in the background.
+		for (const [key, e] of sessions) if (e.cwd === resolvedCwd) { setViewed(key); return; }
+	}
+	const rt = await getRuntime();
 	if (!fs.statSync(resolvedCwd, { throwIfNoEntry: false })?.isDirectory()) {
 		throw new Error(`Not a directory: ${resolvedCwd}`);
 	}
@@ -221,27 +282,46 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 		modelRuntime: rt,
 		sessionManager: manager,
 	});
-	session = result.session;
-	sm = manager;
-	cwd = effectiveCwd;
-	unsubscribe = session.subscribe(async (event: AgentSessionEvent) => {
+	const key = result.session.sessionFile;
+	if (!key) throw new Error("session has no file path");
+	const entry: SessionEntry = { session: result.session, sm: manager, cwd: effectiveCwd, unsubscribe: () => {}, lastActive: Date.now() };
+	// Session-aware subscription: forward full events ONLY while this session
+	// is the viewed one. Background sessions keep their turns running; their
+	// events persist to the file and are replayed on re-view (P4).
+	entry.unsubscribe = result.session.subscribe(async (event: AgentSessionEvent) => {
+		entry.lastActive = Date.now(); // P5: 任何事件都算活动, 推迟回收
+		// P3: streaming flip → update the running set + broadcast session_status to
+		// ALL connections. Drives the session-list lamp (Q2.B) regardless of which
+		// session is currently viewed — background sessions' flips are reported too.
+		if (event.type === "agent_start" && !running.has(key)) {
+			running.add(key);
+			broadcast({ type: "session_status", sessionFile: key, running: true });
+		} else if (event.type === "agent_settled" && running.has(key)) {
+			running.delete(key);
+			broadcast({ type: "session_status", sessionFile: key, running: false });
+		}
+		// forward full events only to the connection currently viewing this session
+		if (viewedKey !== key) return;
 		broadcast({ type: "event", event });
 		// context usage changes when a turn ends or after compaction — push fresh state.
 		// Must be agent_settled (not agent_end): pi clears its run-active flag only in
 		// _emitAgentSettled, so a state() snapshot on agent_end still reports streaming:true
 		// and would override the UI's just-cleared idle state.
-		if (event.type === "agent_settled" || event.type === "compaction_end") {
-			const s = await state();
-			// pi 在 _emit(compaction_end) 之后的 finally 块里才清除压缩标志,
-			// 而 state() 的 isCompacting 读取发生在 emit 同步路径里(先于 finally),
-			// 快照会永远报告 stale 的 compacting:true → 前端按钮永久闪烁。
-			// 事件是权威信源: compaction_end 就是压缩结束。
-			if (event.type === "compaction_end") s.compacting = false;
-			broadcast({ type: "state", ...s });
+		if (event.type === "agent_settled") {
+			broadcast({ type: "state", ...(await stateOf(entry)) });
+		} else if (event.type === "compaction_end") {
+			// 压缩刚结束(成功或取消)。pi 在 _emit(compaction_end) 里同步回调本 handler,
+			// 而清 _compactionAbortController(让 isCompacting 变 false)在 _emit 返回之后才做,
+			// 所以此刻 stateOf 的快照仍读到 stale 的 compacting:true —— 它会盖掉客户端
+			// compaction_end 事件刚置的 false, 让压缩按钮永久转圈、再点只发 abort 无反应。
+			// 强制 compacting:false, 与 pi 的"压缩已结束"语义一致。
+			broadcast({ type: "state", ...(await stateOf(entry)), compacting: false });
 		}
 	});
+	sessions.set(key, entry);
+	setViewed(key);
 	if (result.modelFallbackMessage) broadcast({ type: "event", event: { type: "custom_message", customType: "mobile", content: result.modelFallbackMessage, display: true, id: "fallback", parentId: null, timestamp: new Date().toISOString() } });
-	broadcast({ type: "state", ...(await state()) });
+	broadcast({ type: "state", ...(await stateOf(entry)) });
 }
 
 async function helloPayload() {
@@ -440,14 +520,21 @@ function sessionCompleted(file: string): boolean {
 	}
 }
 
-function withStatus(sessions: any[]) {
-	const openFile = session?.sessionFile;
-	return sessions.map((s) => ({
-		...s,
-		open: s.path === openFile,
-		// the open session is mid-stream by definition — never flag it
-		interrupted: s.path !== openFile && !sessionCompleted(s.path),
-	}));
+function withStatus(list: any[]) {
+	return list.map((s) => {
+		const key = path.resolve(s.path);
+		const e = sessions.get(key);
+		return {
+			...s,
+			open: !!e,
+			// live and mid-turn right now (drives the running lamp, P3).
+			// Uses the running set — the same source the session_status broadcast uses —
+			// so the list and the real-time lamp always agree.
+			running: running.has(key),
+			// the open session is mid-stream by definition — never flag it
+			interrupted: !e && !sessionCompleted(s.path),
+		};
+	});
 }
 
 		if (req.method === "GET" && url.pathname === "/api/sessions") {
@@ -623,6 +710,15 @@ wss.on("connection", (ws, req) => {
 					broadcast({ type: "state", ...(await state()) });
 					break;
 				}
+				case "rename": {
+					if (!session) break;
+					const name = String(msg.name ?? "").replace(/[\r\n]+/g, " ").trim();
+					// TUI 语义: 空名 = 取消, 不用空串清名
+					if (!name) break;
+					session.setSessionName(name); // 内部发 session_info_changed 事件
+					broadcast({ type: "state", ...(await state()) }); // 重算 sessionTitle
+					break;
+				}
 				case "thinking": {
 					if (!session) break;
 					session.setThinkingLevel(msg.level);
@@ -659,6 +755,25 @@ wss.on("connection", (ws, req) => {
 		try { ws.close(1011); } catch {}
 	}
 });
+// P5: 后台会话回收。streaming 中的会话永不回收; 查看中的会话永不回收;
+// 闲置(无活动)超 5 分钟且非查看的会话才回收(历史已在文件里, LLM 会话重开可还原)。
+// 纯 bash 会话不落盘, 回收后其 bash 历史丢失 —— 可接受(bash 是临时的)。
+const REAP_IDLE_MS = Number(process.env.PI_MOBILE_REAP_IDLE_MS || 5 * 60 * 1000);
+const REAP_INTERVAL_MS = Number(process.env.PI_MOBILE_REAP_INTERVAL_MS || 30 * 1000);
+setInterval(() => {
+	const now = Date.now();
+	for (const [key, e] of [...sessions]) {
+		if (key === viewedKey) continue;          // 查看中的不回收
+		if (running.has(key)) continue;            // 正在跑的不回收
+		if (e.session.isStreaming) continue;       // 双保险: pi 自己的 streaming 标志
+		if (now - e.lastActive < REAP_IDLE_MS) continue; // 还不够闲
+		try { e.unsubscribe(); } catch {}
+		try { e.session.dispose(); } catch {}
+		sessions.delete(key);
+		running.delete(key);
+		console.error("[reap] 回收闲置后台会话:", key.split("/").pop());
+	}
+}, REAP_INTERVAL_MS).unref();
 // Ping/pong keepalive: idle TCP connections on relayed/NAT paths (phone screen
 // sleep, ZeroTier relay, carrier NAT) are dropped silently. Without a heartbeat
 // the server would keep broadcasting to dead sockets and the client would only

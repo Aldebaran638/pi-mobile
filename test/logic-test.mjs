@@ -143,7 +143,8 @@ check("sessions screen shows", true);
 window.document.querySelector("#new-session").click();
 await waitFor(() => visible("#screen-chat"), "chat screen (new session)");
 check("new session opens chat", true);
-check("chat cwd is scratch", window.document.querySelector("#chat-cwd").textContent.includes("pi-jsdom-test"));
+check("header title is 新会话 for an empty session", window.document.querySelector("#chat-title").textContent === "新会话");
+check("menu info shows the working directory", window.document.querySelector("#mi-cwd").textContent.includes("pi-jsdom-test"));
 
 // 4. send a prompt, wait for tools + assistant
 const input = window.document.querySelector("#chat-input");
@@ -168,6 +169,35 @@ await waitFor(() => {
 }, "assistant reply + idle");
 check("user msg rendered", window.document.querySelectorAll(".msg-user").length >= 1);
 check("assistant bubble has content", (window.document.querySelector(".assistant-bubble .md")?.textContent || "").length > 0);
+// 会话名跟随第一条用户消息更新(服务器端 sessionTitle 重算, state 广播送达)。
+// state 广播在 agent_settled 事件之后一个消息, 用 waitFor 消除竞态。
+await waitFor(() => window.document.querySelector("#chat-title").textContent === "用 bash 工具执行 echo 手机逻辑测试,然后告诉我结果", "header title = first user message");
+check("header title becomes the first user message after the first turn", true);
+// 4r. 双击标题重命名: 内联输入 → Enter 提交 rename 命令 → 服务器
+// session_info_changed + state 回来 → 标题更新(全链路 E2E)。
+{
+	const ws = window.__hTest.ws();
+	const sent = [];
+	const origSend = ws.send.bind(ws);
+	ws.send = (data) => { sent.push(JSON.parse(data)); return origSend(data); };
+	const titleEl = window.document.querySelector("#chat-title");
+	titleEl.dispatchEvent(new window.MouseEvent("dblclick", { bubbles: true }));
+	await sleep(50);
+	const edit = titleEl.querySelector("input.title-edit");
+	check("4r: dblclick opens the inline rename input", !!edit);
+	check("4r: input prefills the current title", edit ? edit.value === "用 bash 工具执行 echo 手机逻辑测试,然后告诉我结果" : false);
+	edit.value = "改名后的会话";
+	edit.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+	await sleep(50);
+	check("4r: Enter sends the rename command", sent.some((m) => m.type === "rename" && m.name === "改名后的会话"));
+	await waitFor(() => window.document.querySelector("#chat-title").textContent === "改名后的会话", "renamed title");
+	check("4r: header title updated via server round-trip", !titleEl.querySelector("input"));
+	check("4r: success toast shows after server confirmation",
+		window.document.querySelector("#toast").classList.contains("show") &&
+		window.document.querySelector("#toast").textContent === "已改名为「改名后的会话」");
+	ws.send = origSend;
+	input.focus(); // 恢复后续测试的前提: 聊天输入框持有焦点(重命名本身不把焦点抢回聊天框)
+}
 // 确定性判定:rAF 计数器证明流式期间渲染过 markdown。(.rendered 层在回合结束
 // 时被 finishAssistant 拆掉,DOM 轮询可能错过短回复的整个流式窗口。)
 check("live markdown rendered during streaming (not only at turn end)", window.__hTest.liveRenders() > rendersBefore);
@@ -207,14 +237,33 @@ const st = await fetch(`${BASE}/api/state?token=${TOKEN}`).then((r) => r.json())
 check("state carries contextUsage", st.contextUsage && st.contextUsage.contextWindow > 0);
 check("ctx chip visible with percent", !window.document.querySelector("#ctx-chip").classList.contains("hidden") && /\d+%/.test(window.document.querySelector("#ctx-label").textContent));
 
-// 4d. jump-to-bottom: wheel up releases the stick, click re-sticks
+// 4d. jump-to-bottom: 下滑(不在最底)时从底部输入区背后滑出, 上滑/回底时收回
+// jsdom 无布局: scrollHeight/clientHeight 恒 0, atBottom() 恒真,
+// 必须手动强制几何才能触发"不在最底部"分支
 const chatElTest = window.document.querySelector("#chat-messages");
-chatElTest.dispatchEvent(new window.WheelEvent("wheel", { deltaY: -50 }));
+Object.defineProperty(chatElTest, "scrollHeight", { value: 500, configurable: true });
+Object.defineProperty(chatElTest, "clientHeight", { value: 200, configurable: true });
+const jumpTest = window.document.querySelector("#btn-jump");
+chatElTest.dispatchEvent(new window.WheelEvent("wheel", { deltaY: -50 })); // 下滑
 await sleep(100);
-check("jump button appears after scroll-up", visible("#btn-jump"));
-window.document.querySelector("#btn-jump").click();
+check("jump button slides out after scroll-down (not at bottom)", !jumpTest.classList.contains("retracted"));
+chatElTest.dispatchEvent(new window.WheelEvent("wheel", { deltaY: 50 }));  // 上滑: 收回
 await sleep(100);
-check("jump button hides after re-stick", !visible("#btn-jump"));
+check("jump button retracts on scroll-up", jumpTest.classList.contains("retracted"));
+chatElTest.dispatchEvent(new window.WheelEvent("wheel", { deltaY: -50 })); // 再下滑, 点按钮回底
+await sleep(100);
+jumpTest.click();
+await sleep(100);
+check("jump button retracts after re-stick (click → bottom)", jumpTest.classList.contains("retracted"));
+// 触摸下滑(真机主路径): 同样滑出, 且不得抛运行时错误
+// jsdom 无 Touch 构造器, touches 传普通对象即可被监听器读取
+// touch 不驱动滚动, 手动置 scrollTop=0 模拟"已翻到历史"状态
+chatElTest.scrollTop = 0;
+chatElTest.dispatchEvent(new window.TouchEvent("touchstart", { touches: [{ clientY: 500 }] }));
+chatElTest.dispatchEvent(new window.TouchEvent("touchmove", { touches: [{ clientY: 530 }] }));
+chatElTest.dispatchEvent(new window.TouchEvent("touchend", { touches: [] }));
+await sleep(100);
+check("jump button slides out on touch swipe-down", !jumpTest.classList.contains("retracted"));
 
 // 4e. bang button three-state: icon/color change on the button itself, input untouched
 const bangEl = window.document.querySelector("#btn-bang");
@@ -298,7 +347,9 @@ check("!! command logged with excludeFromContext", bashEntries.some((b) => b.mes
 	const list1 = await (await fetch(BASE + "/api/sessions?cwd=" + encodeURIComponent(SCRATCH) + "&token=" + TOKEN)).json();
 	const openEntry = list1.sessions.find((s) => s.path === sf);
 	check("api: open session flagged open, not interrupted", !!openEntry && openEntry.open === true && openEntry.interrupted === false);
-	check("api: exactly one open session", list1.sessions.filter((s) => s.open).length === 1);
+	// P1 多会话: open 不再 teardown 上一会话, 所以可能有多个后台会话同时 open。
+	// 单会话时代的"恰好一个 open"不再成立; 只要求 sf 本身 open(上一项已验)。
+	check("api: sf is among the open sessions", list1.sessions.filter((s) => s.open).some((s) => s.path === sf));
 	// interrupted fixture: header + a lone user message (turn never completed).
 	// session files live in pi's session dir, not the project dir. pi sorts the
 	// list by the last entry's timestamp (not mtime), so stamp it "now" to put
@@ -357,8 +408,20 @@ check("!! command logged with excludeFromContext", bashEntries.some((b) => b.mes
 	fs.rmSync(fixture, { force: true }); // don't leave the fixtures in the real session dir
 	fs.rmSync(fixtureAb, { force: true });
 	fs.rmSync(fixtureLen, { force: true });
-	// back to the open session (its row is the one carrying the dot) — steps 5/6 need the chat screen
-	window.document.querySelector("#sessions-list .row-dot").closest(".row").click();
+	// P3: 状态灯 —— running 翻转就地驱动该行的 live/idle(不重新拉列表)。
+	// 此时列表已渲染, 打开会话的行带着 .row-dot(未生成时为 idle)。
+	const openRow = window.document.querySelector("#sessions-list .row-dot").closest(".row");
+	const openPath = openRow.dataset.path;
+	check("4j-lamp: open row dot starts idle (not streaming)", openRow.querySelector(".row-dot").classList.contains("idle") && !openRow.querySelector(".row-dot").classList.contains("live"));
+	window.__hTest.applySessionStatus(openPath, true);
+	check("4j-lamp: running=true turns dot live", openRow.querySelector(".row-dot").classList.contains("live") && !openRow.querySelector(".row-dot").classList.contains("idle"));
+	check("4j-lamp: sessionStatuses reflects running", window.__hTest.sessionStatuses().get(openPath)?.running === true);
+	window.__hTest.applySessionStatus(openPath, false);
+	check("4j-lamp: running=false turns dot back idle", openRow.querySelector(".row-dot").classList.contains("idle") && !openRow.querySelector(".row-dot").classList.contains("live"));
+	check("4j-lamp: sessionStatuses reflects idle", window.__hTest.sessionStatuses().get(openPath)?.running === false);
+	// back to the open session (sf's row, by data-path — robust against multiple
+	// background sessions carrying dots in the multi-session model) — steps 5/6 need the chat screen
+	window.document.querySelector(`#sessions-list .row[data-path="${sf}"]`).click();
 	await waitFor(() => visible("#screen-chat"), "back to chat after indicator checks");
 }
 
@@ -406,7 +469,7 @@ check("resumed history tools", window.document.querySelectorAll(".tool").length 
 check("resumed tool cards non-empty", [...window.document.querySelectorAll(".tool")].slice(0, 20).every((t) => (t.querySelector(".tool-head")?.textContent || "").trim().length > 0 && t.querySelector(".tool-body") !== null));
 check("resumed thinking closed by default", [...window.document.querySelectorAll("details.thinking")].every((d) => !d.open));
 check("resumed history has content", window.document.querySelectorAll(".msg-user, .turn, .tool").length >= 5);
-check("model line populated", (window.document.querySelector("#chat-model").textContent || "").includes("qwen-lan"));
+check("menu info model line populated", (window.document.querySelector("#mi-model").textContent || "").includes("qwen-lan"));
 
 // 4k. history windowing: a long session renders a bounded DOM window,
 // lazy-fills spacers on scroll, reclaims abandoned batches, refills on return
@@ -450,7 +513,9 @@ check("model line populated", (window.document.querySelector("#chat-model").text
 	await waitFor(() => visible("#screen-chat") && messages.childElementCount >= 40, "windowed chat rendered");
 	// pi writes model_change/thinking_level_change entries on open, so the
 	// history is longer than the 60 fixture messages — assert relative counts.
-	check("4k: initial render is a window (40 items + exactly 1 spacer)", messages.childElementCount === 41 && messages.querySelectorAll(".h-spacer").length === 1);
+	// 内容计数排除 #chat-fab (它是 UI 不是消息, 始终钉在队尾)
+	const contentCount = () => [...messages.children].filter((c) => c.id !== "chat-fab").length;
+	check("4k: initial render is a window (40 items + exactly 1 spacer)", contentCount() === 41 && messages.querySelectorAll(".h-spacer").length === 1);
 	const est = messages.querySelector(".h-spacer[data-kind=estimate]");
 	const estCount = est ? +est.dataset.count : -1;
 	check("4k: head estimate spacer present with positive count", estCount > 0);
@@ -459,7 +524,7 @@ check("model line populated", (window.document.querySelector("#chat-model").text
 	// scroll up: the IO fires on the spacer, it fills with the next batch
 	window.__ioInstances[0].trigger(est);
 	await sleep(200);
-	const n = messages.childElementCount;
+	const n = contentCount();
 	check("4k: estimate spacer filled (all rendered, spacer gone)", n >= 60 && !messages.querySelector(".h-spacer"));
 	check("4k: spacer count matched the hidden items", estCount === n - 40);
 	check("4k: oldest message now rendered", userTexts().includes("用户消息 1"));
@@ -474,11 +539,11 @@ check("model line populated", (window.document.querySelector("#chat-model").text
 	hT.reclaimStep();
 	await sleep(100);
 	const folded = messages.querySelector(".h-spacer[data-kind=folded]");
-	check("4k: abandoned batch folded into a spacer", !!folded && folded.dataset.count === String(b0els.length) && messages.childElementCount === n - b0els.length + 1);
+	check("4k: abandoned batch folded into a spacer", !!folded && folded.dataset.count === String(b0els.length) && contentCount() === n - b0els.length + 1);
 	// scroll back: the folded spacer refills in place
 	hT.fillSpacer(folded);
 	await sleep(100);
-	check("4k: folded spacer refilled (window restored)", messages.childElementCount === n && !messages.querySelector(".h-spacer"));
+	check("4k: folded spacer refilled (window restored)", contentCount() === n && !messages.querySelector(".h-spacer"));
 	fs.rmSync(fix2, { force: true });
 }
 
@@ -621,6 +686,59 @@ check("model line populated", (window.document.querySelector("#chat-model").text
 	await waitFor(() => !window.document.querySelector("#btn-refresh").classList.contains("drift"), "drift cleared after refresh");
 	check("4n: drift cleared after refresh", true);
 	fs.rmSync(nFile, { force: true });
+}
+
+// 4s. 星星状态灯: 4 态全部由事件直接驱动, 无定时器/无推断。
+// 放文件最末, 避免注入的助手/工具元素污染前面的窗口化计数。
+{
+	const fab = window.document.querySelector("#chat-fab");
+	check("4s: star starts idle", fab.classList.contains("st-idle"));
+	window.__hTest.onEvent({ type: "agent_start" });
+	check("4s: agent_start -> waiting (pulse, waiting for first token)", fab.classList.contains("st-waiting") && !fab.classList.contains("st-idle"));
+	check("4s: pi engine -> loading on agent_start", window.__hTest.piState() === "loading");
+	// 重连回归: 发送后还在等模型首个 token(streaming=true)时重进,
+	// 快照的 streaming 必须把"等待"态带过去, 不能误归空闲
+	window.__hTest.applyHello({ dev: false, state: { open: true, cwd: "/x", sessionFile: "s.jsonl", sessionName: "t", sessionTitle: "t", model: "m", thinkingLevel: 1, contextUsage: null, compacting: false, streaming: true, drift: false }, models: [], history: [] });
+	check("4s: reconnect (applyHello streaming=true) keeps waiting, not idle", fab.classList.contains("st-waiting") && !fab.classList.contains("st-idle"));
+	check("4s: pi engine -> loading after reconnect", window.__hTest.piState() === "loading");
+	window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "thinking_delta", contentIndex: 0, delta: "t" } });
+	check("4s: thinking_delta -> thinking", fab.classList.contains("st-thinking") && !fab.classList.contains("st-idle"));
+	check("4s: pi engine -> thinking (squash/stretch)", window.__hTest.piState() === "thinking");
+	window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "x" } });
+	check("4s: text_delta -> generating", fab.classList.contains("st-generating") && !fab.classList.contains("st-thinking"));
+	check("4s: pi engine -> thinking form for generating (squash/stretch, same as thinking)", window.__hTest.piState() === "thinking");
+	// 连续多个 text_delta: 生成期全程保持生成态, 不被拨回静止
+	for (let i = 0; i < 5; i++) window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "…" } });
+	check("4s: sustained generation stays generating", fab.classList.contains("st-generating"));
+	window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "toolcall_end", toolCall: { id: "s1", name: "bash", arguments: {} } } });
+	check("4s: toolcall_end -> tool", fab.classList.contains("st-tool"));
+	check("4s: pi engine -> tool (tilt + spark)", window.__hTest.piState() === "tool");
+	window.__hTest.onEvent({ type: "tool_execution_start", toolCallId: "s1", toolName: "bash", args: {} });
+	check("4s: tool_execution_start stays tool", fab.classList.contains("st-tool"));
+	window.__hTest.onEvent({ type: "tool_execution_end", toolCallId: "s1", result: { content: [] }, isError: false });
+	check("4s: tool_execution_end -> waiting (pulse, waiting for next sentence)", fab.classList.contains("st-waiting") && !fab.classList.contains("st-tool"));
+	check("4s: pi engine -> loading after tool", window.__hTest.piState() === "loading");
+	window.__hTest.onEvent({ type: "agent_settled" });
+	check("4s: agent_settled -> idle", fab.classList.contains("st-idle"));
+	check("4s: starState seam agrees with DOM", window.__hTest.starState() === "idle");
+	check("4s: pi engine back to space", window.__hTest.piState() === "space");
+	check("4s: pi svg has path + spark circle", !!fab.querySelector("svg path") && !!fab.querySelector("svg .pi-spark"));
+}
+
+// 4t: bash 状态跨会话泄漏。A 会话跑 bash(bashRunning=true), 切到空闲的 B,
+// applyHello 必须把 bashRunning 清掉 —— 否则 B 的发送按钮 onclick 会发
+// bash_abort 而不是消息(用户真机碰到的"第二个会话发不了")。
+{
+	window.__hTest.applyHello({ dev: false, state: { open: true, cwd: "/a", sessionFile: "a.jsonl", sessionName: "A", sessionTitle: "A", model: "m", thinkingLevel: 1, contextUsage: null, compacting: false, streaming: false, drift: false }, models: [], history: [] });
+	window.__hTest.onBashStart({ command: "sleep 130", excluded: false });
+	check("4t: bash_start sets bashRunning=true", window.__hTest.bashRunning() === true);
+	// 切到空闲的 B 会话(不同 sessionFile, streaming=false)
+	window.__hTest.applyHello({ dev: false, state: { open: true, cwd: "/b", sessionFile: "b.jsonl", sessionName: "B", sessionTitle: "B", model: "m", thinkingLevel: 1, contextUsage: null, compacting: false, streaming: false, drift: false }, models: [], history: [] });
+	check("4t: switching to B clears leaked bashRunning", window.__hTest.bashRunning() === false);
+	check("4t: B's send button is 发送 (not 停止生成)", window.document.querySelector("#btn-send").getAttribute("aria-label") === "发送");
+	// 反向: 切回正在跑 bash 的 A —— streaming=true 让按钮显示停止, abort 仍可停掉 bash
+	window.__hTest.applyHello({ dev: false, state: { open: true, cwd: "/a", sessionFile: "a.jsonl", sessionName: "A", sessionTitle: "A", model: "m", thinkingLevel: 1, contextUsage: null, compacting: false, streaming: true, drift: false }, models: [], history: [] });
+	check("4t: switching back to running A shows 停止 (via streaming)", window.document.querySelector("#btn-send").getAttribute("aria-label") === "停止生成");
 }
 
 const failed = results.filter(([, ok]) => !ok);

@@ -10,6 +10,7 @@
 	--green: #3ddc84;
 	--red: #ff6b6b;
 	--yellow: #ffd166;
+	--pi-spark: #22d3ee;
 	--user-bg: #1c2540;
 	--chat-bg: #000000;
 	--chrome-bg: #000000; /* 顶栏/输入区: 纯黑, 与聊天区一致 */
@@ -33,6 +34,7 @@
 	--green: #1e8e3e;
 	--red: #d93025;
 	--yellow: #8a6100;
+	--pi-spark: #0891b2;
 	--user-bg: #e3e6ed;
 	--chat-bg: #ffffff;
 	--chrome-bg: #ffffff; /* 顶栏/输入区: 与聊天区同白 */
@@ -63,6 +65,7 @@ button:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visibl
 
 /* ---------- topbar ---------- */
 .topbar {
+	position: relative; z-index: 20; /* 不透明背景盖住从背后滑出的跳转按钮 */
 	display: flex; align-items: center; gap: 8px;
 	padding: calc(8px + var(--safe-t)) 10px 8px;
 	background: var(--chrome-bg);
@@ -189,8 +192,14 @@ details.group .row { border: none; background: var(--bg); }
 /* ---------- chat ---------- */
 .chat-top { padding-top: calc(6px + var(--safe-t)); }
 .chat-top-main { flex: 1; min-width: 0; }
-.chat-cwd { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chat-model { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+/* 头部标题 = 会话名(服务器统一计算); 目录/模型信息在右上角菜单 */
+.chat-title { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text; }
+/* 双击重命名的内联输入: 与标题同字体, 只加下划线标识可编辑 */
+.title-edit {
+	width: 100%; min-width: 0; font: inherit; font-weight: 600; color: var(--text);
+	background: none; border: none; border-bottom: 1px solid var(--accent);
+	outline: none; padding: 0 0 1px;
+}
 
 /* 上下文占用指示：进度条 + 百分比，悬停 tooltip 看精确值 */
 .ctx-chip {
@@ -217,15 +226,39 @@ details.group .row { border: none; background: var(--bg); }
 .queue-banner .ic { color: var(--yellow); }
 .queue-banner .qsep { color: var(--muted); }
 
-/* 回到底部按钮：浮动覆盖在消息区右下角，不占布局空间 */
+/* 回到底部按钮：顶栏下方中央, 平时藏在顶栏背后 */
 .jump-btn {
-	position: absolute; right: 14px; bottom: 14px; z-index: 10;
+	position: absolute; top: 8px; left: 50%; right: auto; z-index: 10;
 	width: 44px; height: 44px; border-radius: 50%;
 	background: var(--bg3); border: 1px solid var(--border); color: var(--accent);
 	display: inline-flex; align-items: center; justify-content: center;
 	box-shadow: 0 4px 14px rgba(0,0,0,.4);
+	transform: translateX(-50%);
+	transition: transform .28s ease, opacity .22s ease;
+}
+.jump-btn.retracted {
+	opacity: 0;
+	transform: translateX(-50%) translateY(calc(-100% - 8px)); /* 藏进顶栏背后 */
+	pointer-events: none;
 }
 .jump-btn:active { background: var(--bg2); }
+
+.chat-fab {
+	align-self: flex-start; margin-top: 4px;
+	width: 56px; height: 56px; padding: 0;
+	background: none; border: none;
+	display: inline-flex; align-items: center; justify-content: center;
+	color: var(--accent); /* π 主体 stroke=currentColor 继承此色; 所有态统一蓝 */
+}
+.chat-fab:active { opacity: .5; }
+/* 呼吸π 5 态: 颜色统一为思考蓝(--accent), 运动归 JS 阻尼引擎(rAF+指数阻尼)。
+   静息也是蓝, 只是不动(space 形态); 其余态靠运动区分。 */
+.chat-fab.st-idle       { color: var(--accent); }
+.chat-fab.st-waiting    { color: var(--accent); }
+.chat-fab.st-thinking   { color: var(--accent); }
+.chat-fab.st-generating { color: var(--accent); }
+.chat-fab.st-tool       { color: var(--accent); }
+.chat-fab .pi-spark { fill: var(--pi-spark); }
 
 .messages {
 	flex: 1; overflow-y: auto; overflow-x: hidden; padding: 14px 12px 10px;
@@ -466,6 +499,11 @@ details.compaction-card .cc-body > :last-child { margin-bottom: 0; }
 .menu-handle { width: 36px; height: 4px; border-radius: 2px; background: var(--border); margin: 4px auto 10px; }
 .menu-panel h3 { margin: 14px 0 8px; font-size: 13px; color: var(--muted); letter-spacing: .05em; }
 .menu-panel h3:first-of-type { margin-top: 6px; }
+/* 菜单信息区: 工作目录 + 当前模型(从头部挪来的只读信息) */
+.menu-info { margin: 8px 0 4px; display: flex; flex-direction: column; gap: 6px; }
+.mi-row { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.mi-ico { flex: none; margin-top: 1px; color: var(--muted); display: inline-flex; }
+.mi-text { word-break: break-all; line-height: 1.35; }
 .menu-models { display: flex; flex-direction: column; gap: 6px; }
 .model-row {
 	display: flex; align-items: center; gap: 10px; width: 100%;
