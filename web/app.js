@@ -200,8 +200,14 @@ function toolResultText(content) {
 // ---------------------------------------------------------------------------
 function mdToHtml(src) {
 	if (!src) return "";
+	// pi 压缩摘要末尾会追加 <read-files>/<modified-files> 段标记(见 pi compaction/utils.ts
+	// formatFileOperations), 里面是换行分隔的裸路径 —— 不是 markdown, 直接渲染会把标签转义
+	// 成字面文本、路径各自成段。这里转成"粗体标签 + 等宽代码列表", 复用既有 .md 的 code/ul 样式。
+	let md = String(src)
+		.replace(/<read-files>\n([\s\S]*?)\n<\/read-files>/g, (_m, b) => "**读过的文件**\n" + b.split("\n").filter((x) => x.trim()).map((p) => "- `" + p + "`").join("\n"))
+		.replace(/<modified-files>\n([\s\S]*?)\n<\/modified-files>/g, (_m, b) => "**改过的文件**\n" + b.split("\n").filter((x) => x.trim()).map((p) => "- `" + p + "`").join("\n"));
 	const codeBlocks = [];
-	let text = String(src).replace(/```([\w+-]*)\n([\s\S]*?)```/g, (_m, lang, code) => {
+	let text = md.replace(/```([\w+-]*)\n([\s\S]*?)```/g, (_m, lang, code) => {
 		codeBlocks.push({ lang, code });
 		return `\u0000CODE${codeBlocks.length - 1}\u0000`;
 	});

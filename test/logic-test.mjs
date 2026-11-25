@@ -559,7 +559,7 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	const cUid = "00000000-0000-4000-8000-000000000001";
 	const cAid = "00000000-0000-4000-8000-000000000002";
 	const cCid = "00000000-0000-4000-8000-000000000003";
-	const summary = "## Goal\n- 测试条目一\n- 测试条目二\n\n**加粗片段** 和收尾说明。";
+	const summary = "## Goal\n- 测试条目一\n- 测试条目二\n\n**加粗片段** 和收尾说明。\n\n<read-files>\n/tmp/a.py\n/tmp/b.py\n</read-files>";
 	fs.writeFileSync(fix3, [
 		JSON.stringify({ type: "session", version: 3, id: "00000000-0000-4000-8000-0000000000f2", timestamp: now3, cwd: SCRATCH }),
 		JSON.stringify({ type: "message", id: cUid, parentId: null, timestamp: now3, message: { role: "user", content: [{ type: "text", text: "压缩卡片测试消息" }] } }),
@@ -585,7 +585,8 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	const card = messages.querySelector("details.compaction-card");
 	check("4k2: history compaction renders as a card (not a sys pill)", !!card && !card.classList.contains("sys"));
 	const body = card.querySelector(".cc-body");
-	check("4k2: summary is formatted markdown (h2, list, bold)", body.querySelector("h2")?.textContent === "Goal" && body.querySelectorAll("li").length === 2 && !!body.querySelector("strong"));
+	check("4k2: summary is formatted markdown (h2, list, bold)", body.querySelector("h2")?.textContent === "Goal" && body.querySelectorAll("li").length === 4 && !!body.querySelector("strong"));
+	check("4k2: <read-files> renders as a labeled code list", body.querySelectorAll("code").length >= 2 && /读过的文件/.test(body.textContent) && body.querySelector("code")?.textContent === "/tmp/a.py");
 	check("4k2: card collapsed by default (pi TUI parity)", !card.open);
 	check("4k2: header shows token meta", (card.querySelector(".cc-meta")?.textContent || "") === "58.9k tokens");
 	check("4k2: header label is 上下文压缩", (card.querySelector(".cc-label")?.textContent || "") === "上下文压缩");
