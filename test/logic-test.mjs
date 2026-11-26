@@ -158,13 +158,13 @@ window.document.querySelector("#btn-send").click();
 	check("raw streaming text hidden, render layer visible (no horizontal chat swipe)", /\.md-part\s+\.raw\s*\{[^}]*display:\s*none/.test(cssText) && /\.messages\s*\{[^}]*overflow-x:\s*hidden/.test(cssText));
 	check("row title/sub are block-level (ellipsis can work on them)", /\.row \.row-title\s*\{[^}]*display:\s*block/.test(cssText) && /\.row \.row-sub\s*\{[^}]*display:\s*block/.test(cssText));
 }
-await waitFor(() => { const t = window.document.querySelector(".tool"); return t && t.querySelector(".tool-head") && (t.querySelector(".tool-head").textContent || "").trim().length > 0; }, "tool card with content");
-await waitFor(() => window.document.querySelector(".tool.ok, .tool.error"), "tool finished");
+await waitFor(() => { const t = window.document.querySelector(".tool-exec"); return t && t.querySelector("summary") && (t.querySelector("summary").textContent || "").trim().length > 0; }, "tool card with content");
+await waitFor(() => window.document.querySelector(".tool-exec.ok, .tool-exec.error"), "tool finished");
 let lastDbg = 0;
 const rendersBefore = window.__hTest.liveRenders();
 await waitFor(() => {
 	const ok = window.document.querySelectorAll(".assistant-bubble .md").length >= 1 && window.document.querySelector("#btn-send").getAttribute("aria-label") === "发送";
-	if (!ok && Date.now() - lastDbg > 10000) { lastDbg = Date.now(); console.log("DBG: bubbles=" + window.document.querySelectorAll(".assistant-bubble").length, "mds=" + window.document.querySelectorAll(".assistant-bubble .md").length, "tools=" + window.document.querySelectorAll(".tool").length, "aria=" + window.document.querySelector("#btn-send").getAttribute("aria-label"), "mdtext=" + (window.document.querySelector(".assistant-bubble .md")?.textContent || "").slice(0, 60)); }
+	if (!ok && Date.now() - lastDbg > 10000) { lastDbg = Date.now(); console.log("DBG: bubbles=" + window.document.querySelectorAll(".assistant-bubble").length, "mds=" + window.document.querySelectorAll(".assistant-bubble .md").length, "tools=" + window.document.querySelectorAll(".tool-exec").length, "aria=" + window.document.querySelector("#btn-send").getAttribute("aria-label"), "mdtext=" + (window.document.querySelector(".assistant-bubble .md")?.textContent || "").slice(0, 60)); }
 	return ok;
 }, "assistant reply + idle");
 check("user msg rendered", window.document.querySelectorAll(".msg-user").length >= 1);
@@ -218,7 +218,7 @@ check("code block or text present", window.document.querySelectorAll(".codeblock
 // "undefined" 渲染在按钮标签前。jsdom 里 scrollHeight 恒为 0,按钮在正常流程
 // 中永远不会挂载——必须手动桩掉 scrollHeight 强制走长输出路径才能测到。
 {
-	const body = window.document.querySelector(".tool.ok .tool-body, .tool.error .tool-body");
+	const body = window.document.querySelector(".tool-exec.ok .tool-body, .tool-exec.error .tool-body");
 	if (body) {
 		Object.defineProperty(body, "scrollHeight", { value: 300, configurable: true });
 		window.__hTest.attachLongToggle(body);
@@ -288,16 +288,16 @@ input.value = "";
 bangEl.click(); // -> mode-1
 input.value = "echo 手机指令测试";
 window.document.querySelector("#btn-send").click();
-await waitFor(() => { const t = window.document.querySelector(".tool.bash.ok, .tool.bash.error"); return t && (t.querySelector(".tool-body")?.textContent || "").includes("手机指令测试"); }, "bang ! output card");
-check("bang mode-1 output rendered", (window.document.querySelector(".tool.bash .tool-body")?.textContent || "").includes("手机指令测试"));
+await waitFor(() => { const t = window.document.querySelector(".tool-exec.bash.ok, .tool-exec.bash.error"); return t && (t.querySelector(".tool-body")?.textContent || "").includes("手机指令测试"); }, "bang ! output card");
+check("bang mode-1 output rendered", (window.document.querySelector(".tool-exec.bash .tool-body")?.textContent || "").includes("手机指令测试"));
 check("bang mode resets after send", bangEl.classList.contains("mode-0"));
 
 // 4g. bang mode-2 send — same logging, excluded from LLM context
 bangEl.click(); bangEl.click(); // -> mode-2
 input.value = "echo 隐藏指令测试";
 window.document.querySelector("#btn-send").click();
-await waitFor(() => [...window.document.querySelectorAll(".tool.bash")].length >= 2, "bang !! card");
-check("bang mode-2 output rendered", [...window.document.querySelectorAll(".tool.bash .tool-body")].some((b) => (b.textContent || "").includes("隐藏指令测试")));
+await waitFor(() => [...window.document.querySelectorAll(".tool-exec.bash")].length >= 2, "bang !! card");
+check("bang mode-2 output rendered", [...window.document.querySelectorAll(".tool-exec.bash .tool-body")].some((b) => (b.textContent || "").includes("隐藏指令测试")));
 
 // 4h. log parity: both commands recorded in the session jsonl exactly like the TUI
 const sf = st.sessionFile;
@@ -465,10 +465,10 @@ const renderedItems = (hState.end ?? hState.items.length) - hState.start;
 check("resumed history windowed (≤ 40 items + spacer when there is more history)",
 	renderedItems <= 40 && (!!msgBox.querySelector(".h-spacer") === hState.items.length > 40));
 check("resumed history bubbles", window.document.querySelectorAll(".assistant-bubble").length >= 3);
-check("resumed history tools", window.document.querySelectorAll(".tool").length >= 1);
-check("resumed tool cards non-empty", [...window.document.querySelectorAll(".tool")].slice(0, 20).every((t) => (t.querySelector(".tool-head")?.textContent || "").trim().length > 0 && t.querySelector(".tool-body") !== null));
+check("resumed history tools", window.document.querySelectorAll(".tool-exec").length >= 1);
+check("resumed tool cards non-empty", [...window.document.querySelectorAll(".tool-exec")].slice(0, 20).every((t) => (t.querySelector("summary")?.textContent || "").trim().length > 0 && t.querySelector(".tool-body") !== null));
 check("resumed thinking closed by default", [...window.document.querySelectorAll("details.thinking")].every((d) => !d.open));
-check("resumed history has content", window.document.querySelectorAll(".msg-user, .turn, .tool").length >= 5);
+check("resumed history has content", window.document.querySelectorAll(".msg-user, .turn, .tool-exec").length >= 5);
 check("menu info model line populated", (window.document.querySelector("#mi-model").textContent || "").includes("qwen-lan"));
 
 // 4k. history windowing: a long session renders a bounded DOM window,
@@ -529,7 +529,7 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	check("4k: spacer count matched the hidden items", estCount === n - 40);
 	check("4k: oldest message now rendered", userTexts().includes("用户消息 1"));
 	check("4k: bash history items rendered as tool cards (parent-param regression)",
-		messages.querySelectorAll(".tool.bash").length === 2 && messages.textContent.includes("fixture-bash 5") && messages.textContent.includes("fixture-bash 25"));
+		messages.querySelectorAll(".tool-exec.bash").length === 2 && messages.textContent.includes("fixture-bash 5") && messages.textContent.includes("fixture-bash 25"));
 	// scroll away: the oldest batch folds back into a spacer
 	// (jsdom has no layout, so patch getBoundingClientRect to fake positions)
 	const hT = window.__hTest;

@@ -80,6 +80,7 @@ const ICON = {
 	locate: I('<circle cx="12" cy="12" r="7.5"/><path d="m15.2 8.8-1.7 4-4 1.7 1.7-4 4-1.7z"/>', 16),
 	list: I('<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.7" cy="6.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.7" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.7" cy="17.5" r="1.3" fill="currentColor" stroke="none"/>', 16),
 	component: I('<rect x="4.5" y="4.5" width="15" height="15" rx="3"/><circle cx="12" cy="12" r="3.2"/>', 16),
+	wrench: I('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>', 16),
 	check: I('<path d="m5 13 4 4L19 7"/>', 18),
 	checkSm: I('<path d="m5 13 4 4L19 7"/>', 15),
 	xSm: I('<path d="M6 6l12 12M18 6 6 18"/>', 15),
@@ -90,7 +91,69 @@ const ICON = {
 	pin: I('<path d="M12 20.5S5.8 15.3 5.8 10.6a6.2 6.2 0 0 1 12.4 0c0 4.7-6.2 9.9-6.2 9.9z"/><circle cx="12" cy="10.5" r="2.2"/>'),
 	plus: I('<path d="M12 5.5v13M5.5 12h13"/>'),
 };
-const TOOL_ICON = { bash: ICON.terminal, read: ICON.book, write: ICON.filePlus, edit: ICON.pencil, grep: ICON.search, find: ICON.locate, ls: ICON.list };
+// ---------------------------------------------------------------------------
+// 主题/素材包 (theme): 所有可替换的视觉素材。默认一套内置, 开发者可整体或局部覆盖。
+// 图标提供 SVG 内层内容(path/circle), app.js 用 I() 包裹; π 特殊(48 视图盒, 提供 d 数据)。
+// 自定义主题: themes/*.js 定义 window.PI_THEME = { name, icons: {...} }, index.html 在 app.js 前加载。
+// ---------------------------------------------------------------------------
+function deepMerge(base, over) {
+	const out = Array.isArray(base) ? base.slice() : Object.assign({}, base);
+	for (const k of Object.keys(over || {})) {
+		const a = base && base[k], b = over[k];
+		out[k] = (a && b && typeof a === "object" && typeof b === "object" && !Array.isArray(a) && !Array.isArray(b)) ? deepMerge(a, b) : b;
+	}
+	return out;
+}
+const DEFAULT_THEME = {
+	name: "默认",
+	icons: {
+		tool: {
+			bash: '<path d="m5.5 7.5 4.5 4.5-4.5 4.5"/><path d="M12.5 16.5h6"/>',
+			read: '<path d="M12 6.8C10.2 5.4 7.8 4.8 4.5 4.8v12.9c3.3 0 5.7.6 7.5 2 1.8-1.4 4.2-2 7.5-2V4.8c-3.3 0-5.7.6-7.5 2z"/><path d="M12 6.8v12.9"/>',
+			write: '<path d="M14 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V9L14 3.5z"/><path d="M14 3.5V9h5.5"/><path d="M12 12.5v5M9.5 15h5"/>',
+			edit: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+			grep: '<circle cx="11" cy="11" r="6.5"/><path d="m19.8 19.8-3.6-3.6"/>',
+			find: '<circle cx="12" cy="12" r="7.5"/><path d="m15.2 8.8-1.7 4-4 1.7 1.7-4 4-1.7z"/>',
+			ls: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.7" cy="6.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.7" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.7" cy="17.5" r="1.3" fill="currentColor" stroke="none"/>',
+			default: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'
+		},
+		pi: "M10 15Q24 12 38 13.5M18 14.5L16.5 36.5M29.5 14Q29 32 35 35.5",
+		bang: {
+			m0: '<path d="m5.5 7.5 4.5 4.5-4.5 4.5"/><path d="M12.5 16.5h6"/>',
+			m1: '<path d="M12 4.5v10.5"/><circle cx="12" cy="19" r="1.8" fill="currentColor" stroke="none"/>',
+			m2: '<path d="M9 5.5v9M15 5.5v9"/><circle cx="9" cy="18.5" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="18.5" r="1.6" fill="currentColor" stroke="none"/>'
+		},
+		refresh: '<path d="M20 11.5A8 8 0 1 0 18.9 16"/><path d="M20 5v6.5h-6.5"/>',
+		compact: '<path class="c-tl" d="M9 4.5v4.5H4.5"/><path class="c-tr" d="M19.5 9H15V4.5"/><path class="c-br" d="M15 19.5V15h4.5"/><path class="c-bl" d="M4.5 15H9v4.5"/>',
+		steer: '<path d="M13 3 5.5 13H11l-1 8 7.5-10H12l1-8z"/>',
+		queue: '<path d="M4 6h10M4 12h10M4 18h7"/><path d="M16.5 13.5v6M13.5 16.5h6"/>',
+		send: '<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>',
+		stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/>'
+	}
+};
+const THEME = deepMerge(DEFAULT_THEME, window.PI_THEME || {});
+// 工具图标: 从主题取内层内容, I() 包成 16px stroke svg
+const TOOL_ICON = {
+	bash: I(THEME.icons.tool.bash, 16), read: I(THEME.icons.tool.read, 16),
+	write: I(THEME.icons.tool.write, 16), edit: I(THEME.icons.tool.edit, 16),
+	grep: I(THEME.icons.tool.grep, 16), find: I(THEME.icons.tool.find, 16),
+	ls: I(THEME.icons.tool.ls, 16), default: I(THEME.icons.tool.default, 16)
+};
+// 应用主题素材: π 形状 + 输入区按钮图标 (DOM 就绪后执行一次)
+function applyThemeIcons() {
+	const fab = $("#chat-fab");
+	const piPath = fab && fab.querySelector("path");
+	if (piPath && THEME.icons.pi) piPath.setAttribute("d", THEME.icons.pi);
+	const setInner = (sel, inner) => { const el = $(sel); if (el && inner) el.innerHTML = inner; };
+	setInner("#btn-bang svg.ic-m0", THEME.icons.bang.m0);
+	setInner("#btn-bang svg.ic-m1", THEME.icons.bang.m1);
+	setInner("#btn-bang svg.ic-m2", THEME.icons.bang.m2);
+	setInner("#btn-refresh svg", THEME.icons.refresh);
+	setInner("#btn-compact svg", THEME.icons.compact);
+	setInner("#btn-steer svg", THEME.icons.steer);
+	setInner("#btn-queue svg", THEME.icons.queue);
+}
+applyThemeIcons();
 function setToolStatus(item, st) {
 	const el = item.statusEl;
 	el.className = "status " + st;
@@ -617,11 +680,11 @@ function compactionCard(summary, metaText, label, parent) {
 }
 // 实时 bash 卡片（! / !! 指令模式，流式回显）
 function liveBashItem(command, excluded) {
-	const card = document.createElement("div");
-	card.className = "tool bash running";
-	const head = document.createElement("div");
-	head.className = "tool-head";
-	head.innerHTML = `<span class="tool-name">${ICON.terminal}<span>${excluded ? "!!" : "!"} bash</span></span><span class="tool-args"></span><span class="status" role="status"></span>`;
+	const card = document.createElement("details");
+	card.className = "tool-exec bash running";
+	const head = document.createElement("summary");
+	head.className = "tool-summary";
+	head.innerHTML = `${ICON.terminal}<span class="tool-label">${excluded ? "!!" : "!"} bash</span><span class="tool-args"></span><span class="status" role="status"></span>`;
 	head.querySelector(".tool-args").textContent = command;
 	const body = document.createElement("div");
 	body.className = "tool-body";
@@ -633,7 +696,7 @@ function liveBashItem(command, excluded) {
 	return item;
 }
 function finishLiveBash(item, exitCode, cancelled, truncated) {
-	item.card.className = "tool bash " + (cancelled || exitCode !== 0 ? "error" : "ok");
+	item.card.className = "tool-exec bash " + (cancelled || exitCode !== 0 ? "error" : "ok");
 	setToolStatus(item, cancelled || exitCode !== 0 ? "error" : "ok");
 	if (truncated) {
 		const note = document.createElement("div");
@@ -641,7 +704,6 @@ function finishLiveBash(item, exitCode, cancelled, truncated) {
 		note.textContent = "（输出过长已截断）";
 		item.bodyEl.insertAdjacentElement("afterend", note);
 	}
-	attachLongToggle(item.bodyEl);
 }
 function customItem(customType, text, parent) {
 	const d = document.createElement("div");
@@ -654,17 +716,16 @@ function customItem(customType, text, parent) {
 	scrollBottom();
 }
 function bashItem(m, parent) {
-	const card = document.createElement("div");
-	card.className = "tool bash " + (m.cancelled ? "error" : m.exitCode === 0 ? "ok" : "error");
-	const head = document.createElement("div");
-	head.className = "tool-head";
-	head.innerHTML = `<span class="tool-name">${ICON.terminal}<span>${m.excluded ? "!!" : "!"} bash</span></span><span class="tool-args"></span><span class="status ${m.cancelled ? "error" : m.exitCode === 0 ? "ok" : "error"}" aria-label="${m.cancelled ? "已取消" : "退出码 " + (m.exitCode ?? "?")}"></span>`;
+	const card = document.createElement("details");
+	card.className = "tool-exec bash " + (m.cancelled ? "error" : m.exitCode === 0 ? "ok" : "error");
+	const head = document.createElement("summary");
+	head.className = "tool-summary";
+	head.innerHTML = `${ICON.terminal}<span class="tool-label">${m.excluded ? "!!" : "!"} bash</span><span class="tool-args"></span><span class="status ${m.cancelled ? "error" : m.exitCode === 0 ? "ok" : "error"}" aria-label="${m.cancelled ? "已取消" : "退出码 " + (m.exitCode ?? "?")}"></span>`;
 	head.querySelector(".status").innerHTML = m.cancelled ? ICON.xSm : ICON.checkSm;
 	head.querySelector(".tool-args").textContent = m.command;
 	const body = document.createElement("div");
 	body.className = "tool-body";
 	body.textContent = m.output || "(无输出)";
-	attachLongToggle(body);
 	card.append(head, body);
 	if (parent) { parent.appendChild(card); return; }
 	hAppendNode(card);
@@ -672,11 +733,11 @@ function bashItem(m, parent) {
 }
 function makeToolCard(toolCallId, name, args, done, isError, text, details, parent) {
 	if (state.toolItems.has(toolCallId)) return state.toolItems.get(toolCallId);
-	const card = document.createElement("div");
-	card.className = "tool " + (done ? (isError ? "error" : "ok") : "running");
-	const head = document.createElement("div");
-	head.className = "tool-head";
-	head.innerHTML = `<span class="tool-name">${TOOL_ICON[name] || ICON.component}<span>${esc(name)}</span></span><span class="tool-args"></span><span class="status" role="status"></span>`;
+	const card = document.createElement("details");
+	card.className = "tool-exec " + (done ? (isError ? "error" : "ok") : "running");
+	const head = document.createElement("summary");
+	head.className = "tool-summary";
+	head.innerHTML = `${TOOL_ICON[name] || TOOL_ICON.default}<span class="tool-label">${esc(name)}</span><span class="tool-args"></span><span class="status" role="status"></span>`;
 	head.querySelector(".tool-args").textContent = describeArgs(name, args);
 	const body = document.createElement("div");
 	body.className = "tool-body";
@@ -702,7 +763,7 @@ function describeArgs(name, args) {
 function finishToolCard(item, text, details, isError) {
 	item.done = true;
 	item.isError = isError;
-	item.el.className = "tool " + (isError ? "error" : "ok");
+	item.el.className = "tool-exec " + (isError ? "error" : "ok");
 	setToolStatus(item, isError ? "error" : "ok");
 	renderToolBody(item, text, details);
 }
@@ -717,7 +778,6 @@ function renderToolBody(item, text, details) {
 	} else {
 		bodyEl.textContent = text || "(无输出)";
 	}
-	attachLongToggle(bodyEl);
 }
 function renderDiff(bodyEl, diff) {
 	bodyEl.innerHTML = "";
@@ -845,8 +905,8 @@ function assistantAppend(contentIndex, type, delta) {
 		let det = ia.thinking.get(contentIndex);
 		if (!det) {
 			det = document.createElement("details");
-			det.className = "thinking";
-			det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M7.5 5.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg><span class="tlabel">思考中…</span></summary><div class='thinking-body'></div>`;
+			det.className = "thinking streaming";
+			det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M10 2 Q11.5 8.5 18 10 Q11.5 11.5 10 18 Q8.5 11.5 2 10 Q8.5 8.5 10 2 Z" fill="currentColor" stroke="none"/></svg><span class="tlabel">思考中…</span></summary><div class='thinking-body'></div>`;
 			const prev = ia.md.querySelector(".md-part");
 			ia.md.insertBefore(det, prev || ia.cursor);
 			ia.thinking.set(contentIndex, det);
@@ -874,7 +934,7 @@ function finishAssistant(m) {
 		} else if (b.type === "thinking") {
 			const det = document.createElement("details");
 			det.className = "thinking";
-			det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M7.5 5.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg><span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
+			det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M10 2 Q11.5 8.5 18 10 Q11.5 11.5 10 18 Q8.5 11.5 2 10 Q8.5 8.5 10 2 Z" fill="currentColor" stroke="none"/></svg><span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
 			det.querySelector(".thinking-body").textContent = b.thinking;
 			ia.md.prepend(det);
 		}
@@ -1018,7 +1078,7 @@ function setStreaming(on) {
 function syncSendButton() {
 	const busy = state.bashRunning || state.streaming || state.compacting;
 	const send = $("#btn-send");
-	send.innerHTML = busy ? ICON.stop : ICON.send;
+	send.innerHTML = busy ? I(THEME.icons.stop, 22) : I(THEME.icons.send, 22);
 	send.className = "send-btn" + (busy ? " is-stop" : "");
 	const label = state.bashRunning ? "停止指令" : state.streaming ? "停止生成" : state.compacting ? "取消压缩" : "发送";
 	send.setAttribute("aria-label", label);
@@ -1125,11 +1185,21 @@ const piIcon = (function () {
 
 function setStarState(s) {
 	if (starState === s) return;
+	const wasThinking = starState === "thinking";
 	starState = s;
 	fabEl.classList.remove("st-idle", "st-waiting", "st-thinking", "st-generating", "st-tool");
 	fabEl.classList.add("st-" + s);
 	fabEl.setAttribute("aria-label", STAR_LABEL[s]);
 	piIcon.setState(STAR_TO_PI[s]); // 颜色(CSS 类) + 运动(阻尼引擎) 同步拨
+	if (wasThinking && s !== "thinking") endActiveThinking();
+}
+// 离开思考态(thinking→文本/工具/空闲)时收尾: 关掉正在呼吸的"思考中…", 标签定格为"思考"
+function endActiveThinking() {
+	document.querySelectorAll("#chat-messages details.thinking.streaming").forEach((el) => {
+		el.classList.remove("streaming");
+		const t = el.querySelector(".tlabel");
+		if (t) t.textContent = "思考";
+	});
 }
 function updateHeader() {
 	// 头部只放会话名; 工作目录和模型信息在右上角菜单的信息区
@@ -1541,7 +1611,7 @@ function applyHistoryItem(item, parent) {
 				else if (b.type === "thinking") {
 					const det = document.createElement("details");
 					det.className = "thinking";
-					det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M7.5 5.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg><span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
+					det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M10 2 Q11.5 8.5 18 10 Q11.5 11.5 10 18 Q8.5 11.5 2 10 Q8.5 8.5 10 2 Z" fill="currentColor" stroke="none"/></svg><span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
 					det.querySelector(".thinking-body").textContent = b.text;
 					ia.md.prepend(det);
 				} else if (b.type === "toolCall") {
