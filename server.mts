@@ -48,6 +48,10 @@ interface SessionEntry {
 	unsubscribe: () => void;
 	// P5: 最后活动时间。回收器靠它判定"闲置多久"; 任何事件都会刷新它。
 	lastActive: number;
+	// P3: 事件驱动的"运行中"标志(非 stale getter)。running = streaming || compacting,
+	// 驱动会话列表蓝点——turn 和压缩都算"运行中"。
+	streaming: boolean;
+	compacting: boolean;
 }
 // All live sessions, keyed by sessionFile path. Multiple can coexist; a
 // background session keeps its turn running even while it is not viewed.
@@ -284,21 +288,31 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 	});
 	const key = result.session.sessionFile;
 	if (!key) throw new Error("session has no file path");
-	const entry: SessionEntry = { session: result.session, sm: manager, cwd: effectiveCwd, unsubscribe: () => {}, lastActive: Date.now() };
+	const entry: SessionEntry = { session: result.session, sm: manager, cwd: effectiveCwd, unsubscribe: () => {}, lastActive: Date.now(), streaming: false, compacting: false };
 	// Session-aware subscription: forward full events ONLY while this session
 	// is the viewed one. Background sessions keep their turns running; their
 	// events persist to the file and are replayed on re-view (P4).
 	entry.unsubscribe = result.session.subscribe(async (event: AgentSessionEvent) => {
 		entry.lastActive = Date.now(); // P5: 任何事件都算活动, 推迟回收
-		// P3: streaming flip → update the running set + broadcast session_status to
-		// ALL connections. Drives the session-list lamp (Q2.B) regardless of which
-		// session is currently viewed — background sessions' flips are reported too.
-		if (event.type === "agent_start" && !running.has(key)) {
-			running.add(key);
-			broadcast({ type: "session_status", sessionFile: key, running: true });
-		} else if (event.type === "agent_settled" && running.has(key)) {
-			running.delete(key);
-			broadcast({ type: "session_status", sessionFile: key, running: false });
+		// P3: running = streaming OR compacting. Event-driven booleans (NOT the stale
+		// isStreaming/isCompacting getters — the compaction controller clears AFTER the
+		// compaction_end event, so the getter is wrong at that instant). Update the running
+		// set + broadcast session_status to ALL connections on any flip, so the session-list
+		// lamp lights up for both turns and compactions.
+		if (event.type === "agent_start") entry.streaming = true;
+		else if (event.type === "agent_settled") entry.streaming = false;
+		else if (event.type === "compaction_start") entry.compacting = true;
+		else if (event.type === "compaction_end") entry.compacting = false;
+		if (event.type === "agent_start" || event.type === "agent_settled" ||
+		    event.type === "compaction_start" || event.type === "compaction_end") {
+			const isRunning = entry.streaming || entry.compacting;
+			if (isRunning && !running.has(key)) {
+				running.add(key);
+				broadcast({ type: "session_status", sessionFile: key, running: true });
+			} else if (!isRunning && running.has(key)) {
+				running.delete(key);
+				broadcast({ type: "session_status", sessionFile: key, running: false });
+			}
 		}
 		// forward full events only to the connection currently viewing this session
 		if (viewedKey !== key) return;

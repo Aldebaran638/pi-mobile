@@ -451,8 +451,15 @@ details.compaction-card .cc-body > :last-child { margin-bottom: 0; }
 .adv-btn.bang { opacity: 1; pointer-events: auto; transform: none; }
 /* 刷新/压缩按钮与 bang 一样常驻可见(会话操作, 不等输入框聚焦) */
 #btn-refresh, #btn-compact { opacity: 1; pointer-events: auto; transform: none; }
-/* 压缩中: 只保留图标脉动动画, 无背景无边框 */
-#btn-compact.busy svg { animation: loadpulse 1s ease-in-out infinite; }
+/* 压缩中: 四角括号朝中心收缩再弹回(压缩的字面可视化), 只平移不缩放不淡化, 无背景无边框 */
+#btn-compact.busy .c-tl { animation: cc-tl 1s ease-in-out infinite; }
+#btn-compact.busy .c-tr { animation: cc-tr 1s ease-in-out infinite; }
+#btn-compact.busy .c-br { animation: cc-br 1s ease-in-out infinite; }
+#btn-compact.busy .c-bl { animation: cc-bl 1s ease-in-out infinite; }
+@keyframes cc-tl { 50% { transform: translate(2px, 2px); } }
+@keyframes cc-tr { 50% { transform: translate(-2px, 2px); } }
+@keyframes cc-br { 50% { transform: translate(-2px, -2px); } }
+@keyframes cc-bl { 50% { transform: translate(2px, -2px); } }
 .adv-btn.bang .ic { display: none; }
 .adv-btn.bang.mode-0 .ic-m0 { display: block; color: var(--text); } /* mode-0 也是正文色, 不显灰 */
 /* 状态只靠图标颜色表达, 无背景气泡 */
@@ -488,6 +495,8 @@ details.compaction-card .cc-body > :last-child { margin-bottom: 0; }
 }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 #toast.error { border-color: var(--red); color: #ffb3b3; background: #2a1216; }
+#toast.warn { border-color: var(--yellow); color: var(--yellow); background: #2a2410; }
+[data-theme="light"] #toast.warn { border-color: #8a6100; color: #8a6100; background: #fbf3dd; }
 
 /* ---------- menu overlay ---------- */
 .overlay { position: fixed; inset: 0; background: rgba(4,6,12,.6); z-index: 50; display: flex; align-items: flex-end; }

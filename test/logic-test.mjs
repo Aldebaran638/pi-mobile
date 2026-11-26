@@ -742,6 +742,18 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	check("4t: switching back to running A shows 停止 (via streaming)", window.document.querySelector("#btn-send").getAttribute("aria-label") === "停止生成");
 }
 
+// 4u: 压缩中发送按钮变"停止"(取消压缩)。压缩是一种"进行中"——压缩中点停止应发 abort
+// 取消压缩, 而不是再发一条消息开并发 turn(那会在自动压缩窗口触发第二次并发压缩)。
+{
+	window.__hTest.applyHello({ dev: false, state: { open: true, cwd: "/c", sessionFile: "c.jsonl", sessionName: "C", sessionTitle: "C", model: "m", thinkingLevel: 1, contextUsage: null, compacting: false, streaming: false, drift: false }, models: [], history: [] });
+	check("4u: idle send button is 发送", window.document.querySelector("#btn-send").getAttribute("aria-label") === "发送");
+	window.__hTest.onEvent({ type: "compaction_start", reason: "manual" });
+	check("4u: compacting → send button becomes 取消压缩 (stop state)", window.document.querySelector("#btn-send").getAttribute("aria-label") === "取消压缩");
+	check("4u: compacting → screen-chat has streaming class (busy)", window.document.querySelector("#screen-chat").classList.contains("streaming"));
+	window.__hTest.onEvent({ type: "compaction_end", reason: "manual" });
+	check("4u: compaction_end → send button back to 发送", window.document.querySelector("#btn-send").getAttribute("aria-label") === "发送");
+}
+
 const failed = results.filter(([, ok]) => !ok);
 console.log(failed.length ? `E2E LOGIC: ${failed.length} FAILURES` : "E2E LOGIC: ALL PASS");
 process.exit(failed.length ? 1 : 0);

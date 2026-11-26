@@ -975,9 +975,10 @@ function onEvent(ev) {
 			break;
 		}
 		case "queue_update": queueBanner(ev.steering, ev.followUp); break;
-		case "compaction_start": sysItem("compress", "正在压缩上下文…", "warn"); state.compacting = true; setCompactBtnBusy(true); break;
-		// 取消/失败不在此处提示: 服务器的 error 广播带原因, 是唯一提示源
-		case "compaction_end": state.compacting = false; setCompactBtnBusy(false);
+		case "compaction_start": toast("正在压缩上下文…", "warn"); state.compacting = true; setCompactBtnBusy(true); syncSendButton(); break;
+		// 取消: compact() 被中止会 reject, 服务器广播 error("压缩失败:…压缩取消"),
+		// 由 error 处理器弹 toast; 真失败同样走 error 广播(聊天流 sysItem)
+		case "compaction_end": state.compacting = false; setCompactBtnBusy(false); syncSendButton();
 		// 摘要直接在事件里(result.summary)——pi 不会为压缩条目发 entry_appended,
 		// 所以卡片必须在这里出, 这才是"压缩完立即显示"的实时路径
 		if (!ev.aborted && !ev.errorMessage) {
@@ -1010,12 +1011,19 @@ function onEvent(ev) {
 // ---------------------------------------------------------------------------
 function setStreaming(on) {
 	state.streaming = on;
+	syncSendButton();
+}
+// 发送按钮统一 busy 语义: bashRunning / streaming / compacting 三者任一为真即"停止"态。
+// 压缩也是一种"进行中"——压缩中按钮变停止, 点它发 abort(服务器 abort 处理器兼顾 abortCompaction)。
+function syncSendButton() {
+	const busy = state.bashRunning || state.streaming || state.compacting;
 	const send = $("#btn-send");
-	send.innerHTML = on ? ICON.stop : ICON.send;
-	send.className = "send-btn" + (on ? " is-stop" : "");
-	send.setAttribute("aria-label", on ? "停止生成" : "发送");
-	send.title = on ? "停止生成" : "发送";
-	$("#screen-chat").classList.toggle("streaming", on);
+	send.innerHTML = busy ? ICON.stop : ICON.send;
+	send.className = "send-btn" + (busy ? " is-stop" : "");
+	const label = state.bashRunning ? "停止指令" : state.streaming ? "停止生成" : state.compacting ? "取消压缩" : "发送";
+	send.setAttribute("aria-label", label);
+	send.title = label;
+	$("#screen-chat").classList.toggle("streaming", state.streaming || state.compacting);
 }
 
 // 从 WS 处理器抽出, 让确定性测试走同一条 bash_start 路径(置位 bashRunning + 建 live item)。
@@ -1023,6 +1031,7 @@ function onBashStart(p) {
 	state.bashRunning = true;
 	state.bashItem = liveBashItem(p.command, p.excluded);
 	setStarState("tool");
+	syncSendButton();
 }
 
 // 星星状态灯: 5 态, 全部由事件直接驱动(无定时器/无推断)。
@@ -1228,7 +1237,10 @@ function syncBangUI() {
 }
 $("#btn-send").onclick = () => {
 	if (state.bashRunning) state.ws?.send(JSON.stringify({ type: "bash_abort" }));
-	else if (state.streaming) state.ws?.send(JSON.stringify({ type: "abort" }));
+	else if (state.streaming || state.compacting) {
+		state.compactionAborting = state.compacting; // 压缩中点停止 = 取消压缩, 置位让 error 处理器弹 toast
+		state.ws?.send(JSON.stringify({ type: "abort" }));
+	}
 	else sendText(null);
 };
 $("#btn-queue").onclick = () => sendText("followUp");
@@ -1286,6 +1298,8 @@ const guardCompact = focusGuard($("#btn-compact"));
 const guardRefresh = focusGuard($("#btn-refresh"));
 $("#btn-compact").onclick = () => {
 	if (!state.ws || state.ws.readyState !== WebSocket.OPEN) { toast("未连接", "error"); return; }
+	// 取消时置位: 服务器会广播"压缩失败:…压缩取消", 前端据此弹 toast 而非聊天流 sysItem
+	state.compactionAborting = state.compacting;
 	state.ws.send(JSON.stringify(state.compacting ? { type: "abort" } : { type: "compact" }));
 	guardCompact();
 };
@@ -1612,6 +1626,7 @@ function connect() {
 			}
 			state.bashItem = null;
 			state.bashRunning = false;
+			syncSendButton();
 			setStarState("waiting"); // 指令跑完, 等模型消化输出 → 等待(脉冲)
 			scrollBottom();
 		} else if (p.type === "closed") {
@@ -1623,7 +1638,9 @@ function connect() {
 			// P3: 某会话的 streaming 翻转(查看中的或后台的都算)。更新 map + 就地改灯。
 			applySessionStatus(p.sessionFile, !!p.running);
 		} else if (p.type === "error") {
-			sysItem("x", p.message, "warn");
+			// 压缩取消: 客户端刚发了 abort(state.compactionAborting), 服务器回"压缩失败"错误 → 弹 toast, 不进聊天流
+			if (state.compactionAborting && /压缩失败/.test(p.message)) { state.compactionAborting = false; toast("压缩已取消", "warn"); }
+			else sysItem("x", p.message, "warn");
 		} else if (p.type === "__dev_reload") {
 			// dev-only: server's fs.watch fired on a web/ file change.
 			// Full reload is safe: token lives in localStorage, the session
