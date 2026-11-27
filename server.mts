@@ -12,9 +12,11 @@ import {
 	ModelRuntime,
 	SessionManager,
 	getAgentDir,
+	DefaultResourceLoader,
 	type AgentSession,
 	type AgentSessionEvent,
 } from "@earendil-works/pi-coding-agent";
+import type { ImageContent } from "@earendil-works/pi-ai/compat";
 import { readSessionTailId } from "@earendil-works/pi-coding-agent/core/session-manager.ts";
 
 const PORT = Number(process.env.PI_MOBILE_PORT || 4780);
@@ -36,6 +38,17 @@ function loadToken(): string {
 	return t;
 }
 const TOKEN = loadToken();
+
+// 只注入 mobile 会话的系统提示(TUI 走自己的 DefaultResourceLoader,不受影响)。
+// 教 AI 用 `file:` 链接把文件发给用户下载;并告知用户上传文件落在 uploads/ 子目录。
+const FILE_SEND_INSTRUCTION = [
+	"【给用户的文件】当你想让用户下载某个文件时,在回复里输出一行 Markdown 链接,",
+	"格式 `[文件名](file:/绝对路径)` —— 客户端会把这种 `file:` 链接渲染成下载按钮。",
+	"只用于你确实想交给用户的文件(生成物、截图、报告等)。",
+	"", 
+	"【用户上传的文件】用户从手机端上传的文件会保存在工作目录的 `uploads/` 子目录下,",
+	"你可以直接用 read 工具读取;图片则会同时以图像形式提供给你。",
+].join("\n");
 
 // ---------------------------------------------------------------------------
 // Session state
@@ -280,11 +293,20 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 	const manager = sessionFile ? SessionManager.open(sessionFile) : SessionManager.create(resolvedCwd);
 	const headerCwd = manager.getHeader()?.cwd;
 	const effectiveCwd = sessionFile && headerCwd && fs.existsSync(headerCwd) ? headerCwd : resolvedCwd;
+	// 注入 mobile-only 的系统提示: 教 AI 用 file: 链接发文件 + 告知 uploads/ 目录。
+	// TUI 直接跑 pi CLI 时不经过这里, 所以不受影响(pi 源码一行未动)。
+	const resourceLoader = new DefaultResourceLoader({
+		cwd: effectiveCwd,
+		agentDir: getAgentDir(),
+		systemPromptOverride: (base) => (base ? base + "\n\n" : "") + FILE_SEND_INSTRUCTION,
+	});
+	await resourceLoader.reload();
 	const result = await createAgentSession({
 		cwd: effectiveCwd,
 		agentDir: getAgentDir(),
 		modelRuntime: rt,
 		sessionManager: manager,
+		resourceLoader,
 	});
 	const key = result.session.sessionFile;
 	if (!key) throw new Error("session has no file path");
@@ -403,6 +425,35 @@ async function handleBrowse(url: URL, res: http.ServerResponse) {
 	sendJson(res, 200, { path: p, parent: parent === p ? null : parent, dirs, files });
 }
 
+// 下载助手发给用户的文件: 只允许当前会话 cwd 内的文件(防 ../ 穿越 + 防读 .env/密钥)。
+// token 鉴权由上面的 checkAuth 统一做过。
+async function handleFileDownload(url: URL, res: http.ServerResponse): Promise<void> {
+	const reqPath = url.searchParams.get("path");
+	if (!reqPath || !cwd) {
+		res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+		return res.end("missing path or no session open");
+	}
+	const abs = path.resolve(cwd, reqPath); // 相对路径相对 cwd 解析
+	const rel = path.relative(cwd, abs);
+	if (rel.startsWith("..") || path.isAbsolute(rel)) {
+		res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+		return res.end("path escapes working directory");
+	}
+	const st = fs.statSync(abs, { throwIfNoEntry: false });
+	if (!st || !st.isFile()) {
+		res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+		return res.end("file not found");
+	}
+	const name = path.basename(abs);
+	res.writeHead(200, {
+		"Content-Type": MIME[path.extname(abs)] ?? "application/octet-stream",
+		"Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
+		"Content-Length": st.size,
+		"Cache-Control": "no-store",
+	});
+	fs.createReadStream(abs).pipe(res);
+}
+
 const server = http.createServer(async (req, res) => {
 	const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
 	const t0 = Date.now();
@@ -427,6 +478,11 @@ const server = http.createServer(async (req, res) => {
 
 		if (req.method === "GET" && url.pathname === "/api/state") {
 			return sendJson(res, 200, { ...(await state()), token: NO_AUTH ? null : TOKEN });
+		}
+
+		// 下载助手发给用户的文件: 限定在当前会话 cwd 内(防 ../ 穿越 + 防读 .env/密钥), token 鉴权上面 checkAuth 已做。
+		if (req.method === "GET" && url.pathname === "/api/file") {
+			return await handleFileDownload(url, res);
 		}
 
 		if (req.method === "GET" && url.pathname === "/api/browse") {
@@ -668,7 +724,8 @@ wss.on("connection", (ws, req) => {
 				case "prompt": {
 					if (!session) return ws.send(JSON.stringify({ type: "error", message: "No session open" }));
 					const text = String(msg.text ?? "");
-					if (!text.trim()) break;
+					const rawFiles: unknown[] = Array.isArray(msg.files) ? (msg.files as unknown[]) : [];
+					if (!text.trim() && rawFiles.length === 0) break;
 					const trimmed = text.trimStart();
 					const bangMode = msg.bang === 2 ? 2 : msg.bang === 1 ? 1 : 0;
 					if (bangMode || trimmed.startsWith("!")) {
@@ -684,11 +741,39 @@ wss.on("connection", (ws, req) => {
 						}
 						break;
 					}
+					// ---- 文件上传: 落盘 <cwd>/uploads/, 图片另建 ImageContent 喂视觉模型, 非图片附注让 AI 用 read 读 ----
+					let uploadNotes = "";
+					const images: ImageContent[] = [];
+					if (rawFiles.length > 0 && cwd) {
+						const upDir = path.join(cwd, "uploads");
+						try { fs.mkdirSync(upDir, { recursive: true }); } catch {}
+						for (const f of rawFiles as Array<Record<string, unknown>>) {
+							const name = path.basename(String(f.name ?? "")); // basename 去目录, 防穿越
+							const data = String(f.data ?? "");
+							if (!name || !data) continue;
+							try {
+								fs.writeFileSync(path.join(upDir, name), Buffer.from(data, "base64"));
+							} catch (e) {
+								broadcast({ type: "error", message: "上传保存失败: " + name + " (" + (e instanceof Error ? e.message : String(e)) + ")" });
+								continue;
+							}
+							if (f.isImage === true) {
+								images.push({ type: "image", data, mimeType: String(f.mime ?? "image/png") });
+							} else {
+								uploadNotes += `\n📎 用户上传了文件 ${path.join("uploads", name)},请读取处理。`;
+							}
+						}
+					}
+					// 附注只喂给 AI(会话日志); 广播仍发原始 text, 客户端渲染用户真正输入的内容。
+					const finalText = text.trim()
+						? text + uploadNotes
+						: (uploadNotes.trim() || (images.length > 0 ? "（用户上传了图片，请查看）" : ""));
+					if (!finalText.trim()) break;
 					const streaming = session.isStreaming;
 					const behavior = streaming ? (msg.queue === "followUp" ? "followUp" : "steer") : undefined;
 					broadcast({ type: "user_prompt", text, queued: behavior });
 					try {
-						await session.prompt(text, behavior ? { streamingBehavior: behavior } : undefined);
+						await session.prompt(finalText, { ...(behavior ? { streamingBehavior: behavior } : {}), ...(images.length > 0 ? { images } : {}) });
 					} catch (e) {
 						broadcast({ type: "error", message: e instanceof Error ? e.message : String(e) });
 					}

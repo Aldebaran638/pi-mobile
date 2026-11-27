@@ -187,6 +187,7 @@ const state = {
 	bangMode: 0,        // 0=普通 1=!（喂模型） 2=!!（只记日志）
 	bashRunning: false,
 	bashItem: null,
+	pendingFiles: [],    // 待发送的附件: [{name, data(base64), mime, isImage, preview?}]
 	contextUsage: null,
 	queue: { steering: [], followUp: [] },
 	browsePath: null,
@@ -280,6 +281,9 @@ function mdToHtml(src) {
 	text = text.replace(/(^|\W)\*([^*\n]+)\*(?=\W|$)/g, "$1<em>$2</em>");
 	text = text.replace(/~~([^~\n]+)~~/g, "<del>$1</del>");
 	text = text.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+	// 助手用 file: 链接把文件发给用户 → 渲染成下载按钮。data-filepath 里的路径是 esc() 转义后的,
+	// 读 dataset 时浏览器会自动解码实体;点击走 /api/file 下载(见下方事件代理)。
+	text = text.replace(/\[([^\]]+)\]\(file:([^)\s]+)\)/g, '<button class="file-dl" data-filepath="$2" aria-label="下载 $1"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 12 5 5 5-5"/><path d="M5 21h14"/></svg><span class="file-dl-name">$1</span></button>');
 	const lines = text.split("\n");
 	let html = "";
 	let list = null; // "ul" | "ol"
@@ -1270,15 +1274,20 @@ function autosize() {
 }
 function sendText(queue) {
 	const text = input().value.trim();
-	if (!text || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
+	const files = state.pendingFiles || [];
+	if ((!text && files.length === 0) || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
 	const bang = state.bangMode || undefined;
-	state.ws.send(JSON.stringify({ type: "prompt", text, queue, bang }));
+	const msg = { type: "prompt", text, queue, bang };
+	if (files.length) msg.files = files.map((f) => ({ name: f.name, data: f.data, mime: f.mime, isImage: f.isImage }));
+	state.ws.send(JSON.stringify(msg));
 	if (!bang) setStarState("waiting"); // 普通模型提示: 按下即等待(脉冲), 覆盖发送→agent_start 的间隙; !/!! 指令走 bash_start→tool
 	state.bangMode = 0;
 	syncBangUI();
 	input().value = "";
 	autosize();
 	input().focus();
+	state.pendingFiles = [];
+	renderAttachPreview(); // 清掉待发附件缩略图
 }
 input().addEventListener("input", autosize);
 // Enter = 换行；发送只走按钮（发送/转向/跟进）
@@ -1315,6 +1324,73 @@ $("#btn-send").onclick = () => {
 };
 $("#btn-queue").onclick = () => sendText("followUp");
 $("#btn-steer").onclick = () => sendText(null);
+
+// ---- 文件附加: 图片压缩后喂视觉模型, 非图片只传 base64 让 AI 用 read 读 ----
+const MAX_IMAGES = 4;
+function fileToBase64(file) {
+	return new Promise((resolve, reject) => {
+		const r = new FileReader();
+		r.onload = () => { const s = String(r.result); const i = s.indexOf(","); resolve({ b64: s.slice(i + 1), mime: s.slice(5, i) }); };
+		r.onerror = () => reject(r.error || new Error("read failed"));
+		r.readAsDataURL(file);
+	});
+}
+// 缩到 maxDim 内 + JPEG 质量递降, 直到解码后 ≤ maxBytes(约 1MB)
+async function compressImage(file, maxDim, maxBytes) {
+	maxDim = maxDim || 1024; maxBytes = maxBytes || 1048576;
+	const url = URL.createObjectURL(file);
+	try {
+		const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("decode failed")); im.src = url; });
+		const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+		const w = Math.max(1, Math.round(img.width * scale)), h = Math.max(1, Math.round(img.height * scale));
+		const canvas = document.createElement("canvas");
+		canvas.width = w; canvas.height = h;
+		canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+		let q = 0.82, mime = "image/jpeg", b64;
+		for (;;) {
+			const dataUrl = canvas.toDataURL(mime, q);
+			b64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+			if (b64.length * 0.75 <= maxBytes || q <= 0.4) break;
+			q -= 0.1;
+		}
+		return { b64, mime };
+	} finally { URL.revokeObjectURL(url); }
+}
+function renderAttachPreview() {
+	const box = document.getElementById("attach-preview");
+	if (!box) return;
+	if (!state.pendingFiles.length) { box.hidden = true; box.innerHTML = ""; return; }
+	box.hidden = false;
+	box.innerHTML = "";
+	state.pendingFiles.forEach((f, i) => {
+		const chip = document.createElement("div");
+		chip.className = "attach-chip";
+		if (f.isImage && f.preview) { const im = document.createElement("img"); im.src = f.preview; im.alt = f.name; chip.appendChild(im); }
+		else { const ic = document.createElement("span"); ic.className = "attach-file-ic"; ic.textContent = "📄"; chip.appendChild(ic); }
+		const nm = document.createElement("span"); nm.className = "attach-name"; nm.textContent = f.name; chip.appendChild(nm);
+		const rm = document.createElement("button"); rm.className = "attach-rm"; rm.setAttribute("aria-label", "移除 " + f.name); rm.textContent = "×";
+		rm.onclick = () => { if (f.preview) URL.revokeObjectURL(f.preview); state.pendingFiles.splice(i, 1); renderAttachPreview(); };
+		chip.appendChild(rm);
+		box.appendChild(chip);
+	});
+}
+$("#btn-attach").onclick = () => document.getElementById("file-input").click();
+document.getElementById("file-input").addEventListener("change", async (e) => {
+	const sel = Array.from(e.target.files || []);
+	e.target.value = ""; // 允许重选同一文件
+	for (const file of sel) {
+		const isImage = (file.type || "").startsWith("image/");
+		if (isImage) {
+			if (state.pendingFiles.filter((f) => f.isImage).length >= MAX_IMAGES) { toast(`最多 ${MAX_IMAGES} 张图片`, "error"); continue; }
+			try { const c = await compressImage(file); state.pendingFiles.push({ name: file.name, data: c.b64, mime: c.mime, isImage: true, preview: URL.createObjectURL(file) }); }
+			catch { toast("图片处理失败: " + file.name, "error"); continue; }
+		} else {
+			try { const { b64, mime } = await fileToBase64(file); state.pendingFiles.push({ name: file.name, data: b64, mime: mime || "application/octet-stream", isImage: false }); }
+			catch { toast("读取失败: " + file.name, "error"); continue; }
+		}
+	}
+	renderAttachPreview();
+});
 function refreshSession() {
 	if (!state.open) { toast("没有打开的会话"); return; }
 	if (state.streaming || state.bashRunning || state.compacting) { toast("会话进行中,先停止再刷新", "error"); return; }
@@ -1820,6 +1896,33 @@ document.addEventListener("click", (e) => {
 		btn.innerHTML = ICON.checkSm;
 		setTimeout(() => { btn.classList.remove("ok"); btn.innerHTML = ICON.copy; }, 1200);
 	});
+});
+
+// 下载按钮(助手用 file: 链接发给用户的文件): 走 /api/file 取回 blob 触发浏览器下载。
+// fetchWithTimeout 会自动附加 token;路径由服务端限定在当前会话 cwd 内。
+document.addEventListener("click", async (e) => {
+	const btn = e.target.closest(".file-dl");
+	if (!btn || btn.disabled) return;
+	const p = btn.dataset.filepath;
+	if (!p) return;
+	btn.disabled = true;
+	try {
+		const r = await fetchWithTimeout("/api/file?path=" + encodeURIComponent(p));
+		if (!r.ok) throw new Error("HTTP " + r.status);
+		const blob = await r.blob();
+		const a = document.createElement("a");
+		a.href = URL.createObjectURL(blob);
+		a.download = p.split("/").pop() || "download";
+		document.body.appendChild(a);
+		a.click();
+		a.remove();
+		setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+		toast("已开始下载", "ok");
+	} catch (err) {
+		toast("下载失败: " + (err.message || err), "err");
+	} finally {
+		btn.disabled = false;
+	}
 });
 
 // 主题初始化:localStorage 优先,其次跟随系统,默认夜间
