@@ -16,8 +16,49 @@ import {
 	type AgentSession,
 	type AgentSessionEvent,
 } from "@earendil-works/pi-coding-agent";
-import type { ImageContent } from "@earendil-works/pi-ai/compat";
-import { readSessionTailId } from "@earendil-works/pi-coding-agent/core/session-manager.ts";
+import type { ImageContent } from "@earendil-works/pi-ai";
+
+// readSessionTailId was a local helper in the older pi tree; the new tree dropped it,
+// so we inline it here. It reads the last complete entry without loading the whole history.
+async function readSessionTailId(filePath: string, size: number): Promise<string | undefined> {
+	const file = await fs.promises.open(filePath, "r");
+	try {
+		let end = size;
+		let foundTerminator = false;
+		let chunks: Buffer[] = [];
+		while (end > 0) {
+			const start = Math.max(0, end - 8192);
+			const buffer = Buffer.allocUnsafe(end - start);
+			const { bytesRead } = await file.read(buffer, 0, buffer.length, start);
+			if (bytesRead !== buffer.length) return undefined;
+			let lineEnd = buffer.length;
+			for (let i = buffer.length - 1; i >= 0; i--) {
+				if (buffer[i] !== 10) continue;
+				if (foundTerminator) {
+					chunks.push(buffer.subarray(i + 1, lineEnd));
+					try {
+						const entry = JSON.parse(Buffer.concat(chunks.reverse()).toString("utf8"));
+						if (entry && entry.type !== "session" && typeof entry.id === "string") return entry.id;
+					} catch {}
+					chunks = [];
+				}
+				foundTerminator = true;
+				lineEnd = i;
+			}
+			if (foundTerminator) chunks.push(buffer.subarray(0, lineEnd));
+			end = start;
+		}
+		chunks.reverse();
+		try {
+			const entry = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+			return entry && entry.type !== "session" && typeof entry.id === "string" ? entry.id : undefined;
+		} catch {
+			return undefined;
+		}
+	} finally {
+		await file.close();
+	}
+}
 
 const PORT = Number(process.env.PI_MOBILE_PORT || 4780);
 const HOST = process.env.PI_MOBILE_HOST || "0.0.0.0";
@@ -92,6 +133,15 @@ function setViewed(key?: string) {
 	unsubscribe = e?.unsubscribe;
 }
 const clients = new Set<WebSocket>();
+const completionStreams = new Set<http.ServerResponse>();
+
+function sendCompletion(sessionFile: string, entry: SessionEntry) {
+	const line = JSON.stringify({ sessionFile, title: sessionTitleOf(entry), at: Date.now() }) + "\n";
+	for (const stream of completionStreams) {
+		if (stream.writableLength > 16_384) stream.destroy();
+		else stream.write(line);
+	}
+}
 
 async function getRuntime() {
 	if (!modelRuntime) modelRuntime = await ModelRuntime.create();
@@ -195,7 +245,9 @@ function buildHistory() {
 			case "message": {
 				const m = entry.message;
 				if (m.role === "user") {
-					items.push({ kind: "user", text: normalizeUserText(m.content), timestamp: ts });
+					// 用户上传的图片(image 块)也要带给前端渲染; 只抽 text 会把图片从历史里弄丢
+					const images = typeof m.content === "string" ? [] : (m.content ?? []).filter((b) => b.type === "image").map((b) => ({ data: b.data, mimeType: b.mimeType }));
+					items.push({ kind: "user", text: normalizeUserText(m.content), ...(images.length ? { images } : {}), timestamp: ts });
 				} else if (m.role === "assistant") {
 					const parts = (m.content ?? []).map((b) => {
 						if (b.type === "text") return { type: "text", text: b.text };
@@ -321,6 +373,9 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 		// compaction_end event, so the getter is wrong at that instant). Update the running
 		// set + broadcast session_status to ALL connections on any flip, so the session-list
 		// lamp lights up for both turns and compactions.
+		if (event.type === "agent_settled" && entry.streaming && !event.aborted && completionStreams.size) {
+			sendCompletion(key, entry);
+		}
 		if (event.type === "agent_start") entry.streaming = true;
 		else if (event.type === "agent_settled") entry.streaming = false;
 		else if (event.type === "compaction_start") entry.compacting = true;
@@ -476,6 +531,21 @@ const server = http.createServer(async (req, res) => {
 
 		if (!checkAuth(req, url)) return sendJson(res, 401, { error: "unauthorized" });
 
+		if (req.method === "GET" && url.pathname === "/api/completions") {
+			res.writeHead(200, { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" });
+			res.write(JSON.stringify({ connectedAt: Date.now() }) + "\n");
+			completionStreams.add(res);
+			const heartbeat = setInterval(() => {
+				if (res.writableLength > 16_384) res.destroy();
+				else res.write("\n");
+			}, 10_000).unref();
+			res.on("close", () => {
+				completionStreams.delete(res);
+				clearInterval(heartbeat);
+			});
+			return;
+		}
+
 		if (req.method === "GET" && url.pathname === "/api/state") {
 			return sendJson(res, 200, { ...(await state()), token: NO_AUTH ? null : TOKEN });
 		}
@@ -483,6 +553,15 @@ const server = http.createServer(async (req, res) => {
 		// 下载助手发给用户的文件: 限定在当前会话 cwd 内(防 ../ 穿越 + 防读 .env/密钥), token 鉴权上面 checkAuth 已做。
 		if (req.method === "GET" && url.pathname === "/api/file") {
 			return await handleFileDownload(url, res);
+		}
+
+		// 临时: 直接下发 π Mobile APK(token 鉴权上面已做), 供手机浏览器下载安装。用后删。
+		if (req.method === "GET" && url.pathname === "/api/apk") {
+			const apk = "/home/aldebaran/workspace/mobile-app/android/pimobile.apk";
+			if (!fs.existsSync(apk)) { res.writeHead(404, { "Content-Type": "text/plain" }); return res.end("apk not found"); }
+			const st = fs.statSync(apk);
+			res.writeHead(200, { "Content-Type": "application/vnd.android.package-archive", "Content-Disposition": 'attachment; filename="pimobile.apk"', "Content-Length": st.size, "Cache-Control": "no-store" });
+			return fs.createReadStream(apk).pipe(res);
 		}
 
 		if (req.method === "GET" && url.pathname === "/api/browse") {

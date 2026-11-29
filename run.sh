@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Start the pi mobile server. Mirrors the environment used by the pi launcher
-# (private-network bypass for LAN models, agent dir, tsx + monorepo tsconfig so
-# we run the exact same pi source the CLI runs).
+# (private-network bypass for LAN models, agent dir, node native TS stripping +
+# the source resolver so we run the exact same pi source the CLI runs).
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PI="${PI_STABLE:-/home/aldebaran/apps/pi-stable}"
@@ -15,4 +15,7 @@ if [[ -f "$PN" ]]; then
   export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--require=$PN"
 fi
 
-exec "$PI/node_modules/.bin/tsx" --tsconfig "$PI/tsconfig.json" "$DIR/server.mts"
+# The source resolver applies the workspace aliases from pi's tsconfig so our
+# @earendil-works/* imports land in pi source, never in a stale dist.
+RESOLVER_URL="$(node -p 'require("node:url").pathToFileURL(process.argv[1]).href' "$PI/packages/coding-agent/src/experimental/source-resolver.ts")"
+exec node --import "$RESOLVER_URL" "$DIR/server.mts"

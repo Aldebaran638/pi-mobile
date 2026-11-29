@@ -195,6 +195,8 @@ const state = {
 	// P3: 每会话实时状态 (path → {running, interrupted})。由 session_status 事件
 	// 实时更新、由 /api/sessions 响应播种。驱动会话列表的"正在跑"灯。
 	sessionStatuses: new Map(),
+	// 会话结束通知用: path → cwd, 用于通知里显示友好名称(目录名)。
+	sessionCwd: new Map(),
 	sessionsGlobal: false,
 };
 
@@ -227,6 +229,15 @@ function shortCwd(p) {
 	const home = location.origin.includes("localhost") ? "/home" : null;
 	return p.replace(/^\/home\/[^/]+/, "~") || p;
 }
+// 把绝对路径拆成 (父目录, 目录名) —— 历史会话分组头用: 目录名大字主显,
+// 父目录小字副显, 避免一长串等宽路径又切又截
+function splitCwd(p) {
+	if (!p) return { parent: "", base: "" };
+	const segs = String(p).split("/").filter(Boolean);
+	if (!segs.length) return { parent: "", base: "/" };
+	if (segs.length === 1) return { parent: "/", base: segs[0] };
+	return { parent: "/" + segs.slice(0, -1).join("/"), base: segs[segs.length - 1] };
+}
 function relTime(d) {
 	const t = typeof d === "number" ? d : new Date(d).getTime();
 	const s = Math.max(0, (Date.now() - t) / 1000);
@@ -255,6 +266,11 @@ function userText(content) {
 	const t = (content ?? []).map((b) => (b.type === "text" ? b.text : "")).join("\n");
 	return stripSkill(t);
 }
+// 用户消息里的图片块(上传的图片)—— data 是纯 base64, 前端拼 data: URL 渲染
+function userImages(content) {
+	if (typeof content === "string") return [];
+	return (content ?? []).filter((b) => b.type === "image" && b.data).map((b) => ({ data: b.data, mimeType: b.mimeType || "image/png" }));
+}
 function toolResultText(content) {
 	return (content ?? []).map((b) => (b.type === "text" ? b.text : "")).join("\n");
 }
@@ -262,6 +278,70 @@ function toolResultText(content) {
 // ---------------------------------------------------------------------------
 // markdown (compact, no deps)
 // ---------------------------------------------------------------------------
+// AI 发来的文件: 按扩展名选图标(左), 文件名用科幻等宽字体(右)。黑白制, 不用主题蓝。
+function fileIcon(name) {
+	const ext = String(name || "").split(".").pop().toLowerCase();
+	const svg = (paths) => `<svg class="file-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+	if (["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif"].includes(ext))
+		return svg('<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m5.5 17.5 4-4 3.5 3.5 2.5-2.5 3.5 3.5"/>');
+	if (["js", "ts", "jsx", "tsx", "mjs", "c", "cpp", "h", "java", "go", "rs", "py", "rb", "sh", "json", "yaml", "yml", "html", "css", "sql", "toml"].includes(ext))
+		return svg('<path d="m9 8-4 4 4 4"/><path d="m15 8 4 4-4 4"/><path d="m13.5 5.5-3 13"/>');
+	if (["zip", "tar", "gz", "tgz", "7z", "rar"].includes(ext))
+		return svg('<rect x="4" y="4" width="16" height="4.5" rx="1"/><path d="M6 8.5V19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8.5"/><path d="M10 12.5h4"/>');
+	if (["mp3", "wav", "flac", "ogg", "m4a"].includes(ext))
+		return svg('<path d="M9 18V6l10-2.5V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>');
+	if (["mp4", "mov", "mkv", "webm", "avi"].includes(ext))
+		return svg('<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>');
+	if (["pdf", "doc", "docx", "txt", "md", "csv", "xlsx"].includes(ext))
+		return svg('<path d="M14 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z"/><path d="M14 4.5V9h4.5"/><path d="M8.5 13h7M8.5 16h5"/>');
+	// 默认: 通用文件图标
+	return svg('<path d="M14 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z"/><path d="M14 4.5V9h4.5"/>');
+}
+// 系统错误行: 无气泡、无边框, 只一行红字 + 简易图标。已中止用 ×, 出错用三角叹号。
+// 只展示最必要信息(标签 + 消息), 不再用红底圆角色块。
+function makeErrorEl(stopReason, errorMessage) {
+	const el = document.createElement("div");
+	el.className = "msg-error";
+	const aborted = stopReason === "aborted";
+	const ic = aborted
+		? '<svg class="err-ic" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+		: '<svg class="err-ic" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5"/><path d="M12 17.2v.4"/></svg>';
+	// 出错时最简: 只显示错误消息, 不带"出错"二字(用户要求); 已中止保留标签
+	const msg = errorMessage || (aborted ? "" : stopReason);
+	const text = aborted ? (msg ? "已中止 · " + msg : "已中止") : msg;
+	el.innerHTML = ic + '<span class="err-text">' + esc(text) + '</span>';
+	return el;
+}
+// 连接故障折叠: 同类型(trouble-error / trouble-retry)只保留最新一条, 移除旧的,
+// 避免红黄提示反复弹出堆满版面(显示 2/10 时不再显示 1/10)
+function collapseTrouble(type, el) {
+	const prev = chatEl().querySelector(".trouble-" + type);
+	if (prev) prev.remove();
+	el.classList.add("trouble", "trouble-" + type);
+	return el;
+}
+// 连接故障错误日志: 记录本次故障期间出现的每个错误消息(按顺序),
+// 供重试行展开"错误明细"用——能看到出现过哪几种错误、各重复几次
+let troubleErrors = [];
+// 按时间顺序合并相邻相同错误: 1,2,1,1 → [1, 2, 1×2] (只合并相邻, 不跨类型)
+function mergeAdjacent(errors) {
+	const out = [];
+	for (const e of errors) {
+		const last = out[out.length - 1];
+		if (last && last.msg === e) last.count++;
+		else out.push({ msg: e, count: 1 });
+	}
+	return out;
+}
+// 图片扩展名判定: AI 用 file: 链接发来的图片直接内联展示, 不再显示图标+文件名
+function isImage(name) {
+	const ext = String(name || "").split(".").pop().toLowerCase();
+	return ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif"].includes(ext);
+}
+// 逆 esc(): mdToHtml 里 path 已过 esc(), 拼 img src 前先还原实体, 再 encodeURIComponent
+function unesc(s) {
+	return String(s).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+}
 function mdToHtml(src) {
 	if (!src) return "";
 	// pi 压缩摘要末尾会追加 <read-files>/<modified-files> 段标记(见 pi compaction/utils.ts
@@ -281,9 +361,17 @@ function mdToHtml(src) {
 	text = text.replace(/(^|\W)\*([^*\n]+)\*(?=\W|$)/g, "$1<em>$2</em>");
 	text = text.replace(/~~([^~\n]+)~~/g, "<del>$1</del>");
 	text = text.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
-	// 助手用 file: 链接把文件发给用户 → 渲染成下载按钮。data-filepath 里的路径是 esc() 转义后的,
+	// 助手用 file: 链接把文件发给用户 → 渲染成下载组件。左: 按扩展名出图标(fileIcon);
+	// 右: 文件名(科幻等宽字体, 见 .file-dl-name)。data-filepath 里的路径是 esc() 转义后的,
 	// 读 dataset 时浏览器会自动解码实体;点击走 /api/file 下载(见下方事件代理)。
-	text = text.replace(/\[([^\]]+)\]\(file:([^)\s]+)\)/g, '<button class="file-dl" data-filepath="$2" aria-label="下载 $1"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 12 5 5 5-5"/><path d="M5 21h14"/></svg><span class="file-dl-name">$1</span></button>');
+	text = text.replace(/\[([^\]]+)\]\(file:((?:[^()\s]|\([^)\s]*\))*)\)/g, (m, name, path) => {
+		// 图片: 直接内联 <img>(走 /api/file 取图, 点击开 lightbox), 不显示图标+名称
+		if (isImage(name)) {
+			const src = "/api/file?path=" + encodeURIComponent(unesc(path)) + "&token=" + encodeURIComponent(state.token || "");
+			return `<img class="file-img" src="${src}" alt="${name}" data-filepath="${path}" loading="lazy">`;
+		}
+		return `<button class="file-dl" data-filepath="${path}" aria-label="下载 ${name}">${fileIcon(name)}<span class="file-dl-name">${name}</span></button>`;
+	});
 	const lines = text.split("\n");
 	let html = "";
 	let list = null; // "ul" | "ol"
@@ -363,11 +451,18 @@ function toast(message, tone) {
 // ---------------------------------------------------------------------------
 // screens
 // ---------------------------------------------------------------------------
+function reportVisibleSession() {
+	window.PiMobileAndroid?.viewing(!document.hidden && state.screen === "chat" ? state.sessionFile || "" : "");
+}
+
+document.addEventListener("visibilitychange", reportVisibleSession);
+
 function show(name) {
 	state.screen = name;
 	for (const s of ["token", "home", "browse", "sessions", "chat"]) {
 		$("#screen-" + s).classList.toggle("hidden", s !== name);
 	}
+	reportVisibleSession();
 	if (name === "home") renderHome();
 	if (name === "chat") { updateHeader(); scrollBottom(true); }
 }
@@ -452,7 +547,10 @@ async function openSessionsScreen(cwd, global) {
 		const { sessions } = await res.json();
 		// P3: seed per-session live status from the authoritative server snapshot
 		// (open/running/interrupted). session_status events update this in real time.
-		for (const s of sessions) state.sessionStatuses.set(s.path, { running: !!s.running, interrupted: !!s.interrupted });
+		for (const s of sessions) {
+			state.sessionStatuses.set(s.path, { running: !!s.running, interrupted: !!s.interrupted });
+			if (s.cwd) state.sessionCwd.set(s.path, s.cwd); // 通知用: 缓存会话目录名
+		}
 		renderSessions(sessions, global);
 	} catch (e) {
 		$("#sessions-list").innerHTML = "";
@@ -496,8 +594,10 @@ function renderSessions(sessions, global) {
 		det.className = "group";
 		if (cwd === (state.open ? state.cwd : "")) det.open = true;
 		const sum = document.createElement("summary");
-		sum.innerHTML = `${ICON.chevRightSm}<span class="glabel"></span>`;
-		sum.querySelector(".glabel").textContent = `${cwd} (${groups.get(cwd).length})`;
+		sum.innerHTML = `${ICON.chevRightSm}<span class="glabel"><span class="gmain"></span><span class="gsub"></span></span>`;
+		const parts = splitCwd(cwd);
+		sum.querySelector(".gmain").textContent = parts.base;
+		sum.querySelector(".gsub").textContent = `${parts.parent} · ${groups.get(cwd).length} 个会话`;
 		const rows = document.createElement("div");
 		rows.className = "rows";
 		groups.get(cwd).forEach((s) => rows.appendChild(sessionRow(s)));
@@ -525,6 +625,24 @@ function applySessionStatus(sessionFile, running) {
 	const prev = state.sessionStatuses.get(sessionFile) || { interrupted: false };
 	state.sessionStatuses.set(sessionFile, { ...prev, running: !!running });
 	updateSessionLamp(sessionFile, !!running);
+}
+// 会话结束通知: 回合跑完(running true→false)且用户没在看这个会话时,
+// 弹一条系统通知。即发即弃、不写 localStorage/不排队 —— 杀掉软件重开
+// 不会集中弹出之前存的若干条(反需求)。同一会话用 tag 覆盖, 不堆叠。
+function notifySessionEnded(sessionFile) {
+	if (window.PiMobileAndroid) return;
+	if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+	// 用户正盯着这个会话(页面可见且在聊天屏) → 不打扰
+	if (state.open && state.sessionFile === sessionFile && state.screen === "chat" && !document.hidden) return;
+	const cwd = state.sessionCwd.get(sessionFile) || null;
+	const name = cwd ? cwd.split("/").filter(Boolean).pop() : "AI 会话";
+	let n;
+	try { n = new Notification("会话结束 · " + name, { body: "这个会话的回合已完成，点击查看。", tag: "pimobile-" + sessionFile, icon: "/icon-192.png" }); } catch { return; }
+	n.onclick = () => {
+		window.focus();
+		n.close();
+		if (cwd) resumeSession({ path: sessionFile, cwd });
+	};
 }
 async function resumeSession(s) {
 	const cwd = s.cwd || state.cwd;
@@ -646,10 +764,30 @@ chatEl().addEventListener("touchend", () => { touchY = null; }, { passive: true 
 chatEl().addEventListener("touchcancel", () => { touchY = null; }, { passive: true });
 jumpBtn().addEventListener("click", () => scrollBottom(true));
 
-function addUserItem(text, parent) {
+function addUserItem(text, parent, images) {
 	const d = document.createElement("div");
 	d.className = "msg-user";
-	d.textContent = text;
+	if (images && images.length) {
+		const box = document.createElement("div");
+		box.className = "user-imgs";
+		images.forEach((im) => {
+			const el = document.createElement("img");
+			el.src = "data:" + im.mimeType + ";base64," + im.data;
+			el.className = "user-img";
+			el.alt = "图片";
+			el.addEventListener("click", () => openLightbox(el.src));
+			box.appendChild(el);
+		});
+		d.appendChild(box);
+		if (text) {
+			const t = document.createElement("div");
+			t.className = "user-text";
+			t.textContent = text;
+			d.appendChild(t);
+		}
+	} else {
+		d.textContent = text;
+	}
 	state.items.push({ kind: "user", text });
 	if (parent) { parent.appendChild(d); return; }
 	hAppendNode(d);
@@ -671,7 +809,7 @@ function sysItem(iconName, text, tone, parent) {
 function compactionCard(summary, metaText, label, parent) {
 	const det = document.createElement("details");
 	det.className = "compaction-card";
-	det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M7.5 5.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg><span class="cc-label"></span><span class="cc-meta"></span></summary><div class="cc-body md"></div>`;
+	det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M7.5 5.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg><span class="cc-label"></span><span class="cc-meta"></span></summary><div class="cc-body md"></div>`;
 	det.querySelector(".cc-label").textContent = label;
 	const meta = det.querySelector(".cc-meta");
 	meta.textContent = metaText || "";
@@ -910,7 +1048,7 @@ function assistantAppend(contentIndex, type, delta) {
 		if (!det) {
 			det = document.createElement("details");
 			det.className = "thinking streaming";
-			det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M10 2 Q11.5 8.5 18 10 Q11.5 11.5 10 18 Q8.5 11.5 2 10 Q8.5 8.5 10 2 Z" fill="currentColor" stroke="none"/></svg><span class="tlabel">思考中…</span></summary><div class='thinking-body'></div>`;
+			det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 2 Q11.5 8.5 18 10 Q11.5 11.5 10 18 Q8.5 11.5 2 10 Q8.5 8.5 10 2 Z" fill="currentColor" stroke="none"/></svg><span class="tlabel">思考中…</span></summary><div class='thinking-body'></div>`;
 			const prev = ia.md.querySelector(".md-part");
 			ia.md.insertBefore(det, prev || ia.cursor);
 			ia.thinking.set(contentIndex, det);
@@ -938,7 +1076,7 @@ function finishAssistant(m) {
 		} else if (b.type === "thinking") {
 			const det = document.createElement("details");
 			det.className = "thinking";
-			det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M10 2 Q11.5 8.5 18 10 Q11.5 11.5 10 18 Q8.5 11.5 2 10 Q8.5 8.5 10 2 Z" fill="currentColor" stroke="none"/></svg><span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
+			det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 2 Q11.5 8.5 18 10 Q11.5 11.5 10 18 Q8.5 11.5 2 10 Q8.5 8.5 10 2 Z" fill="currentColor" stroke="none"/></svg><span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
 			det.querySelector(".thinking-body").textContent = b.thinking;
 			ia.md.prepend(det);
 		}
@@ -953,10 +1091,17 @@ function finishAssistant(m) {
 	if (m.usage?.totalTokens) bits.push(fmtTokens(m.usage.totalTokens) + " tokens" + (m.usage.cost?.total > 0 ? " · " + fmtCost(m.usage.cost.total) : ""));
 	if (bits.length) meta.textContent = bits.join(" · ");
 	if (m.stopReason === "error" || m.stopReason === "aborted") {
-		const err = document.createElement("div");
-		err.className = "msg-error";
-		err.textContent = (m.stopReason === "aborted" ? "已中止" : "出错") + "：" + (m.errorMessage || m.stopReason);
-		ia.turn.appendChild(err);
+		// 空回复+出错 = 连接故障: 记录错误(供明细统计), 折叠整条旧故障 turn, 只留最新
+		if (!hasText && !ia.md.children.length) {
+			troubleErrors.push(m.errorMessage || m.stopReason);
+			const prev = chatEl().querySelector(".trouble-turn");
+			if (prev) prev.remove();
+			ia.turn.classList.add("trouble-turn");
+		}
+		ia.turn.appendChild(makeErrorEl(m.stopReason, m.errorMessage));
+	} else {
+		// 正常消息(有内容或非错误) → 连接恢复, 清空故障日志
+		troubleErrors = [];
 	}
 	ia.bubble.appendChild(meta);
 	state.currentAssistant = null;
@@ -993,7 +1138,7 @@ function onEvent(ev) {
 		case "agent_settled": setStreaming(false); setStarState("idle"); break; // pi's true end-of-turn signal (run-active flag cleared)
 		case "message_start": {
 			const m = ev.message;
-			if (m.role === "user") addUserItem(userText(m.content));
+			if (m.role === "user") addUserItem(userText(m.content), undefined, userImages(m.content));
 			else if (m.role === "assistant") startAssistantTurn();
 			else if (m.role === "toolResult") attachToolResult(m);
 			else if (m.role === "bashExecution") bashItem(m);
@@ -1050,7 +1195,29 @@ function onEvent(ev) {
 			else sysItem("check", "上下文已压缩", "compaction");
 		}
 		break;
-		case "auto_retry_start": sysItem("refresh", `自动重试 ${ev.attempt}/${ev.maxAttempts}：${ev.errorMessage}`, "warn"); break;
+		case "auto_retry_start": {
+			// 折叠: 只留最新一条重试, N/10 原地更新; 多次出错时可展开看时间顺序明细
+			const d = document.createElement("div");
+			d.className = "retry-wrap";
+			const seq = troubleErrors; // 按发生时间顺序的错误序列(不聚合, 保留交错顺序)
+			const summary = document.createElement("div");
+			summary.className = "sys warn retry-summary";
+			summary.innerHTML = ICON["refresh"] + "<span></span>";
+			summary.querySelector("span").textContent = `自动重试 ${ev.attempt}/${ev.maxAttempts}` + (seq.length > 1 ? " ▾" : "");
+			d.appendChild(summary);
+			if (seq.length > 1) {
+				const bd = document.createElement("div");
+				bd.className = "retry-breakdown";
+				bd.hidden = true;
+				const merged = mergeAdjacent(seq); // 相邻相同错误合并: 1,2,1,1 → 1 / 2 / 1×2
+				bd.innerHTML = merged.map((x, i) => `<div class="bd-row"><span class="bd-idx">${i+1}</span><span class="bd-msg">${esc(x.msg)}</span>${x.count > 1 ? `<span class="bd-count">×${x.count}</span>` : ""}</div>`).join("");
+				d.appendChild(bd);
+				summary.addEventListener("click", () => { bd.hidden = !bd.hidden; summary.classList.toggle("open", !bd.hidden); });
+			}
+			collapseTrouble("retry", d);
+			hAppendNode(d); scrollBottom();
+			break;
+		}
 		case "auto_retry_end": sysItem(ev.success ? "check" : "x", ev.success ? "重试成功" : "重试失败：" + (ev.finalError || ""), ev.success ? "" : "warn"); break;
 		case "summarization_retry_scheduled": sysItem("refresh", `摘要重试 ${ev.attempt}/${ev.maxAttempts}…`, "warn"); break;
 		case "summarization_retry_attempt_start": sysItem("refresh", "正在重试摘要生成…", "warn"); break;
@@ -1325,6 +1492,16 @@ $("#btn-send").onclick = () => {
 $("#btn-queue").onclick = () => sendText("followUp");
 $("#btn-steer").onclick = () => sendText(null);
 
+// 桌面端: Ctrl+Enter(Mac 为 Cmd+Enter)直接发送, 复用发送按钮的全部逻辑
+// (bash 运行中→中止, 流式中→中止, 否则发送)。普通 Enter 保持换行(默认行为);
+// 移动端没有 Ctrl 键, 不受影响, 仍是 Enter 换行 + 点按钮发送。
+input().addEventListener("keydown", (e) => {
+	if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+		e.preventDefault();
+		$("#btn-send").click();
+	}
+});
+
 // ---- 文件附加: 图片压缩后喂视觉模型, 非图片只传 base64 让 AI 用 read 读 ----
 const MAX_IMAGES = 4;
 function fileToBase64(file) {
@@ -1374,10 +1551,16 @@ function renderAttachPreview() {
 		box.appendChild(chip);
 	});
 }
-$("#btn-attach").onclick = () => document.getElementById("file-input").click();
-document.getElementById("file-input").addEventListener("change", async (e) => {
-	const sel = Array.from(e.target.files || []);
-	e.target.value = ""; // 允许重选同一文件
+// 双入口选择器: 点回形针弹出「图片 / 文件」。图片走 accept=image/*(相机/相册);
+// 文件走纯文档 accept(不含 image/*)—— HyperOS 对含 image/* 的 accept 只给相机/相册,
+// 纯文档 accept 才会强制出 DocumentsUI 文件浏览器。
+function attachChooser() {
+	const c = document.getElementById("file-chooser");
+	c.hidden = !c.hidden;
+}
+async function handleFilesChosen(fileList, fromInput) {
+	const sel = Array.from(fileList || []);
+	if (fromInput) fromInput.value = ""; // 允许重选同一文件
 	for (const file of sel) {
 		const isImage = (file.type || "").startsWith("image/");
 		if (isImage) {
@@ -1390,7 +1573,15 @@ document.getElementById("file-input").addEventListener("change", async (e) => {
 		}
 	}
 	renderAttachPreview();
-});
+}
+// 回形针: 不再弹「图片/文件」二选一, 直接进文件管理器。点 #file-input-doc(无 accept):
+// HyperOS 下强制出 DocumentsUI 文件浏览器, 桌面出原生文件选择器。选到的图片/文档
+// 都由 handleFilesChosen 分流(图片压缩喂视觉模型, 文档传 base64 让 AI 用 read 读)。
+$("#btn-attach").onclick = () => document.getElementById("file-input-doc").click();
+$("#fc-img").onclick = () => { document.getElementById("file-chooser").hidden = true; document.getElementById("file-input-img").click(); };
+$("#fc-doc").onclick = () => { document.getElementById("file-chooser").hidden = true; setTimeout(() => document.getElementById("file-input-doc").click(), 0); };
+document.getElementById("file-input-img").addEventListener("change", (e) => handleFilesChosen(e.target.files, e.target));
+document.getElementById("file-input-doc").addEventListener("change", (e) => handleFilesChosen(e.target.files, e.target));
 function refreshSession() {
 	if (!state.open) { toast("没有打开的会话"); return; }
 	if (state.streaming || state.bashRunning || state.compacting) { toast("会话进行中,先停止再刷新", "error"); return; }
@@ -1617,7 +1808,7 @@ function hEnsureIO() {
 	for (const s of chatEl().querySelectorAll(".h-spacer")) state.h.io.observe(s);
 }
 // 测试缝:logic-test 在 jsdom 里无法产生真实布局,用它驱动折叠/填充。
-window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, ws: () => state.ws, onEvent, applyHello, starState: () => starState, piState: () => piIcon.state(), piCur: () => piIcon.cur(), updateSessionLamp, applySessionStatus, sessionStatuses: () => state.sessionStatuses, bashRunning: () => state.bashRunning, onBashStart };
+window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, ws: () => state.ws, onEvent, applyHello, starState: () => starState, piState: () => piIcon.state(), piCur: () => piIcon.cur(), updateSessionLamp, applySessionStatus, sessionStatuses: () => state.sessionStatuses, bashRunning: () => state.bashRunning, onBashStart, makeErrorEl, collapseTrouble };
 
 // ---------------------------------------------------------------------------
 // websocket
@@ -1676,7 +1867,7 @@ function applyHello(p) {
 }
 function applyHistoryItem(item, parent) {
 	switch (item.kind) {
-		case "user": addUserItem(item.text, parent); break;
+		case "user": addUserItem(item.text, parent, item.images); break;
 		case "assistant": {
 			startAssistantTurn(parent);
 			const ia = state.currentAssistant;
@@ -1687,7 +1878,7 @@ function applyHistoryItem(item, parent) {
 				else if (b.type === "thinking") {
 					const det = document.createElement("details");
 					det.className = "thinking";
-					det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M10 2 Q11.5 8.5 18 10 Q11.5 11.5 10 18 Q8.5 11.5 2 10 Q8.5 8.5 10 2 Z" fill="currentColor" stroke="none"/></svg><span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
+					det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 2 Q11.5 8.5 18 10 Q11.5 11.5 10 18 Q8.5 11.5 2 10 Q8.5 8.5 10 2 Z" fill="currentColor" stroke="none"/></svg><span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
 					det.querySelector(".thinking-body").textContent = b.text;
 					ia.md.prepend(det);
 				} else if (b.type === "toolCall") {
@@ -1703,10 +1894,15 @@ function applyHistoryItem(item, parent) {
 			if (bits.length) meta.textContent = bits.join(" · ");
 			ia.bubble.appendChild(meta);
 			if (item.stopReason === "error" || item.stopReason === "aborted") {
-				const err = document.createElement("div");
-				err.className = "msg-error";
-				err.textContent = (item.stopReason === "aborted" ? "已中止" : "出错") + "：" + (item.errorMessage || item.stopReason);
-				ia.turn.appendChild(err);
+				if (!hasText && !ia.md.children.length) {
+					troubleErrors.push(item.errorMessage || item.stopReason);
+					const prev = chatEl().querySelector(".trouble-turn");
+					if (prev) prev.remove();
+					ia.turn.classList.add("trouble-turn");
+				}
+				ia.turn.appendChild(makeErrorEl(item.stopReason, item.errorMessage));
+			} else {
+				troubleErrors = [];
 			}
 			state.currentAssistant = null;
 			break;
@@ -1752,7 +1948,8 @@ function connect() {
 			state.open = p.open; state.cwd = p.cwd; state.model = p.model;
 			state.thinkingLevel = p.thinkingLevel; state.sessionName = p.sessionName;
 			state.sessionTitle = p.sessionTitle;
-			state.sessionFile = p.sessionFile; state.contextUsage = p.contextUsage ?? null;
+			state.sessionFile = p.sessionFile; reportVisibleSession(); state.contextUsage = p.contextUsage ?? null;
+			if (p.sessionFile && p.cwd) state.sessionCwd.set(p.sessionFile, p.cwd); // 通知用缓存
 			state.compacting = !!p.compacting;
 			setCompactBtnBusy(!!p.compacting);
 			syncRefreshBtn(!!p.drift);
@@ -1782,7 +1979,13 @@ function connect() {
 			show("home");
 		} else if (p.type === "session_status") {
 			// P3: 某会话的 streaming 翻转(查看中的或后台的都算)。更新 map + 就地改灯。
+			const prev = state.sessionStatuses.get(p.sessionFile);
+			const wasRunning = prev ? prev.running : false;
 			applySessionStatus(p.sessionFile, !!p.running);
+			// 回合真正结束(running true→false 翻转)。若用户此刻没在看这个会话
+			// (在别的会话 / 别的屏幕 / 页面后台) → 发系统通知。
+			// 即发即弃、不持久化: 杀掉软件重开不会集中弹旧通知(无反弹)。
+			if (wasRunning && !p.running) notifySessionEnded(p.sessionFile);
 		} else if (p.type === "error") {
 			// 压缩取消: 客户端刚发了 abort(state.compactionAborting), 服务器回"压缩失败"错误 → 弹 toast, 不进聊天流
 			if (state.compactionAborting && /压缩失败/.test(p.message)) { state.compactionAborting = false; toast("压缩已取消", "warn"); }
@@ -1903,11 +2106,13 @@ document.addEventListener("click", (e) => {
 document.addEventListener("click", async (e) => {
 	const btn = e.target.closest(".file-dl");
 	if (!btn || btn.disabled) return;
-	const p = btn.dataset.filepath;
-	if (!p) return;
+	const raw = btn.dataset.filepath;
+	if (!raw) return;
+	let p = raw;
+	try { p = decodeURIComponent(p); } catch {} // 路径可能被 %xx 编码(空格→%20 等), 先还原成原始路径, 避免双重编码 404
 	btn.disabled = true;
 	try {
-		const r = await fetchWithTimeout("/api/file?path=" + encodeURIComponent(p));
+		const r = await fetchWithTimeout("/api/file?path=" + encodeURIComponent(p) + "&token=" + encodeURIComponent(state.token));
 		if (!r.ok) throw new Error("HTTP " + r.status);
 		const blob = await r.blob();
 		const a = document.createElement("a");
@@ -1925,6 +2130,12 @@ document.addEventListener("click", async (e) => {
 	}
 });
 
+// AI 内联图片(file-img): 点击开 lightbox 全屏查看(双指缩放/双击/滑动关闭, 见 lightbox IIFE)
+document.addEventListener("click", (e) => {
+	const img = e.target.closest(".file-img");
+	if (img && img.src) openLightbox(img.src);
+});
+
 // 主题初始化:localStorage 优先,其次跟随系统,默认夜间
 (function initTheme() {
 	let t = null;
@@ -1939,6 +2150,20 @@ if ("serviceWorker" in navigator) {
 	window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }
 
+// 会话结束通知权限: 首次用户交互时申请(移动端需手势触发), 只问一次。
+// 授予后, 后台会话回合结束会弹系统通知(见 notifySessionEnded)。
+// 即发即弃不持久化, 杀掉重开不会集中弹旧通知。
+(function initNotifyPerm() {
+	if (window.PiMobileAndroid || typeof Notification === "undefined" || Notification.permission !== "default") return;
+	const ask = () => {
+		try { const p = Notification.requestPermission(); (p && p.then ? p.then(() => {}) : p); } catch {}
+		document.removeEventListener("pointerdown", ask);
+		document.removeEventListener("keydown", ask);
+	};
+	document.addEventListener("pointerdown", ask, { once: true, passive: true });
+	document.addEventListener("keydown", ask, { once: true });
+})();
+
 // boot: token from URL query, then localStorage
 const urlToken = new URLSearchParams(location.search).get("token");
 if (urlToken) setToken(urlToken);
@@ -1946,3 +2171,72 @@ const saved = localStorage.getItem("pi-mobile-token");
 if (!urlToken && saved) setToken(saved);
 if (state.token) connect();
 else show("token");
+
+// ---------------------------------------------------------------------------
+// 图片灯箱: 点聊天里的图片全屏放大。
+// 手势: 双指捏合缩放 + 拖动平移; 双击切换放大/还原; 未放大时下滑或点空白关闭。
+// ---------------------------------------------------------------------------
+(function lightbox() {
+	const lb = document.getElementById("lightbox");
+	if (!lb) return;
+	const img = document.getElementById("lightbox-img");
+	let scale = 1, tx = 0, ty = 0, base = 1, pinch0 = 0, pt0 = null, moved = false, lastTap = 0;
+	function apply() { img.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`; img.classList.toggle("zoomed", scale > 1.01); }
+	function clamp() {
+		const r = img.getBoundingClientRect();
+		// 放大后不让图片边缘拖出屏幕太多: 限制平移范围 = 溢出量
+		const maxX = Math.max(0, (r.width - window.innerWidth) / 2);
+		const maxY = Math.max(0, (r.height - window.innerHeight) / 2);
+		tx = Math.min(maxX, Math.max(-maxX, tx));
+		ty = Math.min(maxY, Math.max(-maxY, ty));
+	}
+	window.openLightbox = (src) => {
+		img.src = src; scale = base = 1; tx = ty = 0; moved = false; apply(); lb.hidden = false;
+	};
+	function close() { lb.hidden = true; img.removeAttribute("src"); }
+	function dist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+	function mid(t) { return { x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 }; }
+	lb.addEventListener("touchstart", (e) => {
+		if (e.touches.length === 2) { pinch0 = dist(e.touches); pt0 = mid(e.touches); moved = true; }
+		else if (e.touches.length === 1) { pt0 = { x: e.touches[0].clientX, y: e.touches[0].clientY }; moved = false; }
+	}, { passive: true });
+	lb.addEventListener("touchmove", (e) => {
+		if (e.touches.length === 2 && pinch0) {
+			e.preventDefault();
+			const d = dist(e.touches);
+			const m = mid(e.touches);
+			// 以双指中点为锚缩放, 保持该点下像素不动
+			const f = d / pinch0;
+			const ns = Math.min(6, Math.max(1, base * f));
+			const k = ns / scale;
+			tx = m.x - window.innerWidth / 2 - (m.x - window.innerWidth / 2 - tx) * k;
+			ty = m.y - window.innerHeight / 2 - (m.y - window.innerHeight / 2 - ty) * k;
+			scale = ns; apply(); clamp();
+		} else if (e.touches.length === 1 && pt0) {
+			const dx = e.touches[0].clientX - pt0.x, dy = e.touches[0].clientY - pt0.y;
+			if (Math.abs(dx) + Math.abs(dy) > 8) moved = true;
+			if (scale > 1.01) { tx += dx; ty += dy; pt0 = { x: e.touches[0].clientX, y: e.touches[0].clientY }; apply(); clamp(); e.preventDefault(); }
+			else if (dy > 0) { // 未放大时下滑: 跟手下移 + 淡出, 松手过阈值则关闭
+				ty = dy; img.style.opacity = String(Math.max(0, 1 - dy / 240)); apply(); e.preventDefault();
+			}
+		}
+	}, { passive: false });
+	lb.addEventListener("touchend", (e) => {
+		if (e.touches.length === 0) {
+			if (scale <= 1.01 && ty > 120) return close(); // 下滑关闭
+			if (scale <= 1.01) { img.style.opacity = ""; ty = 0; apply(); }
+			if (!moved) {
+				const now = Date.now();
+				if (now - lastTap < 300) { // 双击: 切换放大
+					scale = base = scale > 1.01 ? 1 : 2.5; if (scale === 1) { tx = ty = 0; } apply(); clamp();
+					lastTap = 0;
+				} else { lastTap = now; setTimeout(() => { if (lastTap && Date.now() - lastTap >= 300 && scale <= 1.01) close(); }, 320); }
+			}
+			pt0 = null; pinch0 = 0;
+		}
+	});
+	// 桌面: 滚轮缩放 + 点击关闭
+	lb.addEventListener("wheel", (e) => { e.preventDefault(); const f = e.deltaY < 0 ? 1.15 : 1 / 1.15; scale = base = Math.min(6, Math.max(1, scale * f)); apply(); clamp(); }, { passive: false });
+	lb.addEventListener("click", (e) => { if (e.target === lb && scale <= 1.01) close(); });
+	window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !lb.hidden) close(); });
+})();

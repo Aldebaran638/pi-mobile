@@ -3,3 +3,12 @@ node_modules/
 *.log
 .DS_Store
 image.png
+
+# 运行时上传目录(每会话 cwd 下的 uploads/)
+uploads/
+
+# 临时验证截图与调试产物
+.tmp-evidence/
+pi-sent-hello.txt
+dl-enc-test.mjs
+paren-test.mjs

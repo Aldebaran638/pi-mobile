@@ -83,6 +83,7 @@ body {
 #app { height: 100dvh; display: flex; flex-direction: column; }
 .screen { display: flex; flex-direction: column; height: 100dvh; position: relative; }
 .hidden { display: none !important; }
+[hidden] { display: none !important; } /* hidden 属性同样生效(否则 display:flex 会覆盖它, 导致选择器常显) */
 .spacer { flex: 1; }
 .ic { flex: none; display: block; }
 
@@ -204,17 +205,21 @@ button { font: inherit; cursor: pointer; }
 
 /* ---------- sessions ---------- */
 .sessions-new { padding: 12px 12px 4px; flex: none; }
-details.group { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg2); overflow: hidden; }
+/* flex:none 关键: .list 是 flex 列, 默认 flex-shrink:1 会把几十个分组压扁(压到~22px),
+   叠加 overflow:hidden 就把 summary 从底下切掉只剩文字上半截; 不收缩才会在 .list 里溢出并滚动 */
+details.group { flex: none; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg2); overflow: hidden; }
 details.group summary {
-	padding: 11px 14px; font-weight: 600; font-size: 14px; cursor: pointer;
-	font-family: ui-monospace, monospace; color: var(--accent);
-	white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-	display: flex; align-items: center; gap: 8px; list-style: none; min-height: 44px;
+	/* 两行式分组头: 目录名主显 + 父目录副显。常规字体 + 常规行高,
+	   不做单行长等宽路径 —— 手机上等宽字形太胖高, 单行 overflow:hidden 会切掉下半截 */
+	padding: 10px 14px; cursor: pointer;
+	display: flex; align-items: center; gap: 10px; list-style: none; min-height: 50px;
 }
 details.group summary::-webkit-details-marker { display: none; }
 details.group summary .ic { color: var(--muted); transition: transform .15s; }
 details.group[open] summary .ic { transform: rotate(90deg); }
-details.group .glabel { overflow: hidden; text-overflow: ellipsis; }
+details.group .glabel { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+details.group .gmain { font-weight: 600; font-size: 14.5px; color: var(--accent); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+details.group .gsub { font-size: 11.5px; color: var(--muted); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 details.group .rows { padding: 0 8px 8px; display: flex; flex-direction: column; gap: 6px; }
 details.group .row { border: none; background: var(--bg); }
 
@@ -333,9 +338,13 @@ details.group .row { border: none; background: var(--bg); }
 .msg-time { color: var(--muted); font-size: 11px; margin-top: 6px; text-align: right; }
 .msg-meta { color: var(--muted); font-size: 11px; margin-top: 6px; }
 .msg-error {
-	background: var(--red-bg); border: 1px solid var(--red); color: var(--red-ink);
-	border-radius: 10px; padding: 8px 10px; font-size: 13.5px; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
+	/* 无气泡、无边框: 一行红字 + 简易图标。不再是红底圆角色块。 */
+	display: flex; align-items: flex-start; gap: 7px;
+	color: var(--red); font-size: 13px; padding: 2px 0;
+	word-break: break-word; overflow-wrap: anywhere;
 }
+.msg-error .err-ic { flex: none; margin-top: 2px; color: var(--red); }
+.msg-error .err-text { color: var(--red); }
 
 /* code blocks（专用代码区：保留横向滚动） */
 .codeblock { margin: 8px 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--code-bg); }
@@ -352,7 +361,7 @@ details.group .row { border: none; background: var(--bg); }
 /* thinking（不写 overflow:hidden：展开时 summary 才能 sticky 吸顶在聊天区顶部）
    去气泡化: 无底色无边框, 与白色聊天区融为一体;
    展开后正文左边一条竖线标示思考区域; 字体比正文小一号 */
-details.thinking { background: none; }
+details.thinking { background: none; margin-left: -13px; } /* -13px 突破助手气泡的 13px 左内边距, 让思考框图标与工具调用框图标同处 messages 左缘同一条竖线 */
 details.thinking[open] summary {
 	position: sticky; top: 0; z-index: 5;
 	background: var(--chat-bg); /* 必须与被盖住的气泡同色(--chat-bg), 否则吸顶时露出色带 */
@@ -364,8 +373,11 @@ details.thinking summary .tri {
 details.thinking[open] summary .tri { transform: rotate(90deg); }
 details.thinking summary {
 	padding: 6px 0; color: var(--text); font-size: 12.5px; cursor: pointer;
-	list-style: none; display: flex; align-items: center; gap: 6px; min-height: 40px;
+	/* 几何与工具调用框(details.tool-exec summary)完全一致: gap 7px, 同一条竖线、同一种组件 */
+	list-style: none; display: flex; align-items: center; gap: 7px; min-height: 40px;
 }
+/* “思考”字样与工具名(如 read)同样式: 等宽、同字重, 同化为一种组件元素 */
+details.thinking summary .tlabel { color: var(--text); font: 600 12.5px ui-monospace, monospace; flex: none; }
 details.thinking summary::-webkit-details-marker { display: none; }
 details.thinking summary .ic { color: var(--text); transition: transform .15s; }
 details.thinking[open] summary .ic { transform: rotate(90deg); }
@@ -451,6 +463,19 @@ details.tool-exec.error .tool-label { color: var(--red); }
 .sys .ic { color: inherit; }
 /* 警示 toast 无背景气泡(用户要求), 只靠橙色文字区分 */
 .sys.warn { color: var(--yellow); background: none; }
+/* 重试折叠行: 包装器(计数器 + 可展开错误明细)。默认只显示最新重试, 多种错误时点计数器展开明细 */
+.retry-wrap { align-self: stretch; display: flex; flex-direction: column; gap: 4px; }
+.retry-summary { cursor: default; }
+.retry-summary.open { color: var(--text); }
+.retry-breakdown {
+	margin: 2px 0 2px 22px; padding: 6px 10px;
+	border-left: 2px solid var(--yellow); background: var(--bg2);
+	border-radius: 0 8px 8px 0; display: flex; flex-direction: column; gap: 4px;
+}
+.bd-row { display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
+.bd-msg { color: var(--text); word-break: break-word; overflow-wrap: anywhere; flex: 1; }
+.bd-idx { color: var(--yellow); font: 600 11px ui-monospace, monospace; flex: none; min-width: 11px; text-align: right; margin-right: 1px; }
+.bd-count { color: var(--yellow); font: 600 11px ui-monospace, monospace; flex: none; }
 .sys.compaction { color: var(--accent); background: var(--accent-bg); }
 [data-theme="light"] .sys.warn { color: var(--yellow); background: none; }
 .sys.label-pin { color: var(--yellow); }
@@ -523,6 +548,18 @@ details.tool-exec.error .tool-label { color: var(--red); }
 	border: 1px solid var(--border); border-radius: 10px; cursor: pointer;
 }
 .attach-btn:active { background: color-mix(in srgb, var(--accent) 18%, var(--input-bg)); }
+/* 文件双入口选择器(图片/文件), 在 composer 内、输入区上方 */
+.file-chooser { display: flex; gap: 10px; padding: 0 0 10px; }
+.fc-btn {
+	flex: 1; min-height: 60px; display: flex; align-items: center; gap: 10px;
+	justify-content: flex-start; padding: 10px 14px;
+	background: var(--input-bg); border: 1px solid var(--border); border-radius: 12px;
+	color: var(--text); cursor: pointer; text-align: left; font-size: 15px; line-height: 1.25;
+}
+.fc-btn svg { color: var(--accent); flex: none; }
+.fc-btn span i { font-style: normal; font-size: 12px; color: var(--text); opacity: 0.6; }
+.fc-btn:active { background: color-mix(in srgb, var(--accent) 16%, var(--input-bg)); }
+
 /* 待发送附件缩略图条(在输入区上方, 可横滚) */
 .attach-preview { display: flex; gap: 8px; padding: 0 0 8px; overflow-x: auto; }
 .attach-chip {
@@ -632,15 +669,60 @@ details.tool-exec.error .tool-label { color: var(--red); }
 }
 
 /* 文件下载按钮: 助手用 file: 链接发给用户的文件, mdToHtml 渲染成这个按钮 */
+/* AI 发来的文件组件: 左图标(按类型) + 右文件名。黑白制(不出现蓝), 无边框,
+   文件名用科幻等宽字体(不跟 AI 正文同字体)。点击仍走 /api/file 下载。 */
 .file-dl {
-	display: inline-flex; align-items: center; gap: 8px;
-	padding: 8px 14px; margin: 4px 0; min-height: 44px;
-	background: var(--accent-bg); color: var(--text);
-	border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
-	border-radius: 10px; cursor: pointer; font-size: 14px; font-family: inherit;
+	display: inline-flex; align-items: center; gap: 9px;
+	padding: 8px 12px; margin: 4px 0; min-height: 40px;
+	background: var(--bg2); color: var(--text);
+	border: none; border-radius: 8px; cursor: pointer; font-size: 14px;
 	max-width: 100%;
 }
-.file-dl svg { color: var(--accent); flex-shrink: 0; }
-.file-dl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-dl svg { color: var(--muted); flex-shrink: 0; }
+.file-dl-name {
+	overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+	/* 科幻风: 等宽 + 字距, 与 AI 正文不同字体 */
+	font: 500 13px ui-monospace, "SF Mono", Menlo, monospace;
+	letter-spacing: 0.03em; color: var(--text);
+}
 .file-dl:active { transform: scale(0.98); }
 .file-dl:disabled { opacity: 0.6; }
+
+/* AI 发的图片: 直接内联展示(不显示图标+名称), 圆角、限宽限高, 点击开 lightbox 放大 */
+.file-img {
+	display: block; max-width: 100%; max-height: 420px;
+	border-radius: 10px; margin: 8px 0; cursor: zoom-in;
+	border: 1px solid var(--border); background: var(--bg2);
+	-webkit-user-drag: none; user-select: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* 聊天区用户图片 + 全屏灯箱                                            */
+/* ------------------------------------------------------------------ */
+.msg-user .user-imgs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.msg-user .user-img {
+	width: 132px; height: 132px; object-fit: cover; border-radius: 10px;
+	border: 1px solid var(--border); background: var(--border);
+	cursor: zoom-in; display: block;
+	-webkit-user-drag: none; user-select: none;
+}
+.msg-user .user-text { display: block; }
+/* 只有图片没有文字时, 气泡不显示多余的空行间距 */
+.msg-user:has(.user-imgs):not(:has(.user-text)) { padding-bottom: 6px; }
+
+#lightbox {
+	position: fixed; inset: 0; z-index: 9999;
+	background: rgba(0,0,0,.92);
+	display: flex; align-items: center; justify-content: center;
+	overflow: hidden; touch-action: none;
+	animation: lb-fade .12s ease-out;
+}
+#lightbox[hidden] { display: none; }
+@keyframes lb-fade { from { opacity: 0; } to { opacity: 1; } }
+#lightbox-img {
+	max-width: 100%; max-height: 100%;
+	transition: none; will-change: transform;
+	cursor: zoom-in;
+	-webkit-user-drag: none; user-select: none;
+}
+#lightbox-img.zoomed { cursor: grab; }
