@@ -886,7 +886,7 @@ function makeToolCard(toolCallId, name, args, done, isError, text, details, pare
 	const item = { el: card, bodyEl: body, statusEl: head.querySelector(".status"), done: false, isError: false, name, args, toolCallId };
 	state.toolItems.set(toolCallId, item);
 	setToolStatus(item, "run");
-	finishToolCard(item, text, details, isError);
+	if (done) finishToolCard(item, text, details, isError); // done=false 时保持 running/pulse 加载态, 等 tool_execution_end/attachToolResult 才完成
 	card.append(head, body);
 	if (parent) { parent.appendChild(card); }
 	else { hAppendNode(card); scrollBottom(); }
@@ -1094,7 +1094,7 @@ function finishAssistant(m) {
 		// 空回复+出错 = 连接故障: 记录错误(供明细统计), 折叠整条旧故障 turn, 只留最新
 		if (!hasText && !ia.md.children.length) {
 			troubleErrors.push(m.errorMessage || m.stopReason);
-			const prev = chatEl().querySelector(".trouble-turn");
+			const prev = (ia.turn.parentNode || chatEl()).querySelector(".trouble-turn");
 			if (prev) prev.remove();
 			ia.turn.classList.add("trouble-turn");
 		}
@@ -1705,6 +1705,15 @@ function hReset(items) {
 	h.end = n;
 	if (h.start > 0) hMakeSpacer("estimate", 0, h.start, h.start * H_ITEM_H, null);
 	if (n > h.start) hRenderRange(h.start, n, null, "push");
+	// 执行中被中断的工具(历史里没有对应 toolResult)会停在 pulse 加载态。
+	// 回放结束后统一标成"中断", 避免加载态永远转。
+	for (const item of state.toolItems.values()) {
+		if (!item.done) {
+			item.el.className = "tool-exec error";
+			setToolStatus(item, "error");
+			item.bodyEl.textContent = "(中断: 无执行结果)";
+		}
+	}
 	hEnsureIO();
 }
 function hMakeSpacer(kind, start, count, height, beforeEl) {
@@ -1896,7 +1905,7 @@ function applyHistoryItem(item, parent) {
 			if (item.stopReason === "error" || item.stopReason === "aborted") {
 				if (!hasText && !ia.md.children.length) {
 					troubleErrors.push(item.errorMessage || item.stopReason);
-					const prev = chatEl().querySelector(".trouble-turn");
+					const prev = (ia.turn.parentNode || chatEl()).querySelector(".trouble-turn");
 					if (prev) prev.remove();
 					ia.turn.classList.add("trouble-turn");
 				}

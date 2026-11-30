@@ -405,7 +405,8 @@ details.compaction-card[open] summary {
 }
 details.compaction-card summary {
 	padding: 6px 0; color: var(--text); font-size: 12.5px; cursor: pointer;
-	list-style: none; display: flex; align-items: center; gap: 6px; min-height: 40px;
+	/* 几何与思考块/工具块完全一致: gap 7px, 同一条竖线、同一种组件 */
+	list-style: none; display: flex; align-items: center; gap: 7px; min-height: 40px;
 }
 details.compaction-card summary::-webkit-details-marker { display: none; }
 details.compaction-card summary .tri {
@@ -413,7 +414,8 @@ details.compaction-card summary .tri {
 	transition: transform .18s ease;
 }
 details.compaction-card[open] summary .tri { transform: rotate(90deg); }
-details.compaction-card .cc-label { font-weight: 600; }
+/* 标签与思考块 .tlabel / 工具块 .tool-label 同样式: 等宽、同字重, 同化为一种组件元素 */
+details.compaction-card .cc-label { color: var(--text); font: 600 12.5px ui-monospace, monospace; flex: none; }
 details.compaction-card .cc-meta { color: var(--muted); font-size: 12px; }
 details.compaction-card .cc-body {
 	padding: 4px 0 8px 12px;
