@@ -218,6 +218,7 @@ const state = {
 	pendingFiles: [],    // 待发送的附件: [{name, data(base64), mime, isImage, preview?}]
 	contextUsage: null,
 	queue: { steering: [], followUp: [] },
+	suppressUserEcho: false, // 乐观添加的用户气泡待去重: 置真后, 下一次 message_start(user) 回显跳过
 	browsePath: null,
 	sessionsCwd: null,    // cwd of the session list screen (null = global)
 	cachedVersion: null,  // 当前会话缓存的历史指纹(hello 回传的 historyVersion),
@@ -1390,11 +1391,15 @@ function queueBanner(steering, followUp) {
 function onEvent(ev) {
 	switch (ev.type) {
 		case "agent_start": setStreaming(true); setStarState("waiting"); break; // turn 开始, 等模型首个 token → 等待(脉冲)
-		case "agent_end": setStreaming(false); setStarState("idle"); break;
+		case "agent_end": setStreaming(false); setStarState("idle"); state.suppressUserEcho = false; break; // 兜底: 本轮结束仍未消费的抑制位清零
 		case "agent_settled": setStreaming(false); setStarState("idle"); break; // pi's true end-of-turn signal (run-active flag cleared)
 		case "message_start": {
 			const m = ev.message;
-			if (m.role === "user") addUserItem(userText(m.content), undefined, userImages(m.content));
+			if (m.role === "user") {
+				// 去重: 若这是 sendText 已乐观渲染的那条(回显), 跳过, 避免同一条出现两次。
+				if (state.suppressUserEcho) { state.suppressUserEcho = false; }
+				else addUserItem(userText(m.content), undefined, userImages(m.content));
+			}
 			else if (m.role === "assistant") startAssistantTurn();
 			else if (m.role === "toolResult") attachToolResult(m);
 			else if (m.role === "bashExecution") bashItem(m);
@@ -1704,10 +1709,12 @@ function sendText(queue) {
 	if (files.length) msg.files = files.map((f) => ({ name: f.name, data: f.data, mime: f.mime, isImage: f.isImage }));
 	state.ws.send(JSON.stringify(msg));
 	// 实时渲染用户气泡(之前只在重载回放时才出, 发送当下看不到)。bang(!/!!)走 bash 卡, 不出气泡。
+	// 服务端随后会回显同一条 user message_start → 会再加一次, 故置 suppressUserEcho 让那次跳过, 避免渲染两条。
 	if (!bang) {
 		const imgs = files.filter((f) => f.isImage).map((f) => ({ data: f.data, mimeType: f.mime }));
 		const fls = files.filter((f) => !f.isImage).map((f) => f.name);
 		addUserItem(text, null, imgs.length ? imgs : undefined, fls.length ? fls : undefined);
+		state.suppressUserEcho = true;
 	}
 	if (!bang) setStarState("waiting"); // 普通模型提示: 按下即等待(脉冲), 覆盖发送→agent_start 的间隙; !/!! 指令走 bash_start→tool
 	state.bangMode = 0;
