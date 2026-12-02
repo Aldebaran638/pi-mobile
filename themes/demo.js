@@ -23,6 +23,19 @@ window.PI_THEME = {
 		// 指令模式 mode-0: 终端窗口 (默认是 >_ )
 		bang: {
 			m0: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="m8 10 2.5 2L8 14M13 14.5h3"/>'
+		},
+		// 文件类型图标(下载组件): 只覆盖想换的分类, 其余用内置默认。
+		// image: 同心环 + 中心点(替换默认的相框山峦)
+		file: {
+			image: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+			// code: 双花括号(替换默认的 </>)
+			code: '<path d="M9 5.5C7 5.5 7.5 8 7.5 9.5S7 12.5 5 12.5c2 0 2.5 1.5 2.5 3S7 18.5 9 18.5"/><path d="M15 5.5c2 0 1.5 2.5 1.5 4s.5 3 2.5 3c-2 0-2.5 1.5-2.5 3s.5 3-1.5 3"/>'
 		}
-	}
+	},
+	// 动态效果: 主题注入的自定义 CSS。这里给文件图标加一个缓慢自转的动效,
+	// 证明"不只是换图标, 连动画效果也能被主题替换"。
+	css: ""
+		+ "@keyframes piFileSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }\n"
+		+ ".file-dl svg.file-ic { animation: piFileSpin 9s linear infinite; transform-origin: center; }\n"
+		+ ".file-dl:hover svg.file-ic { animation-duration: 1.4s; }"
 };

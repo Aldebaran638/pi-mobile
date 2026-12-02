@@ -444,7 +444,16 @@ details.tool-exec.error .tool-label { color: var(--red); }
 	width: 9px; height: 9px; border-radius: 50%; background: var(--yellow);
 	animation: loadpulse 1s ease-in-out infinite;
 }
+/* 展开后 body 顶部的原始命令块: 等宽、左边线、自动换行(仅展开可见) */
+.tool-cmd {
+	padding: 5px 8px; margin: 0 0 7px 13px; margin-left: 13px;
+	border-left: 2px solid var(--border); border-radius: 3px;
+	background: var(--bg2);
+	font: 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; word-break: break-all;
+	color: var(--text);
+}
 .tool-body {
+
 	padding: 2px 0 8px 13px;
 	border-left: 2px solid var(--border);
 	font: 12.5px/1.5 ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; color: var(--muted);
@@ -571,6 +580,8 @@ details.tool-exec.error .tool-label { color: var(--red); }
 }
 .attach-chip img { width: 42px; height: 42px; object-fit: cover; border-radius: 6px; flex: none; }
 .attach-file-ic { font-size: 20px; line-height: 1; }
+/* 预览芯片里的类型图标(与上传芯片/AI发送同一套 fileIcon, 纯白对齐) */
+.attach-chip svg.file-ic { flex: none; color: #fff; }
 .attach-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .attach-rm {
 	width: 22px; height: 22px; flex: none; border: none; border-radius: 50%;
@@ -676,11 +687,11 @@ details.tool-exec.error .tool-label { color: var(--red); }
 .file-dl {
 	display: inline-flex; align-items: center; gap: 9px;
 	padding: 8px 12px; margin: 4px 0; min-height: 40px;
-	background: var(--bg2); color: var(--text);
+	background: transparent; color: var(--text);
 	border: none; border-radius: 8px; cursor: pointer; font-size: 14px;
 	max-width: 100%;
 }
-.file-dl svg { color: var(--muted); flex-shrink: 0; }
+.file-dl svg { color: #fff; flex-shrink: 0; }
 .file-dl-name {
 	overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 	/* 科幻风: 等宽 + 字距, 与 AI 正文不同字体 */
@@ -709,6 +720,25 @@ details.tool-exec.error .tool-label { color: var(--red); }
 	-webkit-user-drag: none; user-select: none;
 }
 .msg-user .user-text { display: block; }
+/* 上传的文件附件芯片: 图标 + 文件名, 放消息上方(与图片缩略图同位)。非气泡, 轻量边框卡片。 */
+.msg-user .user-files { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.msg-user .user-file-chip {
+	display: inline-flex; align-items: center; gap: 7px;
+	max-width: 100%;
+	background: var(--bg2);
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	padding: 6px 10px;
+}
+.msg-user .user-file-chip svg.file-ic { flex: none; color: #fff; }
+.msg-user .user-file-chip .user-file-name {
+	font: 500 13px ui-monospace, "SF Mono", Menlo, monospace;
+	letter-spacing: 0.02em;
+	overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+	color: var(--text);
+}
+/* 只有文件附件没有文字/图片时, 气泡不留多余空行 */
+.msg-user:has(.user-files):not(:has(.user-text)):not(:has(.user-imgs)) { padding-bottom: 6px; }
 /* 只有图片没有文字时, 气泡不显示多余的空行间距 */
 .msg-user:has(.user-imgs):not(:has(.user-text)) { padding-bottom: 6px; }
 
@@ -728,3 +758,18 @@ details.tool-exec.error .tool-label { color: var(--red); }
 	-webkit-user-drag: none; user-select: none;
 }
 #lightbox-img.zoomed { cursor: grab; }
+
+/* ===== 桌面端: 聊天内容 + 输入栏收窄居中(宽屏行太长不好看) =====
+   手机端(<768px)完全不变; 桌面/平板横屏(>=768px)时:
+   - 聊天背景(.chat-area)仍铺满整屏
+   - 消息列(.messages)与输入栏(.composer 内各行)收窄到 720px 并水平居中
+   这样宽屏下每行长度适中、阅读舒适, 与输入栏对齐。 */
+@media (min-width: 768px) {
+	.chat-area { justify-content: center; }
+	.messages { max-width: 720px; }
+	.composer { align-items: center; }
+	.composer > .composer-adv,
+	.composer > .composer-main,
+	.composer > .attach-preview,
+	.composer > .file-chooser { width: 100%; max-width: 720px; }
+}

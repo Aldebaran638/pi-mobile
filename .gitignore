@@ -12,3 +12,6 @@ uploads/
 pi-sent-hello.txt
 dl-enc-test.mjs
 paren-test.mjs
+
+# 临时发送文件(AI 发给用户测试传输用的 dummy)
+.tmp-sends/

@@ -117,6 +117,23 @@ const DEFAULT_THEME = {
 			ls: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.7" cy="6.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.7" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.7" cy="17.5" r="1.3" fill="currentColor" stroke="none"/>',
 			default: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'
 		},
+		file: {
+			image:   '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.3" cy="9" r="1.7" fill="currentColor" stroke="none"/><path d="M4.5 17.5 9 13.2l3.3 3.1 3.2-3.1 4.5 4.3z" fill="currentColor" stroke="none"/>',
+			code:    '<path d="M8.5 7.5 4 12l4.5 4.5"/><path d="M15.5 7.5 20 12l-4.5 4.5"/><path d="M13.3 5.5 10.7 18.5"/>',
+			data:    '<path d="M9 5.5C7 5.5 7.5 8 7.5 9.5S7 12.5 5 12.5c2 0 2.5 1.5 2.5 3S7 18.5 9 18.5"/><path d="M15 5.5c2 0 1.5 2.5 1.5 4s.5 3 2.5 3c-2 0-2.5 1.5-2.5 3s.5 3-1.5 3"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/>',
+			database:'<ellipse cx="12" cy="6" rx="7" ry="2.6"/><path d="M5 6v12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V6"/><path d="M5 12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6"/>',
+			archive: '<rect x="4.5" y="4.5" width="15" height="15" rx="2.5"/><path d="M6.5 9.5l1.5-.9 1.5.9 1.5-.9 1.5.9 1.5-.9 1.5.9 1.5-.9 1.5.9"/><circle cx="12" cy="9.5" r="1.2" fill="currentColor" stroke="none"/>',
+			audio:   '<circle cx="8" cy="17" r="2.6" fill="currentColor" stroke="none"/><path d="M10.6 17V6.5"/><path d="M10.6 6.5c2.8.8 4 2.3 4 4.8"/>',
+			video:   '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M10.3 9.2 15 12l-4.7 2.8z" fill="currentColor" stroke="none"/>',
+			word:    '<path d="M14 4.5H7.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V9.5z"/><path d="M14 4.5V9.5h4.5"/><path d="M8.5 11.5 10 16l1.5-4 1.5 4 1.5-4.5"/>',
+			sheet:   '<rect x="4.5" y="5" width="15" height="14" rx="1.5"/><path d="M4.5 9.7h15M4.5 14.3h15"/><path d="M9.5 5v14M14.5 5v14"/>',
+			slides:  '<rect x="3.5" y="4.5" width="17" height="11" rx="1.5"/><path d="M12 15.5v3.5M7.5 19h9"/><path d="M7.5 12.5V10M10.75 12.5V8M14 12.5v-4M16.5 12.5V9.5"/>',
+			pdf:     '<path d="M14 4.5H7.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V9.5z"/><path d="M14 4.5V9.5h4.5"/><rect x="7.3" y="12.3" width="9.4" height="4" rx="0.8" fill="currentColor" stroke="none"/>',
+			text:    '<path d="M14 4.5H7.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V9.5z"/><path d="M14 4.5V9.5h4.5"/><path d="M8.5 13.5h7M8.5 16.5h4.5"/>',
+			font:    '<path d="M6 18.5 12 5.5l6 13"/><path d="M8.3 14h7.4"/>',
+			exec:    '<circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18"/>',
+			generic: '<path d="M14 4.5H7.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V9.5z"/><path d="M14 4.5V9.5h4.5"/><path d="M9.9 11.2c0-1.7 1.1-2.7 2.5-2.7s2.3.9 2.3 2.2c0 1.4-1.1 1.7-1.9 2.3-.4.3-.6.6-.6 1.2"/><circle cx="12.2" cy="16.9" r="0.9" fill="currentColor" stroke="none"/>'
+		},
 		pi: "M10 15Q24 12 38 13.5M18 14.5L16.5 36.5M29.5 14Q29 32 35 35.5",
 		bang: {
 			m0: '<path d="m5.5 7.5 4.5 4.5-4.5 4.5"/><path d="M12.5 16.5h6"/>',
@@ -129,7 +146,8 @@ const DEFAULT_THEME = {
 		queue: '<path d="M4 6h10M4 12h10M4 18h7"/><path d="M16.5 13.5v6M13.5 16.5h6"/>',
 		send: '<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>',
 		stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/>'
-	}
+	},
+	css: "" // 主题可注入的自定义 CSS: 定义/覆盖任意图标的动画、动效、过渡(如 @keyframes、.file-ic、.pulse 等)
 };
 const THEME = deepMerge(DEFAULT_THEME, window.PI_THEME || {});
 // 工具图标: 从主题取内层内容, I() 包成 16px stroke svg
@@ -154,6 +172,16 @@ function applyThemeIcons() {
 	setInner("#btn-queue svg", THEME.icons.queue);
 }
 applyThemeIcons();
+// 主题自定义 CSS 注入: 定义/覆盖任意图标的动画、动效、过渡(π 呼吸、压缩旋转、脉冲、文件图标动画等)。
+// 只注入一次; id 固定, 便于调试时检查。(主题里的 @keyframes / 选择器会覆盖同名默认样式)
+(function injectThemeCss() {
+	if (THEME.css) {
+		const st = document.createElement("style");
+		st.id = "pi-theme-css";
+		st.textContent = THEME.css;
+		(document.head || document.documentElement).appendChild(st);
+	}
+})();
 function setToolStatus(item, st) {
 	const el = item.statusEl;
 	el.className = "status " + st;
@@ -192,6 +220,8 @@ const state = {
 	queue: { steering: [], followUp: [] },
 	browsePath: null,
 	sessionsCwd: null,    // cwd of the session list screen (null = global)
+	cachedVersion: null,  // 当前会话缓存的历史指纹(hello 回传的 historyVersion),
+	                   // 用于判定缓存是否新鲜、免重渲 + 免全量传输
 	// P3: 每会话实时状态 (path → {running, interrupted})。由 session_status 事件
 	// 实时更新、由 /api/sessions 响应播种。驱动会话列表的"正在跑"灯。
 	sessionStatuses: new Map(),
@@ -271,6 +301,18 @@ function userImages(content) {
 	if (typeof content === "string") return [];
 	return (content ?? []).filter((b) => b.type === "image" && b.data).map((b) => ({ data: b.data, mimeType: b.mimeType || "image/png" }));
 }
+// 服务端给非图片上传文件加的附注: "\n📎 用户上传了文件 uploads/NAME,请读取处理。"
+// 解析成文件名列表, 并把附注从正文里拿掉 —— 用户气泡里应显示附件芯片, 不是一行文字。
+// 回放/恢复时 content 里烘焙了这条附注, 靠它重建附件; 实时发送则直接传 files 参数。
+function splitUploadNotes(text) {
+	const s = String(text || "");
+	const files = [];
+	const re = /📎?\s*用户上传了文件\s+uploads\/(.+?),\s*请读取处理。/g;
+	let m;
+	while ((m = re.exec(s))) files.push(m[1]);
+	const clean = s.replace(/[\r\n]*📎?\s*用户上传了文件\s+uploads\/.+?,\s*请读取处理。/g, "").trim();
+	return { files, text: clean };
+}
 function toolResultText(content) {
 	return (content ?? []).map((b) => (b.type === "text" ? b.text : "")).join("\n");
 }
@@ -278,24 +320,30 @@ function toolResultText(content) {
 // ---------------------------------------------------------------------------
 // markdown (compact, no deps)
 // ---------------------------------------------------------------------------
-// AI 发来的文件: 按扩展名选图标(左), 文件名用科幻等宽字体(右)。黑白制, 不用主题蓝。
+// AI 发来的文件: 按扩展名选图标(左)。图标本体来自主题 THEME.icons.file(可替换), 分类逻辑内置。
+// 扩展名 → 文件类型分类键(对应 THEME.icons.file 的键)。未收录的类型落到 generic。
+const FILE_EXT_CAT = {
+	image:   ["png","jpg","jpeg","gif","webp","bmp","svg","avif","ico","tiff","heic"],
+	code:    ["js","ts","jsx","tsx","mjs","c","cpp","h","java","go","rs","py","rb","php","swift","kt","scala","html","css"],
+	data:    ["json","yaml","yml","xml","toml","ini","conf","env"],
+	database:["sql","db","sqlite","mdb"],
+	archive: ["zip","tar","gz","tgz","7z","rar","bz2","xz"],
+	audio:   ["mp3","wav","flac","ogg","m4a","aac","wma"],
+	video:   ["mp4","mov","mkv","webm","avi","wmv","flv"],
+	word:    ["doc","docx","rtf","odt"],
+	sheet:   ["xlsx","xls","csv","ods"],
+	slides:  ["ppt","pptx","key","odp"],
+	pdf:     ["pdf"],
+	text:    ["txt","md","log"],
+	font:    ["ttf","otf","woff","woff2","eot"],
+	exec:    ["exe","apk","app","bin","dmg","deb","rpm","msi"]
+};
 function fileIcon(name) {
 	const ext = String(name || "").split(".").pop().toLowerCase();
-	const svg = (paths) => `<svg class="file-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-	if (["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif"].includes(ext))
-		return svg('<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m5.5 17.5 4-4 3.5 3.5 2.5-2.5 3.5 3.5"/>');
-	if (["js", "ts", "jsx", "tsx", "mjs", "c", "cpp", "h", "java", "go", "rs", "py", "rb", "sh", "json", "yaml", "yml", "html", "css", "sql", "toml"].includes(ext))
-		return svg('<path d="m9 8-4 4 4 4"/><path d="m15 8 4 4-4 4"/><path d="m13.5 5.5-3 13"/>');
-	if (["zip", "tar", "gz", "tgz", "7z", "rar"].includes(ext))
-		return svg('<rect x="4" y="4" width="16" height="4.5" rx="1"/><path d="M6 8.5V19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8.5"/><path d="M10 12.5h4"/>');
-	if (["mp3", "wav", "flac", "ogg", "m4a"].includes(ext))
-		return svg('<path d="M9 18V6l10-2.5V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>');
-	if (["mp4", "mov", "mkv", "webm", "avi"].includes(ext))
-		return svg('<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>');
-	if (["pdf", "doc", "docx", "txt", "md", "csv", "xlsx"].includes(ext))
-		return svg('<path d="M14 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z"/><path d="M14 4.5V9h4.5"/><path d="M8.5 13h7M8.5 16h5"/>');
-	// 默认: 通用文件图标
-	return svg('<path d="M14 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z"/><path d="M14 4.5V9h4.5"/>');
+	let cat = "generic";
+	for (const [c, list] of Object.entries(FILE_EXT_CAT)) if (list.includes(ext)) { cat = c; break; }
+	const inner = (THEME.icons.file && (THEME.icons.file[cat] || THEME.icons.file.generic)) || THEME.icons.file.generic;
+	return `<svg class="file-ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 }
 // 系统错误行: 无气泡、无边框, 只一行红字 + 简易图标。已中止用 ×, 出错用三角叹号。
 // 只展示最必要信息(标签 + 消息), 不再用红底圆角色块。
@@ -644,6 +692,100 @@ function notifySessionEnded(sessionFile) {
 		if (cwd) resumeSession({ path: sessionFile, cwd });
 	};
 }
+// ---------------------------------------------------------------------------
+// session history cache — IndexedDB + LRU。近期活跃会话的历史缓存在本地:
+// 打开会话时先渲染缓存(瞬开, 不等服务器往返), 再由 hello 同步(指纹一致则
+// 服务端省略完整 history, 省流量)。容量上限: 会话数 + 总字节, 超限按
+// LRU(最久未用)淘汰。缓存是只读镜像 —— 服务器始终是事实源, 每次 hello
+// 都会校验指纹, 不一致就重渲 + 覆写缓存。
+// ---------------------------------------------------------------------------
+const CACHE_DB = "pi-mobile-cache";
+const CACHE_STORE = "sessions";
+const CACHE_MAX_SESSIONS = 10;            // 最多缓存多少个会话
+const CACHE_MAX_BYTES = 50 * 1024 * 1024; // 50MB 总上限
+let cacheDbPromise = null;
+function cacheDb() {
+	if (!cacheDbPromise) cacheDbPromise = new Promise((res, rej) => {
+		if (!indexedDB) return rej(new Error("no indexedDB"));
+		const req = indexedDB.open(CACHE_DB, 1);
+		req.onupgradeneeded = () => req.result.createObjectStore(CACHE_STORE, { keyPath: "sessionFile" });
+		req.onsuccess = () => res(req.result);
+		req.onerror = () => rej(req.error);
+	});
+	return cacheDbPromise;
+}
+async function sessionCacheGet(sessionFile) {
+	if (!sessionFile) return null;
+	try {
+		const db = await cacheDb();
+		return await new Promise((res) => {
+			const r = db.transaction(CACHE_STORE, "readonly").objectStore(CACHE_STORE).get(sessionFile);
+			r.onsuccess = () => res(r.result || null);
+			r.onerror = () => res(null);
+		});
+	} catch { return null; }
+}
+async function sessionCacheSave(sessionFile, history, version, meta) {
+	if (!sessionFile) return;
+	try {
+		const db = await cacheDb();
+		const entry = { sessionFile, history, historyVersion: version, cwd: meta?.cwd, sessionTitle: meta?.sessionTitle, lastUsed: Date.now() };
+		await new Promise((res, rej) => {
+			const tx = db.transaction(CACHE_STORE, "readwrite");
+			tx.objectStore(CACHE_STORE).put(entry);
+			tx.oncomplete = () => res();
+			tx.onerror = () => rej(tx.error);
+		});
+		await sessionCacheEvict();
+	} catch { /* 缓存写失败不阻断主流程 */ }
+}
+// LRU 淘汰: 读全部 → 按 lastUsed 升序(最旧在前) → 从最旧开始删, 直到
+// (会话数 ≤ MAX_SESSIONS 且 总字节 ≤ MAX_BYTES)。size 用 history 序列化长度近似。
+async function sessionCacheEvict() {
+	try {
+		const db = await cacheDb();
+		const all = await new Promise((res) => {
+			const r = db.transaction(CACHE_STORE, "readonly").objectStore(CACHE_STORE).getAll();
+			r.onsuccess = () => res(r.result || []);
+			r.onerror = () => res([]);
+		});
+		all.sort((a, b) => (a.lastUsed || 0) - (b.lastUsed || 0));
+		const sizeOf = (e) => { try { return JSON.stringify(e.history).length; } catch { return 0; } };
+		let bytes = all.reduce((s, e) => s + sizeOf(e), 0);
+		const toDelete = [];
+		for (const e of all) {
+			if (all.length - toDelete.length <= CACHE_MAX_SESSIONS && bytes <= CACHE_MAX_BYTES) break;
+			toDelete.push(e.sessionFile);
+			bytes -= sizeOf(e);
+		}
+		if (!toDelete.length) return;
+		await new Promise((res, rej) => {
+			const tx = db.transaction(CACHE_STORE, "readwrite");
+			const store = tx.objectStore(CACHE_STORE);
+			for (const k of toDelete) store.delete(k);
+			tx.oncomplete = () => res();
+			tx.onerror = () => rej(tx.error);
+		});
+	} catch { /* 淘汰失败不阻断 */ }
+}
+function sameVersion(a, b) { return !!a && !!b && a.count === b.count && a.tailId === b.tailId; }
+// 只刷 lastUsed(不重写 history), 保证 LRU 反映真实使用顺序 —— 频繁打开但
+// 历史未变的会话不该因 lastUsed 陈旧被误淘汰。每次打开会话时调用。
+async function sessionCacheTouch(sessionFile) {
+	if (!sessionFile) return;
+	try {
+		const db = await cacheDb();
+		await new Promise((res, rej) => {
+			const tx = db.transaction(CACHE_STORE, "readwrite");
+			const store = tx.objectStore(CACHE_STORE);
+			const g = store.get(sessionFile);
+			g.onsuccess = () => { if (g.result) store.put({ ...g.result, lastUsed: Date.now() }); };
+			tx.oncomplete = () => res();
+			tx.onerror = () => rej(tx.error);
+		});
+	} catch { /* touch 失败不阻断 */ }
+}
+
 async function resumeSession(s) {
 	const cwd = s.cwd || state.cwd;
 	if (!cwd) { toast("该会话没有记录工作目录，无法恢复", "error"); return; }
@@ -653,10 +795,13 @@ async function resumeSession(s) {
 	// 复用当前查看的会话, 省去一次往返。events keep updating the hidden chat
 	// view, so everything is exactly where the user left it.
 	if (state.open && state.sessionFile === s.path) { show("chat"); return; }
+	// 缓存: 先取该会话的历史(异步, 通常几毫秒), 打开后瞬开渲染。没有则 null。
+	const cached = await sessionCacheGet(s.path);
+	sessionCacheTouch(s.path); // 刷新 LRU 时间戳(本次打开即"最近使用")
 	try {
 		const res = await api("/api/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cwd, sessionFile: s.path }) });
 		if (!res.ok) throw new Error((await res.json()).error || res.status);
-		enterChat();
+		enterChat(cached?.history ?? null, cached?.historyVersion ?? null);
 	} catch (e) { toast("打开会话失败：" + e.message, "error"); }
 }
 async function startNewSession(cwd) {
@@ -667,14 +812,18 @@ async function startNewSession(cwd) {
 		enterChat();
 	} catch (e) { toast("打开目录失败：" + e.message, "error"); }
 }
-function enterChat() {
+function enterChat(cachedHistory = null, cachedVersion = null) {
+	// 瞬开: 有缓存历史就先渲染(不等 hello 往返)。hello 到达后指纹一致则
+	// 不再重渲(applyHello 里判); 不一致才重渲 + 覆写缓存。
+	state.cachedVersion = cachedVersion || null;
 	$("#chat-messages").innerHTML = "";
 	state.items = [];
 	state.toolItems.clear();
 	state.currentAssistant = null;
 	state.assistantParts.clear();
+	if (cachedHistory) hReset(cachedHistory);
 	show("chat");
-	if (state.ws && state.ws.readyState === WebSocket.OPEN) state.ws.send(JSON.stringify({ type: "hello" }));
+	if (state.ws && state.ws.readyState === WebSocket.OPEN) state.ws.send(JSON.stringify({ type: "hello", ...(state.cachedVersion ? { historyVersion: state.cachedVersion } : {}) }));
 }
 
 // ---------------------------------------------------------------------------
@@ -741,6 +890,10 @@ chatEl().addEventListener("scroll", () => {
 		setJump(false);
 	}
 	hMaybeReclaim();
+	// 上滑预取更早消息: 不依赖 IntersectionObserver(占位块重建后可能丢失观察),
+	// 直接用占位块底边距视口顶的距离判断, 在 1500px 内就加载下一批。
+	// 这就是用户期望的“上滑/到顶再拉就加载历史消息”。
+	hLoadOlderTop();
 });
 chatEl().addEventListener("wheel", (e) => {
 	if (e.deltaY < -2) { state.stick = false; if (!atBottom()) setJump(true); }
@@ -764,13 +917,17 @@ chatEl().addEventListener("touchend", () => { touchY = null; }, { passive: true 
 chatEl().addEventListener("touchcancel", () => { touchY = null; }, { passive: true });
 jumpBtn().addEventListener("click", () => scrollBottom(true));
 
-function addUserItem(text, parent, images) {
+function addUserItem(text, parent, images, files) {
 	const d = document.createElement("div");
 	d.className = "msg-user";
-	if (images && images.length) {
+	// 上传文件附注 → 附件芯片。files 显式传入(实时发送)优先; 否则从 text 里解析附注(回放/恢复)。
+	const parsed = files && files.length ? { files, text: String(text || "").trim() } : splitUploadNotes(text);
+	const imgs = images && images.length ? images : [];
+	const fls = parsed.files;
+	if (imgs.length) {
 		const box = document.createElement("div");
 		box.className = "user-imgs";
-		images.forEach((im) => {
+		imgs.forEach((im) => {
 			const el = document.createElement("img");
 			el.src = "data:" + im.mimeType + ";base64," + im.data;
 			el.className = "user-img";
@@ -779,16 +936,26 @@ function addUserItem(text, parent, images) {
 			box.appendChild(el);
 		});
 		d.appendChild(box);
-		if (text) {
-			const t = document.createElement("div");
-			t.className = "user-text";
-			t.textContent = text;
-			d.appendChild(t);
-		}
-	} else {
-		d.textContent = text;
 	}
-	state.items.push({ kind: "user", text });
+	if (fls.length) {
+		const fbox = document.createElement("div");
+		fbox.className = "user-files";
+		fls.forEach((name) => {
+			const chip = document.createElement("div");
+			chip.className = "user-file-chip";
+			chip.innerHTML = fileIcon(name) + '<span class="user-file-name"></span>';
+			chip.querySelector(".user-file-name").textContent = name;
+			fbox.appendChild(chip);
+		});
+		d.appendChild(fbox);
+	}
+	if (parsed.text) {
+		const t = document.createElement("div");
+		t.className = "user-text";
+		t.textContent = parsed.text;
+		d.appendChild(t);
+	}
+	state.items.push({ kind: "user", text: parsed.text });
 	if (parent) { parent.appendChild(d); return; }
 	hAppendNode(d);
 	scrollBottom();
@@ -864,10 +1031,14 @@ function bashItem(m, parent) {
 	head.className = "tool-summary";
 	head.innerHTML = `${ICON.terminal}<span class="tool-label">${m.excluded ? "!!" : "!"} bash</span><span class="tool-args"></span><span class="status ${m.cancelled ? "error" : m.exitCode === 0 ? "ok" : "error"}" aria-label="${m.cancelled ? "已取消" : "退出码 " + (m.exitCode ?? "?")}"></span>`;
 	head.querySelector(".status").innerHTML = m.cancelled ? ICON.xSm : ICON.checkSm;
-	head.querySelector(".tool-args").textContent = m.command;
+	head.querySelector(".tool-args").textContent = purposeFromCommand(m.command); // 折叠态: 目的描述
 	const body = document.createElement("div");
 	body.className = "tool-body";
-	body.textContent = m.output || "(无输出)";
+	const cmdEl = document.createElement("div");
+	cmdEl.className = "tool-cmd";
+	cmdEl.textContent = m.command; // 展开才可见的原始命令
+	body.appendChild(cmdEl);
+	body.appendChild(document.createTextNode(m.output || "(无输出)"));
 	card.append(head, body);
 	if (parent) { parent.appendChild(card); return; }
 	hAppendNode(card);
@@ -880,10 +1051,10 @@ function makeToolCard(toolCallId, name, args, done, isError, text, details, pare
 	const head = document.createElement("summary");
 	head.className = "tool-summary";
 	head.innerHTML = `${TOOL_ICON[name] || TOOL_ICON.default}<span class="tool-label">${esc(name)}</span><span class="tool-args"></span><span class="status" role="status"></span>`;
-	head.querySelector(".tool-args").textContent = describeArgs(name, args);
+	head.querySelector(".tool-args").textContent = describePurpose(name, args); // 折叠态: bash 显示目的描述, 其他显示简短参数
 	const body = document.createElement("div");
 	body.className = "tool-body";
-	const item = { el: card, bodyEl: body, statusEl: head.querySelector(".status"), done: false, isError: false, name, args, toolCallId };
+	const item = { el: card, bodyEl: body, statusEl: head.querySelector(".status"), done: false, isError: false, name, args, toolCallId, command: name === "bash" ? (args?.command || "") : null };
 	state.toolItems.set(toolCallId, item);
 	setToolStatus(item, "run");
 	if (done) finishToolCard(item, text, details, isError); // done=false 时保持 running/pulse 加载态, 等 tool_execution_end/attachToolResult 才完成
@@ -902,6 +1073,84 @@ function describeArgs(name, args) {
 	if (name === "ls") return args.path || "";
 	try { return JSON.stringify(args).slice(0, 120); } catch { return ""; }
 }
+// 提取命令里的路径, 缩短为最后 1~2 段, 去重, 作为目的描述的上下文
+function extractPaths(cmd) {
+	const re = /(?:^|\s)([~./][\w./-]+|\b\w[\w-]*\.\w{1,5}\b)/g;
+	const seen = new Set(); const out = [];
+	let m;
+	while ((m = re.exec(cmd))) {
+		let p = m[0].trim().replace(/^["'`(]/, "");
+		if ([".", "..", "-", "--"].includes(p)) continue;
+		if (/^\d+$/.test(p.split("/").pop())) continue;
+		const parts = p.split("/").filter(Boolean);
+		if (!parts.length) continue; // 全是分隔符(如 //), 无有效路径段, 跳过
+		const short = parts.length > 1 ? parts.slice(-2).join("/") : parts[0];
+		if (short.length > 40) continue;
+		if (!seen.has(short)) { seen.add(short); out.push(short); }
+	}
+	return out.slice(0, 3);
+}
+// 把 bash 命令解析成一句人话目的描述(折叠态显示); 识别不出就退回命令前几个词
+function purposeFromCommand(cmd) {
+	cmd = String(cmd || "").trim();
+	if (!cmd) return "";
+	let a = "";
+	if (/\b(python3?|python)\b/.test(cmd)) a = "执行 Python 脚本";
+	else if (/\bnode(\.exe)?\b/.test(cmd)) a = "运行 Node 脚本";
+	else if (/\bnpm\s+(install|ci)\b/.test(cmd)) a = "安装依赖";
+	else if (/\bnpm\s+(run|start)\b/.test(cmd)) a = "运行 npm 脚本";
+	else if (/\b(pnpm|yarn)\s+(install|add)\b/.test(cmd)) a = "安装依赖";
+	else if (/\bpip3?\s+install\b/.test(cmd)) a = "安装 Python 包";
+	else if (/\bgit\s+commit\b/.test(cmd)) a = "git 提交";
+	else if (/\bgit\s+push\b/.test(cmd)) a = "git 推送";
+	else if (/\bgit\s+pull\b/.test(cmd)) a = "git 拉取";
+	else if (/\bgit\s+fetch\b/.test(cmd)) a = "git 抓取";
+	else if (/\bgit\s+merge\b/.test(cmd)) a = "git 合并";
+	else if (/\bgit\s+branch\b/.test(cmd)) a = "git 分支";
+	else if (/\bgit\s+log\b/.test(cmd)) a = "查看 git 日志";
+	else if (/\bgit\s+diff\b/.test(cmd)) a = "查看 git 差异";
+	else if (/\bgit\s+status\b/.test(cmd)) a = "查看 git 状态";
+	else if (/\bgit\b/.test(cmd)) a = "git 操作";
+	else if (/\bcurl\b/.test(cmd)) a = "请求 URL";
+	else if (/\bwget\b/.test(cmd)) a = "下载文件";
+	else if (/\bssh\b/.test(cmd)) a = "远程连接";
+	else if (/\bscp\b/.test(cmd)) a = "远程拷贝";
+	else if (/^\s*ls\b/.test(cmd)) a = "列出文件";
+	else if (/^\s*cat\b/.test(cmd) || /^\s*head\b/.test(cmd) || /^\s*tail\b/.test(cmd)) a = "查看文件内容";
+	else if (/\bgrep\b/.test(cmd)) a = "搜索文本";
+	else if (/\bfind\b/.test(cmd)) a = "查找文件";
+	else if (/\bmkdir\b/.test(cmd)) a = "创建目录";
+	else if (/\brm\b/.test(cmd)) a = "删除文件";
+	else if (/\bmv\b/.test(cmd)) a = "移动 / 重命名";
+	else if (/\bcp\b/.test(cmd)) a = "复制文件";
+	else if (/\bchmod\b/.test(cmd)) a = "修改权限";
+	else if (/\bchown\b/.test(cmd)) a = "修改所有者";
+	else if (/\btouch\b/.test(cmd)) a = "创建空文件";
+	else if (/\bmake\b/.test(cmd) || /\bcargo\s+build\b/.test(cmd) || /\bgo\s+build\b/.test(cmd) || /\bjavac\b/.test(cmd)) a = "编译构建";
+	else if (/\bcargo\s+run\b/.test(cmd) || /\bgo\s+run\b/.test(cmd)) a = "运行程序";
+	else if (/\bjava\b/.test(cmd)) a = "运行 Java 程序";
+	else if (/\bdocker\s+compose\b|\bdocker-compose\b/.test(cmd)) a = "Docker Compose";
+	else if (/\bdocker\b/.test(cmd)) a = "Docker 操作";
+	else if (/\bsed\b/.test(cmd)) a = "文本替换";
+	else if (/\bawk\b/.test(cmd)) a = "文本处理";
+	else if (/\bwc\b/.test(cmd)) a = "统计行数/字数";
+	else if (/\bdu\b/.test(cmd) || /^\s*df\b/.test(cmd)) a = "查看磁盘占用";
+	else if (/\bwhich\b/.test(cmd)) a = "查找命令位置";
+	else if (/\becho\b/.test(cmd)) a = "输出文本";
+	else if (/\bzip\b/.test(cmd)) a = "压缩文件";
+	else if (/\bunzip\b/.test(cmd)) a = "解压文件";
+	else if (/\btar\b/.test(cmd)) a = "打包 / 解包";
+	else if (/\bkill\b/.test(cmd)) a = "终止进程";
+	const paths = extractPaths(cmd);
+	if (a && paths.length) return `${a} · ${paths.join(" / ")}`;
+	if (a) return a;
+	return cmd.split(/\s+/).slice(0, 3).join(" ");
+}
+// 折叠态显示: bash 用目的描述, 其他工具用简短参数
+function describePurpose(name, args) {
+	if (name === "bash") return purposeFromCommand(args?.command);
+	return describeArgs(name, args);
+}
 function finishToolCard(item, text, details, isError) {
 	item.done = true;
 	item.isError = isError;
@@ -913,12 +1162,19 @@ function renderToolBody(item, text, details) {
 	const { bodyEl, name } = item;
 	bodyEl.innerHTML = "";
 	bodyEl.classList.remove("long");
+	// bash: 顶部先放原始命令(仅展开可见, 折叠时只显示目的描述)
+	if (name === "bash" && item.command) {
+		const cmd = document.createElement("div");
+		cmd.className = "tool-cmd";
+		cmd.textContent = item.command;
+		bodyEl.appendChild(cmd);
+	}
 	if (name === "edit" && details?.diff) {
 		renderDiff(bodyEl, details.diff);
 	} else if (name === "edit" && details?.patch) {
-		bodyEl.textContent = String(details.patch);
+		bodyEl.appendChild(document.createTextNode(String(details.patch)));
 	} else {
-		bodyEl.textContent = text || "(无输出)";
+		bodyEl.appendChild(document.createTextNode(text || "(无输出)"));
 	}
 }
 function renderDiff(bodyEl, diff) {
@@ -1447,16 +1703,39 @@ function sendText(queue) {
 	const msg = { type: "prompt", text, queue, bang };
 	if (files.length) msg.files = files.map((f) => ({ name: f.name, data: f.data, mime: f.mime, isImage: f.isImage }));
 	state.ws.send(JSON.stringify(msg));
+	// 实时渲染用户气泡(之前只在重载回放时才出, 发送当下看不到)。bang(!/!!)走 bash 卡, 不出气泡。
+	if (!bang) {
+		const imgs = files.filter((f) => f.isImage).map((f) => ({ data: f.data, mimeType: f.mime }));
+		const fls = files.filter((f) => !f.isImage).map((f) => f.name);
+		addUserItem(text, null, imgs.length ? imgs : undefined, fls.length ? fls : undefined);
+	}
 	if (!bang) setStarState("waiting"); // 普通模型提示: 按下即等待(脉冲), 覆盖发送→agent_start 的间隙; !/!! 指令走 bash_start→tool
 	state.bangMode = 0;
 	syncBangUI();
 	input().value = "";
+	clearDraft();
 	autosize();
 	input().focus();
 	state.pendingFiles = [];
 	renderAttachPreview(); // 清掉待发附件缩略图
 }
 input().addEventListener("input", autosize);
+// 草稿持久化: 输入框文字存 localStorage, 刷新/重进/切屏不丢失, 发送后清空。
+// 网页和 PWA(软件) 共用同一份代码与 localStorage, 两者都缓存。
+const DRAFT_KEY = "pi-draft";
+function saveDraft() { try { localStorage.setItem(DRAFT_KEY, input().value); } catch {} }
+function clearDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch {} }
+function restoreDraft() {
+	try {
+		const d = localStorage.getItem(DRAFT_KEY);
+		if (d) { input().value = d; autosize(); }
+	} catch {}
+}
+input().addEventListener("input", saveDraft);
+// 兑底: 页面隐藏/卸载前再存一次, 防最后一次输入没触发 input 就丢了
+window.addEventListener("pagehide", saveDraft);
+window.addEventListener("visibilitychange", () => { if (document.hidden) saveDraft(); });
+restoreDraft();
 // Enter = 换行；发送只走按钮（发送/转向/跟进）
 // 感叹号三态切换：普通 → !（喂模型）→ !!（只记日志）→ 普通；状态只在按钮上，不往输入框里写字符
 // 手机上点按钮会让焦点离开输入框、软键盘收起——点完后把焦点和光标位置还给输入框
@@ -1543,7 +1822,7 @@ function renderAttachPreview() {
 		const chip = document.createElement("div");
 		chip.className = "attach-chip";
 		if (f.isImage && f.preview) { const im = document.createElement("img"); im.src = f.preview; im.alt = f.name; chip.appendChild(im); }
-		else { const ic = document.createElement("span"); ic.className = "attach-file-ic"; ic.textContent = "📄"; chip.appendChild(ic); }
+		else { chip.insertAdjacentHTML("beforeend", fileIcon(f.name)); } // 类型图标(与上传芯片/AI发送一致), 不再用通用 📄
 		const nm = document.createElement("span"); nm.className = "attach-name"; nm.textContent = f.name; chip.appendChild(nm);
 		const rm = document.createElement("button"); rm.className = "attach-rm"; rm.setAttribute("aria-label", "移除 " + f.name); rm.textContent = "×";
 		rm.onclick = () => { if (f.preview) URL.revokeObjectURL(f.preview); state.pendingFiles.splice(i, 1); renderAttachPreview(); };
@@ -1582,6 +1861,20 @@ $("#fc-img").onclick = () => { document.getElementById("file-chooser").hidden = 
 $("#fc-doc").onclick = () => { document.getElementById("file-chooser").hidden = true; setTimeout(() => document.getElementById("file-input-doc").click(), 0); };
 document.getElementById("file-input-img").addEventListener("change", (e) => handleFilesChosen(e.target.files, e.target));
 document.getElementById("file-input-doc").addEventListener("change", (e) => handleFilesChosen(e.target.files, e.target));
+// 桌面端: Ctrl+V 直接把剪贴板里的图片/文件粘进输入框(走同一条 handleFilesChosen 分流)。
+// 只拦有文件项的粘贴, 纯文本粘贴不受影响(仍正常粘进输入框)。
+input().addEventListener("paste", (e) => {
+	const items = e.clipboardData && e.clipboardData.items;
+	if (!items) return;
+	const files = [];
+	for (const it of items) {
+		if (it.kind === "file") { const f = it.getAsFile(); if (f) files.push(f); }
+	}
+	if (files.length) {
+		e.preventDefault();
+		handleFilesChosen(files, null);
+	}
+});
 function refreshSession() {
 	if (!state.open) { toast("没有打开的会话"); return; }
 	if (state.streaming || state.bashRunning || state.compacting) { toast("会话进行中,先停止再刷新", "error"); return; }
@@ -1703,8 +1996,15 @@ function hReset(items) {
 	const n = h.items.length;
 	h.start = Math.max(0, n - H_WINDOW);
 	h.end = n;
-	if (h.start > 0) hMakeSpacer("estimate", 0, h.start, h.start * H_ITEM_H, null);
 	if (n > h.start) hRenderRange(h.start, n, null, "push");
+	if (h.start > 0) {
+		// 用渲染窗口(最新消息)的真实高度均值初始化占位块估算, 逼进真实,
+		// 避免 90px 初估对长消息严重失真 → 上滑补偿把视口猛推下去。
+		const winH = el.scrollHeight; // 此刻 DOM 里只有渲染窗口, 其真实总高
+		const avgH = Math.max(1, Math.round(winH / (n - h.start)));
+		const sp = hMakeSpacer("estimate", 0, h.start, h.start * avgH, el.firstElementChild);
+		sp.dataset.itemH = String(avgH);
+	}
 	// 执行中被中断的工具(历史里没有对应 toolResult)会停在 pulse 加载态。
 	// 回放结束后统一标成"中断", 避免加载态永远转。
 	for (const item of state.toolItems.values()) {
@@ -1738,7 +2038,12 @@ function hRenderRange(s, e, beforeEl, batchSide) {
 	}
 	chatEl().insertBefore(frag, beforeEl || null);
 	const batch = { start: s, end: e, els };
-	if (batchSide === "unshift") state.h.batches.unshift(batch); else state.h.batches.push(batch);
+	// 按 start 升序插入: batches 顺序恒等于 DOM 顺序。原先按 headSide
+	// unshift/push, 部分填充过的占位块会让 headSide 判错 → 批次错序 →
+	// 回收折错批次 → 消息乱序(abc→bac)/重复。
+	let idx = state.h.batches.findIndex((b) => b.start > s);
+	if (idx < 0) idx = state.h.batches.length;
+	state.h.batches.splice(idx, 0, batch);
 	return batch;
 }
 // 活消息统一入口:尾部存在折叠占位块时先物化它,再追加。
@@ -1761,31 +2066,70 @@ function hFillSpacer(sp) {
 	const h = state.h;
 	if (!sp.isConnected || sp.dataset.done) return;
 	const start = +sp.dataset.start, count = +sp.dataset.count;
+	const end = start + count; // 占位块代表的未渲染区间 [start, end)
 	const isEstimate = sp.dataset.kind === "estimate";
 	const n = isEstimate ? Math.min(H_BATCH, count) : count;
 	const el = chatEl();
-	// 占位块整体在视口上方 → 渲染后需修正 scrollTop 钉住当前内容
-	const sr = sp.getBoundingClientRect(), er = el.getBoundingClientRect();
-	const above = sr.bottom <= er.top + 1;
+	// 头部填充(老消息)一律补偿滚动位置: 用真实渲染高度差 (newHeight-prevHeight)
+	// 修正 scrollTop, 钉住用户当前看到的消息, 避免内容膨胀/收缩导致视口跳变。
+	const isTail = h.tailSpacer === sp;
 	const prevTop = el.scrollTop, prevHeight = el.scrollHeight;
-	// DOM 中只有占位块在它前面 → 头部填充;否则是尾部填充
-	let p = sp.previousElementSibling, headSide = true;
-	while (p) { if (!p.classList.contains("h-spacer")) { headSide = false; break; } p = p.previousElementSibling; }
-	hRenderRange(start, start + n, sp, headSide ? "unshift" : "push");
-	if (isEstimate && count - n > 0) {
-		sp.dataset.count = String(count - n);
-		sp.style.height = ((count - n) * H_ITEM_H) + "px";
-	} else { sp.remove(); h.io?.unobserve(sp); }
-	if (headSide) h.start = Math.min(h.start, start);
-	else { h.end = Math.max(h.end, start + n); if (h.tailSpacer === sp) h.tailSpacer = null; }
-	if (above) el.scrollTop = prevTop + (el.scrollHeight - prevHeight);
+	if (isEstimate) {
+		// 从占位块底端(靠近视口的一端)填充: 渲染 [end-n, end)(最接近视口的未渲染
+		// 消息), 插到占位块底边(sp.nextElementSibling 之前)。用户上滑进入占位块时
+		// 看到的是刚加载的消息, 而不是一片空白。原实现从顶端 [start,start+n) 填,
+		// 渲染到占位块上方、离视口很远 → 用户一直看到空白, “历史消息不加载”。
+		hRenderRange(end - n, end, sp.nextElementSibling, "push");
+		// 占位块剩余高度用 itemH 估算(hReset 时用渲染窗口真实均值初始化, 逼进真实,
+		// 避免长消息远超 90px 初估时视口被猛地往下推)。不用自适应膨胀——那会把
+		// 占位块撑高、底边猛下移, 补偿跟着把视口推下去(更糟)。
+		const itemH = +sp.dataset.itemH || H_ITEM_H;
+		if (count - n > 0) {
+			sp.dataset.count = String(count - n); // 占位块现在代表 [start, end-n)
+			sp.style.height = ((count - n) * itemH) + "px";
+		} else { sp.remove(); h.io?.unobserve(sp); }
+	} else {
+		// folded 占位块: 全量还原
+		hRenderRange(start, end, sp, "push");
+		sp.remove(); h.io?.unobserve(sp);
+	}
+	// 窗口按 min/max 扩张(恒正确, 不依赖头尾方向判断)。
+	h.start = Math.min(h.start, start);
+	h.end = Math.max(h.end, end);
+	if (h.tailSpacer === sp) h.tailSpacer = null;
+	// 不补偿 scrollTop。从占位块底端填充时, 新内容就在视口处(占位块底边),
+	// 补偿 scrollTop+=ΔH 会把视口从新消息推向窗口下方(“往下拉”)。长消息时
+	// 视口自然落在刚加载的消息上; 短消息时新内容在视口上方, 用户继续上滑可见。
+	// 两种都不需要补偿。
+	void prevTop; void prevHeight; void isTail;
+}
+// 上滑预取: 占位块底边距视口顶 ≤ 1500px 时加载下一批更早消息。
+// 同步调用 hFillSpacer(不依赖 requestAnimationFrame — headless/后台标签页里
+// rAF 会被节流不跑, 导致占位块永远不填)。防重入守卫 + “需再上滑 80px 才
+// 加载下一批”, 防止一次灌满所有历史(每次填充后 gap 不变, 会立即重触发)。
+let olderTopGuard = false;
+let lastFillTop = Infinity;
+function hLoadOlderTop() {
+	if (olderTopGuard) return;
+	const el = chatEl();
+	const sp = el.querySelector('.h-spacer[data-kind="estimate"]');
+	if (!sp || +sp.dataset.count <= 0) return;
+	const gap = (sp.offsetTop + sp.offsetHeight) - el.scrollTop;
+	if (gap > 1500) return;
+	if (el.scrollTop > lastFillTop - 80) return;  // 未再上滑就不重复加载
+	olderTopGuard = true;
+	lastFillTop = el.scrollTop;
+	try { hFillSpacer(sp); } finally { olderTopGuard = false; }
 }
 function hFoldBatch(batch, side) {
 	const h = state.h;
 	const first = batch.els[0], last = batch.els[batch.els.length - 1];
 	const height = batch.els.reduce((s, e) => s + e.offsetHeight, 0) || batch.els.length * H_ITEM_H;
 	const before = side === "head" ? first : last.nextElementSibling;
-	const sp = hMakeSpacer("folded", batch.start, batch.els.length, height, before);
+	// count 必须是消息条数 (batch.end - batch.start), 不是 DOM 元素数 batch.els.length
+	// (一条消息可能渲染多个或零个元素)。原先用 els.length, 填充时 end=start+count 越界
+	// → state.h.items[i] 为 undefined → applyHistoryItem 崩溃。
+	const sp = hMakeSpacer("folded", batch.start, batch.end - batch.start, height, before);
 	for (const e of batch.els) e.remove();
 	for (const [id, it] of [...state.toolItems]) if (it.el && batch.els.includes(it.el)) state.toolItems.delete(id);
 	h.batches.splice(h.batches.indexOf(batch), 1);
@@ -1817,7 +2161,7 @@ function hEnsureIO() {
 	for (const s of chatEl().querySelectorAll(".h-spacer")) state.h.io.observe(s);
 }
 // 测试缝:logic-test 在 jsdom 里无法产生真实布局,用它驱动折叠/填充。
-window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, ws: () => state.ws, onEvent, applyHello, starState: () => starState, piState: () => piIcon.state(), piCur: () => piIcon.cur(), updateSessionLamp, applySessionStatus, sessionStatuses: () => state.sessionStatuses, bashRunning: () => state.bashRunning, onBashStart, makeErrorEl, collapseTrouble };
+window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, loadOlderTop: hLoadOlderTop, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, ws: () => state.ws, onEvent, applyHello, starState: () => starState, piState: () => piIcon.state(), piCur: () => piIcon.cur(), updateSessionLamp, applySessionStatus, sessionStatuses: () => state.sessionStatuses, bashRunning: () => state.bashRunning, onBashStart, makeErrorEl, collapseTrouble };
 
 // ---------------------------------------------------------------------------
 // websocket
@@ -1860,7 +2204,18 @@ function applyHello(p) {
 	state.models = p.models || [];
 	setConn(true);
 	if (p.state.open) {
-		hReset(p.history || []);
+		// 历史渲染 + 缓存同步。三种情况:
+		//  1. p.history 是数组且指纹 ≠ 缓存 → 重渲 + 覆写缓存(服务器变了)。
+		//  2. p.history 是数组且指纹 = 缓存 → 瞬开渲染已正确, 不重渲(省一次全量重绘)。
+		//  3. p.history 是 null(指纹命中, 服务器省略了) → 瞬开渲染已正确, 不重渲。
+		const v = p.historyVersion || null;
+		if (Array.isArray(p.history) && !sameVersion(v, state.cachedVersion)) {
+			hReset(p.history);
+			state.cachedVersion = v;
+			sessionCacheSave(state.sessionFile, p.history, v, { cwd: p.state.cwd, sessionTitle: p.state.sessionTitle });
+		} else if (v) {
+			state.cachedVersion = v; // 新鲜: 保持瞬开渲染, 只更新指纹
+		}
 		queueBanner([], []);
 		setStreaming(p.state.streaming);
 		// 重连: 子态(思考/生成/工具)是事件流, 快照不带, 等下一个事件再拨;
@@ -1875,6 +2230,7 @@ function applyHello(p) {
 	}
 }
 function applyHistoryItem(item, parent) {
+	if (!item || !item.kind) return; // 防御: 越界/空洞索引不渲染
 	switch (item.kind) {
 		case "user": addUserItem(item.text, parent, item.images); break;
 		case "assistant": {
@@ -1930,6 +2286,41 @@ function applyHistoryItem(item, parent) {
 		}
 	}
 }
+// APK sockets are owned by the Android foreground service.
+const nativeSockets = new Map();
+window.__piSocketEvent = (id, type, data) => {
+	const socket = nativeSockets.get(id);
+	if (!socket) return true;
+	if (type === "open") {
+		socket.readyState = WebSocket.OPEN;
+		socket.onopen?.({});
+	} else if (type === "message") {
+		socket.onmessage?.({ data });
+	} else if (type === "close") {
+		socket.readyState = WebSocket.CLOSED;
+		socket.onclose?.({ code: Number(data) });
+	}
+	return true;
+};
+class AndroidSessionSocket {
+	constructor() {
+		this.id = String(Date.now()) + "-" + Math.random().toString(36).slice(2);
+		this.readyState = WebSocket.CONNECTING;
+		this.native = true;
+		nativeSockets.set(this.id, this);
+		window.PiSessionSocket.open(this.id, Number(location.port));
+	}
+	send(data) {
+		if (this.readyState !== WebSocket.OPEN) throw new Error("会话连接正在恢复");
+		window.PiSessionSocket.send(this.id, data);
+	}
+	close() {
+		window.PiSessionSocket.close(this.id);
+		this.readyState = WebSocket.CLOSED;
+		nativeSockets.delete(this.id);
+	}
+}
+
 function connect() {
 	if (!state.token) { show("token"); return; }
 	// Guard: a half-dead socket (network flap, screen sleep) may still be
@@ -1941,7 +2332,7 @@ function connect() {
 		try { old.onclose = null; old.onerror = null; old.close(); } catch {}
 	}
 	const proto = location.protocol === "https:" ? "wss" : "ws";
-	const ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(state.token)}`);
+	const ws = window.PiSessionSocket ? new AndroidSessionSocket() : new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(state.token)}`);
 	state.ws = ws;
 	ws.onopen = () => {
 		state.reconnectMs = 500;
@@ -2011,6 +2402,7 @@ function connect() {
 		setConn(false);
 		setStreaming(false);
 		if (e.code === 4401) { state.token = null; localStorage.removeItem("pi-mobile-token"); show("token"); return; }
+		if (ws.native) return;
 		setTimeout(connect, state.reconnectMs);
 		state.reconnectMs = Math.min(state.reconnectMs * 1.6, 8000);
 	};

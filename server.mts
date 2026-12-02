@@ -63,6 +63,7 @@ async function readSessionTailId(filePath: string, size: number): Promise<string
 const PORT = Number(process.env.PI_MOBILE_PORT || 4780);
 const HOST = process.env.PI_MOBILE_HOST || "0.0.0.0";
 const WEB_DIR = path.join(import.meta.dirname, "web");
+const THEMES_DIR = path.join(import.meta.dirname, "themes"); // 主题/素材包目录(在 web/ 外, 需单独路由)
 const TOKEN_DIR = path.join(os.homedir(), ".pi-mobile");
 const TOKEN_FILE = path.join(TOKEN_DIR, "token");
 const NO_AUTH = process.env.PI_MOBILE_NO_AUTH === "1";
@@ -415,13 +416,27 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 	broadcast({ type: "state", ...(await stateOf(entry)) });
 }
 
-async function helloPayload() {
+// 历史的轻量指纹: 条数 + 分支尾条目 id。客户端缓存命中时回传它,
+// 服务端比较一致就省略完整 history(省掉每次启动的流量)。tailId 是
+// 会话日志尾条目的 UUID, 唯一; count 是历史条目数。两者都一致 → 同一份历史。
+function historyVersion(items: unknown[]): { count: number; tailId: string | null } {
+	const branch = sm?.getBranch();
+	const tailId = branch && branch.length ? (branch[branch.length - 1].id ?? null) : null;
+	return { count: items.length, tailId };
+}
+
+async function helloPayload(clientVersion?: { count: number; tailId: string | null }) {
 	const rt = await getRuntime().catch(() => undefined);
 	let models: unknown[] = [];
 	if (rt) {
 		models = (await rt.getAvailable().catch(() => [])).map((m) => ({ provider: m.provider, id: m.id, name: m.name }));
 	}
-	return { type: "hello", dev: process.env.DEV === "1", state: await state(), history: buildHistory(), models };
+	const history = buildHistory();
+	const version = historyVersion(history);
+	// 客户端回传的指纹与服务端一致 → 它的 IndexedDB 缓存是新鲜的, 不必再
+	// 把整份 history 灌过去(那是每次启动/重连的主要流量)。省掉它。
+	const fresh = !!clientVersion && clientVersion.count === version.count && clientVersion.tailId === version.tailId;
+	return { type: "hello", dev: process.env.DEV === "1", state: await state(), history: fresh ? null : history, historyVersion: version, models };
 }
 
 // ---------------------------------------------------------------------------
@@ -515,6 +530,17 @@ const server = http.createServer(async (req, res) => {
 	if (process.env.SRVLOG) console.log("[srv]", new Date().toISOString().slice(11, 19), req.socket.remoteAddress ?? "?", req.method, url.pathname);
 	try {
 		if (req.method === "GET" && !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/ws")) {
+			// 主题/素材包: /themes/*.js 从 themes/ 目录提供(在 web/ 外)。no-cache 便于开发时即时改。
+			if (url.pathname.startsWith("/themes/")) {
+				const file = url.pathname.replace(/^\/themes\//, "");
+				const full = path.join(THEMES_DIR, path.normalize(file));
+				if (!full.startsWith(THEMES_DIR) || !fs.existsSync(full)) {
+					res.writeHead(404, { "Content-Type": "text/plain" });
+					return res.end("not found");
+				}
+				res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-cache" });
+				return res.end(fs.readFileSync(full));
+			}
 			const file = url.pathname === "/" ? "index.html" : url.pathname.replace(/^\/+/, "");
 			const full = path.join(WEB_DIR, path.normalize(file));
 			if (!full.startsWith(WEB_DIR) || !fs.existsSync(full)) {
@@ -779,7 +805,8 @@ wss.on("connection", (ws, req) => {
 					// Serialize with open/teardown: an async helloPayload captured
 					// across a concurrent close would deliver a stale open=true
 					// hello that yanks the client back into the chat screen.
-					const payload = await withExclusive(helloPayload);
+					// msg.historyVersion: 客户端缓存指纹, 命中则省略完整 history。
+					const payload = await withExclusive(() => helloPayload(msg.historyVersion));
 					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
 					break;
 				}
