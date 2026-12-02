@@ -1391,7 +1391,13 @@ function queueBanner(steering, followUp) {
 function onEvent(ev) {
 	switch (ev.type) {
 		case "agent_start": setStreaming(true); setStarState("waiting"); break; // turn 开始, 等模型首个 token → 等待(脉冲)
-		case "agent_end": setStreaming(false); setStarState("idle"); state.suppressUserEcho = false; break; // 兜底: 本轮结束仍未消费的抑制位清零
+		case "agent_end": {
+			// 本轮结束。若 pi 预告要自动重试(willRetry), 保持停止键 + 等待脉冲,
+			// 让重试间隙(报错→下一次重试)也能点停止; 不重试才归位。
+			if (!ev.willRetry) { setStreaming(false); setStarState("idle"); }
+			state.suppressUserEcho = false; // 兜底: 本轮结束仍未消费的抑制位清零
+			break;
+		}
 		case "agent_settled": setStreaming(false); setStarState("idle"); break; // pi's true end-of-turn signal (run-active flag cleared)
 		case "message_start": {
 			const m = ev.message;
