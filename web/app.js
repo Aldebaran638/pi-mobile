@@ -223,6 +223,7 @@ const state = {
 	permissionMode: "ask",  // 工具权限模式 strict/ask/allow: 由 permission-mode 消息驱动。
 	browsePath: null,
 	sessionsCwd: null,    // cwd of the session list screen (null = global)
+	remoteHistory: null,
 	cachedVersion: null,  // 当前会话缓存的历史指纹(hello 回传的 historyVersion),
 	                   // 用于判定缓存是否新鲜、免重渲 + 免全量传输
 	// P3: 每会话实时状态 (path → {running, interrupted})。由 session_status 事件
@@ -732,7 +733,9 @@ async function sessionCacheSave(sessionFile, history, version, meta) {
 	if (!sessionFile) return;
 	try {
 		const db = await cacheDb();
-		const entry = { sessionFile, history, historyVersion: version, cwd: meta?.cwd, sessionTitle: meta?.sessionTitle, lastUsed: Date.now() };
+		const entry = { sessionFile, history, historyVersion: version, historyPage: meta?.historyPage ? {
+			sessionFile: meta.historyPage.sessionFile, before: meta.historyPage.before, total: meta.historyPage.total,
+		} : null, cwd: meta?.cwd, sessionTitle: meta?.sessionTitle, lastUsed: Date.now() };
 		await new Promise((res, rej) => {
 			const tx = db.transaction(CACHE_STORE, "readwrite");
 			tx.objectStore(CACHE_STORE).put(entry);
@@ -771,7 +774,7 @@ async function sessionCacheEvict() {
 		});
 	} catch { /* 淘汰失败不阻断 */ }
 }
-function sameVersion(a, b) { return !!a && !!b && a.count === b.count && a.tailId === b.tailId; }
+function sameVersion(a, b) { return !!a && !!b && a.count === b.count && a.tailId === b.tailId && a.format === b.format; }
 // 只刷 lastUsed(不重写 history), 保证 LRU 反映真实使用顺序 —— 频繁打开但
 // 历史未变的会话不该因 lastUsed 陈旧被误淘汰。每次打开会话时调用。
 async function sessionCacheTouch(sessionFile) {
@@ -799,12 +802,13 @@ async function resumeSession(s) {
 	// view, so everything is exactly where the user left it.
 	if (state.open && state.sessionFile === s.path) { show("chat"); return; }
 	// 缓存: 先取该会话的历史(异步, 通常几毫秒), 打开后瞬开渲染。没有则 null。
-	const cached = await sessionCacheGet(s.path);
+	const stored = await sessionCacheGet(s.path);
+	const cached = stored?.historyVersion?.format === "paged-v1" ? stored : null;
 	sessionCacheTouch(s.path); // 刷新 LRU 时间戳(本次打开即"最近使用")
 	try {
 		const res = await api("/api/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cwd, sessionFile: s.path }) });
 		if (!res.ok) throw new Error((await res.json()).error || res.status);
-		enterChat(cached?.history ?? null, cached?.historyVersion ?? null);
+		enterChat(cached?.history ?? null, cached?.historyVersion ?? null, cached?.historyPage ?? null);
 	} catch (e) { toast("打开会话失败：" + e.message, "error"); }
 }
 async function startNewSession(cwd) {
@@ -815,7 +819,8 @@ async function startNewSession(cwd) {
 		enterChat();
 	} catch (e) { toast("打开目录失败：" + e.message, "error"); }
 }
-function enterChat(cachedHistory = null, cachedVersion = null) {
+function enterChat(cachedHistory = null, cachedVersion = null, historyPage = null) {
+	state.remoteHistory = historyPage;
 	// 瞬开: 有缓存历史就先渲染(不等 hello 往返)。hello 到达后指纹一致则
 	// 不再重渲(applyHello 里判); 不一致才重渲 + 覆写缓存。
 	state.cachedVersion = cachedVersion || null;
@@ -1400,7 +1405,7 @@ function queueBanner(steering, followUp) {
 let dialogId = null;
 function showUiDialog(kind, payload) {
 	dialogId = payload.id;
-	const ov = $("#dialog-overlay");
+	const ov = $("#pending-dialog");
 	const title = ov.querySelector(".dialog-title");
 	const body = ov.querySelector(".dialog-body");
 	title.textContent = payload.title || "";
@@ -1446,7 +1451,7 @@ function showUiDialog(kind, payload) {
 function answerDialog(msgType, value) {
 	if (!dialogId) return;
 	try { state.ws?.send(JSON.stringify({ type: msgType, id: dialogId, value })); } catch {}
-	$("#dialog-overlay").classList.add("hidden");
+	$("#pending-dialog").classList.add("hidden");
 	dialogId = null;
 }
 // 后台任务栏: 渲染任务列表, 点任务拉输出(shell-view → shell-output)。
@@ -2107,13 +2112,25 @@ function renderMenu() {
 		c.onclick = () => { state.ws?.send(JSON.stringify({ type: "thinking", level: lv })); };
 		chips.appendChild(c);
 	}
+	// 权限模式 chips: strict=只读严格 / ask=询问(默认) / allow=全放行
+	const permLabels = { strict: "严格(只读)", ask: "询问", allow: "全放行" };
+	const pchips = $("#menu-perm");
+	pchips.innerHTML = "";
+	for (const mode of ["strict", "ask", "allow"]) {
+		const c = document.createElement("button");
+		c.className = "chip" + (state.permissionMode === mode ? " active" : "");
+		c.textContent = permLabels[mode];
+		c.title = mode;
+		c.onclick = () => { state.ws?.send(JSON.stringify({ type: "permission-mode", mode })); };
+		pchips.appendChild(c);
+	}
 }
 $("#chat-menu").onclick = () => { renderMenu(); $("#menu-overlay").classList.remove("hidden"); };
 $("#menu-overlay").addEventListener("click", (e) => { if (e.target.id === "menu-overlay") e.target.classList.add("hidden"); });
 $("#menu-compact").onclick = () => { state.ws?.send(JSON.stringify({ type: "compact" })); $("#menu-overlay").classList.add("hidden"); };
 $("#menu-plan").onclick = () => { $("#menu-overlay").classList.add("hidden"); state.ws?.send(JSON.stringify({ type: "plan-mode" })); };
 // 对话框: 点面板外的 overlay 背景 = 取消(回传 undefined → PI 视为 cancelled)
-$("#dialog-overlay").addEventListener("click", (e) => {
+$("#pending-dialog").addEventListener("click", (e) => {
 	if (e.target === e.currentTarget) answerDialog("ui-select-answer", undefined);
 });
 $("#menu-new").onclick = () => { $("#menu-overlay").classList.add("hidden"); if (confirm("在 " + shortCwd(state.cwd) + " 开始新会话？")) state.ws?.send(JSON.stringify({ type: "new-session" })); };
@@ -2164,6 +2181,7 @@ function hReset(items) {
 		}
 	}
 	hEnsureIO();
+	hHistoryButton();
 }
 function hMakeSpacer(kind, start, count, height, beforeEl) {
 	const s = document.createElement("div");
@@ -2187,6 +2205,7 @@ function hRenderRange(s, e, beforeEl, batchSide) {
 	}
 	chatEl().insertBefore(frag, beforeEl || null);
 	const batch = { start: s, end: e, els };
+	if (!els.length) return batch;
 	// 按 start 升序插入: batches 顺序恒等于 DOM 顺序。原先按 headSide
 	// unshift/push, 部分填充过的占位块会让 headSide 判错 → 批次错序 →
 	// 回收折错批次 → 消息乱序(abc→bac)/重复。
@@ -2262,7 +2281,10 @@ function hLoadOlderTop() {
 	if (olderTopGuard) return;
 	const el = chatEl();
 	const sp = el.querySelector('.h-spacer[data-kind="estimate"]');
-	if (!sp || +sp.dataset.count <= 0) return;
+	if (!sp || +sp.dataset.count <= 0) {
+		if (!state.stick && el.scrollTop < 300) hFetchOlder();
+		return;
+	}
 	const gap = (sp.offsetTop + sp.offsetHeight) - el.scrollTop;
 	if (gap > 1500) return;
 	if (el.scrollTop > lastFillTop - 80) return;  // 未再上滑就不重复加载
@@ -2270,6 +2292,106 @@ function hLoadOlderTop() {
 	lastFillTop = el.scrollTop;
 	try { hFillSpacer(sp); } finally { olderTopGuard = false; }
 }
+function hHistoryButton() {
+	const old = document.getElementById("history-load-more");
+	if (old) old.remove();
+	if (!state.remoteHistory?.before) return;
+	const button = document.createElement("button");
+	button.id = "history-load-more";
+	button.className = "history-load-more";
+	button.textContent = "加载更早的消息";
+	button.onclick = hFetchOlder;
+	chatEl().prepend(button);
+}
+function saveHistoryPage() {
+	sessionCacheSave(state.sessionFile, state.h.items, state.cachedVersion, {
+		cwd: state.cwd, sessionTitle: state.sessionTitle, historyPage: state.remoteHistory,
+	});
+}
+async function hFetchOlder() {
+	const cursor = state.remoteHistory;
+	const file = state.sessionFile;
+	if (!cursor?.before || cursor.loading || cursor.sessionFile !== file) return;
+	cursor.loading = true;
+	const button = document.getElementById("history-load-more");
+	if (button) { button.disabled = true; button.textContent = "正在加载…"; }
+	try {
+		const query = new URLSearchParams({ sessionFile: file, before: cursor.before });
+		const response = await api("/api/history?" + query);
+		const data = await response.json();
+		if (!response.ok) throw new Error(data.error || response.status);
+		if (state.remoteHistory !== cursor || state.sessionFile !== file) return;
+		const older = data.history || [];
+		const h = state.h;
+		const el = chatEl();
+		const previousHeight = el.scrollHeight;
+		const previousTop = el.scrollTop;
+		const count = older.length;
+		h.items.unshift(...older);
+		for (const batch of h.batches) { batch.start += count; batch.end += count; }
+		for (const spacer of el.querySelectorAll(".h-spacer")) {
+			spacer.dataset.start = String(Number(spacer.dataset.start) + count);
+		}
+		h.start += count; h.end += count;
+		const liveAssistant = state.currentAssistant;
+		try { hRenderRange(0, count, button?.nextSibling || el.firstChild, "push"); }
+		finally { state.currentAssistant = liveAssistant; }
+		h.start = 0;
+		state.remoteHistory = data.historyPage;
+		hHistoryButton();
+		el.scrollTop = previousTop + el.scrollHeight - previousHeight;
+		lastTop = el.scrollTop;
+		saveHistoryPage();
+	} catch (error) {
+		if (state.remoteHistory === cursor) {
+			toast("加载历史失败：" + error.message, "error");
+			if (button) button.textContent = "重试加载历史";
+		}
+	} finally {
+		cursor.loading = false;
+		if (button?.isConnected) button.disabled = false;
+	}
+}
+
+function deferredHistoryItem(item, parent) {
+	const holder = document.createElement("div");
+	holder.className = "deferred-history";
+	const button = document.createElement("button");
+	button.className = "history-load-more";
+	const label = item.toolName || ({
+		assistant: "回复", user: "消息", toolResult: "工具输出", bash: "命令输出",
+		compaction: "压缩摘要", branch: "分支摘要",
+	}[item.itemKind] || "消息");
+	button.textContent = "加载完整" + label + "（" + fmtTokens(Math.ceil(item.bytes / 1024)) + " KB）";
+	holder.appendChild(button);
+	const file = state.sessionFile;
+	button.onclick = async () => {
+		button.disabled = true;
+		const originalLabel = button.textContent;
+		button.textContent = "正在加载…";
+		try {
+			const query = new URLSearchParams({ sessionFile: file, item: item.historyId });
+			const response = await api("/api/history?" + query);
+			const data = await response.json();
+			if (!response.ok) throw new Error(data.error || response.status);
+			if (state.sessionFile !== file || !holder.isConnected) return;
+			const index = state.h.items.indexOf(item);
+			if (index >= 0) state.h.items[index] = data.item;
+			const liveAssistant = state.currentAssistant;
+			holder.innerHTML = "";
+			try { applyHistoryItem(data.item, holder); }
+			finally { state.currentAssistant = liveAssistant; }
+			if (!holder.childNodes.length) holder.remove();
+			saveHistoryPage();
+		} catch (error) {
+			toast("加载消息失败：" + error.message, "error");
+			button.textContent = originalLabel;
+		} finally { button.disabled = false; }
+	};
+	if (parent) parent.appendChild(holder);
+	else hAppendNode(holder);
+}
+
 function hFoldBatch(batch, side) {
 	const h = state.h;
 	const first = batch.els[0], last = batch.els[batch.els.length - 1];
@@ -2333,6 +2455,8 @@ function enableDevMode() {
 function applyHello(p) {
 	const nativeStatus = document.getElementById("native-connection-status");
 	if (nativeStatus) nativeStatus.classList.add("hidden");
+	// 开新会话/重连恢复: 清掉残留的 pending 对话框(它属于旧会话, 答案发不出去)。
+	if (dialogId) { $("#pending-dialog").classList.add("hidden"); dialogId = null; }
 	state.dev = !!p.dev;
 	if (state.dev) enableDevMode();
 	state.open = p.state.open;
@@ -2361,9 +2485,10 @@ function applyHello(p) {
 		//  3. p.history 是 null(指纹命中, 服务器省略了) → 瞬开渲染已正确, 不重渲。
 		const v = p.historyVersion || null;
 		if (Array.isArray(p.history) && !sameVersion(v, state.cachedVersion)) {
+			state.remoteHistory = p.historyPage || null;
 			hReset(p.history);
 			state.cachedVersion = v;
-			sessionCacheSave(state.sessionFile, p.history, v, { cwd: p.state.cwd, sessionTitle: p.state.sessionTitle });
+			saveHistoryPage();
 		} else if (v) {
 			state.cachedVersion = v; // 新鲜: 保持瞬开渲染, 只更新指纹
 		}
@@ -2377,6 +2502,7 @@ function applyHello(p) {
 		show("chat");
 		scrollBottom(true);
 	} else {
+		state.remoteHistory = null;
 		if (state.screen !== "home") show("home");
 	}
 }
@@ -2423,7 +2549,13 @@ function applyHistoryItem(item, parent) {
 			state.currentAssistant = null;
 			break;
 		}
-		case "toolResult": attachToolResult(item); break;
+		case "toolResult": {
+			let card = state.toolItems.get(item.toolCallId);
+			if (!card) card = makeToolCard(item.toolCallId, item.toolName, {}, false, false, null, null, parent);
+			finishToolCard(card, item.text ?? toolResultText(item.content), item.details, item.isError);
+			break;
+		}
+		case "deferred": deferredHistoryItem(item, parent); break;
 		case "bash": bashItem(item, parent); break;
 		case "custom": customItem(item.customType, item.text, parent); break;
 		case "compaction": compactionCard(item.summary, item.tokensBefore ? fmtTokens(item.tokensBefore) + " tokens" : "", "上下文压缩", parent); break;
@@ -2497,7 +2629,7 @@ function connect() {
 		try { old.onclose = null; old.onerror = null; old.close(); } catch {}
 	}
 	const proto = location.protocol === "https:" ? "wss" : "ws";
-	const ws = window.PiSessionSocket ? new AndroidSessionSocket() : new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(state.token)}`);
+	const ws = window.PiSessionSocket ? new AndroidSessionSocket() : new WebSocket(`${proto}://${location.host}/ws?history=paged&token=${encodeURIComponent(state.token)}`);
 	state.ws = ws;
 	ws.onopen = () => {
 		state.reconnectMs = 500;
@@ -2595,7 +2727,7 @@ function connect() {
 		setConn(false);
 		setStreaming(false);
 		// WS 断了: 对话框答案发不出去, 关掉避免残留(服务器 pending 60s 后超时)。
-		if (dialogId) { $("#dialog-overlay").classList.add("hidden"); dialogId = null; }
+		if (dialogId) { $("#pending-dialog").classList.add("hidden"); dialogId = null; }
 		if (e.code === 4401) { state.token = null; localStorage.removeItem("pi-mobile-token"); show("token"); return; }
 		if (ws.native) return;
 		setTimeout(connect, state.reconnectMs);

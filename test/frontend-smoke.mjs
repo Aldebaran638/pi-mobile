@@ -20,7 +20,7 @@ await page.goto(PAGE_URL, { waitUntil: "networkidle" });
 await page.waitForTimeout(600);
 
 const r = await page.evaluate((vv) => ({
-  dialogOverlay: !!document.querySelector("#dialog-overlay"),
+  dialogOverlay: !!document.querySelector("#pending-dialog"),
   shellBar: !!document.querySelector("#shell-bar"),
   planBadge: !!document.querySelector("#plan-badge"),
   menuPlan: !!document.querySelector("#menu-plan"),
