@@ -219,6 +219,8 @@ const state = {
 	contextUsage: null,
 	queue: { steering: [], followUp: [] },
 	suppressUserEcho: false, // 乐观添加的用户气泡待去重: 置真后, 下一次 message_start(user) 回显跳过
+	planActive: false,      // 计划模式(只读): 头部徽标显示。由 plan-state 消息驱动。
+	permissionMode: "ask",  // 工具权限模式 strict/ask/allow: 由 permission-mode 消息驱动。
 	browsePath: null,
 	sessionsCwd: null,    // cwd of the session list screen (null = global)
 	cachedVersion: null,  // 当前会话缓存的历史指纹(hello 回传的 historyVersion),
@@ -1016,6 +1018,10 @@ function finishLiveBash(item, exitCode, cancelled, truncated) {
 	}
 }
 function customItem(customType, text, parent) {
+	// 协作类自定义条目用专门的卡片渲染; 其他仍用通用自定义消息。
+	if (customType === "proposed-plan") return planCard(text, parent, "提出的计划");
+	if (customType === "approved-plan") return planCard(text, parent, "已批准执行");
+	if (customType === "collaboration-question") return collabQuestionCard(text, parent);
 	const d = document.createElement("div");
 	d.className = "custom-msg";
 	d.innerHTML = `<span class="custom-type"></span>`;
@@ -1365,8 +1371,10 @@ function finishAssistant(m) {
 	state.assistantParts.clear();
 	scrollBottom();
 }
-function addToolFromToolCall(toolCallId, name, args) {
-	makeToolCard(toolCallId, name, args, false, false, null, null);
+function addToolFromToolCall(toolCallId, name, args, parentToolCallId) {
+	// 嵌套工具调用(parentToolCallId 存在) → 渲染进父卡的 .tool-nested 容器; 否则进主聊天流。
+	const container = parentToolCallId ? nestedContainer(parentToolCallId) : undefined;
+	makeToolCard(toolCallId, name, args, false, false, null, null, container);
 }
 function attachToolResult(m) {
 	const item = state.toolItems.get(m.toolCallId);
@@ -1383,6 +1391,130 @@ function queueBanner(steering, followUp) {
 	if (!parts.length) { el.classList.add("hidden"); return; }
 	el.innerHTML = parts.join(`<span class="qsep">·</span>`);
 	el.classList.remove("hidden");
+}
+
+// ---------------------------------------------------------------------------
+// 交互协作 UI: 通用对话框 / 后台任务栏 / 计划模式 / 嵌套工具
+// ---------------------------------------------------------------------------
+// 通用对话框状态: 服务端 MobileUIContext 弹出, 按 id 回答案。select/confirm/input/editor 四种。
+let dialogId = null;
+function showUiDialog(kind, payload) {
+	dialogId = payload.id;
+	const ov = $("#dialog-overlay");
+	const title = ov.querySelector(".dialog-title");
+	const body = ov.querySelector(".dialog-body");
+	title.textContent = payload.title || "";
+	body.innerHTML = "";
+	if (kind === "select") {
+		for (const label of (payload.options || [])) {
+			const b = document.createElement("button");
+			b.className = "dialog-opt";
+			b.innerHTML = `<span class="opt-label"></span>`;
+			b.querySelector(".opt-label").textContent = label;
+			b.onclick = () => answerDialog("ui-select-answer", label);
+			body.appendChild(b);
+		}
+		const skip = document.createElement("button");
+		skip.className = "dialog-opt ghost"; skip.style.justifyContent = "center"; skip.style.color = "var(--muted)";
+		skip.textContent = "跳过";
+		skip.onclick = () => answerDialog("ui-select-answer", undefined);
+		body.appendChild(skip);
+	} else if (kind === "confirm") {
+		const row = document.createElement("div"); row.className = "dialog-actions";
+		row.innerHTML = `<button class="ghost" data-v="0">否</button><button class="primary" data-v="1">是</button>`;
+		row.querySelector('[data-v="0"]').onclick = () => answerDialog("ui-confirm-answer", false);
+		row.querySelector('[data-v="1"]').onclick = () => answerDialog("ui-confirm-answer", true);
+		body.appendChild(row);
+	} else if (kind === "input") {
+		const inp = document.createElement("input"); inp.className = "dialog-input"; inp.placeholder = payload.prompt || "输入…";
+		const row = document.createElement("div"); row.className = "dialog-actions";
+		row.innerHTML = `<button class="ghost">取消</button><button class="primary">确定</button>`;
+		row.children[0].onclick = () => answerDialog("ui-input-answer", undefined);
+		row.children[1].onclick = () => answerDialog("ui-input-answer", inp.value);
+		inp.addEventListener("keydown", (e) => { if (e.key === "Enter") answerDialog("ui-input-answer", inp.value); });
+		body.append(inp, row);
+		ov.classList.remove("hidden"); setTimeout(() => inp.focus(), 60);
+		return;
+	} else if (kind === "editor") {
+		const ed = document.createElement("textarea"); ed.className = "dialog-editor"; ed.value = payload.prefill || "";
+		const row = document.createElement("div"); row.className = "dialog-actions";
+		row.innerHTML = `<button class="ghost">取消</button><button class="primary">保存</button>`;
+		row.children[0].onclick = () => answerDialog("ui-editor-answer", undefined);
+		row.children[1].onclick = () => answerDialog("ui-editor-answer", ed.value);
+		body.append(ed, row);
+	}
+	ov.classList.remove("hidden");
+}
+function answerDialog(msgType, value) {
+	if (!dialogId) return;
+	try { state.ws?.send(JSON.stringify({ type: msgType, id: dialogId, value })); } catch {}
+	$("#dialog-overlay").classList.add("hidden");
+	dialogId = null;
+}
+// 后台任务栏: 渲染任务列表, 点任务拉输出(shell-view → shell-output)。
+function renderShellBar(tasks) {
+	const bar = $("#shell-bar"); const tasksEl = $("#shell-tasks");
+	tasksEl.innerHTML = "";
+	if (!tasks || !tasks.length) { bar.classList.add("hidden"); return; }
+	bar.classList.remove("hidden");
+	for (const t of tasks) {
+		const el = document.createElement("button");
+		el.className = "sb-task " + t.state;
+		el.innerHTML = `<span class="st"></span><span class="sb-name"></span>`;
+		el.querySelector(".sb-name").textContent = t.name + (t.state === "running" ? " …" : (t.exitCode != null ? " · " + t.exitCode : ""));
+		el.title = t.command;
+		el.onclick = () => state.ws?.send(JSON.stringify({ type: "shell-view", id: t.id }));
+		tasksEl.appendChild(el);
+	}
+}
+// 计划模式徽标 + 计划卡(提出的计划/已批准的, markdown 可折叠)。
+function setPlanBadge(active) { $("#plan-badge").classList.toggle("hidden", !active); }
+function planCard(markdown, parent, label) {
+	const det = document.createElement("details");
+	det.className = "plan-card"; det.open = true;
+	det.innerHTML = `<summary><svg class="ic ic-tri" viewBox="0 0 20 20" width="14" height="14" style="transition:transform .15s"><path d="M7.5 5.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg><span class="pc-label"></span></summary><div class="pc-body md"></div>`;
+	det.querySelector(".pc-label").textContent = label || "提出的计划";
+	det.querySelector(".pc-body").innerHTML = mdToHtml(markdown || "");
+	if (parent) { parent.appendChild(det); return det; }
+	hAppendNode(det); scrollBottom();
+	return det;
+}
+// 协作问题卡: 回放 collaboration-question 自定义条目(问题 + 回答)。
+function collabQuestionCard(text, parent) {
+	const d = document.createElement("details");
+	d.className = "compaction-card";
+	d.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M7.5 5.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg><span class="cc-label">协作问答</span></summary><div class="cc-body md"></div>`;
+	d.querySelector(".cc-body").innerHTML = mdToHtml(text || "");
+	if (parent) { parent.appendChild(d); return d; }
+	hAppendNode(d); scrollBottom();
+	return d;
+}
+// 嵌套工具卡: 在父工具卡内找一个 .tool-nested 容器(没有就建), 返回它。子调用渲染进这里。
+function nestedContainer(parentToolCallId) {
+	const parent = state.toolItems.get(parentToolCallId);
+	if (!parent || !parent.el) return undefined;
+	let box = parent.el.querySelector(".tool-nested");
+	if (!box) { box = document.createElement("div"); box.className = "tool-nested"; parent.el.appendChild(box); }
+	return box;
+}
+// 后台 shell 输出卡: 点任务后服务端回 shell-output, 渲染成可折叠卡片进聊天流。
+function shellOutputCard(command, state2, output) {
+	const det = document.createElement("details");
+	det.className = "tool-exec " + (state2 === "running" ? "running" : state2 === "success" ? "ok" : "error");
+	const head = document.createElement("summary");
+	head.className = "tool-summary";
+	head.innerHTML = `${ICON.terminal}<span class="tool-label">后台输出</span><span class="tool-args"></span><span class="status"></span>`;
+	head.querySelector(".tool-args").textContent = command || "";
+	head.querySelector(".status").textContent = state2 || "";
+	const body = document.createElement("div");
+	body.className = "tool-body";
+	body.textContent = output || "(无输出)";
+	body.style.whiteSpace = "pre-wrap";
+	body.style.fontFamily = "var(--mono)";
+	body.style.fontSize = "12px";
+	det.append(head, body);
+	hAppendNode(det);
+	scrollBottom();
 }
 
 // ---------------------------------------------------------------------------
@@ -1418,7 +1550,7 @@ function onEvent(ev) {
 			if ((ae.type === "text_delta" || ae.type === "thinking_delta" || ae.type === "toolcall_end") && !state.currentAssistant) startAssistantTurn();
 			if (ae.type === "text_delta") { assistantAppend(ae.contentIndex, "text", ae.delta); setStarState("generating"); }
 			else if (ae.type === "thinking_delta") { assistantAppend(ae.contentIndex, "thinking", ae.delta); setStarState("thinking"); }
-			else if (ae.type === "toolcall_end") { addToolFromToolCall(ae.toolCall.id, ae.toolCall.name, ae.toolCall.arguments); setStarState("tool"); }
+			else if (ae.type === "toolcall_end") { addToolFromToolCall(ae.toolCall.id, ae.toolCall.name, ae.toolCall.arguments, ae.toolCall.parentToolCallId); setStarState("tool"); }
 			break;
 		}
 		case "message_end": {
@@ -1427,7 +1559,7 @@ function onEvent(ev) {
 			else if (m.role === "toolResult") attachToolResult(m);
 			break;
 		}
-		case "tool_execution_start": addToolFromToolCall(ev.toolCallId, ev.toolName, ev.args); setStarState("tool"); break;
+		case "tool_execution_start": addToolFromToolCall(ev.toolCallId, ev.toolName, ev.args, ev.parentToolCallId); setStarState("tool"); break;
 		case "tool_execution_update": {
 			let item = state.toolItems.get(ev.toolCallId);
 			if (!item) item = makeToolCard(ev.toolCallId, ev.toolName, ev.args, false, false, null, null);
@@ -1488,6 +1620,7 @@ function onEvent(ev) {
 		case "auto_retry_end": sysItem(ev.success ? "check" : "x", ev.success ? "重试成功" : "重试失败：" + (ev.finalError || ""), ev.success ? "" : "warn"); break;
 		case "summarization_retry_scheduled": sysItem("refresh", `摘要重试 ${ev.attempt}/${ev.maxAttempts}…`, "warn"); break;
 		case "summarization_retry_attempt_start": sysItem("refresh", "正在重试摘要生成…", "warn"); break;
+		case "summarization_retry_finished": break; // 重试序列结束(成败由 branch_summary/compaction_end 事件承载), 仅清等待态
 		case "entry_appended": {
 			const e = ev.entry;
 			if (e.type === "custom_message" && e.display) customItem(e.customType, userText(e.content));
@@ -1980,6 +2113,7 @@ function renderMenu() {
 $("#chat-menu").onclick = () => { renderMenu(); $("#menu-overlay").classList.remove("hidden"); };
 $("#menu-overlay").addEventListener("click", (e) => { if (e.target.id === "menu-overlay") e.target.classList.add("hidden"); });
 $("#menu-compact").onclick = () => { state.ws?.send(JSON.stringify({ type: "compact" })); $("#menu-overlay").classList.add("hidden"); };
+$("#menu-plan").onclick = () => { $("#menu-overlay").classList.add("hidden"); state.ws?.send(JSON.stringify({ type: "plan-mode" })); };
 $("#menu-new").onclick = () => { $("#menu-overlay").classList.add("hidden"); if (confirm("在 " + shortCwd(state.cwd) + " 开始新会话？")) state.ws?.send(JSON.stringify({ type: "new-session" })); };
 $("#menu-close").onclick = () => { $("#menu-overlay").classList.add("hidden"); if (confirm("关闭当前会话？")) state.ws?.send(JSON.stringify({ type: "close" })); };
 
@@ -2195,6 +2329,8 @@ function enableDevMode() {
 	b.hidden = false;
 }
 function applyHello(p) {
+	const nativeStatus = document.getElementById("native-connection-status");
+	if (nativeStatus) nativeStatus.classList.add("hidden");
 	state.dev = !!p.dev;
 	if (state.dev) enableDevMode();
 	state.open = p.state.open;
@@ -2304,13 +2440,27 @@ const nativeSockets = new Map();
 window.__piSocketEvent = (id, type, data) => {
 	const socket = nativeSockets.get(id);
 	if (!socket) return true;
+	if (type === "message-file") {
+		const chunks = [];
+		let chunk;
+		while (typeof (chunk = window.PiSessionSocket.readChunk(id, data)) === "string" && chunk.length) chunks.push(chunk);
+		data = chunks.join("");
+		type = "message";
+	}
 	if (type === "open") {
 		socket.readyState = WebSocket.OPEN;
+		const status = document.getElementById("native-connection-status");
+		if (status) status.textContent = "正在同步会话…";
 		socket.onopen?.({});
 	} else if (type === "message") {
 		socket.onmessage?.({ data });
 	} else if (type === "close") {
 		socket.readyState = WebSocket.CLOSED;
+		const status = document.getElementById("native-connection-status");
+		if (status) {
+			status.textContent = "连接暂时中断，正在自动恢复…";
+			status.classList.remove("hidden");
+		}
 		socket.onclose?.({ code: Number(data) });
 	}
 	return true;
@@ -2409,6 +2559,34 @@ function connect() {
 			// lives server-side, hello restores the scene after reconnect.
 			sysItem("zap", "DEV: " + p.file + " 变更,刷新中…", "warn");
 			setTimeout(() => location.reload(), 400);
+		}
+		// ---- 交互协作: MobileUIContext 桥过来的对话框/通知/状态 ----
+		else if (p.type === "ui-select" || p.type === "ui-confirm" || p.type === "ui-input" || p.type === "ui-editor") {
+			showUiDialog(p.type.slice(3), p); // "ui-select" → "select"
+		}
+		else if (p.type === "ui-notify") {
+			toast(p.message || "", p.tone === "error" ? "error" : p.tone === "warning" ? "warn" : "info");
+		}
+		else if (p.type === "ui-status") {
+			if (p.text) state.uiStatus = p.text; else delete state.uiStatus;
+		}
+		// ---- 后台 shell 任务 ----
+		else if (p.type === "shell-tasks") {
+			renderShellBar(p.tasks);
+		}
+		else if (p.type === "shell-output") {
+			shellOutputCard(p.command, p.state, p.output);
+		}
+		else if (p.type === "shell-result") {
+			if (p.ok) toast("任务已停止", "info"); else toast("停止失败: " + (p.error || ""), "error");
+		}
+		// ---- 计划模式 / 权限模式 ----
+		else if (p.type === "plan-state") {
+			state.planActive = !!p.active;
+			setPlanBadge(p.active);
+		}
+		else if (p.type === "permission-mode") {
+			state.permissionMode = p.mode;
 		}
 	};
 	ws.onclose = (e) => {
@@ -2561,7 +2739,12 @@ for (const b of document.querySelectorAll(".theme-btn")) b.onclick = () => setTh
 
 // PWA service worker
 if ("serviceWorker" in navigator) {
-	window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+	if (window.PiSessionSocket) {
+		navigator.serviceWorker.getRegistrations().then(registrations =>
+			Promise.all(registrations.map(registration => registration.unregister()))).catch(() => {});
+	} else {
+		window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+	}
 }
 
 // 会话结束通知权限: 首次用户交互时申请(移动端需手势触发), 只问一次。
@@ -2583,8 +2766,17 @@ const urlToken = new URLSearchParams(location.search).get("token");
 if (urlToken) setToken(urlToken);
 const saved = localStorage.getItem("pi-mobile-token");
 if (!urlToken && saved) setToken(saved);
-if (state.token) connect();
-else show("token");
+if (state.token) {
+	if (window.PiSessionSocket) {
+		show("home");
+		const status = document.getElementById("native-connection-status");
+		if (status) {
+			status.textContent = "正在连接电脑…";
+			status.classList.remove("hidden");
+		}
+	}
+	connect();
+} else show("token");
 
 // ---------------------------------------------------------------------------
 // 图片灯箱: 点聊天里的图片全屏放大。

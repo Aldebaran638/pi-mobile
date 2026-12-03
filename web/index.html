@@ -17,7 +17,7 @@
 	<link rel="manifest" href="manifest.webmanifest">
 	<link rel="icon" href="icon-192.png">
 	<link rel="apple-touch-icon" href="apple-touch-icon.png">
-	<link rel="stylesheet" href="styles.css?v=72">
+	<link rel="stylesheet" href="styles.css?v=73">
 </head>
 <body>
 	<div id="app">
@@ -42,6 +42,7 @@
 				<span id="conn-dot" class="dot off" role="status" aria-label="连接状态" title="连接状态"></span>
 				<button class="icon-btn theme-btn" aria-label="切换日间/夜间模式"></button>
 			</header>
+			<p id="native-connection-status" class="section-title hidden" role="status"></p>
 			<div class="home-actions">
 				<button id="btn-browse" class="big-action"><span class="big-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4L11 8h8a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17V7z"/></svg></span>选择工作目录</button>
 				<button id="btn-all-sessions" class="big-action secondary"><span class="big-ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v4H4z"/><path d="M5.5 9.5v9A1.5 1.5 0 0 0 7 20h10a1.5 1.5 0 0 0 1.5-1.5v-9"/><path d="M10 13.5h4"/></svg></span>全部历史会话</button>
@@ -102,10 +103,15 @@
 					</div>
 				</div>
 				<button id="chat-menu" class="icon-btn" aria-label="会话选项" title="会话选项"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5.2" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="18.8" r="1.7" fill="currentColor" stroke="none"/></svg></button>
+				<span id="plan-badge" class="plan-badge hidden" title="计划模式：只读, 仅允许只读工具" role="status">◈ 计划</span>
 				<button class="icon-btn theme-btn" aria-label="切换日间/夜间模式"></button>
 			</header>
 			<div class="chat-area">
 				<div id="queue-banner" class="queue-banner hidden" role="status" aria-label="排队信息"></div>
+				<div id="shell-bar" class="shell-bar hidden" role="region" aria-label="后台任务">
+					<span class="sb-label">后台任务</span>
+					<div id="shell-tasks" class="sb-tasks"></div>
+				</div>
 				<main id="chat-messages" class="messages" aria-label="对话内容">
 					<button id="chat-fab" class="chat-fab st-idle" aria-label="空闲" title="状态指示"><svg viewBox="0 0 48 48" width="36" height="36" fill="none" aria-hidden="true" style="display:block;overflow:visible"><g><path d="M10 15Q24 12 38 13.5M18 14.5L16.5 36.5M29.5 14Q29 32 35 35.5" stroke="currentColor" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/></g><circle class="pi-spark" cx="24" cy="7.5" r="0" opacity="0"/></svg></button>
 				</main>
@@ -148,6 +154,7 @@
 					<h3>思考级别</h3>
 					<div id="menu-thinking" class="chips"></div>
 					<div class="menu-actions">
+						<button id="menu-plan"><span class="ma-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5.5h11M9 12h11M9 18.5h11"/><path d="m4 5.5 1.5 1.5L8 4.5"/><path d="m4 12 1.5 1.5L8 11.5"/><path d="m4 18.5 1.5 1.5L8 17.5"/></svg></span>计划模式（只读）</button>
 						<button id="menu-compact"><span class="ma-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.5v4.5H4.5M19.5 9H15V4.5M15 19.5V15h4.5M4.5 15H9v4.5"/></svg></span>压缩上下文</button>
 						<button id="menu-new"><span class="ma-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg></span>新会话（同目录）</button>
 						<button id="menu-close" class="danger"><span class="ma-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></span>关闭会话</button>
@@ -159,8 +166,15 @@
 	<div id="toast" role="status" aria-live="polite"></div>
 	<!-- 图片灯箱: 点聊天里的图片全屏放大; 双指缩放/拖动, 双击切换放大, 下滑或点空白关闭 -->
 	<div id="lightbox" hidden><img id="lightbox-img" alt=""></div>
+	<!-- 交互对话框: question.ask / 工具权限审批 / 计划审批 / 输入 / 编辑器, 都由服务端 MobileUIContext 桥过来。 -->
+	<div id="dialog-overlay" class="dialog-overlay hidden" role="dialog" aria-modal="true" aria-label="交互对话框">
+		<div class="dialog-panel">
+			<div class="dialog-title"></div>
+			<div class="dialog-body"></div>
+		</div>
+	</div>
 	<!-- 主题/素材包: 取消下面注释即可加载一套自定义图标(如 themes/demo.js); 注释掉 = 用内置默认主题 -->
 	<!-- <script src="themes/demo.js"></script> -->
-	<script src="app.js?v=107"></script>
+	<script src="app.js?v=109"></script>
 </body>
 </html>

@@ -17,6 +17,7 @@ import {
 	type AgentSessionEvent,
 } from "@earendil-works/pi-coding-agent";
 import type { ImageContent } from "@earendil-works/pi-ai";
+import { MobileCollaboration } from "./collaboration.mts";
 
 // readSessionTailId was a local helper in the older pi tree; the new tree dropped it,
 // so we inline it here. It reads the last complete entry without loading the whole history.
@@ -107,6 +108,9 @@ interface SessionEntry {
 	// 驱动会话列表蓝点——turn 和压缩都算"运行中"。
 	streaming: boolean;
 	compacting: boolean;
+	// 交互协作(选择题/计划模式/后台shell/工具权限)编排器。attach 后把 pi 的
+	// setInteractiveHooks 接上, UI 调用经 MobileUIContext 桥到手机 WebSocket。
+	collab?: MobileCollaboration;
 }
 // All live sessions, keyed by sessionFile path. Multiple can coexist; a
 // background session keeps its turn running even while it is not viewed.
@@ -135,6 +139,10 @@ function setViewed(key?: string) {
 }
 const clients = new Set<WebSocket>();
 const completionStreams = new Set<http.ServerResponse>();
+// viewed session 的协作编排器(collab 在 SessionEntry 上, AgentSession 别名上没有)。
+function viewedCollab(): MobileCollaboration | undefined {
+	return viewedKey ? sessions.get(viewedKey)?.collab : undefined;
+}
 
 function sendCompletion(sessionFile: string, entry: SessionEntry) {
 	const line = JSON.stringify({ sessionFile, title: sessionTitleOf(entry), at: Date.now() }) + "\n";
@@ -369,6 +377,12 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 	// events persist to the file and are replayed on re-view (P4).
 	entry.unsubscribe = result.session.subscribe(async (event: AgentSessionEvent) => {
 		entry.lastActive = Date.now(); // P5: 任何事件都算活动, 推迟回收
+		// 交互协作: 每个事件都喂给编排器(后台会话也喂, 它的 onSettled/onUserInput
+		// 是 session 操作不是广播)。agent_settled 时计划状态可能已变, 推给手机。
+		entry.collab?.onEvent(event);
+		if (entry.collab && event.type === "agent_settled") {
+			broadcast({ type: "plan-state", sessionFile: key, ...entry.collab.getPlanState() });
+		}
 		// P3: running = streaming OR compacting. Event-driven booleans (NOT the stale
 		// isStreaming/isCompacting getters — the compaction controller clears AFTER the
 		// compaction_end event, so the getter is wrong at that instant). Update the running
@@ -411,6 +425,21 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 		}
 	});
 	sessions.set(key, entry);
+	// 挂载交互协作(选择题/计划模式/后台shell/工具权限)。attach 设置 pi 的
+	// interactive hooks, 必须在首次 prompt 前完成, 否则 agent 调不到 tool_use。
+	// UI 调用经 MobileUIContext 桥到手机, 每条消息带 sessionFile 供前端区分会话。
+	try {
+		const collab = new MobileCollaboration(getAgentDir(), () => (type, payload) =>
+			broadcast({ ...payload, type, sessionFile: key }),
+		);
+		await collab.attach(result.session);
+		entry.collab = collab;
+		broadcast({ type: "plan-state", sessionFile: key, ...(collab.getPlanState()) });
+		broadcast({ type: "permission-mode", sessionFile: key, mode: collab.permissionMode });
+		collab.pushTasks();
+	} catch (e) {
+		broadcast({ type: "error", message: "协作功能初始化失败: " + (e instanceof Error ? e.message : String(e)) });
+	}
 	setViewed(key);
 	if (result.modelFallbackMessage) broadcast({ type: "event", event: { type: "custom_message", customType: "mobile", content: result.modelFallbackMessage, display: true, id: "fallback", parentId: null, timestamp: new Date().toISOString() } });
 	broadcast({ type: "state", ...(await stateOf(entry)) });
@@ -794,8 +823,10 @@ wss.on("connection", (ws, req) => {
 		ws.on("close", () => clients.delete(ws));
 		ws.on("error", () => clients.delete(ws));
 		// keepalive liveness flag (reaped by the ping interval below)
-		(ws as any).isAlive = true;
-		ws.on("pong", () => { (ws as any).isAlive = true; });
+		(ws as any).lastPongAt = Date.now();
+		// Native clients may be receiving a large history frame over a slow mobile link.
+		(ws as any).pongTimeoutMs = req.headers["x-pi-mobile-transport"] === "android-service" ? 300000 : 60000;
+		ws.on("pong", () => { (ws as any).lastPongAt = Date.now(); });
 	ws.on("message", async (raw) => {
 		let msg: any;
 		try { msg = JSON.parse(String(raw)); } catch { return; }
@@ -946,6 +977,70 @@ wss.on("connection", (ws, req) => {
 					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
 					break;
 				}
+				// ---- 交互协作: 手机回答 MobileUIContext 弹出的对话框(选择题/确认/输入/编辑)。 ----
+				// 对话框属于某个 session 的协作器, 可能在后台; 按 id 遍历所有会话解析。
+				case "ui-select-answer":
+				case "ui-confirm-answer":
+				case "ui-input-answer":
+				case "ui-editor-answer": {
+					let resolved = false;
+					for (const e of sessions.values()) {
+						if (e.collab?.ui.answer(String(msg.id), msg.value)) { resolved = true; break; }
+					}
+					if (!resolved) ws.send(JSON.stringify({ type: "error", message: "对话框不存在或已超时" }));
+					break;
+				}
+				// ---- 后台 shell 任务管理 ----
+				case "shell-stop": {
+					const collab = viewedCollab();
+					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
+					const r = collab.stopTask(String(msg.id ?? ""));
+					ws.send(JSON.stringify({ type: "shell-result", ...r }));
+					break;
+				}
+				case "shell-view": {
+					const collab = viewedCollab();
+					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
+					const r = collab.getOutput(String(msg.id ?? ""));
+					if (r.ok) broadcast({ type: "shell-output", sessionFile: viewedKey, ...r });
+					else ws.send(JSON.stringify({ type: "error", message: r.error ?? "Unknown task" }));
+					break;
+				}
+				case "shell-tasks": {
+					viewedCollab()?.pushTasks();
+					break;
+				}
+				// ---- 计划模式 ----
+				case "plan-mode": {
+					const collab = viewedCollab();
+					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
+					try {
+						await collab.togglePlanMode();
+						broadcast({ type: "plan-state", sessionFile: viewedKey, ...collab.getPlanState() });
+					} catch (e) {
+						ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) }));
+					}
+					break;
+				}
+				case "plan-review": {
+					const collab = viewedCollab();
+					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
+					try { await collab.reviewPlan(); }
+					catch (e) { ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) })); }
+					break;
+				}
+				// ---- 工具权限模式 ----
+				case "permission-mode": {
+					const collab = viewedCollab();
+					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
+					try {
+						collab.setPermissionMode(msg.mode as "strict" | "ask" | "allow");
+						broadcast({ type: "permission-mode", sessionFile: viewedKey, mode: collab.permissionMode });
+					} catch (e) {
+						ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) }));
+					}
+					break;
+				}
 				default:
 					ws.send(JSON.stringify({ type: "error", message: `Unknown message type: ${msg.type}` }));
 			}
@@ -982,16 +1077,15 @@ setInterval(() => {
 // Ping/pong keepalive: idle TCP connections on relayed/NAT paths (phone screen
 // sleep, ZeroTier relay, carrier NAT) are dropped silently. Without a heartbeat
 // the server would keep broadcasting to dead sockets and the client would only
-// notice on its next write. One missed pong = terminate, so dead clients are
-// reaped within ~30s and the app's reconnect guard takes over cleanly.
+// notice on its next write. Native clients have a longer timeout to allow
+// large history frames to finish transferring before their pong can arrive.
 setInterval(() => {
 	for (const c of wss.clients) {
-		if ((c as any).isAlive === false) {
+		if (Date.now() - (c as any).lastPongAt > (c as any).pongTimeoutMs) {
 			clients.delete(c);
 			try { c.terminate(); } catch {}
 			continue;
 		}
-		(c as any).isAlive = false;
 		try { c.ping(); } catch {}
 	}
 }, 30000).unref();

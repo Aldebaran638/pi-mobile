@@ -773,3 +773,153 @@ details.tool-exec.error .tool-label { color: var(--red); }
 	.composer > .attach-preview,
 	.composer > .file-chooser { width: 100%; max-width: 720px; }
 }
+
+/* ===================== 交互协作(选择题/计划/后台shell/权限) ===================== */
+/* 计划模式徽标: 头部右侧小徽标, 只读状态提示 */
+.plan-badge {
+	font: 600 11px var(--mono);
+	color: var(--accent);
+	background: color-mix(in srgb, var(--accent) 14%, transparent);
+	border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+	border-radius: 8px;
+	padding: 2px 8px;
+	white-space: nowrap;
+	letter-spacing: .3px;
+}
+/* 后台任务栏: 聊天区顶部横条(同排队横幅), 任务点可点开输出 */
+.shell-bar {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 12px;
+	font: 500 12px var(--mono);
+	background: var(--panel);
+	border-bottom: 1px solid var(--line);
+	overflow-x: auto;
+}
+.sb-label { color: var(--muted); white-space: nowrap; flex: none; }
+.sb-tasks { display: flex; gap: 6px; flex: none; }
+.sb-task {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 3px 8px;
+	border-radius: 8px;
+	background: transparent;
+	border: 1px solid var(--line);
+	color: var(--fg);
+	font: 500 11.5px var(--mono);
+	cursor: pointer;
+	white-space: nowrap;
+}
+.sb-task .st { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.sb-task.running .st { background: var(--accent); animation: piPulse 1.1s ease-in-out infinite; }
+.sb-task.success .st { background: var(--ok, #4ade80); }
+.sb-task.failed .st, .sb-task.stopped .st { background: var(--err, #f87171); }
+/* 通用交互对话框: 全屏半透 overlay + 居中面板, 选项按钮列表 */
+.dialog-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 60;
+	background: rgba(0,0,0,.55);
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+}
+.dialog-overlay.hidden { display: none; }
+.dialog-panel {
+	width: 100%;
+	max-width: 520px;
+	max-height: 78vh;
+	overflow-y: auto;
+	background: var(--panel);
+	border-top: 1px solid var(--line);
+	border-radius: 16px 16px 0 0;
+	padding: 18px 18px calc(20px + env(safe-area-inset-bottom));
+	animation: dlgUp .18s ease-out;
+}
+@keyframes dlgUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.dialog-title {
+	font: 600 13.5px/1.4 var(--mono);
+	color: var(--fg);
+	white-space: pre-wrap;
+	word-break: break-word;
+	margin-bottom: 14px;
+}
+.dialog-body { display: flex; flex-direction: column; gap: 8px; }
+.dialog-opt {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	width: 100%;
+	text-align: left;
+	padding: 11px 13px;
+	border-radius: 11px;
+	background: transparent;
+	border: 1px solid var(--line);
+	color: var(--fg);
+	font: 500 13.5px var(--sans);
+	cursor: pointer;
+	transition: border-color .12s, background .12s;
+}
+.dialog-opt:hover, .dialog-opt:active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.dialog-opt .opt-label { font-weight: 600; }
+.dialog-opt .opt-desc { font: 400 11.5px var(--sans); color: var(--muted); margin-top: 2px; }
+.dialog-opt.primary { border-color: var(--accent); }
+.dialog-input, .dialog-editor {
+	width: 100%;
+	box-sizing: border-box;
+	resize: vertical;
+	background: transparent;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	color: var(--fg);
+	font: 400 13.5px var(--mono);
+	padding: 10px 12px;
+}
+.dialog-editor { min-height: 120px; }
+.dialog-actions { display: flex; gap: 8px; margin-top: 12px; }
+.dialog-actions button {
+	flex: 1;
+	padding: 10px;
+	border-radius: 10px;
+	border: 1px solid var(--line);
+	background: transparent;
+	color: var(--fg);
+	font: 600 13px var(--sans);
+	cursor: pointer;
+}
+.dialog-actions button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.dialog-actions button.ghost { color: var(--muted); }
+/* 计划卡: 提出的计划(markdown), 同压缩卡几何(可折叠) */
+.plan-card {
+	margin: 8px 0;
+	border: 1px solid var(--line);
+	border-radius: 11px;
+	overflow: hidden;
+	background: color-mix(in srgb, var(--accent) 6%, var(--panel));
+}
+.plan-card summary {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	padding: 9px 12px;
+	cursor: pointer;
+	font: 600 12.5px var(--mono);
+	color: var(--accent);
+	list-style: none;
+}
+.plan-card summary::-webkit-details-marker { display: none; }
+.plan-card .pc-body { padding: 2px 14px 12px; }
+.plan-card[open] .ic-tri { transform: rotate(90deg); }
+/* 嵌套工具卡: 父卡内的子调用, 缩进 + 左竖线 */
+.tool-exec .tool-nested {
+	margin: 6px 0 2px 14px;
+	padding-left: 10px;
+	border-left: 2px solid var(--line);
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+}
+.tool-exec .tool-nested .tool-exec { margin: 0; }
