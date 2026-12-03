@@ -824,70 +824,102 @@ details.tool-exec.error .tool-label { color: var(--red); }
 .sb-task.success .st { background: var(--ok, #4ade80); }
 .sb-task.failed .st, .sb-task.stopped .st { background: var(--err, #f87171); }
 /* 通用交互卡片: 嵌在消息区与输入框之间, 不遮屏不挂黑, 是页面一部分 */
+/* 选择题框: 底部弹出, 替换输入区(参考 Claude UI)。 */
 .pending-dialog {
-	width: 100%;
+	position: fixed;
+	left: 0; right: 0; bottom: 0;
+	z-index: 60;
 	background: var(--panel);
 	border-top: 1px solid var(--line);
-	padding: 14px 16px calc(12px + env(safe-area-inset-bottom, 0px));
-	max-height: 46vh;
+	border-radius: 18px 18px 0 0;
+	padding: 0 16px calc(14px + env(safe-area-inset-bottom, 0px));
+	max-height: 72vh;
 	overflow-y: auto;
+	box-shadow: 0 -8px 32px rgba(0,0,0,.35);
+	animation: sheetUp .22s cubic-bezier(.2,.8,.3,1);
 }
+@keyframes sheetUp { from { transform: translateY(100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pending-dialog { animation: none; } }
 .pending-dialog.hidden { display: none; }
-@keyframes dlgUp { from { transform: translateY(24px); } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .dialog-panel { animation: none; } }
-.dialog-title {
-	font: 600 14.5px/1.5 var(--mono);
-	color: var(--fg);
-	white-space: pre-wrap;
-	word-break: break-word;
-	margin-bottom: 14px;
-	/* 问题标题比选项突出: 左侧竖线标示 + 稍大 */
-	padding-left: 10px;
-	border-left: 2px solid var(--accent);
-	display: flex;
-	align-items: flex-start;
-	gap: 8px;
-}
-.dialog-title .dt-text { flex: 1; }
-.dt-toggle {
-	flex: 0 0 auto;
-	display: grid;
-	place-items: center;
-	width: 26px;
-	height: 26px;
-	border: none;
-	border-radius: 6px;
-	background: transparent;
-	color: var(--muted);
-	cursor: pointer;
-	transition: transform .15s, color .15s, background .15s;
-}
-.dt-toggle:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
-.dt-toggle svg { transform: rotate(90deg); transition: transform .15s; }
-.pending-dialog.collapsed .dt-toggle svg { transform: rotate(0deg); }
-.pending-dialog.collapsed { padding-bottom: 10px; }
-.pending-dialog.collapsed .dialog-title { margin-bottom: 0; }
-.pending-dialog.collapsed .dialog-body { display: none; }
-.dialog-body { display: flex; flex-direction: column; gap: 7px; }
-.dialog-opt {
+/* 对话框头部: 标题 + 关闭按钮。 */
+.dialog-header {
 	display: flex;
 	align-items: flex-start;
 	gap: 10px;
+	padding: 16px 0 12px;
+	border-bottom: 1px solid var(--line);
+	margin-bottom: 12px;
+}
+.dialog-header .dt-text {
+	flex: 1;
+	font: 600 15.5px/1.45 var(--sans);
+	color: var(--fg);
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+.dt-close {
+	flex: 0 0 auto;
+	display: grid;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	border: none;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--muted);
+	cursor: pointer;
+	transition: color .15s, background .15s;
+}
+.dt-close:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+/* 选项: 带编号 + 描述。 */
+.dialog-opt {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
 	width: 100%;
 	text-align: left;
-	padding: 12px 14px;
+	padding: 13px 14px;
 	border-radius: 12px;
-	background: color-mix(in srgb, var(--fg) 5%, transparent); /* 微妙底色: 明显可点 */
 	border: 1px solid var(--line);
+	background: transparent;
 	color: var(--fg);
-	font: 500 14px var(--sans);
 	cursor: pointer;
-	transition: border-color .12s, background .12s, transform .08s;
+	transition: background .12s, border-color .12s;
 }
-.dialog-opt:hover, .dialog-opt:active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); transform: scale(.99); }
-.dialog-opt .opt-label { font-weight: 600; }
-.dialog-opt .opt-desc { font: 400 11.5px var(--sans); color: var(--muted); margin-top: 2px; }
-.dialog-opt.primary { border-color: var(--accent); }
+.dialog-opt:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); border-color: color-mix(in srgb, var(--fg) 20%, transparent); }
+.dialog-opt .opt-label { font: 400 14.5px/1.45 var(--sans); }
+.dialog-opt-own { border-style: dashed; color: var(--muted); }
+.dialog-opt-skip { border: none; background: transparent; color: var(--muted); font-size: 13.5px; padding: 10px 14px; }
+.dialog-opt-skip:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 5%, transparent); }
+/* "其他内容"输入行。 */
+.dialog-own { margin-top: 10px; }
+.dialog-own.hidden { display: none; }
+.dialog-own-row { display: flex; gap: 8px; align-items: center; }
+.dialog-own-input {
+	flex: 1;
+	padding: 11px 14px;
+	border-radius: 12px;
+	border: 1px solid var(--line);
+	background: var(--bg);
+	color: var(--fg);
+	font: 400 14.5px/1.4 var(--sans);
+	outline: none;
+	transition: border-color .12s;
+}
+.dialog-own-input:focus { border-color: var(--accent); }
+.dialog-own-send {
+	flex: 0 0 auto;
+	padding: 10px 16px;
+	border-radius: 12px;
+	border: none;
+	background: var(--accent);
+	color: #fff;
+	font: 600 14px/1 var(--sans);
+	cursor: pointer;
+	transition: opacity .12s;
+}
+.dialog-own-send:hover { opacity: .85; }
+.dialog-body { display: flex; flex-direction: column; gap: 8px; }
 .dialog-input, .dialog-editor {
 	width: 100%;
 	box-sizing: border-box;

@@ -1408,21 +1408,49 @@ function showUiDialog(kind, payload) {
 	const ov = $("#pending-dialog");
 	const title = ov.querySelector(".dt-text");
 	const body = ov.querySelector(".dialog-body");
-	ov.classList.remove("collapsed"); // 每次新开对话框默认展开
+	const own = ov.querySelector(".dialog-own");
+	own.classList.add("hidden"); // 默认藏"其他内容"输入框
 	title.textContent = payload.title || "";
 	body.innerHTML = "";
 	if (kind === "select") {
 		// PI 的 select 选项已自带 [编号选项..., "Write my own answer", "Skip question"]。
 		// 渲染中文标签, 但回传原始英文 label(保持 PI 端 choice===skip/other 的匹配)。
-		const localize = { "Write my own answer": "自己填写", "Write an answer": "填写回答", "Skip question": "跳过这个问题" };
+		const localize = { "Write my own answer": "自己填写", "Write an answer": "填写回答", "Skip question": "跳过" };
 		for (const label of (payload.options || [])) {
-			const b = document.createElement("button");
-			b.className = "dialog-opt";
-			b.innerHTML = `<span class="opt-label"></span>`;
-			b.querySelector(".opt-label").textContent = localize[label] || label;
-			b.onclick = () => answerDialog("ui-select-answer", label); // 回传原始 label
-			body.appendChild(b);
+			if (label === "Write my own answer" || label === "Write an answer") {
+				// "自己填写"不直接回传, 改为展开"其他内容"输入框(参考 Claude UI)。
+				const b = document.createElement("button");
+				b.className = "dialog-opt dialog-opt-own";
+				b.innerHTML = `<span class="opt-label">其他内容</span>`;
+				b.onclick = () => {
+					own.classList.remove("hidden");
+					const inp = own.querySelector(".dialog-own-input");
+					inp.value = ""; inp.focus();
+				};
+				body.appendChild(b);
+			} else if (label === "Skip question") {
+				const b = document.createElement("button");
+				b.className = "dialog-opt dialog-opt-skip";
+				b.innerHTML = `<span class="opt-label">跳过</span>`;
+				b.onclick = () => answerDialog("ui-select-answer", label);
+				body.appendChild(b);
+			} else {
+				const b = document.createElement("button");
+				b.className = "dialog-opt";
+				b.innerHTML = `<span class="opt-label"></span>`;
+				b.querySelector(".opt-label").textContent = label;
+				b.onclick = () => answerDialog("ui-select-answer", label);
+				body.appendChild(b);
+			}
 		}
+		// "其他内容"发送按钮: 回传自由文本。
+		own.querySelector(".dialog-own-send").onclick = () => {
+			const v = own.querySelector(".dialog-own-input").value.trim();
+			if (v) answerDialog("ui-select-answer", v);
+		};
+		own.querySelector(".dialog-own-input").addEventListener("keydown", (e) => {
+			if (e.key === "Enter") own.querySelector(".dialog-own-send").click();
+		});
 	} else if (kind === "confirm") {
 		const row = document.createElement("div"); row.className = "dialog-actions";
 		row.innerHTML = `<button class="ghost" data-v="0">否</button><button class="primary" data-v="1">是</button>`;
@@ -2133,6 +2161,7 @@ function renderMenu() {
 $("#chat-menu").onclick = () => { renderMenu(); $("#menu-overlay").classList.remove("hidden"); };
 $("#menu-overlay").addEventListener("click", (e) => { if (e.target.id === "menu-overlay") e.target.classList.add("hidden"); });
 $("#pending-dialog .dt-toggle").onclick = (e) => { e.stopPropagation(); $("#pending-dialog").classList.toggle("collapsed"); };
+$("#pending-dialog .dt-close").onclick = () => { if (dialogId) answerDialog("ui-select-answer", undefined); };
 $("#menu-compact").onclick = () => { state.ws?.send(JSON.stringify({ type: "compact" })); $("#menu-overlay").classList.add("hidden"); };
 $("#menu-plan").onclick = () => { $("#menu-overlay").classList.add("hidden"); state.ws?.send(JSON.stringify({ type: "plan-mode" })); };
 // 点空白取消已移除: 以前点对话框 padding 空白会误触取消, 现在只有点"跳过这个问题"才能取消。
