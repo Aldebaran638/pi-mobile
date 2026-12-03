@@ -1406,19 +1406,17 @@ function showUiDialog(kind, payload) {
 	title.textContent = payload.title || "";
 	body.innerHTML = "";
 	if (kind === "select") {
+		// PI 的 select 选项已自带 [编号选项..., "Write my own answer", "Skip question"]。
+		// 渲染中文标签, 但回传原始英文 label(保持 PI 端 choice===skip/other 的匹配)。
+		const localize = { "Write my own answer": "自己填写", "Write an answer": "填写回答", "Skip question": "跳过这个问题" };
 		for (const label of (payload.options || [])) {
 			const b = document.createElement("button");
 			b.className = "dialog-opt";
 			b.innerHTML = `<span class="opt-label"></span>`;
-			b.querySelector(".opt-label").textContent = label;
-			b.onclick = () => answerDialog("ui-select-answer", label);
+			b.querySelector(".opt-label").textContent = localize[label] || label;
+			b.onclick = () => answerDialog("ui-select-answer", label); // 回传原始 label
 			body.appendChild(b);
 		}
-		const skip = document.createElement("button");
-		skip.className = "dialog-opt ghost"; skip.style.justifyContent = "center"; skip.style.color = "var(--muted)";
-		skip.textContent = "跳过";
-		skip.onclick = () => answerDialog("ui-select-answer", undefined);
-		body.appendChild(skip);
 	} else if (kind === "confirm") {
 		const row = document.createElement("div"); row.className = "dialog-actions";
 		row.innerHTML = `<button class="ghost" data-v="0">否</button><button class="primary" data-v="1">是</button>`;
@@ -1426,7 +1424,7 @@ function showUiDialog(kind, payload) {
 		row.querySelector('[data-v="1"]').onclick = () => answerDialog("ui-confirm-answer", true);
 		body.appendChild(row);
 	} else if (kind === "input") {
-		const inp = document.createElement("input"); inp.className = "dialog-input"; inp.placeholder = payload.prompt || "输入…";
+		const inp = document.createElement("input"); inp.className = "dialog-input"; inp.placeholder = payload.placeholder || "输入…";
 		const row = document.createElement("div"); row.className = "dialog-actions";
 		row.innerHTML = `<button class="ghost">取消</button><button class="primary">确定</button>`;
 		row.children[0].onclick = () => answerDialog("ui-input-answer", undefined);
@@ -2114,6 +2112,10 @@ $("#chat-menu").onclick = () => { renderMenu(); $("#menu-overlay").classList.rem
 $("#menu-overlay").addEventListener("click", (e) => { if (e.target.id === "menu-overlay") e.target.classList.add("hidden"); });
 $("#menu-compact").onclick = () => { state.ws?.send(JSON.stringify({ type: "compact" })); $("#menu-overlay").classList.add("hidden"); };
 $("#menu-plan").onclick = () => { $("#menu-overlay").classList.add("hidden"); state.ws?.send(JSON.stringify({ type: "plan-mode" })); };
+// 对话框: 点面板外的 overlay 背景 = 取消(回传 undefined → PI 视为 cancelled)
+$("#dialog-overlay").addEventListener("click", (e) => {
+	if (e.target === e.currentTarget) answerDialog("ui-select-answer", undefined);
+});
 $("#menu-new").onclick = () => { $("#menu-overlay").classList.add("hidden"); if (confirm("在 " + shortCwd(state.cwd) + " 开始新会话？")) state.ws?.send(JSON.stringify({ type: "new-session" })); };
 $("#menu-close").onclick = () => { $("#menu-overlay").classList.add("hidden"); if (confirm("关闭当前会话？")) state.ws?.send(JSON.stringify({ type: "close" })); };
 
@@ -2592,6 +2594,8 @@ function connect() {
 	ws.onclose = (e) => {
 		setConn(false);
 		setStreaming(false);
+		// WS 断了: 对话框答案发不出去, 关掉避免残留(服务器 pending 60s 后超时)。
+		if (dialogId) { $("#dialog-overlay").classList.add("hidden"); dialogId = null; }
 		if (e.code === 4401) { state.token = null; localStorage.removeItem("pi-mobile-token"); show("token"); return; }
 		if (ws.native) return;
 		setTimeout(connect, state.reconnectMs);

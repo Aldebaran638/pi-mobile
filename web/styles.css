@@ -788,6 +788,7 @@ details.tool-exec.error .tool-label { color: var(--red); }
 }
 /* 后台任务栏: 聊天区顶部横条(同排队横幅), 任务点可点开输出 */
 .shell-bar {
+	position: absolute; top: 0; left: 0; right: 0; z-index: 10;
 	width: 100%;
 	display: flex;
 	align-items: center;
@@ -797,6 +798,7 @@ details.tool-exec.error .tool-label { color: var(--red); }
 	background: var(--panel);
 	border-bottom: 1px solid var(--line);
 	overflow-x: auto;
+	box-shadow: 0 4px 12px rgba(0,0,0,.35);
 }
 .sb-label { color: var(--muted); white-space: nowrap; flex: none; }
 .sb-tasks { display: flex; gap: 6px; flex: none; }
@@ -822,7 +824,9 @@ details.tool-exec.error .tool-label { color: var(--red); }
 	position: fixed;
 	inset: 0;
 	z-index: 60;
-	background: rgba(0,0,0,.55);
+	/* 不透明: 遮住底下的 composer/工具栏, 避免底部选项跟它们重叠 */
+	background: var(--bg);
+	box-shadow: 0 -8px 40px rgba(0,0,0,.5);
 	display: flex;
 	align-items: flex-end;
 	justify-content: center;
@@ -831,39 +835,43 @@ details.tool-exec.error .tool-label { color: var(--red); }
 .dialog-panel {
 	width: 100%;
 	max-width: 520px;
-	max-height: 78vh;
+	max-height: 88vh;
 	overflow-y: auto;
 	background: var(--panel);
 	border-top: 1px solid var(--line);
-	border-radius: 16px 16px 0 0;
-	padding: 18px 18px calc(20px + env(safe-area-inset-bottom));
+	border-radius: 18px 18px 0 0;
+	padding: 16px 16px calc(14px + env(safe-area-inset-bottom));
 	animation: dlgUp .18s ease-out;
 }
-@keyframes dlgUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes dlgUp { from { transform: translateY(24px); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .dialog-panel { animation: none; } }
 .dialog-title {
-	font: 600 13.5px/1.4 var(--mono);
+	font: 600 14.5px/1.5 var(--mono);
 	color: var(--fg);
 	white-space: pre-wrap;
 	word-break: break-word;
 	margin-bottom: 14px;
+	/* 问题标题比选项突出: 左侧竖线标示 + 稍大 */
+	padding-left: 10px;
+	border-left: 2px solid var(--accent);
 }
-.dialog-body { display: flex; flex-direction: column; gap: 8px; }
+.dialog-body { display: flex; flex-direction: column; gap: 7px; }
 .dialog-opt {
 	display: flex;
 	align-items: flex-start;
 	gap: 10px;
 	width: 100%;
 	text-align: left;
-	padding: 11px 13px;
-	border-radius: 11px;
-	background: transparent;
+	padding: 12px 14px;
+	border-radius: 12px;
+	background: color-mix(in srgb, var(--fg) 5%, transparent); /* 微妙底色: 明显可点 */
 	border: 1px solid var(--line);
 	color: var(--fg);
-	font: 500 13.5px var(--sans);
+	font: 500 14px var(--sans);
 	cursor: pointer;
-	transition: border-color .12s, background .12s;
+	transition: border-color .12s, background .12s, transform .08s;
 }
-.dialog-opt:hover, .dialog-opt:active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.dialog-opt:hover, .dialog-opt:active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); transform: scale(.99); }
 .dialog-opt .opt-label { font-weight: 600; }
 .dialog-opt .opt-desc { font: 400 11.5px var(--sans); color: var(--muted); margin-top: 2px; }
 .dialog-opt.primary { border-color: var(--accent); }

@@ -1,9 +1,14 @@
-// headless 冒烟: 加载 PWA 页面, 确认无 JS 报错 + 新协作 UI 元素就位。
+// headless 冒烟: 加载 PWA 页面, 确认无 JS 报错 + 新协作 UI 元素就位 + 版本与 index.html 一致。
 // (计划模式 toggle 的端到端由 test/collab-test.mjs 单独验证过。)
 import { chromium } from "/home/aldebaran/workspace/multi-user-browser/node_modules/playwright/index.mjs";
+import { readFileSync } from "node:fs";
 
 const TOKEN = "5dac13c8ec65e71992fb4285f80221d2";
-const URL = `http://127.0.0.1:4781/?token=${TOKEN}`;
+const PAGE_URL = `http://127.0.0.1:4781/?token=${TOKEN}`;
+// 从 index.html 动态读版本, 避免写死后每次 bump 都要改测试。
+const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
+const appV = (html.match(/app\.js\?v=(\d+)/) || [])[1] || "";
+const cssV = (html.match(/styles\.css\?v=(\d+)/) || [])[1] || "";
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 420, height: 800 } });
@@ -11,18 +16,18 @@ const errors = [];
 page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
 page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
 
-await page.goto(URL, { waitUntil: "networkidle" });
+await page.goto(PAGE_URL, { waitUntil: "networkidle" });
 await page.waitForTimeout(600);
 
-const r = await page.evaluate(() => ({
+const r = await page.evaluate((vv) => ({
   dialogOverlay: !!document.querySelector("#dialog-overlay"),
   shellBar: !!document.querySelector("#shell-bar"),
   planBadge: !!document.querySelector("#plan-badge"),
   menuPlan: !!document.querySelector("#menu-plan"),
-  appV109: (document.querySelector('script[src*="app.js"]')?.src || "").includes("v=109"),
-  cssV73: (document.querySelector('link[href*="styles.css"]')?.href || "").includes("v=73"),
-}));
-const ok = r.dialogOverlay && r.shellBar && r.planBadge && r.menuPlan && r.appV109 && r.cssV73 && errors.length === 0;
+  appV: (document.querySelector('script[src*="app.js"]')?.src || "").includes(`v=${vv.app}`),
+  cssV: (document.querySelector('link[href*="styles.css"]')?.href || "").includes(`v=${vv.css}`),
+}), { app: appV, css: cssV });
+const ok = r.dialogOverlay && r.shellBar && r.planBadge && r.menuPlan && r.appV && r.cssV && errors.length === 0;
 console.log("elements:", JSON.stringify(r));
 console.log("errors:", errors.length ? errors : "无");
 console.log(ok ? "PASS ✓" : "FAIL ✗");
