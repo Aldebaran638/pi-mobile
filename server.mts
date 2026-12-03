@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
+import { gzip } from "node:zlib";
 import { execFile } from "node:child_process";
 import { WebSocketServer, WebSocket } from "ws";
 import {
@@ -18,6 +19,9 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import type { ImageContent } from "@earendil-works/pi-ai";
 import { MobileCollaboration } from "./collaboration.mts";
+import { configureModelNetwork } from "./model-network.mts";
+
+configureModelNetwork();
 
 // readSessionTailId was a local helper in the older pi tree; the new tree dropped it,
 // so we inline it here. It reads the last complete entry without loading the whole history.
@@ -218,6 +222,7 @@ async function stateOf(e?: SessionEntry) {
 		compacting: sess?.isCompacting ?? false,
 		model: sess?.model ? { provider: sess.model.provider, id: sess.model.id, name: sess.model.name } : null,
 		thinkingLevel: sess?.thinkingLevel,
+		permissionMode: (e?.collab ?? sessions.get(viewedKey)?.collab)?.permissionMode ?? "ask",
 		contextUsage: sess?.getContextUsage() ?? null,
 		drift: await sessionDrift(e),
 	};
@@ -245,11 +250,12 @@ function withExclusive<T>(fn: () => Promise<T>): Promise<T> {
 	return run;
 }
 
-function buildHistory() {
+function buildHistory(manager = sm) {
 	const items: unknown[] = [];
-	if (!sm) return items;
-	for (const entry of sm.getBranch()) {
+	if (!manager) return items;
+	for (const entry of manager.getBranch()) {
 		const ts = entry.timestamp;
+		const previousLength = items.length;
 		switch (entry.type) {
 			case "message": {
 				const m = entry.message;
@@ -316,6 +322,9 @@ function buildHistory() {
 				// session name handled via state
 				break;
 		}
+		if (items.length > previousLength) {
+			(items[items.length - 1] as any).historyId = entry.id;
+		}
 	}
 	return items;
 }
@@ -329,6 +338,23 @@ function normalizeUserText(content: string | unknown[]): string {
 	return text;
 }
 
+// 权限模式持久化: 按 sessionFile 存 .pi/permission-mode.json, 会话重开后恢复。
+const PERMISSION_MODE_FILE = path.join(getAgentDir(), "permission-mode.json");
+function loadPermissionMode(sessionFile: string): "strict" | "ask" | "allow" | undefined {
+	try {
+		const data = JSON.parse(fs.readFileSync(PERMISSION_MODE_FILE, "utf8"));
+		const m = data[sessionFile];
+		return m === "strict" || m === "ask" || m === "allow" ? m : undefined;
+	} catch { return undefined; }
+}
+function savePermissionMode(sessionFile: string, mode: "strict" | "ask" | "allow"): void {
+	try {
+		let data: Record<string, string> = {};
+		try { data = JSON.parse(fs.readFileSync(PERMISSION_MODE_FILE, "utf8")); } catch {}
+		data[sessionFile] = mode;
+		fs.writeFileSync(PERMISSION_MODE_FILE, JSON.stringify(data));
+	} catch {}
+}
 async function openSession(targetCwd: string, sessionFile?: string): Promise<void> {
 	const resolvedCwd = path.resolve(targetCwd);
 	// If the exact same session is already live in the Map, just re-view it —
@@ -434,6 +460,12 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 		);
 		await collab.attach(result.session);
 		entry.collab = collab;
+		// 恢复持久化的权限模式(默认 ask, 会话重开后不丢失用户设置)。
+		const savedPerm = loadPermissionMode(key);
+		if (savedPerm && savedPerm !== collab.permissionMode) {
+			collab.setPermissionMode(savedPerm);
+			broadcast({ type: "permission-mode", sessionFile: key, mode: collab.permissionMode });
+		}
 		broadcast({ type: "plan-state", sessionFile: key, ...(collab.getPlanState()) });
 		broadcast({ type: "permission-mode", sessionFile: key, mode: collab.permissionMode });
 		collab.pushTasks();
@@ -454,18 +486,71 @@ function historyVersion(items: unknown[]): { count: number; tailId: string | nul
 	return { count: items.length, tailId };
 }
 
-async function helloPayload(clientVersion?: { count: number; tailId: string | null }) {
+const HISTORY_PAGE_ITEMS = 40;
+const HISTORY_PAGE_BYTES = 192 * 1024;
+const HISTORY_INLINE_BYTES = 24 * 1024;
+
+// Item IDs are session-log entry IDs, so appending a new turn does not move the cursor.
+function historyPage(history: any[], sessionFile: string | undefined, before?: string) {
+	const end = before ? history.findIndex(item => item.historyId === before) : history.length;
+	if (end < 0) throw new Error("history cursor no longer exists");
+	const page: any[] = [];
+	let size = 0;
+	let start = end;
+	while (start > 0 && page.length < HISTORY_PAGE_ITEMS) {
+		const item = history[start - 1];
+		const bytes = Buffer.byteLength(JSON.stringify(item));
+		const wireItem = bytes > HISTORY_INLINE_BYTES ? {
+			kind: "deferred", historyId: item.historyId, timestamp: item.timestamp,
+			itemKind: item.kind, toolName: item.toolName, bytes,
+		} : item;
+		const wireBytes = bytes > HISTORY_INLINE_BYTES ? Buffer.byteLength(JSON.stringify(wireItem)) : bytes;
+		if (page.length && size + wireBytes > HISTORY_PAGE_BYTES) break;
+		page.unshift(wireItem);
+		size += wireBytes;
+		start--;
+	}
+	return {
+		history: page,
+		historyPage: { sessionFile, before: start > 0 ? history[start].historyId : null, total: history.length },
+	};
+}
+
+function sendHistoryJson(req: http.IncomingMessage, res: http.ServerResponse, value: unknown) {
+	const data = Buffer.from(JSON.stringify(value));
+	const accepted = String(req.headers["accept-encoding"] || "").split(",")
+		.some(encoding => /^\s*gzip\s*(?:;\s*q=(?!0(?:\.0*)?\s*$)[0-9.]+)?\s*$/i.test(encoding));
+	if (!accepted || data.length < 1024) {
+		res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store", Vary: "Accept-Encoding" });
+		res.end(data);
+		return;
+	}
+	gzip(data, { level: 3 }, (error, compressed) => {
+		if (res.destroyed) return;
+		if (error) return sendJson(res, 500, { error: "history compression failed" });
+		res.writeHead(200, {
+			"Content-Type": "application/json", "Content-Encoding": "gzip",
+			"Cache-Control": "no-store", Vary: "Accept-Encoding",
+		});
+		res.end(compressed);
+	});
+}
+
+async function helloPayload(clientVersion?: { count: number; tailId: string | null; format?: string }, paged = false) {
 	const rt = await getRuntime().catch(() => undefined);
 	let models: unknown[] = [];
 	if (rt) {
 		models = (await rt.getAvailable().catch(() => [])).map((m) => ({ provider: m.provider, id: m.id, name: m.name }));
 	}
 	const history = buildHistory();
-	const version = historyVersion(history);
+	const version = { ...historyVersion(history), ...(paged ? { format: "paged-v1" } : {}) };
 	// 客户端回传的指纹与服务端一致 → 它的 IndexedDB 缓存是新鲜的, 不必再
 	// 把整份 history 灌过去(那是每次启动/重连的主要流量)。省掉它。
-	const fresh = !!clientVersion && clientVersion.count === version.count && clientVersion.tailId === version.tailId;
-	return { type: "hello", dev: process.env.DEV === "1", state: await state(), history: fresh ? null : history, historyVersion: version, models };
+	const fresh = !!clientVersion && clientVersion.count === version.count && clientVersion.tailId === version.tailId
+		&& (!paged || clientVersion.format === "paged-v1");
+	const page = paged ? historyPage(history, session?.sessionFile) : { history };
+	return { type: "hello", dev: process.env.DEV === "1", state: await state(), ...page,
+		history: fresh ? null : page.history, historyVersion: version, models };
 }
 
 // ---------------------------------------------------------------------------
@@ -585,6 +670,26 @@ const server = http.createServer(async (req, res) => {
 		}
 
 		if (!checkAuth(req, url)) return sendJson(res, 401, { error: "unauthorized" });
+
+		if (req.method === "GET" && url.pathname === "/api/history") {
+			const file = url.searchParams.get("sessionFile");
+			const entry = file ? sessions.get(path.resolve(file)) : undefined;
+			if (!entry) return sendJson(res, 404, { error: "会话已关闭，请重新打开" });
+			const history = buildHistory(entry.sm) as any[];
+			const itemId = url.searchParams.get("item");
+			if (itemId) {
+				const item = history.find(item => item.historyId === itemId);
+				if (!item) return sendJson(res, 409, { error: "历史分支已变化，请刷新会话" });
+				sendHistoryJson(req, res, { item });
+				return;
+			}
+			const before = url.searchParams.get("before");
+			if (before && !history.some(item => item.historyId === before)) {
+				return sendJson(res, 409, { error: "历史分支已变化，请刷新会话" });
+			}
+			sendHistoryJson(req, res, historyPage(history, file!, before || undefined));
+			return;
+		}
 
 		if (req.method === "GET" && url.pathname === "/api/completions") {
 			res.writeHead(200, { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" });
@@ -812,13 +917,17 @@ async function runBang(s: NonNullable<typeof session>, command: string, isExclud
 // ---------------------------------------------------------------------------
 // WebSocket
 // ---------------------------------------------------------------------------
-const wss = new WebSocketServer({ server, path: "/ws" });
+const wss = new WebSocketServer({ server, path: "/ws", perMessageDeflate: {
+	threshold: 1024, serverNoContextTakeover: true, clientNoContextTakeover: true,
+	concurrencyLimit: 4, zlibDeflateOptions: { level: 3 },
+} });
 wss.on("connection", (ws, req) => {
 	try {
 		const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
 		const authed = checkAuth(req, url);
 		if (process.env.SRVLOG) console.log("[srv] WS", new Date().toISOString().slice(11, 19), req.socket.remoteAddress ?? "?", authed ? "auth ok" : "4401 REJECTED");
 		if (!authed) { ws.close(4401, "unauthorized"); return; }
+		const pagedHistory = url.searchParams.get("history") === "paged";
 		clients.add(ws);
 		ws.on("close", () => clients.delete(ws));
 		ws.on("error", () => clients.delete(ws));
@@ -837,7 +946,7 @@ wss.on("connection", (ws, req) => {
 					// across a concurrent close would deliver a stale open=true
 					// hello that yanks the client back into the chat screen.
 					// msg.historyVersion: 客户端缓存指纹, 命中则省略完整 history。
-					const payload = await withExclusive(() => helloPayload(msg.historyVersion));
+					const payload = await withExclusive(() => helloPayload(msg.historyVersion, pagedHistory));
 					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
 					break;
 				}
@@ -851,7 +960,7 @@ wss.on("connection", (ws, req) => {
 					if (!session || !file || !dir) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
 					if (session.isStreaming) { ws.send(JSON.stringify({ type: "error", message: "会话进行中,先停止再刷新" })); break; }
 					try {
-						const payload = await withExclusive(async () => { await teardown(); await openSession(dir, file); return helloPayload(); });
+						const payload = await withExclusive(async () => { await teardown(); await openSession(dir, file); return helloPayload(undefined, pagedHistory); });
 						if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
 					} catch (e) {
 						ws.send(JSON.stringify({ type: "error", message: "刷新失败:" + (e instanceof Error ? e.message : String(e)) }));
@@ -973,7 +1082,7 @@ wss.on("connection", (ws, req) => {
 				}
 				case "open": {
 					if (!msg.cwd) return ws.send(JSON.stringify({ type: "error", message: "cwd required" }));
-					const payload = await withExclusive(async () => { await openSession(msg.cwd, msg.sessionFile); return helloPayload(); });
+					const payload = await withExclusive(async () => { await openSession(msg.cwd, msg.sessionFile); return helloPayload(undefined, pagedHistory); });
 					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
 					break;
 				}
@@ -1035,6 +1144,7 @@ wss.on("connection", (ws, req) => {
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
 					try {
 						collab.setPermissionMode(msg.mode as "strict" | "ask" | "allow");
+						if (viewedKey) savePermissionMode(viewedKey, msg.mode as "strict" | "ask" | "allow");
 						broadcast({ type: "permission-mode", sessionFile: viewedKey, mode: collab.permissionMode });
 					} catch (e) {
 						ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) }));
@@ -1048,7 +1158,7 @@ wss.on("connection", (ws, req) => {
 			ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) }));
 		}
 	});
-		const payload = withExclusive(helloPayload).catch((e) => ({ type: "error", message: e.message }));
+		const payload = withExclusive(() => helloPayload(undefined, pagedHistory)).catch((e) => ({ type: "error", message: e.message }));
 		payload.then((p) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(p)); });
 	} catch (e) {
 		console.error("WS connection error:", e);

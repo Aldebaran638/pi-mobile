@@ -2491,6 +2491,7 @@ function applyHello(p) {
 	if (renamePending && p.state.sessionTitle === renamePending) renamePending = null; // 断线期间已确认, 静默
 	state.model = p.state.model;
 	state.thinkingLevel = p.state.thinkingLevel;
+	state.permissionMode = p.state.permissionMode ?? "ask";  // 恢复服务器实际权限模式(否则重启后退回默认 ask)
 	// 多会话: bashRunning 是全局客户端状态, 只被 bash_start/bash_result 改, 不被
 	// state 广播重置。切会话后旧会话的 bash_result 不再路由过来, bashRunning 会卡死
 	// 在 true → 新会话发送按钮误显示"停止", 点击发 bash_abort 而非消息。必须在
@@ -2747,6 +2748,13 @@ function connect() {
 		}
 		else if (p.type === "permission-mode") {
 			state.permissionMode = p.mode;
+			// 菜单开着时 chip 不自动重渲(还是旧高亮), 用户得再点别的东西才看到变化 →
+			// 收到模式变更就重渲权限 chip, 让高亮即时更新。
+			if (!$("#menu-overlay").classList.contains("hidden")) {
+				const pchips = $("#menu-perm");
+				if (pchips) for (const c of pchips.querySelectorAll(".chip"))
+					c.classList.toggle("active", c.textContent === (p.mode === "strict" ? "严格(只读)" : p.mode === "allow" ? "全放行" : "询问"));
+			}
 		}
 	};
 	ws.onclose = (e) => {
