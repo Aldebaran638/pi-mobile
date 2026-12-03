@@ -2135,10 +2135,8 @@ $("#menu-overlay").addEventListener("click", (e) => { if (e.target.id === "menu-
 $("#pending-dialog .dt-toggle").onclick = (e) => { e.stopPropagation(); $("#pending-dialog").classList.toggle("collapsed"); };
 $("#menu-compact").onclick = () => { state.ws?.send(JSON.stringify({ type: "compact" })); $("#menu-overlay").classList.add("hidden"); };
 $("#menu-plan").onclick = () => { $("#menu-overlay").classList.add("hidden"); state.ws?.send(JSON.stringify({ type: "plan-mode" })); };
-// 对话框: 点面板外的 overlay 背景 = 取消(回传 undefined → PI 视为 cancelled)
-$("#pending-dialog").addEventListener("click", (e) => {
-	if (e.target === e.currentTarget) answerDialog("ui-select-answer", undefined);
-});
+// 点空白取消已移除: 以前点对话框 padding 空白会误触取消, 现在只有点"跳过这个问题"才能取消。
+// $("#pending-dialog").addEventListener("click", (e) => { if (e.target === e.currentTarget) answerDialog("ui-select-answer", undefined); });
 $("#menu-new").onclick = () => { $("#menu-overlay").classList.add("hidden"); if (confirm("在 " + shortCwd(state.cwd) + " 开始新会话？")) state.ws?.send(JSON.stringify({ type: "new-session" })); };
 $("#menu-close").onclick = () => { $("#menu-overlay").classList.add("hidden"); if (confirm("关闭当前会话？")) state.ws?.send(JSON.stringify({ type: "close" })); };
 
