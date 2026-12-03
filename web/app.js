@@ -1501,14 +1501,18 @@ function nestedContainer(parentToolCallId) {
 	return box;
 }
 // 后台 shell 输出卡: 点任务后服务端回 shell-output, 渲染成可折叠卡片进聊天流。
+// 状态图标跟其他工具一致: running=黄点脉冲 / success=勾勾 / failed|stopped=叉叉。
 function shellOutputCard(command, state2, output) {
 	const det = document.createElement("details");
 	det.className = "tool-exec " + (state2 === "running" ? "running" : state2 === "success" ? "ok" : "error");
 	const head = document.createElement("summary");
 	head.className = "tool-summary";
-	head.innerHTML = `${ICON.terminal}<span class="tool-label">后台输出</span><span class="tool-args"></span><span class="status"></span>`;
+	head.innerHTML = `${ICON.terminal}<span class="tool-label">shell</span><span class="tool-args"></span><span class="status" role="status"></span>`;
 	head.querySelector(".tool-args").textContent = command || "";
-	head.querySelector(".status").textContent = state2 || "";
+	const st = head.querySelector(".status");
+	if (state2 === "running") st.innerHTML = '<span class="pulse"></span>';
+	else if (state2 === "success") { st.innerHTML = ICON.checkSm; st.setAttribute("aria-label", "success"); }
+	else { st.innerHTML = ICON.xSm; st.setAttribute("aria-label", state2 || "failed"); }
 	const body = document.createElement("div");
 	body.className = "tool-body";
 	body.textContent = output || "(无输出)";
