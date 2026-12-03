@@ -844,7 +844,30 @@ details.tool-exec.error .tool-label { color: var(--red); }
 	/* 问题标题比选项突出: 左侧竖线标示 + 稍大 */
 	padding-left: 10px;
 	border-left: 2px solid var(--accent);
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
 }
+.dialog-title .dt-text { flex: 1; }
+.dt-toggle {
+	flex: 0 0 auto;
+	display: grid;
+	place-items: center;
+	width: 26px;
+	height: 26px;
+	border: none;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--muted);
+	cursor: pointer;
+	transition: transform .15s, color .15s, background .15s;
+}
+.dt-toggle:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.dt-toggle svg { transform: rotate(90deg); transition: transform .15s; }
+.pending-dialog.collapsed .dt-toggle svg { transform: rotate(0deg); }
+.pending-dialog.collapsed { padding-bottom: 10px; }
+.pending-dialog.collapsed .dialog-title { margin-bottom: 0; }
+.pending-dialog.collapsed .dialog-body { display: none; }
 .dialog-body { display: flex; flex-direction: column; gap: 7px; }
 .dialog-opt {
 	display: flex;

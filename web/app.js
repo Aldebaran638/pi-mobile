@@ -1406,8 +1406,9 @@ let dialogId = null;
 function showUiDialog(kind, payload) {
 	dialogId = payload.id;
 	const ov = $("#pending-dialog");
-	const title = ov.querySelector(".dialog-title");
+	const title = ov.querySelector(".dt-text");
 	const body = ov.querySelector(".dialog-body");
+	ov.classList.remove("collapsed"); // 每次新开对话框默认展开
 	title.textContent = payload.title || "";
 	body.innerHTML = "";
 	if (kind === "select") {
@@ -2131,6 +2132,7 @@ function renderMenu() {
 }
 $("#chat-menu").onclick = () => { renderMenu(); $("#menu-overlay").classList.remove("hidden"); };
 $("#menu-overlay").addEventListener("click", (e) => { if (e.target.id === "menu-overlay") e.target.classList.add("hidden"); });
+$("#pending-dialog .dt-toggle").onclick = (e) => { e.stopPropagation(); $("#pending-dialog").classList.toggle("collapsed"); };
 $("#menu-compact").onclick = () => { state.ws?.send(JSON.stringify({ type: "compact" })); $("#menu-overlay").classList.add("hidden"); };
 $("#menu-plan").onclick = () => { $("#menu-overlay").classList.add("hidden"); state.ws?.send(JSON.stringify({ type: "plan-mode" })); };
 // 对话框: 点面板外的 overlay 背景 = 取消(回传 undefined → PI 视为 cancelled)
