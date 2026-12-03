@@ -2456,6 +2456,24 @@ function enableDevMode() {
 	}
 	b.hidden = false;
 }
+// 前端重启恢复: 服务器 viewedKey 是模块级共享, 多连接(含测试)会互相污染。
+// 客户端自己用 localStorage 记住上次打开的会话, 重连首次 hello 后主动恢复,
+// 不再盲信服务器推过来的共享 viewedKey(否则会被别的连接的 tmp 会话带跑)。
+let bootRestored = false;
+function saveLastSession(cwd, sessionFile) {
+	try { localStorage.setItem("pi-mobile-last-session", JSON.stringify({ cwd, sessionFile })); } catch {}
+}
+function bootRestoreLastSession() {
+	if (bootRestored) return;
+	bootRestored = true;
+	let s = null;
+	try { s = JSON.parse(localStorage.getItem("pi-mobile-last-session") || "null"); } catch {}
+	if (!s || !s.sessionFile) return;
+	// 服务器推的会话和记住的不同(被污染了) → 重新打开记住的那个。
+	if (s.sessionFile !== state.sessionFile) {
+		state.ws?.send(JSON.stringify({ type: "open", cwd: s.cwd, sessionFile: s.sessionFile }));
+	}
+}
 function applyHello(p) {
 	const nativeStatus = document.getElementById("native-connection-status");
 	if (nativeStatus) nativeStatus.classList.add("hidden");
@@ -2465,6 +2483,8 @@ function applyHello(p) {
 	if (state.dev) enableDevMode();
 	state.open = p.state.open;
 	state.cwd = p.state.cwd;
+	// 记住本次打开的会话, 供下次前端重启恢复(不盲信服务器共享 viewedKey)。
+	if (state.open && state.sessionFile) saveLastSession(state.cwd, state.sessionFile);
 	state.sessionFile = p.state.sessionFile;
 	state.sessionName = p.state.sessionName;
 	state.sessionTitle = p.state.sessionTitle;
@@ -2509,6 +2529,8 @@ function applyHello(p) {
 		state.remoteHistory = null;
 		if (state.screen !== "home") show("home");
 	}
+	// 首次 hello 后, 恢复客户端记住的会话(不被服务器共享 viewedKey 带跑)。
+	bootRestoreLastSession();
 }
 function applyHistoryItem(item, parent) {
 	if (!item || !item.kind) return; // 防御: 越界/空洞索引不渲染
