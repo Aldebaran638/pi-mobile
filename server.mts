@@ -1099,6 +1099,15 @@ wss.on("connection", (ws, req) => {
 					if (!resolved) ws.send(JSON.stringify({ type: "error", message: "对话框不存在或已超时" }));
 					break;
 				}
+				case "ui-question-answer": {
+					// 新问答接口: 回传 QuestionAnswer(带 status/deferred/draft)。
+					let resolved = false;
+					for (const e of sessions.values()) {
+						if (e.collab?.ui.answer(String(msg.id), msg.answer)) { resolved = true; break; }
+					}
+					if (!resolved) ws.send(JSON.stringify({ type: "error", message: "对话框不存在或已超时" }));
+					break;
+				}
 				// ---- 后台 shell 任务管理 ----
 				case "shell-stop": {
 					const collab = viewedCollab();

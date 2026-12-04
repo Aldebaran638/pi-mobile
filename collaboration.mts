@@ -79,7 +79,9 @@ export class MobileCollaboration {
 	constructor(agentDir: string, getSend: () => UiSend) {
 		this.getSend = getSend;
 		this.ui = new MobileUIContext(getSend);
-		this.collaboration = new CollaborationControls(this.ui, () => this.refresh());
+		this.collaboration = new CollaborationControls(this.ui, () => this.refresh(), (request, signal) =>
+			this.ui.question(request, { signal }),
+		);
 		this.permissionStore = new ProjectPermissionStore(agentDir);
 		this.jobs = new BackgroundShell(
 			join(agentDir, "background-shell"),

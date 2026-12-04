@@ -102,6 +102,39 @@ export class MobileUIContext implements ExtensionUIContext {
 		return (await this.waitDialog("ui-editor", { title, prefill }, opts)) as string | undefined;
 	}
 
+	/** Display a question (TUI-agnostic) and resolve its answer. */
+	async question(request: {
+		id: string;
+		question: string;
+		options?: { label: string; description?: string }[];
+		multiSelect: boolean;
+		canDefer: boolean;
+		draft?: { selectedOptions: number[]; customAnswer: string; text: string };
+	}, opts?: ExtensionUIDialogOptions): Promise<{
+		status: "answered" | "deferred" | "cancelled" | "skipped";
+		answer?: string;
+		option?: number;
+		options?: number[];
+		customAnswer?: string;
+		draft?: { selectedOptions: number[]; customAnswer: string; text: string };
+	}> {
+		return (await this.waitDialog("ui-question", {
+			id: request.id,
+			question: request.question,
+			options: request.options,
+			multiSelect: request.multiSelect,
+			canDefer: request.canDefer,
+			draft: request.draft,
+		}, opts)) as {
+			status: "answered" | "deferred" | "cancelled" | "skipped";
+			answer?: string;
+			option?: number;
+			options?: number[];
+			customAnswer?: string;
+			draft?: { selectedOptions: number[]; customAnswer: string; text: string };
+		};
+	}
+
 	notify(message: string, type?: "info" | "warning" | "error"): void {
 		// tone 而非 type: 避免与消息的 type 字段在 getSend 的 spread 里冲突。
 		this.send()("ui-notify", { message, tone: type ?? "info" });

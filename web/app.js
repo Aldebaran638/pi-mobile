@@ -1451,6 +1451,91 @@ function showUiDialog(kind, payload) {
 		own.querySelector(".dialog-own-input").addEventListener("keydown", (e) => {
 			if (e.key === "Enter") own.querySelector(".dialog-own-send").click();
 		});
+	} else if (kind === "question") {
+		// 新的 TUI 无关问答接口: 选项/多选/稍后回答/草稿。
+		const selected = new Set();
+		// 恢复草稿(稍后回答重开时)。
+		if (payload.draft) {
+			for (const idx of payload.draft.selectedOptions) selected.add(idx);
+			const ownInp = own.querySelector(".dialog-own-input");
+			if (payload.draft.customAnswer) { ownInp.value = payload.draft.customAnswer; own.classList.remove("hidden"); }
+		}
+		const opts = payload.options || [];
+		for (let i = 0; i < opts.length; i++) {
+			const b = document.createElement("button");
+			b.className = "dialog-opt" + (payload.multiSelect ? " dialog-opt-check" : "");
+			const mark = payload.multiSelect ? `<span class="check-mark">${selected.has(i) ? "☑" : "☐"}</span>` : `<span class="opt-num">${i + 1}</span>`;
+			b.innerHTML = `${mark}<span class="opt-label"></span>`;
+			b.querySelector(".opt-label").textContent = opts[i].label;
+			if (opts[i].description) {
+				const desc = document.createElement("span");
+				desc.className = "opt-desc"; desc.textContent = opts[i].description;
+				b.appendChild(desc);
+			}
+			if (payload.multiSelect) {
+				b.onclick = () => {
+					if (selected.has(i)) { selected.delete(i); b.querySelector(".check-mark").textContent = "☐"; }
+					else { selected.add(i); b.querySelector(".check-mark").textContent = "☑"; }
+				};
+			} else {
+				// 单选: 直接提交。
+				b.onclick = () => answerQuestion({ status: "answered", answer: opts[i].label, option: i + 1 });
+			}
+			body.appendChild(b);
+		}
+		// "其他内容"(自由文本)。
+		const ownBtn = document.createElement("button");
+		ownBtn.className = "dialog-opt dialog-opt-own";
+		ownBtn.innerHTML = `<span class="opt-label">其他内容</span>`;
+		ownBtn.onclick = () => { own.classList.remove("hidden"); own.querySelector(".dialog-own-input").focus(); };
+		body.appendChild(ownBtn);
+		// "跳过"。
+		const skipBtn = document.createElement("button");
+		skipBtn.className = "dialog-opt dialog-opt-skip";
+		skipBtn.innerHTML = `<span class="opt-label">跳过</span>`;
+		skipBtn.onclick = () => answerQuestion({ status: "skipped" });
+		body.appendChild(skipBtn);
+		// "稍后回答"(仅 background 问题)。
+		if (payload.canDefer) {
+			const deferBtn = document.createElement("button");
+			deferBtn.className = "dialog-opt dialog-opt-defer";
+			deferBtn.innerHTML = `<span class="opt-label">稍后回答</span>`;
+			deferBtn.onclick = () => {
+				answerQuestion({
+					status: "deferred",
+					draft: {
+						selectedOptions: [...selected],
+						customAnswer: own.querySelector(".dialog-own-input").value.trim(),
+						text: "",
+					},
+				});
+			};
+			body.appendChild(deferBtn);
+		}
+		// 多选提交按钮。
+		if (payload.multiSelect) {
+			const submitBtn = document.createElement("button");
+			submitBtn.className = "dialog-opt dialog-opt-submit";
+			submitBtn.innerHTML = `<span class="opt-label">提交</span>`;
+			submitBtn.onclick = () => {
+				const customAnswer = own.querySelector(".dialog-own-input").value.trim();
+				answerQuestion({
+					status: "answered",
+					answer: customAnswer || [...selected].map((i) => opts[i].label).join(", "),
+					options: [...selected].map((i) => i + 1),
+					customAnswer: customAnswer || undefined,
+				});
+			};
+			body.appendChild(submitBtn);
+		}
+		// "其他内容"发送按钮。
+		own.querySelector(".dialog-own-send").onclick = () => {
+			const v = own.querySelector(".dialog-own-input").value.trim();
+			if (v) answerQuestion({ status: "answered", answer: v, customAnswer: v });
+		};
+		own.querySelector(".dialog-own-input").addEventListener("keydown", (e) => {
+			if (e.key === "Enter") own.querySelector(".dialog-own-send").click();
+		});
 	} else if (kind === "confirm") {
 		const row = document.createElement("div"); row.className = "dialog-actions";
 		row.innerHTML = `<button class="ghost" data-v="0">否</button><button class="primary" data-v="1">是</button>`;
@@ -1480,6 +1565,12 @@ function showUiDialog(kind, payload) {
 function answerDialog(msgType, value) {
 	if (!dialogId) return;
 	try { state.ws?.send(JSON.stringify({ type: msgType, id: dialogId, value })); } catch {}
+	$("#pending-dialog").classList.add("hidden");
+	dialogId = null;
+}
+function answerQuestion(answer) {
+	if (!dialogId) return;
+	try { state.ws?.send(JSON.stringify({ type: "ui-question-answer", id: dialogId, answer })); } catch {}
 	$("#pending-dialog").classList.add("hidden");
 	dialogId = null;
 }
@@ -2750,8 +2841,8 @@ function connect() {
 			setTimeout(() => location.reload(), 400);
 		}
 		// ---- 交互协作: MobileUIContext 桥过来的对话框/通知/状态 ----
-		else if (p.type === "ui-select" || p.type === "ui-confirm" || p.type === "ui-input" || p.type === "ui-editor") {
-			showUiDialog(p.type.slice(3), p); // "ui-select" → "select"
+		else if (p.type === "ui-select" || p.type === "ui-question" || p.type === "ui-confirm" || p.type === "ui-input" || p.type === "ui-editor") {
+			showUiDialog(p.type.slice(3), p); // "ui-select" → "select", "ui-question" → "question"
 		}
 		else if (p.type === "ui-notify") {
 			toast(p.message || "", p.tone === "error" ? "error" : p.tone === "warning" ? "warn" : "info");
