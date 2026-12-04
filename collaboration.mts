@@ -25,7 +25,8 @@ import { MobileUIContext, type UiSend } from "./ui-bridge.mts";
 
 const START = Type.Object(
 	{
-		name: Type.String({ minLength: 1, maxLength: 120 }),
+		name: Type.String({ minLength: 1, maxLength: 120, pattern: "\\S", description: "Short, user-facing task name" }),
+		description: Type.String({ minLength: 1, maxLength: 500, pattern: "\\S", description: "Briefly explain the task's purpose and expected result" }),
 		command: Type.String({ minLength: 1 }),
 		cwd: Type.Optional(Type.String()),
 	},
@@ -118,11 +119,12 @@ export class MobileCollaboration {
 				{
 					description: "Start a long-running command in the background and return its task ID immediately",
 					parameters: START,
-					execute: ({ name, command, cwd }) => {
+					execute: ({ name, description, command, cwd }) => {
 						const job = this.jobs.start(
 							session.sessionId,
 							{
 								name: String(name),
+								description: String(description),
 								command: String(command),
 								cwd: resolve(workspace, String(cwd ?? ".")),
 							},
@@ -220,6 +222,26 @@ export class MobileCollaboration {
 		if (job.state !== "running") return { ok: false, error: `Task is not running (${job.state})` };
 		this.jobs.stop(id);
 		return { ok: true };
+	}
+
+	/** Start a background task from the phone (phone action, same as the model's shell.start). */
+	startTask(name: string, description: string, command: string): { ok: boolean; error?: string; id?: string; state?: string } {
+		const session = this.session;
+		if (!session) return { ok: false, error: "No active session" };
+		if (!name || !name.trim()) return { ok: false, error: "Task name is required" };
+		if (!description || !description.trim()) return { ok: false, error: "Task description is required" };
+		if (!command || !command.trim()) return { ok: false, error: "Command is required" };
+		const job = this.jobs.start(
+			session.sessionId,
+			{
+				name: name.trim(),
+				description: description.trim(),
+				command: command.trim(),
+				cwd: process.cwd(),
+			},
+			session.settingsManager.getShellPath(),
+		);
+		return { ok: true, id: job.id, state: job.state, error: job.error };
 	}
 
 	/** Toggle plan mode (phone action, equivalent to the TUI's /plan). */

@@ -1119,6 +1119,18 @@ wss.on("connection", (ws, req) => {
 					viewedCollab()?.pushTasks();
 					break;
 				}
+				case "shell-start": {
+					const collab = viewedCollab();
+					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
+					const r = collab.startTask(
+						String(msg.name ?? ""),
+						String(msg.description ?? ""),
+						String(msg.command ?? ""),
+					);
+					ws.send(JSON.stringify({ type: "shell-start-result", ...r }));
+					if (r.ok) collab.pushTasks();
+					break;
+				}
 				// ---- 计划模式 ----
 				case "plan-mode": {
 					const collab = viewedCollab();
