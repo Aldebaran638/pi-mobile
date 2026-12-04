@@ -1403,8 +1403,10 @@ function queueBanner(steering, followUp) {
 // ---------------------------------------------------------------------------
 // 通用对话框状态: 服务端 MobileUIContext 弹出, 按 id 回答案。select/confirm/input/editor 四种。
 let dialogId = null;
+let dialogType = null; // "select" | "confirm" | "input" | "editor" | "question"
 function showUiDialog(kind, payload) {
 	dialogId = payload.id;
+	dialogType = kind;
 	const ov = $("#pending-dialog");
 	const title = ov.querySelector(".dt-text");
 	const body = ov.querySelector(".dialog-body");
@@ -1567,12 +1569,14 @@ function answerDialog(msgType, value) {
 	try { state.ws?.send(JSON.stringify({ type: msgType, id: dialogId, value })); } catch {}
 	$("#pending-dialog").classList.add("hidden");
 	dialogId = null;
+	dialogType = null;
 }
 function answerQuestion(answer) {
 	if (!dialogId) return;
 	try { state.ws?.send(JSON.stringify({ type: "ui-question-answer", id: dialogId, answer })); } catch {}
 	$("#pending-dialog").classList.add("hidden");
 	dialogId = null;
+	dialogType = null;
 }
 // 后台任务栏: 渲染任务列表, 点任务拉输出(shell-view → shell-output)。
 function renderShellBar(tasks) {
@@ -2251,7 +2255,13 @@ function renderMenu() {
 }
 $("#chat-menu").onclick = () => { renderMenu(); $("#menu-overlay").classList.remove("hidden"); };
 $("#menu-overlay").addEventListener("click", (e) => { if (e.target.id === "menu-overlay") e.target.classList.add("hidden"); });
-$("#pending-dialog .dt-close").onclick = () => { if (dialogId) answerDialog("ui-select-answer", undefined); };
+$("#pending-dialog .dt-close").onclick = () => {
+	if (!dialogId) return;
+	if (dialogType === "question") answerQuestion({ status: "cancelled" });
+	else if (dialogType === "confirm") answerDialog("ui-confirm-answer", false);
+	else if (dialogType === "input" || dialogType === "editor") answerDialog(dialogType === "input" ? "ui-input-answer" : "ui-editor-answer", undefined);
+	else answerDialog("ui-select-answer", undefined);
+};
 $("#menu-compact").onclick = () => { state.ws?.send(JSON.stringify({ type: "compact" })); $("#menu-overlay").classList.add("hidden"); };
 $("#menu-plan").onclick = () => { $("#menu-overlay").classList.add("hidden"); state.ws?.send(JSON.stringify({ type: "plan-mode" })); };
 // 点空白取消已移除: 以前点对话框 padding 空白会误触取消, 现在只有点"跳过这个问题"才能取消。
