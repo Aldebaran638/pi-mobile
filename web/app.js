@@ -2160,7 +2160,6 @@ function renderMenu() {
 }
 $("#chat-menu").onclick = () => { renderMenu(); $("#menu-overlay").classList.remove("hidden"); };
 $("#menu-overlay").addEventListener("click", (e) => { if (e.target.id === "menu-overlay") e.target.classList.add("hidden"); });
-$("#pending-dialog .dt-toggle").onclick = (e) => { e.stopPropagation(); $("#pending-dialog").classList.toggle("collapsed"); };
 $("#pending-dialog .dt-close").onclick = () => { if (dialogId) answerDialog("ui-select-answer", undefined); };
 $("#menu-compact").onclick = () => { state.ws?.send(JSON.stringify({ type: "compact" })); $("#menu-overlay").classList.add("hidden"); };
 $("#menu-plan").onclick = () => { $("#menu-overlay").classList.add("hidden"); state.ws?.send(JSON.stringify({ type: "plan-mode" })); };
