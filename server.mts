@@ -338,7 +338,9 @@ function normalizeUserText(content: string | unknown[]): string {
 	return text;
 }
 
-// 权限模式持久化: 按 sessionFile 存 .pi/permission-mode.json, 会话重开后恢复。
+// 权限模式持久化(遗留迁移): pi 现在会把模式原生写进会话文件(tool-permission-mode 条目)。
+// 这里只保留一次性读取旧的 .pi/permission-mode.json —— 会话文件里没有原生条目时,
+// 用旧值调 setPermissionMode(它会补写原生条目), 之后 json 不再写入。
 const PERMISSION_MODE_FILE = path.join(getAgentDir(), "permission-mode.json");
 function loadPermissionMode(sessionFile: string): "strict" | "ask" | "allow" | undefined {
 	try {
@@ -346,14 +348,6 @@ function loadPermissionMode(sessionFile: string): "strict" | "ask" | "allow" | u
 		const m = data[sessionFile];
 		return m === "strict" || m === "ask" || m === "allow" ? m : undefined;
 	} catch { return undefined; }
-}
-function savePermissionMode(sessionFile: string, mode: "strict" | "ask" | "allow"): void {
-	try {
-		let data: Record<string, string> = {};
-		try { data = JSON.parse(fs.readFileSync(PERMISSION_MODE_FILE, "utf8")); } catch {}
-		data[sessionFile] = mode;
-		fs.writeFileSync(PERMISSION_MODE_FILE, JSON.stringify(data));
-	} catch {}
 }
 async function openSession(targetCwd: string, sessionFile?: string): Promise<void> {
 	const resolvedCwd = path.resolve(targetCwd);
@@ -460,11 +454,13 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 		);
 		await collab.attach(result.session);
 		entry.collab = collab;
-		// 恢复持久化的权限模式(默认 ask, 会话重开后不丢失用户设置)。
-		const savedPerm = loadPermissionMode(key);
-		if (savedPerm && savedPerm !== collab.permissionMode) {
-			collab.setPermissionMode(savedPerm);
-			broadcast({ type: "permission-mode", sessionFile: key, mode: collab.permissionMode });
+		// 权限模式以会话文件为准; 仅当会话里没有原生条目时, 迁移一次旧的 json 值。
+		if (!collab.modeFromSessionFlag) {
+			const savedPerm = loadPermissionMode(key);
+			if (savedPerm && savedPerm !== collab.permissionMode) {
+				collab.setPermissionMode(savedPerm);
+				broadcast({ type: "permission-mode", sessionFile: key, mode: collab.permissionMode });
+			}
 		}
 		broadcast({ type: "plan-state", sessionFile: key, ...(collab.getPlanState()) });
 		broadcast({ type: "permission-mode", sessionFile: key, mode: collab.permissionMode });
@@ -1108,27 +1104,38 @@ wss.on("connection", (ws, req) => {
 					if (!resolved) ws.send(JSON.stringify({ type: "error", message: "对话框不存在或已超时" }));
 					break;
 				}
-				// ---- 后台 shell 任务管理 ----
-				case "shell-stop": {
+				// ---- 持久终端管理(terminal.*) ----
+				case "terminal-close":
+				case "shell-stop": { // shell-stop 是旧名别名
 					const collab = viewedCollab();
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
-					const r = collab.stopTask(String(msg.id ?? ""));
-					ws.send(JSON.stringify({ type: "shell-result", ...r }));
+					const r = await collab.closeTerminal(String(msg.id ?? ""));
+					ws.send(JSON.stringify({ type: "terminal-result", ...r }));
 					break;
 				}
-				case "shell-view": {
+				case "terminal-interrupt": {
 					const collab = viewedCollab();
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
-					const r = collab.getOutput(String(msg.id ?? ""));
-					if (r.ok) broadcast({ type: "shell-output", sessionFile: viewedKey, ...r });
-					else ws.send(JSON.stringify({ type: "error", message: r.error ?? "Unknown task" }));
+					const r = collab.interruptTerminal(String(msg.id ?? ""));
+					ws.send(JSON.stringify({ type: "terminal-result", ...r }));
 					break;
 				}
-				case "shell-tasks": {
+				case "terminal-view":
+				case "shell-view": { // shell-view 是旧名别名
+					const collab = viewedCollab();
+					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
+					const r = collab.getTerminalOutput(String(msg.id ?? ""));
+					if (r.ok) broadcast({ type: "terminal-output", sessionFile: viewedKey, ...r });
+					else ws.send(JSON.stringify({ type: "error", message: r.error ?? "Unknown terminal" }));
+					break;
+				}
+				case "terminals":
+				case "shell-tasks": { // shell-tasks 是旧名别名
 					viewedCollab()?.pushTasks();
 					break;
 				}
-				case "shell-start": {
+				case "terminal-start":
+				case "shell-start": { // shell-start 是旧名别名
 					const collab = viewedCollab();
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
 					const r = collab.startTask(
@@ -1136,7 +1143,7 @@ wss.on("connection", (ws, req) => {
 						String(msg.description ?? ""),
 						String(msg.command ?? ""),
 					);
-					ws.send(JSON.stringify({ type: "shell-start-result", ...r }));
+					ws.send(JSON.stringify({ type: "terminal-start-result", ...r }));
 					if (r.ok) collab.pushTasks();
 					break;
 				}
@@ -1164,8 +1171,7 @@ wss.on("connection", (ws, req) => {
 					const collab = viewedCollab();
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
 					try {
-						collab.setPermissionMode(msg.mode as "strict" | "ask" | "allow");
-						if (viewedKey) savePermissionMode(viewedKey, msg.mode as "strict" | "ask" | "allow");
+						collab.setPermissionMode(msg.mode as "strict" | "ask" | "allow"); // 原生写入会话文件
 						broadcast({ type: "permission-mode", sessionFile: viewedKey, mode: collab.permissionMode });
 					} catch (e) {
 						ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) }));

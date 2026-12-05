@@ -1578,19 +1578,36 @@ function answerQuestion(answer) {
 	dialogId = null;
 	dialogType = null;
 }
-// 后台任务栏: 渲染任务列表, 点任务拉输出(shell-view → shell-output)。
-function renderShellBar(tasks) {
+// 终端栏: 渲染持久终端列表(新形状 state=open/closing/exited + commandState;
+// 兼容旧服务器推的 shell-tasks 任务形状 state=running/finished)。点终端拉输出。
+// 归一化终端/任务状态 → {cls(样式类), suffix(名称后缀)}。兼容两种服务器形状:
+// 新: state=open/closing/exited + commandState=running/finished + exitCode/signal
+// 旧: state=running/success/failed/stopped + exitCode
+function terminalChip(t) {
+	if (t.state === "running") return { cls: "running", suffix: " …" };
+	if (t.state === "closing") return { cls: "closing", suffix: "" };
+	if (t.state === "open") return { cls: t.commandState === "running" ? "running" : "idle", suffix: "" };
+	if (t.state === "exited") {
+		const ok = t.exitCode == null || t.exitCode === 0;
+		return { cls: ok ? "success" : "failed", suffix: " · " + (t.signal != null ? "signal " + t.signal : "exit " + (t.exitCode != null ? t.exitCode : 0)) };
+	}
+	if (t.state === "success") return { cls: "success", suffix: t.exitCode != null ? " · " + t.exitCode : "" };
+	if (t.state === "failed" || t.state === "stopped") return { cls: t.state, suffix: "" };
+	return { cls: t.state || "idle", suffix: "" };
+}
+function renderShellBar(terminals) {
 	const bar = $("#shell-bar"); const tasksEl = $("#shell-tasks");
 	tasksEl.innerHTML = "";
-	if (!tasks || !tasks.length) { bar.classList.add("hidden"); return; }
+	if (!terminals || !terminals.length) { bar.classList.add("hidden"); return; }
 	bar.classList.remove("hidden");
-	for (const t of tasks) {
+	for (const t of terminals) {
+		const { cls, suffix } = terminalChip(t);
 		const el = document.createElement("button");
-		el.className = "sb-task " + t.state;
+		el.className = "sb-task " + cls;
 		el.innerHTML = `<span class="st"></span><span class="sb-name"></span>`;
-		el.querySelector(".sb-name").textContent = t.name + (t.state === "running" ? " …" : (t.exitCode != null ? " · " + t.exitCode : ""));
-		el.title = t.command;
-		el.onclick = () => state.ws?.send(JSON.stringify({ type: "shell-view", id: t.id }));
+		el.querySelector(".sb-name").textContent = t.name + suffix;
+		el.title = (t.description || "") + (t.command ? "\n$ " + t.command : "");
+		el.onclick = () => state.ws?.send(JSON.stringify({ type: "terminal-view", id: t.id }));
 		tasksEl.appendChild(el);
 	}
 }
@@ -1624,22 +1641,27 @@ function nestedContainer(parentToolCallId) {
 	if (!box) { box = document.createElement("div"); box.className = "tool-nested"; parent.el.appendChild(box); }
 	return box;
 }
-// 后台 shell 输出卡: 点任务后服务端回 shell-output, 渲染成可折叠卡片进聊天流。
-// 状态图标跟其他工具一致: running=黄点脉冲 / success=勾勾 / failed|stopped=叉叉。
-function shellOutputCard(command, state2, output) {
+// 终端输出卡: 点终端后服务端回 terminal-output, 渲染成可折叠卡片进聊天流。
+// 状态图标跟其他工具一致: running=黄点脉冲 / success=勾勾 / failed=叉叉 / 空闲=无状态点。
+function shellOutputCard(p) {
+	// 状态归一化: 新形状(commandState/state+exitCode)与旧形状(state=running/success/failed/stopped)都兼容。
+	let st = "idle";
+	if (p.commandState === "running" || p.state === "running") st = "running";
+	else if (p.commandState === "finished" || p.state === "exited" || p.state === "success" || p.state === "failed" || p.state === "stopped")
+		st = (p.commandState === "finished" || p.state === "exited" || p.state === "success") && (p.exitCode == null || p.exitCode === 0) ? "ok" : "failed";
 	const det = document.createElement("details");
-	det.className = "tool-exec " + (state2 === "running" ? "running" : state2 === "success" ? "ok" : "error");
+	det.className = "tool-exec " + (st === "running" ? "running" : st === "ok" ? "ok" : st === "failed" ? "error" : "");
 	const head = document.createElement("summary");
 	head.className = "tool-summary";
-	head.innerHTML = `${ICON.terminal}<span class="tool-label">shell</span><span class="tool-args"></span><span class="status" role="status"></span>`;
-	head.querySelector(".tool-args").textContent = command || "";
-	const st = head.querySelector(".status");
-	if (state2 === "running") st.innerHTML = '<span class="pulse"></span>';
-	else if (state2 === "success") { st.innerHTML = ICON.checkSm; st.setAttribute("aria-label", "success"); }
-	else { st.innerHTML = ICON.xSm; st.setAttribute("aria-label", state2 || "failed"); }
+	head.innerHTML = `${ICON.terminal}<span class="tool-label">terminal</span><span class="tool-args"></span><span class="status" role="status"></span>`;
+	head.querySelector(".tool-args").textContent = p.name || p.command || "";
+	const stEl = head.querySelector(".status");
+	if (st === "running") stEl.innerHTML = '<span class="pulse"></span>';
+	else if (st === "ok") { stEl.innerHTML = ICON.checkSm; stEl.setAttribute("aria-label", "success"); }
+	else if (st === "failed") { stEl.innerHTML = ICON.xSm; stEl.setAttribute("aria-label", "exit " + (p.exitCode != null ? p.exitCode : "failed")); }
 	const body = document.createElement("div");
 	body.className = "tool-body";
-	body.textContent = output || "(无输出)";
+	body.textContent = p.output || "(无输出)";
 	body.style.whiteSpace = "pre-wrap";
 	body.style.fontFamily = "var(--mono)";
 	body.style.fontSize = "12px";
@@ -2860,15 +2882,18 @@ function connect() {
 		else if (p.type === "ui-status") {
 			if (p.text) state.uiStatus = p.text; else delete state.uiStatus;
 		}
-		// ---- 后台 shell 任务 ----
-		else if (p.type === "shell-tasks") {
-			renderShellBar(p.tasks);
+		// ---- 持久终端(兼容旧服务器消息名) ----
+		else if (p.type === "terminals" || p.type === "shell-tasks") {
+			renderShellBar(p.terminals || p.tasks);
 		}
-		else if (p.type === "shell-output") {
-			shellOutputCard(p.command, p.state, p.output);
+		else if (p.type === "terminal-output" || p.type === "shell-output") {
+			shellOutputCard(p);
 		}
-		else if (p.type === "shell-result") {
-			if (p.ok) toast("任务已停止", "info"); else toast("停止失败: " + (p.error || ""), "error");
+		else if (p.type === "terminal-result" || p.type === "shell-result") {
+			if (p.ok) toast("终端已关闭", "info"); else toast("操作失败: " + (p.error || ""), "error");
+		}
+		else if (p.type === "terminal-start-result") {
+			if (p.ok) toast("终端已启动", "info"); else toast("启动失败: " + (p.error || ""), "error");
 		}
 		// ---- 计划模式 / 权限模式 ----
 		else if (p.type === "plan-state") {

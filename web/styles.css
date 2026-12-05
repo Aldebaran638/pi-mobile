@@ -823,6 +823,9 @@ details.tool-exec.error .tool-label { color: var(--red); }
 .sb-task.running .st { background: var(--accent); animation: piPulse 1.1s ease-in-out infinite; }
 .sb-task.success .st { background: var(--ok, #4ade80); }
 .sb-task.failed .st, .sb-task.stopped .st { background: var(--err, #f87171); }
+.sb-task.idle .st { background: var(--muted); }
+.sb-task.closing { opacity: .6; }
+.sb-task.closing .st { background: var(--muted); opacity: .45; }
 /* 通用交互卡片: 嵌在消息区与输入框之间, 不遮屏不挂黑, 是页面一部分 */
 /* 选择题框: 底部弹出, 替换输入区(参考 Claude UI)。 */
 .pending-dialog {
