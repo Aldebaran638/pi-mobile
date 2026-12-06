@@ -97,16 +97,58 @@
 
 ---
 
-## 5. 权限现状与诚实限制
+## 5. 权限机制与强制边界（源码核实）
 
-**这一节说明"为什么规范靠自觉而非强制"，避免误解。**
+本节说清"**什么能真正被机器强制**"——依据 pi 源码 `8b1203b6a` 的 `core/tool-permissions.ts` 逐条核实，避免误解。
 
-- pi 的 `tool-permissions.json` 规则按**命令字符串**匹配，**无法表达"这条 bash 命令只准读 cwd 内的文件"**——路径藏在 shell 语法里，规则层拿不到。
-- 所以 §1/§2 的"文件改动走文件工具、读取分 cwd 内外"是**契约**，由 agent 自觉遵守 + 用户在 ask 模式把关，**不是 pi 机制强制**。
-- pi 侧能原生强制的：`read/edit/write/grep/find/ls` 这些**文件工具**的 `projectFile` 路径判定（cwd 内放行、cwd 外 ask 确认）——这套已经生效，是 §4 的基础。
-- 给 pi 的两条改进建议（降低对自觉的依赖）见 `docs/pi-tool-permission-proposal.md`：
-  1. `grep/find/ls` 接入默认工具集 → 探索天然受路径权限管辖；
-  2. `PermissionRule` 加 `bin` 字段 → 只读系统命令（ss/ps）可做二进制名白名单。
+### 5.1 `.pi/tool-permissions.json` 的防篡改设计
+
+源码注释原话：*"Project files can restrict tools directly. Only locally approved rules can grant permission."*（项目文件只能**收紧**工具；**放行**必须来自本地审批。）
+
+- **deny 规则**：可手写、立即生效，且**检查顺序在 allow 之前**（硬底线，连 allow 模式也拦）。已写入三条：`rm -rf /`、`rm -rf /*`、`rm -rf ~`。
+- **allow 规则**：**必须带 HMAC 签名**（`approval` 字段，用本机密钥 `~/.pi/agent/tool-permissions.key` 签）。签名只在审批流程里生成——**手写的未签名 allow 规则会被静默丢弃**。这是有意设计，防止项目文件（或有文件写权限的 agent）自我放权。
+- **`match` 是精确字符串**（或输入指纹），无前缀/通配符。含 `$()`、引号、重定向的命令无法拆成字面子命令，只能整串匹配。
+
+### 5.2 权限模式：strict / ask / allow
+
+每个会话一个模式（持久化在会话文件，手机端 chip 可切）：
+
+| 模式 | 未匹配时的行为 |
+|---|---|
+| `strict` | deny |
+| `ask`（默认） | 弹审批框：Deny / Allow once / Allow for this session / **Always allow in this project** |
+| `allow` | 直接放行 |
+
+**⚠️ 现状：本项目 agent 会话当前是 `allow`（全放行）模式。** 此模式下白名单完全不起作用（根本没有"未匹配→拦截"环节），只有 deny 底线生效。**要让规范在本会话有约束力，需切回 `ask`。**
+
+### 5.3 allow 白名单的唯一合法生成路径
+
+1. 会话处于 `ask` 模式；
+2. 命令触发审批框时选 **"Always allow in this project"**；
+3. pi 对该**精确命令**签名并写入 `.pi/tool-permissions.json`；
+4. 之后**同一精确命令**自动放行；任何变体重新弹框。
+
+→ 白名单**靠使用自然累积**，不是手写出来的。
+
+### 5.4 现在能强制的 vs 待定的
+
+| 规范条款 | 现在能强制？ | 机制 |
+|---|---|---|
+| 文件工具 cwd 内放行 / cwd 外确认 | ✅ 原生 | `projectFile` 判定，无需规则 |
+| deny 底线（危险命令） | ✅ 手写 | 精确字符串，`.pi/tool-permissions.json` |
+| allow 白名单 | ⚠️ 仅审批流 | 手写无效（需签名） |
+| bash 二进制名白名单（bin） | ❌ 待定 | 见建议书 §2 |
+| bash 路径级作用域 | ❌ 待定且存疑 | 见建议书 §3 |
+
+### 5.5 deny 底线的诚实限制
+
+三条 deny 规则只拦上面的**精确字符串**；`rm -rf /home`、`rm -rf $HOME` 拦不住——这是"底线"不是"牢笼"。真正的保护线是 `ask` 模式（一切未白名单的都弹框）。deny 底线的价值：即使在 `allow` 模式下，也硬拦这三条最具毁灭性的命令。
+
+### 5.6 白名单候选清单（ask 模式下遇到时钉住）
+
+- `ss -tlnp`（端口）、`ps -ef`（进程）
+- `git status`、`git log --oneline`、`git diff`、`git branch --show-current`（只读 git）
+- 4780/4781 重启配方——**实际发生时**钉住，不要为"刷审批"人为跑一遍（重启命令有真实副作用）
 
 ---
 
@@ -114,6 +156,9 @@
 
 - [x] 本文档建立（`chore/dev-conventions` 分支）
 - [x] 自定义答案 bug 修复 + 回归测试（`fix/question-answer-id-collision` 分支）
+- [x] 权限机制源码核实；清理 `.pi/tool-permissions.json` 死规则 + 写入 deny 底线
+- [ ] **会话切回 `ask` 模式**（当前 allow 全放行，白名单不生效）——用户决定
+- [ ] allow 白名单靠审批流累积（自然使用，候选见 §5.6）
 - [ ] pi 接入 `grep/find/ls` 到默认工具集（待 pi 维护者，建议书已提）
 - [ ] pi 加 `bin` 白名单字段（待 pi 维护者，建议书已提）
 - [ ] 规范生效后的首次全流程演练：子分支开发 → 用户合并 → 服务端验证
