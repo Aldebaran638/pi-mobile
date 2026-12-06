@@ -1,6 +1,6 @@
 // 单元测试: MobileUIContext 的 select/confirm/input/editor 阻塞-解析全链路。
 // 不依赖模型: 直接 mock send, 调 ui.select → 断言发出 ui-select → 调 ui.answer → 断言 promise 解析。
-import { MobileUIContext } from "../ui-bridge.mts";
+import { MobileUIContext } from "../server/ui-bridge.mts";
 
 // mock send: 记录发出的消息
 const sent = [];

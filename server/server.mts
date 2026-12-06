@@ -67,8 +67,10 @@ async function readSessionTailId(filePath: string, size: number): Promise<string
 
 const PORT = Number(process.env.PI_MOBILE_PORT || 4780);
 const HOST = process.env.PI_MOBILE_HOST || "0.0.0.0";
-const WEB_DIR = path.join(import.meta.dirname, "web");
-const THEMES_DIR = path.join(import.meta.dirname, "themes"); // 主题/素材包目录(在 web/ 外, 需单独路由)
+// 后端文件现在位于 server/ 子目录, web//themes/ 在项目根。
+const ROOT_DIR = path.join(import.meta.dirname, "..");
+const WEB_DIR = path.join(ROOT_DIR, "web");
+const THEMES_DIR = path.join(ROOT_DIR, "themes"); // 主题/素材包目录(在 web/ 外, 需单独路由)
 const TOKEN_DIR = path.join(os.homedir(), ".pi-mobile");
 const TOKEN_FILE = path.join(TOKEN_DIR, "token");
 const NO_AUTH = process.env.PI_MOBILE_NO_AUTH === "1";
@@ -1245,7 +1247,7 @@ server.listen(PORT, HOST, () => {
 	line("  Windows host, so the phone can use the host's LAN IP.");
 	if (process.env.DEV === "1") {
 		line("  dev:      live-reload ON (fs.watch on web/, __dev_reload broadcast)");
-		fs.watch("web", (event, filename) => {
+		fs.watch(WEB_DIR, (event, filename) => {
 			if (!filename) return;
 			console.log("[dev]", event, filename);
 			broadcast({ type: "__dev_reload", file: String(filename) });

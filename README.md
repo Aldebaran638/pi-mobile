@@ -123,7 +123,7 @@ service worker 缓存,manifest 已配好)。
 ## 架构
 
 ```
-手机 PWA (web/)                服务器 (server.mts)              pi 源码
+手机 PWA (web/)                服务器 (server/server.mts)              pi 源码
   │  HTTP /api/*  ←────────────┼── 目录浏览/会话列表/打开会话     │
   │  WS /ws?token=  ◄──────────┼── 订阅 AgentSession 事件广播     ├── createAgentSession()
   │     prompt/abort/model/... ─┼──► session.prompt() 等          │    (同一 tsx + tsconfig,
@@ -184,7 +184,7 @@ PI_MOBILE_TEST_PORT=4782 node test/logic-test.mjs   # 换测试端口
 ## 文件
 
 ```
-server.mts            服务器(HTTP + WS + pi SDK 桥接)
+server/server.mts     服务器(HTTP + WS + pi SDK 桥接)
 run.sh                启动脚本(pi-stable tsx + 环境复刻)
 run-test.sh           一键测试(4781 专用测试服务器 + 两套测试)
 web/                  PWA(index/app.js/styles/manifest/sw/图标)

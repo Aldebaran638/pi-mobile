@@ -18,4 +18,4 @@ fi
 # The source resolver applies the workspace aliases from pi's tsconfig so our
 # @earendil-works/* imports land in pi source, never in a stale dist.
 RESOLVER_URL="$(node -p 'require("node:url").pathToFileURL(process.argv[1]).href' "$PI/packages/coding-agent/src/experimental/source-resolver.ts")"
-exec node --import "$RESOLVER_URL" "$DIR/server.mts"
+exec node --import "$RESOLVER_URL" "$DIR/server/server.mts"
