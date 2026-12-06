@@ -118,21 +118,30 @@ export class MobileUIContext implements ExtensionUIContext {
 		customAnswer?: string;
 		draft?: { selectedOptions: number[]; customAnswer: string; text: string };
 	}> {
-		return (await this.waitDialog("ui-question", {
-			id: request.id,
+		// 注意: payload 里不能用 `id` 字段名——waitDialog 发送的是 { id, ...payload },
+		// pi 的问题 id 会经 spread 覆盖对话框 id(dlg-N), 导致手机回传的 id 在 pending
+		// 表里查不到, 回答永远失败("对话框不存在或已超时")。pi 的问题 id 用 questionId 传。
+		const result = (await this.waitDialog("ui-question", {
+			questionId: request.id,
 			question: request.question,
 			options: request.options,
 			multiSelect: request.multiSelect,
 			canDefer: request.canDefer,
 			draft: request.draft,
-		}, opts)) as {
-			status: "answered" | "deferred" | "cancelled" | "skipped";
-			answer?: string;
-			option?: number;
-			options?: number[];
-			customAnswer?: string;
-			draft?: { selectedOptions: number[]; customAnswer: string; text: string };
-		};
+		}, opts)) as
+			| {
+				status: "answered" | "deferred" | "cancelled" | "skipped";
+				answer?: string;
+				option?: number;
+				options?: number[];
+				customAnswer?: string;
+				draft?: { selectedOptions: number[]; customAnswer: string; text: string };
+			}
+			| undefined;
+		// 超时/中止/会话关闭时 waitDialog 会 resolve undefined; pi 侧直接读
+		// answer.status 会崩溃(Cannot read properties of undefined)。映射为 cancelled 兜底,
+		// 与 TUI 的中止语义一致。
+		return result ?? { status: "cancelled" };
 	}
 
 	notify(message: string, type?: "info" | "warning" | "error"): void {

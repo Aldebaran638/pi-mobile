@@ -49,11 +49,28 @@ function check(name, cond) { cond ? pass++ : fail++; console.log((cond ? "  ✓ 
 	ui.answer(eid, "edited");
 	check("editor 解析为 'edited'", (await pe) === "edited");
 
-	// 5. 超时: 未 answer 的 dialog 60s 超时(这里用 discardAll 模拟)
+	// 5. question: 回归"对话框不存在或已超时"——pi 的问题 id 不得覆盖对话框 id
+	const pq = ui.question({ id: "pi-q-uuid-1", question: "选一个?", options: [{ label: "A" }], multiSelect: false, canDefer: true });
+	const qmsg = sent.find((m) => m.type === "ui-question");
+	check("question 发出 ui-question", !!qmsg);
+	check("question payload.id 是对话框 id(dlg-N)", /^dlg-\d+$/.test(qmsg?.payload?.id ?? ""));
+	check("question payload.questionId 携带 pi 问题 id", qmsg?.payload?.questionId === "pi-q-uuid-1");
+	ui.answer(qmsg.payload.id, { status: "answered", answer: "A", customAnswer: "A" });
+	const qres = await pq;
+	check("question 解析为回答对象", qres?.status === "answered" && qres?.answer === "A");
+
+	// 6. question 超时/丢弃: undefined 必须映射为 cancelled(回归 pi 读 answer.status 崩溃)
+	const pq2 = ui.question({ id: "pi-q-uuid-2", question: "再选一个?", multiSelect: false, canDefer: false });
+	const qmsg2 = sent.filter((m) => m.type === "ui-question").at(-1);
+	ui.discardAll();
+	const qres2 = await pq2;
+	check("discardAll 后 question 映射为 cancelled", qres2?.status === "cancelled");
+
+	// 7. 超时: 未 answer 的 dialog 60s 超时(这里用 discardAll 模拟)
 	const p5 = ui.select("超时测试", ["X", "Y"]);
 	const id5 = sent.find((m) => m.type === "ui-select" && m.payload.title === "超时测试").payload.id;
 	ui.discardAll();
-	check("discardAll 后 resolve undefined", (await p5) === undefined);
+	check("discardAll 后 select 解析 undefined(取消语义不变)", (await p5) === undefined);
 
 	console.log(`\n${fail === 0 ? "PASS ✓" : "FAIL ✗"}  (${pass} 通过, ${fail} 失败)`);
 	process.exit(fail === 0 ? 0 : 1);
