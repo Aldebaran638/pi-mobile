@@ -15,3 +15,10 @@ paren-test.mjs
 
 # 临时发送文件(AI 发给用户测试传输用的 dummy)
 .tmp-sends/
+
+# Android 构建产物(源码入库, 产物不入库)
+android/build/
+android/*.apk
+android/*.idsig
+# 预编译的 ZeroTier 原生库(由 libzt 构建链产出, 见 build-zt.sh; 本地保留不入库)
+android/app/src/main/jniLibs/**/*.so
