@@ -2871,6 +2871,9 @@ function connect() {
 			// lives server-side, hello restores the scene after reconnect.
 			sysItem("zap", "DEV: " + p.file + " 变更,刷新中…", "warn");
 			setTimeout(() => location.reload(), 400);
+		} else if (p.type === "reload_done") {
+			// /reload 完成: 会话的扩展与设置已原地重载(服务端 session.reload())。
+			toast("已重载扩展与设置");
 		}
 		// ---- 交互协作: MobileUIContext 桥过来的对话框/通知/状态 ----
 		else if (p.type === "ui-select" || p.type === "ui-question" || p.type === "ui-confirm" || p.type === "ui-input" || p.type === "ui-editor") {

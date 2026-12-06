@@ -985,6 +985,20 @@ wss.on("connection", (ws, req) => {
 						}
 						break;
 					}
+					// ---- /reload: 原地重载当前会话的扩展与设置 (pi AgentSession.reload, 与 TUI 同语义) ----
+					// 扩展默认在会话创建时加载; 没有这条命令时, 新增/修改的扩展只能拆会话重建才能生效。
+					// 不走 session.prompt(): 不进模型、不产生用户消息。流式/压缩中 pi 会抛错, 这里先守卫。
+					if (text.trim() === "/reload") {
+						if (session.isStreaming) { ws.send(JSON.stringify({ type: "error", message: "会话进行中,先停止再重载" })); break; }
+						if (session.isCompacting) { ws.send(JSON.stringify({ type: "error", message: "压缩进行中,先等压缩完成再重载" })); break; }
+						try {
+							await withExclusive(async () => { await session.reload(); });
+							broadcast({ type: "reload_done" });
+						} catch (e) {
+							broadcast({ type: "error", message: "重载失败: " + (e instanceof Error ? e.message : String(e)) });
+						}
+						break;
+					}
 					// ---- 文件上传: 落盘 <cwd>/uploads/, 图片另建 ImageContent 喂视觉模型, 非图片附注让 AI 用 read 读 ----
 					let uploadNotes = "";
 					const images: ImageContent[] = [];
