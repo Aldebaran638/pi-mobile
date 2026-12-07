@@ -2478,7 +2478,7 @@ function renderModelPop() {
 		const b = document.createElement("button");
 		b.className = "model-row" + (active ? " active" : "");
 		const vin = modelVendorInner(m);
-		b.innerHTML = `${vin ? `<span class="m-vendor">${vin}</span>` : ""}<span class="m-name"></span><span class="m-check">${active ? "✓" : ""}</span>`;
+		b.innerHTML = `${vin ? `<span class="m-vendor"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${vin}</svg></span>` : ""}<span class="m-name"></span><span class="m-check">${active ? "✓" : ""}</span>`;
 		b.querySelector(".m-name").textContent = m.name || m.id;
 		b.onclick = () => {
 			state.ws?.send(JSON.stringify({ type: "model", provider: m.provider, id: m.id }));
