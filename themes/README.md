@@ -40,7 +40,11 @@ window.PI_THEME = {
     steer:   '<path .../>',               // 转向
     queue:   '<path .../>',               // 排队
     send:    '<path .../>',               // 发送
-    stop:    '<path .../>'                // 停止(发送态切走时)
+    stop:    '<path .../>',               // 停止(发送态切走时)
+    terminal:'<path .../>',               // 终端按钮
+    perm:    '<path .../>',               // 权限盾按钮
+    model:   '<path .../>',               // 模型芯片按钮
+    effort:  ['<path .../>', '…']         // 思考强度 7 档内层 path 数组(逐档描边色/线宽由 app 提供, 主题只换形状)
   }
 };
 ```

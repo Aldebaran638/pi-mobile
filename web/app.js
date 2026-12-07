@@ -145,7 +145,20 @@ const DEFAULT_THEME = {
 		steer: '<path d="M13 3 5.5 13H11l-1 8 7.5-10H12l1-8z"/>',
 		queue: '<path d="M4 6h10M4 12h10M4 18h7"/><path d="M16.5 13.5v6M13.5 16.5h6"/>',
 		send: '<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>',
-		stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/>'
+		stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/>',
+		terminal: '<path d="m5.5 7.5 4.5 4.5-4.5 4.5"/><path d="M12.5 16.5h6"/>',
+		perm: '<path d="M12 3l7 3v5c0 4.6-3 8.2-7 9.5-4-1.3-7-4.9-7-9.5V6z"/>',
+		model: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/>',
+		// 思考强度 effort 图标: 7 档内层 path; 逐档描边色/线宽由 app 提供
+		effort: [
+			'<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>',
+			'<path d="M10 10.5v3M14 10.5v3"/><path d="M10 12h4"/>',
+			'<path d="M8.5 9v6M15.5 9v6"/><path d="M8.5 12h7"/>',
+			'<path d="M7 7.5v9M17 7.5v9"/><path d="M7 12h10"/>',
+			'<path d="M5.5 7v10M18.5 6v10"/><path d="M5.5 12.5h13"/>',
+			'<path d="M4 5.5v13M20 5.5v13"/><path d="M4 12h16"/><path d="M1.2 10.5h1.4M1.2 13.5h1.4M21.4 10.5h1.4M21.4 13.5h1.4"/>',
+			'<path d="M3 4.5v15M21 4.5v15"/><path d="M3 12h18"/><path d="M0.8 10.5h1.2M0.8 13.5h1.2M22 10.5h1.2M22 13.5h1.2"/><path d="M12 1.5v1.6"/>'
+		]
 	},
 	css: "" // 主题可注入的自定义 CSS: 定义/覆盖任意图标的动画、动效、过渡(如 @keyframes、.file-ic、.pulse 等)
 };
@@ -170,6 +183,9 @@ function applyThemeIcons() {
 	setInner("#btn-compact svg", THEME.icons.compact);
 	setInner("#btn-steer svg", THEME.icons.steer);
 	setInner("#btn-queue svg", THEME.icons.queue);
+	setInner("#btn-terminals svg", THEME.icons.terminal);
+	setInner("#btn-perm svg", THEME.icons.perm);
+	setInner("#btn-model svg", THEME.icons.model);
 }
 applyThemeIcons();
 // 主题自定义 CSS 注入: 定义/覆盖任意图标的动画、动效、过渡(π 呼吸、压缩旋转、脉冲、文件图标动画等)。
@@ -2447,24 +2463,12 @@ function curModelFull() {
 	if (!m) return null;
 	return (state.models || []).find((x) => x.provider === m.provider && x.id === m.id) || m;
 }
-// effort 图标: 一档一个; 全部保持清晰哑铃轮廓, 用 plate 尺寸/杆长/线宽/倾斜/速度线表达用力
+// effort 图标: 一档一个; 内层 path 来自主题契约(icons.effort), 描边色/线宽逐档由 app 提供
 const EFFORT_COLORS = ["#94a3b8", "#60a5fa", "#34d399", "#a3e635", "#facc15", "#fb923c", "#ef4444"];
-const EFFORT_ICONS = [
-	// off: 羽毛(零用力)
-	`<svg viewBox="0 0 24 24" fill="none" stroke="${EFFORT_COLORS[0]}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>`,
-	// minimal: 迷你哑铃
-	`<svg viewBox="0 0 24 24" fill="none" stroke="${EFFORT_COLORS[1]}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10.5v3M14 10.5v3"/><path d="M10 12h4"/></svg>`,
-	// low: 小哑铃
-	`<svg viewBox="0 0 24 24" fill="none" stroke="${EFFORT_COLORS[2]}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 9v6M15.5 9v6"/><path d="M8.5 12h7"/></svg>`,
-	// medium: 中哑铃
-	`<svg viewBox="0 0 24 24" fill="none" stroke="${EFFORT_COLORS[3]}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7.5v9M17 7.5v9"/><path d="M7 12h10"/></svg>`,
-	// high: 重哑铃(微倾斜发力)
-	`<svg viewBox="0 0 24 24" fill="none" stroke="${EFFORT_COLORS[4]}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 7v10M18.5 6v10"/><path d="M5.5 12.5h13"/></svg>`,
-	// xhigh: 大哑铃+速度线
-	`<svg viewBox="0 0 24 24" fill="none" stroke="${EFFORT_COLORS[5]}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5v13M20 5.5v13"/><path d="M4 12h16"/><path d="M1.2 10.5h1.4M1.2 13.5h1.4M21.4 10.5h1.4M21.4 13.5h1.4"/></svg>`,
-	// max: 极限哑铃+速度线+顶spark
-	`<svg viewBox="0 0 24 24" fill="none" stroke="${EFFORT_COLORS[6]}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5v15M21 4.5v15"/><path d="M3 12h18"/><path d="M0.8 10.5h1.2M0.8 13.5h1.2M22 10.5h1.2M22 13.5h1.2"/><path d="M12 1.5v1.6"/></svg>`,
-];
+const EFFORT_W = [1.6, 1.8, 2, 2.4, 2.8, 3.2, 3.6];
+const EFFORT_ICONS = EFFORT_COLORS.map((c, i) =>
+	`<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${EFFORT_W[i]}" stroke-linecap="round" stroke-linejoin="round">${(THEME.icons.effort || [])[i] || ""}</svg>`
+);
 function effortTier(lv) {
 	const i = THINKING_LEVELS.indexOf(lv);
 	return i < 0 ? 0 : i;
