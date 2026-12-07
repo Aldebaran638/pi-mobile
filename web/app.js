@@ -1791,7 +1791,7 @@ function onEvent(ev) {
 		}
 		case "session_info_changed": state.sessionName = ev.name; if (ev.name) state.sessionTitle = ev.name;
 		if (renamePending && ev.name === renamePending) { toast("已改名为「" + ev.name + "」"); renamePending = null; }
-		updateHeader(); break;		case "thinking_level_changed": state.thinkingLevel = ev.level; updateHeader(); break;
+		updateHeader(); break;		case "thinking_level_changed": state.thinkingLevel = ev.level; updateHeader(); syncEffort(); break;
 	}
 }
 
@@ -2382,6 +2382,7 @@ function renderComposerTools() {
 	renderModelPop();
 	renderThinkPop();
 	updateTermBadge();
+	syncEffort();
 }
 // 收掉所有浮动小菜单(except 为要保留打开的那个)
 function closeCtPops(except) {
@@ -2443,12 +2444,35 @@ function curModelFull() {
 	if (!m) return null;
 	return (state.models || []).find((x) => x.provider === m.provider && x.id === m.id) || m;
 }
+// effort 图标: 5 档"用力程度"(羽毛→轻→中→重→极限杠铃), 切换丝滑交叉渐变
+const EFFORT_ICONS = [
+	`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>`,
+	`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.5v5M20.5 9.5v5"/><path d="M7 7v10M17 7v10"/><path d="M7 12h10"/></svg>`,
+	`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8.5v7M19 8.5v7"/><path d="M8.5 6v12M15.5 6v12"/><path d="M8.5 12h7"/></svg>`,
+	`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 8v8M19.5 8v8"/><path d="M8 5.5v13M16 5.5v13"/><path d="M8 12h8"/></svg>`,
+	`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5v9M20 7.5v9"/><path d="M7.5 5v14M16.5 5v14"/><path d="M7.5 12h9"/><path d="M12 2v1.6M6.2 3.6l1.1 1.1M17.8 3.6l-1.1 1.1"/></svg>`,
+];
+function effortTier(lv) {
+	if (lv === "off") return 0;
+	if (lv === "minimal" || lv === "low") return 1;
+	if (lv === "medium") return 2;
+	if (lv === "high" || lv === "xhigh") return 3;
+	return 4;
+}
+function syncEffort() {
+	const tier = effortTier(state.thinkingLevel || "off");
+	document.querySelectorAll(".effort").forEach((box) => {
+		if (!box.childElementCount) EFFORT_ICONS.forEach((s) => { const d = document.createElement("span"); d.innerHTML = s; if (d.firstChild) box.appendChild(d.firstChild); });
+		[...box.children].forEach((c, i) => c.classList.toggle("on", i === tier));
+	});
+}
 function commitThink(lv) {
 	if (!lv) return;
 	state.thinkingLevel = lv;
 	state.ws?.send(JSON.stringify({ type: "thinking", level: lv }));
 	$("#think-btn-label").textContent = lv;
-	$("#think-pop").classList.add("hidden");
+	syncEffort();
+	// 松手不关弹窗: 保留面板方便继续微调/查看; 关闭走点外部或再点按钮
 }
 // 思考强度: 滑块式 popover —— 渐变填充轨道 + 离散刻度点 + 白色圆 thumb, 拖拽/点按即选
 function renderThinkPop() {
@@ -2459,7 +2483,7 @@ function renderThinkPop() {
 	let cur = Math.max(0, lvs.indexOf(state.thinkingLevel));
 	const pct = (i) => (n <= 1 ? 0 : (i / (n - 1)) * 100);
 	box.innerHTML = `
-		<div class="tsl-head"><span class="tsl-cur"></span><span class="tsl-sub">思考强度</span></div>
+		<div class="tsl-head"><span class="effort tsl-effort" aria-hidden="true"></span><span class="tsl-cur"></span><span class="tsl-sub">思考强度</span></div>
 		<div class="tsl-track"><div class="tsl-fill"></div><div class="tsl-thumb"></div></div>`;
 	const track = box.querySelector(".tsl-track");
 	const fill = box.querySelector(".tsl-fill");
@@ -2486,6 +2510,7 @@ function renderThinkPop() {
 	track.addEventListener("pointermove", (e) => { if (dragging) setFromX(e.clientX); });
 	track.addEventListener("pointerup", (e) => { if (!dragging) return; dragging = false; commitThink(setFromX(e.clientX)); });
 	track.addEventListener("pointercancel", () => { dragging = false; place(cur); });
+	syncEffort();
 }
 function updateTermBadge() {
 	const n = (state.terminals || []).length;
@@ -3079,7 +3104,7 @@ function connect() {
 		else if (p.type === "event") onEvent(p.event);
 		else if (p.type === "state") {
 			state.open = p.open; state.cwd = p.cwd; state.model = p.model;
-			state.thinkingLevel = p.thinkingLevel; state.sessionName = p.sessionName;
+			state.thinkingLevel = p.thinkingLevel; state.sessionName = p.sessionName; syncEffort();
 			state.sessionTitle = p.sessionTitle;
 			state.sessionFile = p.sessionFile; reportVisibleSession(); state.contextUsage = p.contextUsage ?? null;
 			if (p.sessionFile && p.cwd) state.sessionCwd.set(p.sessionFile, p.cwd); // 通知用缓存
