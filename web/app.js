@@ -2507,16 +2507,24 @@ const VENDOR_RULES = [
 	["nvidia", ["nvidia"]],
 	["perplexity", ["perplexity", "pplx"]],
 	["minimax", ["minimax", "abab"]],
-	["qwen", ["qwen", "tongyi", "通义", "qwen-lan"]],
+	["qwen", ["qwen", "tongyi", "通义"]],
 	["glm", ["glm", "zhipu", "智谱", "chatglm"]],
 ];
 function modelVendorInner(m) {
 	if (!m) return null;
-	const hay = `${m.provider || ""} ${m.id || ""} ${m.name || ""}`.toLowerCase();
 	const map = THEME.icons && THEME.icons.models;
 	if (!map) return null;
+	const prov = (m.provider || "").toLowerCase();
+	const idn = (m.id || "").toLowerCase();
+	const nam = (m.name || "").toLowerCase();
+	// 优先模型 id/name(更具体), 再 provider(可能笼统, 如百炼托管多家模型)
 	for (const [vendor, kws] of VENDOR_RULES) {
-		if (kws.some((k) => hay.includes(k)) && map[vendor]) return map[vendor];
+		if (!map[vendor]) continue;
+		if (kws.some((k) => idn.includes(k)) || kws.some((k) => nam.includes(k))) return map[vendor];
+	}
+	for (const [vendor, kws] of VENDOR_RULES) {
+		if (!map[vendor]) continue;
+		if (kws.some((k) => prov.includes(k))) return map[vendor];
 	}
 	return null;
 }
