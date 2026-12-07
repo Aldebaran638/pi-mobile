@@ -21,6 +21,9 @@ window.addEventListener("unhandledrejection", (e) => {
 
 const $ = (sel) => document.querySelector(sel);
 const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
+// 计划模式按钮双形态: 关=列表勾, 开=锁定(只读)
+const PLAN_ICON_OFF = '<path d="M9 5.5h11M9 12h11M9 18.5h11"/><path d="m4 5.5 1.5 1.5L8 4.5"/><path d="m4 12 1.5 1.5L8 11.5"/><path d="m4 18.5 1.5 1.5L8 17.5"/>';
+const PLAN_ICON_ON = '<rect x="5.5" y="10.5" width="13" height="9" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/><circle cx="12" cy="15" r="1.4" fill="currentColor" stroke="none"/>';
 
 // ---------------------------------------------------------------------------
 // theme — 夜间/日间,默认跟随系统,手动切换后持久化
@@ -3208,7 +3211,10 @@ function connect() {
 		// ---- 计划模式 / 权限模式 ----
 		else if (p.type === "plan-state") {
 			state.planActive = !!p.active;
-			$("#btn-plan")?.classList.toggle("on", state.planActive);
+			const pb = $("#btn-plan");
+			pb?.classList.toggle("on", state.planActive);
+			const svg = pb?.querySelector("svg");
+			if (svg) svg.innerHTML = state.planActive ? PLAN_ICON_ON : PLAN_ICON_OFF;
 		}
 		else if (p.type === "permission-mode") {
 			state.permissionMode = p.mode;
