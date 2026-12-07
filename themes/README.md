@@ -60,3 +60,9 @@ window.PI_THEME = {
 ## 想加颜色/文案主题?
 
 颜色已经有三档令牌(`--accent` 等),可以用 JS 改 `document.documentElement.style`。文案("思考"/"思考中…")目前在 app.js 里,需要的话以后纳入主题。本契约先覆盖**图标/π/输入区按钮**这些视觉素材。
+
+
+## icons.models — 模型厂家图标
+
+`models` 是对象映射(厂家键 → 内层 `<path>`): `openai` / `anthropic` / `google` / `deepseek` / `kimi` / `nvidia` / `perplexity` / `minimax`。
+按 provider/id/name 关键字匹配(simple-icons, CC0); 未命中回退通用芯片图标。厂家图标以 `fill: currentColor` 渲染(描边被禁用)。
