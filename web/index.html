@@ -17,7 +17,7 @@
 	<link rel="manifest" href="manifest.webmanifest">
 	<link rel="icon" href="icon-192.png">
 	<link rel="apple-touch-icon" href="apple-touch-icon.png">
-	<link rel="stylesheet" href="styles.css?v=85">
+	<link rel="stylesheet" href="styles.css?v=92">
 </head>
 <body>
 	<div id="app">
@@ -103,7 +103,6 @@
 					</div>
 				</div>
 				<button id="chat-menu" class="icon-btn" aria-label="会话选项" title="会话选项"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5.2" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="18.8" r="1.7" fill="currentColor" stroke="none"/></svg></button>
-				<span id="plan-badge" class="plan-badge hidden" title="计划模式：只读, 仅允许只读工具" role="status">◈ 计划</span>
 				<button class="icon-btn theme-btn" aria-label="切换日间/夜间模式"></button>
 			</header>
 			<div class="chat-area">
@@ -137,6 +136,7 @@
 					</button>
 					<button id="btn-refresh" class="adv-btn" aria-label="从会话文件刷新状态" title="会话文件被外部修改过(TUI、压缩、手工编辑)时,重新从磁盘加载。黄色 = 内存节点与文件末尾不一致"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5A8 8 0 1 0 18.9 16"/><path d="M20 5v6.5h-6.5"/></svg></button>
 					<button id="btn-compact" class="adv-btn" aria-label="压缩上下文" title="压缩上下文(会先中止当前回合);停止按钮可取消进行中的压缩"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="c-tl" d="M9 4.5v4.5H4.5"/><path class="c-tr" d="M19.5 9H15V4.5"/><path class="c-br" d="M15 19.5V15h4.5"/><path class="c-bl" d="M4.5 15H9v4.5"/></svg></button>
+					<button id="btn-plan" class="adv-btn plan-btn" aria-label="计划模式" title="计划模式(只读): 仅允许只读工具, 再点一次取消"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5.5h11M9 12h11M9 18.5h11"/><path d="m4 5.5 1.5 1.5L8 4.5"/><path d="m4 12 1.5 1.5L8 11.5"/><path d="m4 18.5 1.5 1.5L8 17.5"/></svg></button>
 					<button id="btn-steer" class="adv-btn" aria-label="发送并转向当前回合" title="发送并转向当前回合（steer）"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 5.5 13H11l-1 8 7.5-10H12l1-8z"/></svg></button>
 					<button id="btn-queue" class="adv-btn" aria-label="排队为跟进消息" title="排队为跟进消息（followUp）"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M4 12h10M4 18h7"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg></button>
 				</div>
@@ -147,20 +147,44 @@
 					<input type="file" id="file-input-img" multiple hidden accept="image/*" aria-hidden="true">
 					<input type="file" id="file-input-doc" multiple hidden aria-hidden="true">
 				</div>
+				<!-- 工具排: 终端(弹出列表) / 权限(单击切换) / 模型+思考级别(浮动小菜单, 非常规模态) -->
+				<div class="composer-tools">
+					<div class="ct-cell">
+						<button id="btn-terminals" class="ct-btn" aria-label="持久终端" title="持久终端">
+							<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 7.5 4.5 4.5-4.5 4.5"/><path d="M12.5 16.5h6"/></svg>
+							<span id="term-badge" class="ct-badge hidden">0</span>
+						</button>
+						<div id="term-menu" class="ct-pop ct-pop-term hidden" role="menu" aria-label="持久终端"></div>
+					</div>
+					<div class="ct-cell">
+						<button id="btn-perm" class="ct-btn ct-perm-btn" aria-label="权限模式" title="权限模式">
+							<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.2-7 9.5-4-1.3-7-4.9-7-9.5V6z"/></svg>
+							<span id="perm-btn-label" class="ct-perm-label">询问</span>
+						</button>
+						<div id="perm-pop" class="ct-pop ct-pop-perm hidden" role="menu" aria-label="权限模式"></div>
+					</div>
+					<div class="ct-cell ct-model-cell">
+						<button id="btn-model" class="ct-btn ct-model-btn" aria-label="模型与思考级别" title="模型与思考级别">
+							<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/></svg>
+							<span id="model-btn-label" class="ct-model-label">模型</span>
+						</button>
+						<div id="model-pop" class="ct-pop ct-pop-model hidden" role="menu" aria-label="模型">
+							<div class="mp-title">模型</div>
+							<div id="mp-models" class="menu-models"></div>
+						</div>
+					</div>
+					<div class="ct-cell ct-think-cell">
+						<button id="btn-think" class="ct-btn ct-think-btn" type="button" title="思考强度">
+							<span id="think-btn-label" class="ct-think-label"></span>
+						</button>
+						<div id="think-pop" class="ct-pop ct-pop-think hidden" role="menu" aria-label="思考强度"></div>
+					</div>
+				</div>
 			</footer>
 			<div id="menu-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="会话选项">
 				<div class="menu-panel">
 					<div class="menu-handle" aria-hidden="true"></div>
-					<div class="menu-info">
-						<div class="mi-row"><span class="mi-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4L11 8h8a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17V7z"/></svg></span><span id="mi-cwd" class="mi-text"></span></div>
-						<div class="mi-row"><span class="mi-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/></svg></span><span id="mi-model" class="mi-text"></span></div>
-					</div>
-					<h3>模型</h3>
-					<div id="menu-models" class="menu-models"></div>
-					<h3>思考级别</h3>
-					<div id="menu-thinking" class="chips"></div>
-					<h3>权限模式</h3>
-					<div id="menu-perm" class="chips"></div>
+					<!-- 模型/思考/权限已挪到输入区工具排; 这里只留会话操作 -->
 					<div class="menu-actions">
 						<button id="menu-plan"><span class="ma-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5.5h11M9 12h11M9 18.5h11"/><path d="m4 5.5 1.5 1.5L8 4.5"/><path d="m4 12 1.5 1.5L8 11.5"/><path d="m4 18.5 1.5 1.5L8 17.5"/></svg></span>计划模式（只读）</button>
 						<button id="menu-compact"><span class="ma-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.5v4.5H4.5M19.5 9H15V4.5M15 19.5V15h4.5M4.5 15H9v4.5"/></svg></span>压缩上下文</button>
@@ -176,6 +200,6 @@
 	<div id="lightbox" hidden><img id="lightbox-img" alt=""></div>
 	<!-- 主题/素材包: 取消下面注释即可加载一套自定义图标(如 themes/demo.js); 注释掉 = 用内置默认主题 -->
 	<!-- <script src="themes/demo.js"></script> -->
-	<script src="app.js?v=122"></script>
+	<script src="app.js?v=124"></script>
 </body>
 </html>

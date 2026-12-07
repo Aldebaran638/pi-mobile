@@ -172,6 +172,15 @@ function broadcast(msg: unknown) {
 		try { ws.send(data); } catch { clients.delete(ws); }
 	}
 }
+// P2: 每条 ws 连接各自记住自己在看哪个会话 (ws.viewedKey)。事件/状态只推给
+// "正在查看该会话" 的连接, 不再全局广播 —— 多界面同跑互不串显、互不停住。
+function connsViewing(key?: string): WebSocket[] {
+	return [...clients].filter((c) => (c as any).viewedKey === key && c.readyState === WebSocket.OPEN);
+}
+function sendToViewing(key: string | undefined, msg: unknown) {
+	const data = JSON.stringify(msg);
+	for (const c of connsViewing(key)) { try { c.send(data); } catch { clients.delete(c); } }
+}
 
 function sessionName(e?: SessionEntry): string | undefined {
 	return (e?.sm ?? sm)?.getSessionName();
@@ -351,7 +360,7 @@ function loadPermissionMode(sessionFile: string): "strict" | "ask" | "allow" | u
 		return m === "strict" || m === "ask" || m === "allow" ? m : undefined;
 	} catch { return undefined; }
 }
-async function openSession(targetCwd: string, sessionFile?: string): Promise<void> {
+async function openSession(targetCwd: string, sessionFile?: string, forceNew = false): Promise<void> {
 	const resolvedCwd = path.resolve(targetCwd);
 	// If the exact same session is already live in the Map, just re-view it —
 	// re-creating would abort any in-flight turn and drop queued follow-ups.
@@ -361,12 +370,14 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 	if (sessionFile) {
 		const key = path.resolve(sessionFile);
 		if (sessions.has(key)) { setViewed(key); return; }
-	} else {
+	} else if (!forceNew) {
 		// Open by cwd (no explicit file): resume the live session for this cwd
 		// if one exists (switching back to a directory you were just in), else
 		// create a fresh session. Without this, re-opening a cwd silently created
 		// a brand-new empty session and the user's prior work in that directory
 		// was orphaned in the background.
+		// forceNew=true (「新会话」按钮) 跳过复用, 强制开新会话 —— 否则在有存活
+		// 会话的目录里点「新会话」会跳回旧会话, 无法批量建会话。
 		for (const [key, e] of sessions) if (e.cwd === resolvedCwd) { setViewed(key); return; }
 	}
 	const rt = await getRuntime();
@@ -428,22 +439,21 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 				broadcast({ type: "session_status", sessionFile: key, running: false });
 			}
 		}
-		// forward full events only to the connection currently viewing this session
-		if (viewedKey !== key) return;
-		broadcast({ type: "event", event });
+		// P2: 完整事件只推给正在查看该会话的连接 (per-connection viewed)
+		sendToViewing(key, { type: "event", event });
 		// context usage changes when a turn ends or after compaction — push fresh state.
 		// Must be agent_settled (not agent_end): pi clears its run-active flag only in
 		// _emitAgentSettled, so a state() snapshot on agent_end still reports streaming:true
 		// and would override the UI's just-cleared idle state.
 		if (event.type === "agent_settled") {
-			broadcast({ type: "state", ...(await stateOf(entry)) });
+			sendToViewing(key, { type: "state", ...(await stateOf(entry)) });
 		} else if (event.type === "compaction_end") {
 			// 压缩刚结束(成功或取消)。pi 在 _emit(compaction_end) 里同步回调本 handler,
 			// 而清 _compactionAbortController(让 isCompacting 变 false)在 _emit 返回之后才做,
 			// 所以此刻 stateOf 的快照仍读到 stale 的 compacting:true —— 它会盖掉客户端
 			// compaction_end 事件刚置的 false, 让压缩按钮永久转圈、再点只发 abort 无反应。
 			// 强制 compacting:false, 与 pi 的"压缩已结束"语义一致。
-			broadcast({ type: "state", ...(await stateOf(entry)), compacting: false });
+			sendToViewing(key, { type: "state", ...(await stateOf(entry)), compacting: false });
 		}
 	});
 	sessions.set(key, entry);
@@ -452,7 +462,7 @@ async function openSession(targetCwd: string, sessionFile?: string): Promise<voi
 	// UI 调用经 MobileUIContext 桥到手机, 每条消息带 sessionFile 供前端区分会话。
 	try {
 		const collab = new MobileCollaboration(getAgentDir(), () => (type, payload) =>
-			broadcast({ ...payload, type, sessionFile: key }),
+			sendToViewing(key, { ...payload, type, sessionFile: key }),
 		);
 		await collab.attach(result.session);
 		entry.collab = collab;
@@ -538,7 +548,7 @@ async function helloPayload(clientVersion?: { count: number; tailId: string | nu
 	const rt = await getRuntime().catch(() => undefined);
 	let models: unknown[] = [];
 	if (rt) {
-		models = (await rt.getAvailable().catch(() => [])).map((m) => ({ provider: m.provider, id: m.id, name: m.name }));
+		models = (await rt.getAvailable().catch(() => [])).map((m) => ({ provider: m.provider, id: m.id, name: m.name, reasoning: m.reasoning, thinkingLevelMap: m.thinkingLevelMap }));
 	}
 	const history = buildHistory();
 	const version = { ...historyVersion(history), ...(paged ? { format: "paged-v1" } : {}) };
@@ -547,8 +557,23 @@ async function helloPayload(clientVersion?: { count: number; tailId: string | nu
 	const fresh = !!clientVersion && clientVersion.count === version.count && clientVersion.tailId === version.tailId
 		&& (!paged || clientVersion.format === "paged-v1");
 	const page = paged ? historyPage(history, session?.sessionFile) : { history };
+	// F3: 若当前查看的会话正在跑, 附带在途 assistant 消息的当前 blocks,
+	// 让刷新/重连的客户端重建"进行中"的 turn (thinking/部分文本), 不丢已显示内容。
+	let liveTail: unknown;
+	const ve = viewedKey ? sessions.get(viewedKey) : undefined;
+	if (ve?.session.isStreaming) {
+		const msgs = ve.session.messages as any[];
+		const last = msgs[msgs.length - 1];
+		if (last && last.role === "assistant") {
+			const parts = (last.content ?? []).map((b: any) =>
+				b.type === "thinking" ? { type: "thinking", text: b.thinking } :
+				b.type === "text" ? { type: "text", text: b.text } : null).filter(Boolean);
+			if (parts.length) liveTail = { kind: "assistant", parts, streaming: true };
+		}
+	}
 	return { type: "hello", dev: process.env.DEV === "1", state: await state(), ...page,
-		history: fresh ? null : page.history, historyVersion: version, models };
+		history: fresh ? null : page.history, historyVersion: version, models,
+		...(liveTail ? { liveTail } : {}) };
 }
 
 // ---------------------------------------------------------------------------
@@ -937,6 +962,9 @@ wss.on("connection", (ws, req) => {
 	ws.on("message", async (raw) => {
 		let msg: any;
 		try { msg = JSON.parse(String(raw)); } catch { return; }
+		// P2: 入站消息先把全局别名重指到该连接查看的会话, 后续 handler 读别名即正确。
+		const vk = (ws as any).viewedKey as string | undefined;
+		if (vk && vk !== viewedKey && sessions.has(vk)) setViewed(vk);
 		try {
 			switch (msg.type) {
 				case "hello": {
@@ -1085,7 +1113,7 @@ wss.on("connection", (ws, req) => {
 				case "new-session": {
 					if (!cwd) break;
 					const target = cwd;
-					await withExclusive(async () => { await openSession(target); });
+					await withExclusive(async () => { await openSession(target, undefined, true); (ws as any).viewedKey = viewedKey; });
 					break;
 				}
 				case "close": {
@@ -1094,7 +1122,7 @@ wss.on("connection", (ws, req) => {
 				}
 				case "open": {
 					if (!msg.cwd) return ws.send(JSON.stringify({ type: "error", message: "cwd required" }));
-					const payload = await withExclusive(async () => { await openSession(msg.cwd, msg.sessionFile); return helloPayload(undefined, pagedHistory); });
+					const payload = await withExclusive(async () => { await openSession(msg.cwd, msg.sessionFile); (ws as any).viewedKey = viewedKey; return helloPayload(undefined, pagedHistory); });
 					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
 					break;
 				}
@@ -1141,7 +1169,7 @@ wss.on("connection", (ws, req) => {
 					const collab = viewedCollab();
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
 					const r = collab.getTerminalOutput(String(msg.id ?? ""));
-					if (r.ok) broadcast({ type: "terminal-output", sessionFile: viewedKey, ...r });
+					if (r.ok) sendToViewing(viewedKey, { type: "terminal-output", sessionFile: viewedKey, ...r });
 					else ws.send(JSON.stringify({ type: "error", message: r.error ?? "Unknown terminal" }));
 					break;
 				}
@@ -1169,7 +1197,7 @@ wss.on("connection", (ws, req) => {
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
 					try {
 						await collab.togglePlanMode();
-						broadcast({ type: "plan-state", sessionFile: viewedKey, ...collab.getPlanState() });
+						sendToViewing(viewedKey, { type: "plan-state", sessionFile: viewedKey, ...collab.getPlanState() });
 					} catch (e) {
 						ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) }));
 					}
@@ -1188,7 +1216,7 @@ wss.on("connection", (ws, req) => {
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
 					try {
 						collab.setPermissionMode(msg.mode as "strict" | "ask" | "allow"); // 原生写入会话文件
-						broadcast({ type: "permission-mode", sessionFile: viewedKey, mode: collab.permissionMode });
+						sendToViewing(viewedKey, { type: "permission-mode", sessionFile: viewedKey, mode: collab.permissionMode });
 					} catch (e) {
 						ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) }));
 					}
@@ -1216,7 +1244,7 @@ const REAP_INTERVAL_MS = Number(process.env.PI_MOBILE_REAP_INTERVAL_MS || 30 * 1
 setInterval(() => {
 	const now = Date.now();
 	for (const [key, e] of [...sessions]) {
-		if (key === viewedKey) continue;          // 查看中的不回收
+		if ([...clients].some((c) => (c as any).viewedKey === key)) continue; // 被任一连接查看的不回收
 		if (running.has(key)) continue;            // 正在跑的不回收
 		if (e.session.isStreaming) continue;       // 双保险: pi 自己的 streaming 标志
 		if (now - e.lastActive < REAP_IDLE_MS) continue; // 还不够闲

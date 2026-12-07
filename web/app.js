@@ -221,6 +221,7 @@ const state = {
 	suppressUserEcho: false, // 乐观添加的用户气泡待去重: 置真后, 下一次 message_start(user) 回显跳过
 	planActive: false,      // 计划模式(只读): 头部徽标显示。由 plan-state 消息驱动。
 	permissionMode: "ask",  // 工具权限模式 strict/ask/allow: 由 permission-mode 消息驱动。
+	terminals: [],         // 当前会话的持久终端列表: 由 terminals 消息驱动, 工具排终端按钮角标/菜单的数据源。
 	browsePath: null,
 	sessionsCwd: null,    // cwd of the session list screen (null = global)
 	remoteHistory: null,
@@ -1611,8 +1612,7 @@ function renderShellBar(terminals) {
 		tasksEl.appendChild(el);
 	}
 }
-// 计划模式徽标 + 计划卡(提出的计划/已批准的, markdown 可折叠)。
-function setPlanBadge(active) { $("#plan-badge").classList.toggle("hidden", !active); }
+// 计划卡(提出的计划/已批准的, markdown 可折叠)。计划模式状态由 #btn-plan 高亮体现, 不再在头部挂徽标
 function planCard(markdown, parent, label) {
 	const det = document.createElement("details");
 	det.className = "plan-card"; det.open = true;
@@ -1786,7 +1786,7 @@ function onEvent(ev) {
 		}
 		case "session_info_changed": state.sessionName = ev.name; if (ev.name) state.sessionTitle = ev.name;
 		if (renamePending && ev.name === renamePending) { toast("已改名为「" + ev.name + "」"); renamePending = null; }
-		updateHeader(); break;		case "thinking_level_changed": state.thinkingLevel = ev.level; updateHeader(); renderMenu(); break;
+		updateHeader(); break;		case "thinking_level_changed": state.thinkingLevel = ev.level; updateHeader(); break;
 	}
 }
 
@@ -1926,12 +1926,9 @@ function endActiveThinking() {
 	});
 }
 function updateHeader() {
-	// 头部只放会话名; 工作目录和模型信息在右上角菜单的信息区
+	// 头部只放会话名; 模型/权限/终端挪到输入区工具排(renderComposerTools)
 	$("#chat-title").textContent = state.sessionTitle || "新会话";
-	// 菜单信息区与头部同源刷新, 永远反映当前 state
-	$("#mi-cwd").textContent = state.cwd || "";
-	const m = state.model;
-	$("#mi-model").textContent = m ? `${m.name || m.id}（${m.provider}/${m.id}）· 思考 ${state.thinkingLevel ?? "?"}` : "无模型";
+	renderComposerTools();
 	const cu = state.contextUsage;
 	const chip = $("#ctx-chip");
 	if (cu && typeof cu.percent === "number") {
@@ -2232,50 +2229,229 @@ $("#btn-compact").onclick = () => {
 	state.ws.send(JSON.stringify(state.compacting ? { type: "abort" } : { type: "compact" }));
 	guardCompact();
 };
+const planBtnEl = $("#btn-plan");
+if (planBtnEl) planBtnEl.onclick = () => {
+	if (!state.ws || state.ws.readyState !== WebSocket.OPEN) { toast("未连接", "error"); return; }
+	const b = planBtnEl;
+	b.classList.remove("pulse"); void b.offsetWidth; b.classList.add("pulse");
+	state.ws.send(JSON.stringify({ type: "plan-mode" }));
+};
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#menu-overlay").classList.add("hidden"); });
 
 // ---------------------------------------------------------------------------
 // menu
 // ---------------------------------------------------------------------------
-function renderMenu() {
-	const box = $("#menu-models");
+// ---- 输入区工具排: 模型+思考浮动菜单 / 权限 chips / 终端弹出菜单 ----
+// 思考级别镜像 pi getSupportedThinkingLevels: 非 reasoning 只 off; xhigh/max 必须在 thinkingLevelMap 里显式列出才显; map 里 null 剔除; 其余档默认显。
+// 这样 35B(无 map) 不会显出 xhigh/max(点了会被 pi clamp 回 high, 看似无反应)。
+function supportedThinkingLevels(m) {
+	if (!m || m.reasoning === false) return ["off"];
+	const map = m.thinkingLevelMap || {};
+	const lvs = THINKING_LEVELS.filter((lv) => {
+		const mapped = map[lv];
+		if (mapped === null) return false;
+		if (lv === "xhigh" || lv === "max") return mapped !== undefined;
+		return true;
+	});
+	return lvs.length ? lvs : ["off"];
+}
+// 工具排总渲染: 模型按钮标签 + 权限 chips + 模型浮动菜单 + 终端角标。由 updateHeader 驱动。
+// 旧壳兜底: 若手机拿到的 index.html 还是旧的(无工具排), 由 app.js 动态补建, 保证新 app.js 总能渲染这排
+const COMPOSER_TOOLS_HTML = `
+<div class="composer-tools">
+	<div class="ct-cell">
+		<button id="btn-terminals" class="ct-btn" aria-label="持久终端" title="持久终端">
+			<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 7.5 4.5 4.5-4.5 4.5"/><path d="M12.5 16.5h6"/></svg>
+			<span id="term-badge" class="ct-badge hidden">0</span>
+		</button>
+		<div id="term-menu" class="ct-pop ct-pop-term hidden" role="menu" aria-label="持久终端"></div>
+	</div>
+	<div class="ct-cell">
+		<button id="btn-perm" class="ct-btn ct-perm-btn" aria-label="权限模式" title="权限模式">
+			<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.2-7 9.5-4-1.3-7-4.9-7-9.5V6z"/></svg>
+			<span id="perm-btn-label" class="ct-perm-label">询问</span>
+		</button>
+		<div id="perm-pop" class="ct-pop ct-pop-perm hidden" role="menu" aria-label="权限模式"></div>
+	</div>
+	<div class="ct-cell ct-model-cell">
+		<button id="btn-model" class="ct-btn ct-model-btn" aria-label="模型与思考级别" title="模型与思考级别">
+			<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/></svg>
+			<span id="model-btn-label" class="ct-model-label">模型</span>
+		</button>
+		<div id="model-pop" class="ct-pop ct-pop-model hidden" role="menu" aria-label="模型">
+			<div class="mp-title">模型</div>
+			<div id="mp-models" class="menu-models"></div>
+		</div>
+	</div>
+	<div class="ct-cell ct-think-cell">
+		<button id="btn-think" class="ct-btn ct-think-btn" type="button" title="思考强度">
+			<span id="think-btn-label" class="ct-think-label"></span>
+		</button>
+		<div id="think-pop" class="ct-pop ct-pop-think hidden" role="menu" aria-label="思考强度"></div>
+	</div>
+</div>`;
+let ctBound = false;
+function ensureComposerTools() {
+	if (document.querySelector(".composer-tools")) return; // 静态行已存在
+	const footer = document.querySelector("#screen-chat footer");
+	if (!footer) return;
+	footer.insertAdjacentHTML("beforeend", COMPOSER_TOOLS_HTML);
+}
+function bindComposerTools() {
+	if (ctBound) return;
+	ctBound = true;
+	ensureComposerTools(); // 确保工具行存在(静态或动态注入), 避免绑定到 null
+	// 模型按钮: 弹/收浮动小菜单(模型+思考级别)
+	$("#btn-model").onclick = () => {
+		const willOpen = $("#model-pop").classList.contains("hidden");
+		closeCtPops(willOpen ? "#model-pop" : null);
+		if (willOpen) { renderModelPop(); $("#model-pop").classList.remove("hidden"); }
+	};
+	$("#btn-think").onclick = () => {
+		const willOpen = $("#think-pop").classList.contains("hidden");
+		closeCtPops(willOpen ? "#think-pop" : null);
+		if (willOpen) { renderThinkPop(); $("#think-pop").classList.remove("hidden"); }
+	};
+	// 终端按钮: 弹/收终端列表, 点某项拉它的输出
+	$("#btn-terminals").onclick = () => {
+		const willOpen = $("#term-menu").classList.contains("hidden");
+		closeCtPops(willOpen ? "#term-menu" : null);
+		if (willOpen) { renderTermMenu(); $("#term-menu").classList.remove("hidden"); }
+	};
+	// 权限按钮: 点开展开菜单选择权限模式
+	$("#btn-perm").onclick = () => {
+		const willOpen = $("#perm-pop").classList.contains("hidden");
+		closeCtPops(willOpen ? "#perm-pop" : null);
+		if (willOpen) { renderPermPop(); $("#perm-pop").classList.remove("hidden"); }
+	};
+	// 点工具排以外收掉所有浮动菜单
+	document.addEventListener("click", (e) => {
+		if (e.target.closest(".ct-cell")) return;
+		closeCtPops(null);
+	});
+}
+function renderComposerTools() {
+	ensureComposerTools();
+	bindComposerTools();
+	const m = state.model;
+	$("#model-btn-label").textContent = m ? (m.name || m.id) : "模型";
+	$("#think-btn-label").textContent = state.thinkingLevel || "off";
+	// 权限为单按钮, 点开展开菜单选择
+	const permShort = { strict: "严格", ask: "询问", allow: "放行" };
+	$("#perm-btn-label").textContent = permShort[state.permissionMode] || "权限";
+	renderModelPop();
+	renderThinkPop();
+	updateTermBadge();
+}
+// 收掉所有浮动小菜单(except 为要保留打开的那个)
+function closeCtPops(except) {
+	for (const id of ["#model-pop", "#term-menu", "#perm-pop", "#think-pop"]) {
+		if (id !== except) $(id)?.classList.add("hidden");
+	}
+}
+// 权限菜单: 三档单选, 点即切换并收起
+function renderPermPop() {
+	const box = $("#perm-pop");
 	box.innerHTML = "";
-	for (const m of state.models) {
+	for (const [mode, label] of [["strict", "严格(只读)"], ["ask", "询问"], ["allow", "全放行"]]) {
+		const active = state.permissionMode === mode;
 		const b = document.createElement("button");
-		const active = state.model && state.model.provider === m.provider && state.model.id === m.id;
 		b.className = "model-row" + (active ? " active" : "");
-		b.innerHTML = `<span class="m-name"></span><span class="m-id"></span><span class="m-check">${active ? "✓" : ""}</span>`;
-		b.querySelector(".m-name").textContent = m.name || m.id;
-		b.querySelector(".m-id").textContent = m.provider + "/" + m.id;
+		b.innerHTML = `<span class="m-name"></span><span class="m-check">${active ? "✓" : ""}</span>`;
+		b.querySelector(".m-name").textContent = label;
 		b.onclick = () => {
-			state.ws?.send(JSON.stringify({ type: "model", provider: m.provider, id: m.id }));
-			$("#menu-overlay").classList.add("hidden");
+			state.ws?.send(JSON.stringify({ type: "permission-mode", mode }));
+			$("#perm-pop").classList.add("hidden");
+			renderComposerTools();
 		};
 		box.appendChild(b);
 	}
-	const chips = $("#menu-thinking");
-	chips.innerHTML = "";
-	for (const lv of THINKING_LEVELS) {
-		const c = document.createElement("button");
-		c.className = "chip" + (state.thinkingLevel === lv ? " active" : "");
-		c.textContent = lv;
-		c.onclick = () => { state.ws?.send(JSON.stringify({ type: "thinking", level: lv })); };
-		chips.appendChild(c);
-	}
-	// 权限模式 chips: strict=只读严格 / ask=询问(默认) / allow=全放行
-	const permLabels = { strict: "严格(只读)", ask: "询问", allow: "全放行" };
-	const pchips = $("#menu-perm");
-	pchips.innerHTML = "";
-	for (const mode of ["strict", "ask", "allow"]) {
-		const c = document.createElement("button");
-		c.className = "chip" + (state.permissionMode === mode ? " active" : "");
-		c.textContent = permLabels[mode];
-		c.title = mode;
-		c.onclick = () => { state.ws?.send(JSON.stringify({ type: "permission-mode", mode })); };
-		pchips.appendChild(c);
+}
+// 模型/思考强度回退: 新模型不支持当前思考强度时, 回退到默认(若无)或最低支持级别
+function lowestSupportedThinking(m) {
+	for (const lv of THINKING_LEVELS) if (lv !== "off" && supportedThinkingLevels(m).includes(lv)) return lv;
+	return "off";
+}
+function ensureThinkingFor(m) {
+	if (!m) return;
+	const sup = supportedThinkingLevels(m);
+	if (sup.includes(state.thinkingLevel)) return;
+	const fb = (m.defaultThinkingLevel != null && sup.includes(m.defaultThinkingLevel)) ? m.defaultThinkingLevel : lowestSupportedThinking(m);
+	state.thinkingLevel = fb;
+	state.ws?.send(JSON.stringify({ type: "thinking", level: fb }));
+}
+function renderModelPop() {
+	const listBox = $("#mp-models");
+	listBox.innerHTML = "";
+	for (const m of state.models || []) {
+		const active = state.model && state.model.provider === m.provider && state.model.id === m.id;
+		const b = document.createElement("button");
+		b.className = "model-row" + (active ? " active" : "");
+		b.innerHTML = `<span class="m-name"></span><span class="m-check">${active ? "✓" : ""}</span>`;
+		b.querySelector(".m-name").textContent = m.name || m.id;
+		b.onclick = () => {
+			state.ws?.send(JSON.stringify({ type: "model", provider: m.provider, id: m.id }));
+			ensureThinkingFor(m);
+			$("#model-pop").classList.add("hidden");
+			renderComposerTools();
+		};
+		listBox.appendChild(b);
 	}
 }
-$("#chat-menu").onclick = () => { renderMenu(); $("#menu-overlay").classList.remove("hidden"); };
+function curModelFull() {
+	const m = state.model;
+	if (!m) return null;
+	return (state.models || []).find((x) => x.provider === m.provider && x.id === m.id) || m;
+}
+function renderThinkPop() {
+	const box = $("#think-pop");
+	box.innerHTML = "";
+	for (const lv of supportedThinkingLevels(curModelFull() || {})) {
+		const active = state.thinkingLevel === lv;
+		const b = document.createElement("button");
+		b.className = "model-row" + (active ? " active" : "");
+		b.innerHTML = `<span class="m-name"></span><span class="m-check">${active ? "✓" : ""}</span>`;
+		b.querySelector(".m-name").textContent = lv;
+		b.onclick = () => {
+			state.ws?.send(JSON.stringify({ type: "thinking", level: lv }));
+			$("#think-pop").classList.add("hidden");
+			renderComposerTools();
+		};
+		box.appendChild(b);
+	}
+}
+function updateTermBadge() {
+	const n = (state.terminals || []).length;
+	const badge = $("#term-badge");
+	badge.textContent = n;
+	badge.classList.toggle("hidden", n === 0);
+	$("#btn-terminals").classList.toggle("has", n > 0);
+}
+function renderTermMenu() {
+	const menu = $("#term-menu");
+	menu.innerHTML = "";
+	const terms = state.terminals || [];
+	if (!terms.length) {
+		const d = document.createElement("div");
+		d.className = "tm-empty";
+		d.textContent = "没有持久终端";
+		menu.appendChild(d);
+		return;
+	}
+	for (const t of terms) {
+		const { cls, suffix } = terminalChip(t);
+		const el = document.createElement("button");
+		el.className = "tm-item " + cls;
+		el.innerHTML = `<span class="st"></span><span class="tm-name"></span><span class="tm-suffix"></span>`;
+		el.querySelector(".tm-name").textContent = t.name;
+		el.querySelector(".tm-suffix").textContent = suffix;
+		el.title = (t.description || "") + (t.command ? "\n$ " + t.command : "");
+		el.onclick = () => { state.ws?.send(JSON.stringify({ type: "terminal-view", id: t.id })); menu.classList.add("hidden"); };
+		menu.appendChild(el);
+	}
+}
+// (绑定已挪到 bindComposerTools, 由 renderComposerTools 幂等调用)
+$("#chat-menu").onclick = () => { $("#menu-overlay").classList.remove("hidden"); };
 $("#menu-overlay").addEventListener("click", (e) => { if (e.target.id === "menu-overlay") e.target.classList.add("hidden"); });
 $("#pending-dialog .dt-close").onclick = () => {
 	if (!dialogId) return;
@@ -2586,6 +2762,7 @@ function hEnsureIO() {
 	}, { root: chatEl(), rootMargin: "480px 0px 480px 0px" });
 	for (const s of chatEl().querySelectorAll(".h-spacer")) state.h.io.observe(s);
 }
+
 // 测试缝:logic-test 在 jsdom 里无法产生真实布局,用它驱动折叠/填充。
 window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, loadOlderTop: hLoadOlderTop, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, ws: () => state.ws, onEvent, applyHello, starState: () => starState, piState: () => piIcon.state(), piCur: () => piIcon.cur(), updateSessionLamp, applySessionStatus, sessionStatuses: () => state.sessionStatuses, bashRunning: () => state.bashRunning, onBashStart, makeErrorEl, collapseTrouble };
 
@@ -2667,6 +2844,17 @@ function applyHello(p) {
 			saveHistoryPage();
 		} else if (v) {
 			state.cachedVersion = v; // 新鲜: 保持瞬开渲染, 只更新指纹
+		}
+		// F3: 服务器附带在途 turn 的当前内容(liveTail) → 渲染为进行中 turn;
+		// 后续 delta 经 assistantAppend 追加到同一 currentAssistant, 不重复。
+		if (p.liveTail?.parts?.length) {
+			startAssistantTurn();
+			let ci = 0;
+			for (const b of p.liveTail.parts) {
+				if (b.type === "thinking") assistantAppend(ci, "thinking", b.text);
+				else if (b.type === "text") assistantAppend(ci, "text", b.text);
+				ci++;
+			}
 		}
 		queueBanner([], []);
 		setStreaming(p.state.streaming);
@@ -2849,6 +3037,7 @@ function connect() {
 			scrollBottom();
 		} else if (p.type === "closed") {
 			state.open = false; state.cwd = null; state.model = null; state.sessionFile = null;
+			state.terminals = [];
 			setStreaming(false);
 			setStarState("idle");
 			show("home");
@@ -2887,7 +3076,9 @@ function connect() {
 		}
 		// ---- 持久终端(兼容旧服务器消息名) ----
 		else if (p.type === "terminals" || p.type === "shell-tasks") {
-			renderShellBar(p.terminals || p.tasks);
+			state.terminals = p.terminals || p.tasks || [];
+			renderShellBar(state.terminals);
+			updateTermBadge();
 		}
 		else if (p.type === "terminal-output" || p.type === "shell-output") {
 			shellOutputCard(p);
@@ -2901,17 +3092,12 @@ function connect() {
 		// ---- 计划模式 / 权限模式 ----
 		else if (p.type === "plan-state") {
 			state.planActive = !!p.active;
-			setPlanBadge(p.active);
+			$("#btn-plan")?.classList.toggle("on", state.planActive);
 		}
 		else if (p.type === "permission-mode") {
 			state.permissionMode = p.mode;
-			// 菜单开着时 chip 不自动重渲(还是旧高亮), 用户得再点别的东西才看到变化 →
-			// 收到模式变更就重渲权限 chip, 让高亮即时更新。
-			if (!$("#menu-overlay").classList.contains("hidden")) {
-				const pchips = $("#menu-perm");
-				if (pchips) for (const c of pchips.querySelectorAll(".chip"))
-					c.classList.toggle("active", c.textContent === (p.mode === "strict" ? "严格(只读)" : p.mode === "allow" ? "全放行" : "询问"));
-			}
+			// 权限 chips 常驻输入区工具排, 模式一变立即重渲高亮
+			renderComposerTools();
 		}
 	};
 	ws.onclose = (e) => {
@@ -3029,24 +3215,16 @@ document.addEventListener("click", async (e) => {
 	if (!raw) return;
 	let p = raw;
 	try { p = decodeURIComponent(p); } catch {} // 路径可能被 %xx 编码(空格→%20 等), 先还原成原始路径, 避免双重编码 404
-	btn.disabled = true;
-	try {
-		const r = await fetchWithTimeout("/api/file?path=" + encodeURIComponent(p) + "&token=" + encodeURIComponent(state.token));
-		if (!r.ok) throw new Error("HTTP " + r.status);
-		const blob = await r.blob();
-		const a = document.createElement("a");
-		a.href = URL.createObjectURL(blob);
-		a.download = p.split("/").pop() || "download";
-		document.body.appendChild(a);
-		a.click();
-		a.remove();
-		setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-		toast("已开始下载", "ok");
-	} catch (err) {
-		toast("下载失败: " + (err.message || err), "err");
-	} finally {
-		btn.disabled = false;
-	}
+	// 直接给 <a href> 让浏览器/WebView 走原生下载(webview 需 DownloadListener; 浏览器靠 attachment)。
+	// 不用 fetch+blob: blob URL 在 webview 里不触发下载。
+	const url = "/api/file?path=" + encodeURIComponent(p) + "&token=" + encodeURIComponent(state.token);
+	const a = document.createElement("a");
+	a.href = url;
+	a.download = p.split("/").pop() || "download";
+	document.body.appendChild(a);
+	a.click();
+	a.remove();
+	toast("已开始下载", "ok");
 });
 
 // AI 内联图片(file-img): 点击开 lightbox 全屏查看(双指缩放/双击/滑动关闭, 见 lightbox IIFE)
@@ -3173,3 +3351,5 @@ if (state.token) {
 	lb.addEventListener("click", (e) => { if (e.target === lb && scale <= 1.01) close(); });
 	window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !lb.hidden) close(); });
 })();
+
+

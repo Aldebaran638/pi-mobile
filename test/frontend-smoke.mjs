@@ -22,12 +22,12 @@ await page.waitForTimeout(600);
 const r = await page.evaluate((vv) => ({
   dialogOverlay: !!document.querySelector("#pending-dialog"),
   shellBar: !!document.querySelector("#shell-bar"),
-  planBadge: !!document.querySelector("#plan-badge"),
+  planBadge: !!document.querySelector("#plan-badge"), // 已移除: 头部不再挂计划徽标
   menuPlan: !!document.querySelector("#menu-plan"),
   appV: (document.querySelector('script[src*="app.js"]')?.src || "").includes(`v=${vv.app}`),
   cssV: (document.querySelector('link[href*="styles.css"]')?.href || "").includes(`v=${vv.css}`),
 }), { app: appV, css: cssV });
-const ok = r.dialogOverlay && r.shellBar && r.planBadge && r.menuPlan && r.appV && r.cssV && errors.length === 0;
+const ok = r.dialogOverlay && r.shellBar && !r.planBadge && r.menuPlan && r.appV && r.cssV && errors.length === 0;
 console.log("elements:", JSON.stringify(r));
 console.log("errors:", errors.length ? errors : "无");
 console.log(ok ? "PASS ✓" : "FAIL ✗");
