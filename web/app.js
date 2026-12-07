@@ -24,6 +24,14 @@ const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "ma
 // 计划模式按钮双形态: 关=列表勾, 开=锁定(只读)
 const PLAN_ICON_OFF = '<path d="M9 5.5h11M9 12h11M9 18.5h11"/><path d="m4 5.5 1.5 1.5L8 4.5"/><path d="m4 12 1.5 1.5L8 11.5"/><path d="m4 18.5 1.5 1.5L8 17.5"/>';
 const PLAN_ICON_ON = '<rect x="5.5" y="10.5" width="13" height="9" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/><circle cx="12" cy="15" r="1.4" fill="currentColor" stroke="none"/>';
+// 计划模式 UI 统一入口: 状态+背景+图标形态一起切; 点击时乐观先切, plan-state 到达后校正
+function setPlanUI(on) {
+	state.planActive = !!on;
+	const pb = $("#btn-plan");
+	pb?.classList.toggle("on", state.planActive);
+	const svg = pb?.querySelector("svg");
+	if (svg) svg.innerHTML = state.planActive ? PLAN_ICON_ON : PLAN_ICON_OFF;
+}
 
 // ---------------------------------------------------------------------------
 // theme — 夜间/日间,默认跟随系统,手动切换后持久化
@@ -2296,6 +2304,7 @@ if (planBtnEl) planBtnEl.onclick = () => {
 	if (!state.ws || state.ws.readyState !== WebSocket.OPEN) { toast("未连接", "error"); return; }
 	const b = planBtnEl;
 	b.classList.remove("pulse"); void b.offsetWidth; b.classList.add("pulse");
+	setPlanUI(!state.planActive); // 乐观切换: 点击立即换形态/背景, 不等服务器
 	state.ws.send(JSON.stringify({ type: "plan-mode" }));
 };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#menu-overlay").classList.add("hidden"); });
@@ -2571,7 +2580,7 @@ $("#pending-dialog .dt-close").onclick = () => {
 	else answerDialog("ui-select-answer", undefined);
 };
 $("#menu-compact").onclick = () => { state.ws?.send(JSON.stringify({ type: "compact" })); $("#menu-overlay").classList.add("hidden"); };
-$("#menu-plan").onclick = () => { $("#menu-overlay").classList.add("hidden"); state.ws?.send(JSON.stringify({ type: "plan-mode" })); };
+$("#menu-plan").onclick = () => { $("#menu-overlay").classList.add("hidden"); setPlanUI(!state.planActive); state.ws?.send(JSON.stringify({ type: "plan-mode" })); };
 // 点空白取消已移除: 以前点对话框 padding 空白会误触取消, 现在只有点"跳过这个问题"才能取消。
 // $("#pending-dialog").addEventListener("click", (e) => { if (e.target === e.currentTarget) answerDialog("ui-select-answer", undefined); });
 $("#menu-new").onclick = () => { $("#menu-overlay").classList.add("hidden"); if (confirm("在 " + shortCwd(state.cwd) + " 开始新会话？")) state.ws?.send(JSON.stringify({ type: "new-session" })); };
@@ -3210,11 +3219,7 @@ function connect() {
 		}
 		// ---- 计划模式 / 权限模式 ----
 		else if (p.type === "plan-state") {
-			state.planActive = !!p.active;
-			const pb = $("#btn-plan");
-			pb?.classList.toggle("on", state.planActive);
-			const svg = pb?.querySelector("svg");
-			if (svg) svg.innerHTML = state.planActive ? PLAN_ICON_ON : PLAN_ICON_OFF;
+			setPlanUI(!!p.active); // 服务器权威状态校正乐观切换
 		}
 		else if (p.type === "permission-mode") {
 			state.permissionMode = p.mode;
