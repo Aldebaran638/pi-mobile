@@ -2506,7 +2506,8 @@ function renderThinkPop() {
 		d.style.left = pct(i) + "%";
 		track.insertBefore(d, thumb);
 	}
-	const place = (i) => { fill.style.width = pct(i) + "%"; thumb.style.left = pct(i) + "%"; };
+	const colFor = (i) => EFFORT_COLORS[Math.max(0, Math.min(EFFORT_COLORS.length - 1, i))] || "#94a3b8";
+	const place = (i) => { fill.style.width = pct(i) + "%"; thumb.style.left = pct(i) + "%"; const c = colFor(i); fill.style.background = `linear-gradient(90deg, ${c}55, ${c})`; thumb.style.borderColor = c; };
 	place(cur);
 	let dragging = false;
 	const setFromX = (cx) => {
