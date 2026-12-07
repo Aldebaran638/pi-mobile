@@ -605,7 +605,16 @@ details.tool-exec.error .tool-label { color: var(--red); }
 .ct-pop-model { width: min(320px, calc(100vw - 24px)); left: auto; right: 0; }
 .ct-think-btn { gap: 4px; padding: 6px 8px; justify-content: center; width: 100%; }
 .ct-think-label { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; min-width: 0; }
-.ct-pop-think { width: min(150px, calc(100vw - 24px)); left: auto; right: 0; }
+.ct-pop-think { width: min(240px, calc(100vw - 24px)); left: auto; right: 0; padding: 12px 14px; }
+/* 思考强度滑块: 渐变填充 + 离散刻度点 + 白色圆 thumb, 缓动流畅 */
+.tsl-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14px; }
+.tsl-cur { font-size: 15px; font-weight: 700; color: var(--text); letter-spacing: .2px; }
+.tsl-sub { font-size: 11px; color: var(--muted); }
+.tsl-track { position: relative; height: 10px; border-radius: 999px; background: var(--bg3); cursor: pointer; touch-action: none; }
+.tsl-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(90deg, #2563eb, #3b82f6); transition: width .18s cubic-bezier(.4, 0, .2, 1); }
+.tsl-stop { position: absolute; top: 50%; width: 4px; height: 4px; border-radius: 50%; background: rgba(255, 255, 255, .5); transform: translate(-50%, -50%); pointer-events: none; }
+.tsl-thumb { position: absolute; top: 50%; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 2px solid var(--accent); box-shadow: 0 1px 5px rgba(0, 0, 0, .45); transform: translate(-50%, -50%); transition: left .18s cubic-bezier(.4, 0, .2, 1); }
+.tsl-thumb:active { transform: translate(-50%, -50%) scale(1.12); }
 .ct-pop-term { width: min(280px, calc(100vw - 24px)); }
 .mp-title { font-size: 12px; color: var(--muted); letter-spacing: .05em; margin: 6px 4px; }
 .mp-title:not(:first-child) { margin-top: 12px; }

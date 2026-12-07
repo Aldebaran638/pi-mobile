@@ -706,14 +706,19 @@ function notifySessionEnded(sessionFile) {
 // ---------------------------------------------------------------------------
 const CACHE_DB = "pi-mobile-cache";
 const CACHE_STORE = "sessions";
+const DRAFT_STORE = "drafts"; // 按会话隔离的输入草稿(文字+附件)
 const CACHE_MAX_SESSIONS = 10;            // 最多缓存多少个会话
 const CACHE_MAX_BYTES = 50 * 1024 * 1024; // 50MB 总上限
 let cacheDbPromise = null;
 function cacheDb() {
 	if (!cacheDbPromise) cacheDbPromise = new Promise((res, rej) => {
 		if (!indexedDB) return rej(new Error("no indexedDB"));
-		const req = indexedDB.open(CACHE_DB, 1);
-		req.onupgradeneeded = () => req.result.createObjectStore(CACHE_STORE, { keyPath: "sessionFile" });
+		const req = indexedDB.open(CACHE_DB, 2);
+		req.onupgradeneeded = () => {
+			const db = req.result;
+			if (!db.objectStoreNames.contains(CACHE_STORE)) db.createObjectStore(CACHE_STORE, { keyPath: "sessionFile" });
+			if (!db.objectStoreNames.contains(DRAFT_STORE)) db.createObjectStore(DRAFT_STORE, { keyPath: "sessionFile" });
+		};
 		req.onsuccess = () => res(req.result);
 		req.onerror = () => rej(req.error);
 	});
@@ -2016,22 +2021,57 @@ function sendText(queue) {
 	renderAttachPreview(); // 清掉待发附件缩略图
 }
 input().addEventListener("input", autosize);
-// 草稿持久化: 输入框文字存 localStorage, 刷新/重进/切屏不丢失, 发送后清空。
-// 网页和 PWA(软件) 共用同一份代码与 localStorage, 两者都缓存。
-const DRAFT_KEY = "pi-draft";
-function saveDraft() { try { localStorage.setItem(DRAFT_KEY, input().value); } catch {} }
-function clearDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch {} }
-function restoreDraft() {
+// 草稿持久化: 按会话隔离, 存 IndexedDB(drafts store) —— 文字 + 附件(图片/文件 base64)。
+// 刷新/重进/切屏不丢失; 发送后清空; 切会话时旧会话草稿落盘、新会话草稿恢复。
+const DRAFT_KEY = "pi-draft"; // 旧全局键, 清掉以免残留
+function draftKey() { return state.sessionFile || "__global__"; }
+function draftPut(rec) {
 	try {
-		const d = localStorage.getItem(DRAFT_KEY);
-		if (d) { input().value = d; autosize(); }
+		cacheDb().then((db) => new Promise((res) => {
+			const tx = db.transaction(DRAFT_STORE, "readwrite");
+			tx.objectStore(DRAFT_STORE).put(rec);
+			tx.oncomplete = () => res(); tx.onerror = () => res();
+		})).catch(() => {});
+	} catch {}
+}
+function saveDraft() {
+	const text = input().value;
+	const files = (state.pendingFiles || []).map((f) => ({ name: f.name, data: f.data, mime: f.mime, isImage: f.isImage }));
+	if (!text && !files.length) { clearDraft(); return; }
+	draftPut({ sessionFile: draftKey(), text, files, at: Date.now() });
+}
+function clearDraft() {
+	try {
+		cacheDb().then((db) => new Promise((res) => {
+			const tx = db.transaction(DRAFT_STORE, "readwrite");
+			tx.objectStore(DRAFT_STORE).delete(draftKey());
+			tx.oncomplete = () => res(); tx.onerror = () => res();
+		})).catch(() => {});
+	} catch {}
+	try { localStorage.removeItem(DRAFT_KEY); } catch {}
+}
+async function restoreDraft(sessionFile) {
+	const key = sessionFile || "__global__";
+	try {
+		const db = await cacheDb();
+		const rec = await new Promise((res) => {
+			const r = db.transaction(DRAFT_STORE, "readonly").objectStore(DRAFT_STORE).get(key);
+			r.onsuccess = () => res(r.result || null); r.onerror = () => res(null);
+		});
+		if (!rec) { input().value = ""; autosize(); state.pendingFiles = []; renderAttachPreview(); return; }
+		input().value = rec.text || "";
+		autosize();
+		state.pendingFiles = (rec.files || []).map((f) => ({
+			name: f.name, data: f.data, mime: f.mime, isImage: f.isImage,
+			preview: f.isImage ? `data:${f.mime};base64,${f.data}` : null,
+		}));
+		renderAttachPreview();
 	} catch {}
 }
 input().addEventListener("input", saveDraft);
 // 兑底: 页面隐藏/卸载前再存一次, 防最后一次输入没触发 input 就丢了
 window.addEventListener("pagehide", saveDraft);
 window.addEventListener("visibilitychange", () => { if (document.hidden) saveDraft(); });
-restoreDraft();
 // Enter = 换行；发送只走按钮（发送/转向/跟进）
 // 感叹号三态切换：普通 → !（喂模型）→ !!（只记日志）→ 普通；状态只在按钮上，不往输入框里写字符
 // 手机上点按钮会让焦点离开输入框、软键盘收起——点完后把焦点和光标位置还给输入框
@@ -2403,22 +2443,49 @@ function curModelFull() {
 	if (!m) return null;
 	return (state.models || []).find((x) => x.provider === m.provider && x.id === m.id) || m;
 }
+function commitThink(lv) {
+	if (!lv) return;
+	state.thinkingLevel = lv;
+	state.ws?.send(JSON.stringify({ type: "thinking", level: lv }));
+	$("#think-btn-label").textContent = lv;
+	$("#think-pop").classList.add("hidden");
+}
+// 思考强度: 滑块式 popover —— 渐变填充轨道 + 离散刻度点 + 白色圆 thumb, 拖拽/点按即选
 function renderThinkPop() {
 	const box = $("#think-pop");
 	box.innerHTML = "";
-	for (const lv of supportedThinkingLevels(curModelFull() || {})) {
-		const active = state.thinkingLevel === lv;
-		const b = document.createElement("button");
-		b.className = "model-row" + (active ? " active" : "");
-		b.innerHTML = `<span class="m-name"></span><span class="m-check">${active ? "✓" : ""}</span>`;
-		b.querySelector(".m-name").textContent = lv;
-		b.onclick = () => {
-			state.ws?.send(JSON.stringify({ type: "thinking", level: lv }));
-			$("#think-pop").classList.add("hidden");
-			renderComposerTools();
-		};
-		box.appendChild(b);
+	const lvs = supportedThinkingLevels(curModelFull() || {});
+	const n = lvs.length;
+	let cur = Math.max(0, lvs.indexOf(state.thinkingLevel));
+	const pct = (i) => (n <= 1 ? 0 : (i / (n - 1)) * 100);
+	box.innerHTML = `
+		<div class="tsl-head"><span class="tsl-cur"></span><span class="tsl-sub">思考强度</span></div>
+		<div class="tsl-track"><div class="tsl-fill"></div><div class="tsl-thumb"></div></div>`;
+	const track = box.querySelector(".tsl-track");
+	const fill = box.querySelector(".tsl-fill");
+	const thumb = box.querySelector(".tsl-thumb");
+	const curEl = box.querySelector(".tsl-cur");
+	curEl.textContent = lvs[cur] || "off";
+	for (let i = 0; i < n; i++) {
+		const d = document.createElement("i");
+		d.className = "tsl-stop";
+		d.style.left = pct(i) + "%";
+		track.insertBefore(d, thumb);
 	}
+	const place = (i) => { fill.style.width = pct(i) + "%"; thumb.style.left = pct(i) + "%"; };
+	place(cur);
+	let dragging = false;
+	const setFromX = (cx) => {
+		const r = track.getBoundingClientRect();
+		const t = Math.min(1, Math.max(0, (cx - r.left) / (r.width || 1)));
+		const i = Math.round(t * (n - 1));
+		place(i); curEl.textContent = lvs[i] || "off";
+		return lvs[i];
+	};
+	track.addEventListener("pointerdown", (e) => { dragging = true; try { track.setPointerCapture(e.pointerId); } catch {} setFromX(e.clientX); });
+	track.addEventListener("pointermove", (e) => { if (dragging) setFromX(e.clientX); });
+	track.addEventListener("pointerup", (e) => { if (!dragging) return; dragging = false; commitThink(setFromX(e.clientX)); });
+	track.addEventListener("pointercancel", () => { dragging = false; place(cur); });
 }
 function updateTermBadge() {
 	const n = (state.terminals || []).length;
@@ -2813,7 +2880,10 @@ function applyHello(p) {
 	state.cwd = p.state.cwd;
 	// 记住本次打开的会话, 供下次前端重启恢复(不盲信服务器共享 viewedKey)。
 	if (state.open && state.sessionFile) saveLastSession(state.cwd, state.sessionFile);
+	// 切会话: 旧会话草稿先落盘, 再恢复新会话的草稿(按会话隔离)
+	if (state.sessionFile && state.sessionFile !== p.state.sessionFile) saveDraft();
 	state.sessionFile = p.state.sessionFile;
+	restoreDraft(p.state.sessionFile);
 	state.sessionName = p.state.sessionName;
 	state.sessionTitle = p.state.sessionTitle;
 	if (renamePending && p.state.sessionTitle === renamePending) renamePending = null; // 断线期间已确认, 静默
