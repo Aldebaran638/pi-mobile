@@ -160,15 +160,16 @@ const DEFAULT_THEME = {
 		terminal: '<path d="m5.5 7.5 4.5 4.5-4.5 4.5"/><path d="M12.5 16.5h6"/>',
 		perm: '<path d="M12 3l7 3v5c0 4.6-3 8.2-7 9.5-4-1.3-7-4.9-7-9.5V6z"/>',
 		model: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/>',
-		// 思考强度 effort 图标: 7 档内层 path; 逐档描边色/线宽由 app 提供
+		// 思考强度 effort 图标: 7 档内层(空杆→1片→2片→3片堆叠); 逐档描边色/线宽由 app 提供
 		effort: [
 			'<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>',
-			'<path d="M10 10.5v3M14 10.5v3"/><path d="M10 12h4"/>',
-			'<path d="M8.5 9v6M15.5 9v6"/><path d="M8.5 12h7"/>',
-			'<path d="M7 7.5v9M17 7.5v9"/><path d="M7 12h10"/>',
-			'<path d="M5.5 7v10M18.5 6v10"/><path d="M5.5 12.5h13"/>',
-			'<path d="M4 5.5v13M20 5.5v13"/><path d="M4 12h16"/><path d="M1.2 10.5h1.4M1.2 13.5h1.4M21.4 10.5h1.4M21.4 13.5h1.4"/>',
-			'<path d="M3 4.5v15M21 4.5v15"/><path d="M3 12h18"/><path d="M0.8 10.5h1.2M0.8 13.5h1.2M22 10.5h1.2M22 13.5h1.2"/><path d="M12 1.5v1.6"/>'
+			'<path d="M5 12h14"/><path d="M5 10.6v2.8M19 10.6v2.8"/>',
+			'<rect x="7.2" y="9.2" width="2.4" height="5.6" rx="1.2"/><rect x="14.4" y="9.2" width="2.4" height="5.6" rx="1.2"/><path d="M9.6 12h4.8"/>',
+			'<rect x="6.6" y="8" width="2.6" height="8" rx="1.3"/><rect x="14.8" y="8" width="2.6" height="8" rx="1.3"/><path d="M9.2 12h5.6"/>',
+			'<rect x="5.2" y="7.4" width="2.6" height="9.2" rx="1.3"/><rect x="8" y="9.2" width="2.6" height="5.6" rx="1.3"/><rect x="13.4" y="9.2" width="2.6" height="5.6" rx="1.3"/><rect x="16.2" y="7.4" width="2.6" height="9.2" rx="1.3"/><path d="M10.6 12h2.8"/>',
+			'<rect x="5" y="6.6" width="2.8" height="10.8" rx="1.4"/><rect x="8" y="8.6" width="2.8" height="6.8" rx="1.4"/><rect x="13.2" y="8.6" width="2.8" height="6.8" rx="1.4"/><rect x="16.2" y="6.6" width="2.8" height="10.8" rx="1.4"/><path d="M10.8 12h2.4"/>',
+			'<rect x="3.8" y="6" width="2.6" height="12" rx="1.3"/><rect x="6.6" y="7.6" width="2.6" height="8.8" rx="1.3"/><rect x="9.4" y="9.4" width="2.6" height="5.2" rx="1.3"/><rect x="12" y="9.4" width="2.6" height="5.2" rx="1.3"/><rect x="14.8" y="7.6" width="2.6" height="8.8" rx="1.3"/><rect x="17.6" y="6" width="2.6" height="12" rx="1.3"/><path d="M12 1.6v1.6"/>',
+			'<rect x="2.8" y="5" width="2.8" height="14" rx="1.4"/><rect x="5.8" y="6.6" width="2.8" height="10.8" rx="1.4"/><rect x="8.8" y="8.4" width="2.8" height="7.2" rx="1.4"/><rect x="12.4" y="8.4" width="2.8" height="7.2" rx="1.4"/><rect x="15.4" y="6.6" width="2.8" height="10.8" rx="1.4"/><rect x="18.4" y="5" width="2.8" height="14" rx="1.4"/><path d="M1.2 10.4h1.2M1.2 13.6h1.2M21.6 10.4h1.2M21.6 13.6h1.2"/>'
 		]
 	},
 	css: "" // 主题可注入的自定义 CSS: 定义/覆盖任意图标的动画、动效、过渡(如 @keyframes、.file-ic、.pulse 等)
