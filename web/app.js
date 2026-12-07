@@ -2447,23 +2447,23 @@ function curModelFull() {
 	if (!m) return null;
 	return (state.models || []).find((x) => x.provider === m.provider && x.id === m.id) || m;
 }
-// effort 图标: 一档一个; plate 数量/杆长/线宽/装饰 + 色相(冷→热) 逐档拉大差异
+// effort 图标: 一档一个; 全部保持清晰哑铃轮廓, 用 plate 尺寸/杆长/线宽/倾斜/速度线表达用力
 const EFFORT_COLORS = ["#94a3b8", "#60a5fa", "#34d399", "#a3e635", "#facc15", "#fb923c", "#ef4444"];
 const EFFORT_ICONS = [
 	// off: 羽毛(零用力)
 	`<svg viewBox="0 0 24 24" fill="none" stroke="${EFFORT_COLORS[0]}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>`,
-	// minimal: 极小哑铃
+	// minimal: 迷你哑铃
 	`<svg viewBox="0 0 24 24" fill="none" stroke="${EFFORT_COLORS[1]}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10.5v3M14 10.5v3"/><path d="M10 12h4"/></svg>`,
-	// low: 小哑铃(双片)
-	`<svg viewBox="0 0 24 24" fill="none" stroke="${EFFORT_COLORS[2]}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9v6M15 9v6"/><path d="M6.5 10v4M17.5 10v4"/><path d="M9 12h6"/></svg>`,
-	// medium: 中哑铃(加粗)
-	`<svg viewBox="0 0 24 24" fill="none" stroke="${EFFORT_COLORS[3]}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7.5v9M16 7.5v9"/><path d="M5 9v6M19 9v6"/><path d="M8 12h8"/></svg>`,
-	// high: 重杠铃(倾斜发力)
-	`<svg viewBox="0 0 24 24" fill="none" stroke="${EFFORT_COLORS[4]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M16.5 5.5v11"/><path d="M3.5 8.5v7M19.5 7.5v7"/><path d="M6.5 12.5h10"/></svg>`,
-	// xhigh: 极限杠铃+汗水
-	`<svg viewBox="0 0 24 24" fill="none" stroke="${EFFORT_COLORS[5]}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6v12M17 6v12"/><path d="M4 8v8M20 8v8"/><path d="M7 12h10"/><path d="M12 2.2c.7.9.7 1.8 0 2.7M9 2.8c.5.7.5 1.4 0 2.1M15 2.8c.5.7.5 1.4 0 2.1"/></svg>`,
-	// max: 满配杠铃+火焰+火花
-	`<svg viewBox="0 0 24 24" fill="none" stroke="${EFFORT_COLORS[6]}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 5.5v13M17.5 5.5v13"/><path d="M3.5 7.5v9M20.5 7.5v9"/><path d="M6.5 12h11"/><path d="M12 1.4c1.1 1.3 1.6 2.4 1.1 3.7-.3.9-1.1 1.5-1.1 1.5s-.8-.6-1.1-1.5c-.5-1.3 0-2.4 1.1-3.7Z"/><path d="M4.5 3l1 1M19.5 3l-1 1"/></svg>`,
+	// low: 小哑铃
+	`<svg viewBox="0 0 24 24" fill="none" stroke="${EFFORT_COLORS[2]}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 9v6M15.5 9v6"/><path d="M8.5 12h7"/></svg>`,
+	// medium: 中哑铃
+	`<svg viewBox="0 0 24 24" fill="none" stroke="${EFFORT_COLORS[3]}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7.5v9M17 7.5v9"/><path d="M7 12h10"/></svg>`,
+	// high: 重哑铃(微倾斜发力)
+	`<svg viewBox="0 0 24 24" fill="none" stroke="${EFFORT_COLORS[4]}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 7v10M18.5 6v10"/><path d="M5.5 12.5h13"/></svg>`,
+	// xhigh: 大哑铃+速度线
+	`<svg viewBox="0 0 24 24" fill="none" stroke="${EFFORT_COLORS[5]}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5v13M20 5.5v13"/><path d="M4 12h16"/><path d="M1.2 10.5h1.4M1.2 13.5h1.4M21.4 10.5h1.4M21.4 13.5h1.4"/></svg>`,
+	// max: 极限哑铃+速度线+顶spark
+	`<svg viewBox="0 0 24 24" fill="none" stroke="${EFFORT_COLORS[6]}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5v15M21 4.5v15"/><path d="M3 12h18"/><path d="M0.8 10.5h1.2M0.8 13.5h1.2M22 10.5h1.2M22 13.5h1.2"/><path d="M12 1.5v1.6"/></svg>`,
 ];
 function effortTier(lv) {
 	const i = THINKING_LEVELS.indexOf(lv);
