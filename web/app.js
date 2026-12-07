@@ -160,15 +160,15 @@ const DEFAULT_THEME = {
 		terminal: '<path d="m5.5 7.5 4.5 4.5-4.5 4.5"/><path d="M12.5 16.5h6"/>',
 		perm: '<path d="M12 3l7 3v5c0 4.6-3 8.2-7 9.5-4-1.3-7-4.9-7-9.5V6z"/>',
 		model: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/>',
-		// 思考强度 effort 图标: 星芒家族(与 π 思考 spark 同语言), 逐档点亮: 环→4芒→8芒→内环→12芒+外环
+		// 思考强度 effort 图标: 原子轨道家族(核心+轨道+电子), 逐档点亮: 点→轨道→电子→双轨→双轨双电子→三轨三电子→满核+外层光晕
 		effort: [
-			'<circle cx="12" cy="12" r="4"/>',
-			'<circle cx="12" cy="12" r="3"/><path d="M12 7.5V5.5M12 16.5v2M7.5 12h-2M16.5 12h2"/>',
-			'<circle cx="12" cy="12" r="2.4"/><path d="M12 6.4V3.6M12 17.6V20.4M6.4 12H3.6M20.4 12h2.8"/>',
-			'<circle cx="12" cy="12" r="2.4"/><path d="M12 6V3.4M12 18V20.6M6 12H3.4M18 12h2.6M8.2 8.2 6.4 6.4M15.8 8.2l1.8-1.8M8.2 15.8l-1.8 1.8M15.8 15.8l1.8 1.8"/>',
-			'<circle cx="12" cy="12" r="2.6"/><path d="M12 5.6V2.8M12 18.4V21.2M5.6 12H2.8M18.4 12h2.8M7.5 7.5 5.6 5.6M16.5 7.5l1.9-1.9M7.5 16.5l-1.9 1.9M16.5 16.5l1.9 1.9"/>',
-			'<circle cx="12" cy="12" r="2.6"/><circle cx="12" cy="12" r="5.4" opacity=".55"/><path d="M12 5.6V2.8M12 18.4V21.2M5.6 12H2.8M18.4 12h2.8M7.5 7.5 5.6 5.6M16.5 7.5l1.9-1.9M7.5 16.5l-1.9 1.9M16.5 16.5l1.9 1.9"/>',
-			'<circle cx="12" cy="12" r="2.8"/><circle cx="12" cy="12" r="6.6" opacity=".5"/><path d="M12 5.2V2.6M12 18.8V21.4M5.2 12H2.6M18.8 12h2.6M7.4 7.4 5.6 5.6M16.6 7.4l1.8-1.8M7.4 16.6l-1.8 1.8M16.6 16.6l1.8 1.8"/>'
+			'<circle cx="12" cy="12" r="3.2"/>',
+			'<circle cx="12" cy="12" r="2.2"/><g transform="rotate(0 12 12)"><ellipse cx="12" cy="12" rx="8.6" ry="3.5"/></g>',
+			'<circle cx="12" cy="12" r="2.2"/><g transform="rotate(0 12 12)"><ellipse cx="12" cy="12" rx="8.6" ry="3.5"/><circle cx="18.1" cy="14.5" r="1.6" fill="currentColor" stroke="none"/></g>',
+			'<circle cx="12" cy="12" r="2.2"/><g transform="rotate(60 12 12)"><ellipse cx="12" cy="12" rx="8.6" ry="3.5"/><circle cx="18.1" cy="14.5" r="1.6" fill="currentColor" stroke="none"/></g><g transform="rotate(-60 12 12)"><ellipse cx="12" cy="12" rx="8.6" ry="3.5"/></g>',
+			'<circle cx="12" cy="12" r="2.2"/><g transform="rotate(60 12 12)"><ellipse cx="12" cy="12" rx="8.6" ry="3.5"/><circle cx="18.1" cy="14.5" r="1.6" fill="currentColor" stroke="none"/></g><g transform="rotate(-60 12 12)"><ellipse cx="12" cy="12" rx="8.6" ry="3.5"/><circle cx="18.1" cy="14.5" r="1.6" fill="currentColor" stroke="none"/></g>',
+			'<circle cx="12" cy="12" r="2.2"/><g transform="rotate(60 12 12)"><ellipse cx="12" cy="12" rx="8.6" ry="3.5"/><circle cx="18.1" cy="14.5" r="1.6" fill="currentColor" stroke="none"/></g><g transform="rotate(-60 12 12)"><ellipse cx="12" cy="12" rx="8.6" ry="3.5"/><circle cx="18.1" cy="14.5" r="1.6" fill="currentColor" stroke="none"/></g><g transform="rotate(0 12 12)"><circle cx="4.6" cy="10.2" r="1.6" fill="currentColor" stroke="none"/></g>',
+			'<circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="11" opacity=".35"/><g transform="rotate(60 12 12)"><ellipse cx="12" cy="12" rx="8.6" ry="3.5"/><circle cx="18.1" cy="14.5" r="1.6" fill="currentColor" stroke="none"/></g><g transform="rotate(-60 12 12)"><ellipse cx="12" cy="12" rx="8.6" ry="3.5"/><circle cx="18.1" cy="14.5" r="1.6" fill="currentColor" stroke="none"/></g><g transform="rotate(0 12 12)"><circle cx="4.6" cy="10.2" r="1.6" fill="currentColor" stroke="none"/></g><g transform="rotate(60 12 12)"><circle cx="4.6" cy="10.2" r="1.6" fill="currentColor" stroke="none"/></g>'
 		]
 	},
 	css: "" // 主题可注入的自定义 CSS: 定义/覆盖任意图标的动画、动效、过渡(如 @keyframes、.file-ic、.pulse 等)
