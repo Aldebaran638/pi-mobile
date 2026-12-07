@@ -1798,8 +1798,11 @@ function onEvent(ev) {
 // ---------------------------------------------------------------------------
 // header / streaming state
 // ---------------------------------------------------------------------------
+let devReloadPending = false;
 function setStreaming(on) {
 	state.streaming = on;
+	// 回合结束: 若之前有被推迟的 DEV 刷新, 补一次
+	if (!on && devReloadPending) { devReloadPending = false; setTimeout(() => location.reload(), 300); }
 	syncSendButton();
 }
 // 发送按钮统一 busy 语义: bashRunning / streaming / compacting 三者任一为真即"停止"态。
@@ -3150,10 +3153,12 @@ function connect() {
 			else sysItem("x", p.message, "warn");
 		} else if (p.type === "__dev_reload") {
 			// dev-only: server's fs.watch fired on a web/ file change.
-			// Full reload is safe: token lives in localStorage, the session
-			// lives server-side, hello restores the scene after reconnect.
-			sysItem("zap", "DEV: " + p.file + " 变更,刷新中…", "warn");
-			setTimeout(() => location.reload(), 400);
+			// 合并多次触发; 回合进行中不立即刷新(避免刷新风暴打断流式输出),
+			// 回合结束(setStreaming(false))后自动补一次; 空闲则照旧刷新。
+			if (devReloadPending) return;
+			devReloadPending = true;
+			sysItem("zap", "DEV: " + p.file + " 变更" + (state.streaming ? ", 回合结束后自动刷新" : ", 刷新中…"), "warn");
+			if (!state.streaming) setTimeout(() => { devReloadPending = false; location.reload(); }, 400);
 		} else if (p.type === "reload_done") {
 			// /reload 完成: 会话的扩展与设置已原地重载(服务端 session.reload())。
 			toast("已重载扩展与设置");
