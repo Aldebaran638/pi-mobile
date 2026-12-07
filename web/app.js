@@ -2304,7 +2304,6 @@ if (planBtnEl) planBtnEl.onclick = () => {
 	if (!state.ws || state.ws.readyState !== WebSocket.OPEN) { toast("未连接", "error"); return; }
 	const b = planBtnEl;
 	b.classList.remove("pulse"); void b.offsetWidth; b.classList.add("pulse");
-	setPlanUI(!state.planActive); // 乐观切换: 点击立即换形态/背景, 不等服务器
 	state.ws.send(JSON.stringify({ type: "plan-mode" }));
 };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#menu-overlay").classList.add("hidden"); });
@@ -2580,7 +2579,7 @@ $("#pending-dialog .dt-close").onclick = () => {
 	else answerDialog("ui-select-answer", undefined);
 };
 $("#menu-compact").onclick = () => { state.ws?.send(JSON.stringify({ type: "compact" })); $("#menu-overlay").classList.add("hidden"); };
-$("#menu-plan").onclick = () => { $("#menu-overlay").classList.add("hidden"); setPlanUI(!state.planActive); state.ws?.send(JSON.stringify({ type: "plan-mode" })); };
+$("#menu-plan").onclick = () => { $("#menu-overlay").classList.add("hidden"); state.ws?.send(JSON.stringify({ type: "plan-mode" })); };
 // 点空白取消已移除: 以前点对话框 padding 空白会误触取消, 现在只有点"跳过这个问题"才能取消。
 // $("#pending-dialog").addEventListener("click", (e) => { if (e.target === e.currentTarget) answerDialog("ui-select-answer", undefined); });
 $("#menu-new").onclick = () => { $("#menu-overlay").classList.add("hidden"); if (confirm("在 " + shortCwd(state.cwd) + " 开始新会话？")) state.ws?.send(JSON.stringify({ type: "new-session" })); };
