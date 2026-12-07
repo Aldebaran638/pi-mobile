@@ -439,21 +439,22 @@ async function openSession(targetCwd: string, sessionFile?: string, forceNew = f
 				broadcast({ type: "session_status", sessionFile: key, running: false });
 			}
 		}
-		// P2: 完整事件只推给正在查看该会话的连接 (per-connection viewed)
-		sendToViewing(key, { type: "event", event });
+		// 事件全量广播但带 sessionFile 标签; 客户端按自己在哪个会话过滤。
+		// (不依赖服务端 viewedKey 簿记 —— 重连/刷新后 viewedKey 未建立会导致冻结)
+		broadcast({ type: "event", sessionFile: key, event });
 		// context usage changes when a turn ends or after compaction — push fresh state.
 		// Must be agent_settled (not agent_end): pi clears its run-active flag only in
 		// _emitAgentSettled, so a state() snapshot on agent_end still reports streaming:true
 		// and would override the UI's just-cleared idle state.
 		if (event.type === "agent_settled") {
-			sendToViewing(key, { type: "state", ...(await stateOf(entry)) });
+			broadcast({ type: "state", sessionFile: key, ...(await stateOf(entry)) });
 		} else if (event.type === "compaction_end") {
 			// 压缩刚结束(成功或取消)。pi 在 _emit(compaction_end) 里同步回调本 handler,
 			// 而清 _compactionAbortController(让 isCompacting 变 false)在 _emit 返回之后才做,
 			// 所以此刻 stateOf 的快照仍读到 stale 的 compacting:true —— 它会盖掉客户端
 			// compaction_end 事件刚置的 false, 让压缩按钮永久转圈、再点只发 abort 无反应。
 			// 强制 compacting:false, 与 pi 的"压缩已结束"语义一致。
-			sendToViewing(key, { type: "state", ...(await stateOf(entry)), compacting: false });
+			broadcast({ type: "state", sessionFile: key, ...(await stateOf(entry)), compacting: false });
 		}
 	});
 	sessions.set(key, entry);
@@ -1244,6 +1245,7 @@ const REAP_INTERVAL_MS = Number(process.env.PI_MOBILE_REAP_INTERVAL_MS || 30 * 1
 setInterval(() => {
 	const now = Date.now();
 	for (const [key, e] of [...sessions]) {
+		if (key === viewedKey) continue;          // 全局查看中的不回收
 		if ([...clients].some((c) => (c as any).viewedKey === key)) continue; // 被任一连接查看的不回收
 		if (running.has(key)) continue;            // 正在跑的不回收
 		if (e.session.isStreaming) continue;       // 双保险: pi 自己的 streaming 标志

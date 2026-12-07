@@ -3106,14 +3106,18 @@ function connect() {
 	ws.onopen = () => {
 		state.reconnectMs = 500;
 		setConn(true);
-		// the server automatically sends a hello on connect
+		// 重连后服务器端是新连接, viewedKey 未建立: 若客户端仍在某个会话里,
+		// 主动重发 open 把该会话绑定到本连接, 否则收不到事件(页面冻结, 只能手动刷新)。
+		if (state.sessionFile) {
+			try { ws.send(JSON.stringify({ type: "open", cwd: state.cwd, sessionFile: state.sessionFile })); } catch {}
+		}
 	};
 	ws.onmessage = (e) => {
 		let p;
 		try { p = JSON.parse(e.data); } catch { return; }
 		if (p.type === "hello") applyHello(p);
-		else if (p.type === "event") onEvent(p.event);
-		else if (p.type === "state") {
+		else if (p.type === "event") { if (!p.sessionFile || p.sessionFile === state.sessionFile) onEvent(p.event); }
+		else if (p.type === "state" && (!p.sessionFile || !state.sessionFile || p.sessionFile === state.sessionFile)) {
 			state.open = p.open; state.cwd = p.cwd; state.model = p.model;
 			state.thinkingLevel = p.thinkingLevel; state.sessionName = p.sessionName; syncEffort();
 			state.sessionTitle = p.sessionTitle;
