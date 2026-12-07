@@ -1170,7 +1170,7 @@ wss.on("connection", (ws, req) => {
 					const collab = viewedCollab();
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
 					const r = collab.getTerminalOutput(String(msg.id ?? ""));
-					if (r.ok) sendToViewing(viewedKey, { type: "terminal-output", sessionFile: viewedKey, ...r });
+					if (r.ok) broadcast({ type: "terminal-output", sessionFile: viewedKey, ...r });
 					else ws.send(JSON.stringify({ type: "error", message: r.error ?? "Unknown terminal" }));
 					break;
 				}
@@ -1198,7 +1198,7 @@ wss.on("connection", (ws, req) => {
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
 					try {
 						await collab.togglePlanMode();
-						sendToViewing(viewedKey, { type: "plan-state", sessionFile: viewedKey, ...collab.getPlanState() });
+						broadcast({ type: "plan-state", sessionFile: viewedKey, ...collab.getPlanState() });
 					} catch (e) {
 						ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) }));
 					}
@@ -1217,7 +1217,7 @@ wss.on("connection", (ws, req) => {
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
 					try {
 						collab.setPermissionMode(msg.mode as "strict" | "ask" | "allow"); // 原生写入会话文件
-						sendToViewing(viewedKey, { type: "permission-mode", sessionFile: viewedKey, mode: collab.permissionMode });
+						broadcast({ type: "permission-mode", sessionFile: viewedKey, mode: collab.permissionMode });
 					} catch (e) {
 						ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) }));
 					}

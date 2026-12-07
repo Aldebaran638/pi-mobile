@@ -3207,7 +3207,7 @@ function connect() {
 			renderShellBar(state.terminals);
 			updateTermBadge();
 		}
-		else if (p.type === "terminal-output" || p.type === "shell-output") {
+		else if ((p.type === "terminal-output" || p.type === "shell-output") && (!p.sessionFile || p.sessionFile === state.sessionFile)) {
 			shellOutputCard(p);
 		}
 		else if (p.type === "terminal-result" || p.type === "shell-result") {
@@ -3217,10 +3217,10 @@ function connect() {
 			if (p.ok) toast("终端已启动", "info"); else toast("启动失败: " + (p.error || ""), "error");
 		}
 		// ---- 计划模式 / 权限模式 ----
-		else if (p.type === "plan-state") {
+		else if (p.type === "plan-state" && (!p.sessionFile || p.sessionFile === state.sessionFile)) {
 			setPlanUI(!!p.active); // 服务器权威状态校正乐观切换
 		}
-		else if (p.type === "permission-mode") {
+		else if (p.type === "permission-mode" && (!p.sessionFile || p.sessionFile === state.sessionFile)) {
 			state.permissionMode = p.mode;
 			// 权限 chips 常驻输入区工具排, 模式一变立即重渲高亮
 			renderComposerTools();
