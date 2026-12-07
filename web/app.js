@@ -2444,20 +2444,19 @@ function curModelFull() {
 	if (!m) return null;
 	return (state.models || []).find((x) => x.provider === m.provider && x.id === m.id) || m;
 }
-// effort 图标: 5 档"用力程度"(羽毛→轻→中→重→极限杠铃), 切换丝滑交叉渐变
+// effort 图标: 一档一个(用力程度递增), 覆盖全部 THINKING_LEVELS
 const EFFORT_ICONS = [
 	`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>`,
-	`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.5v5M20.5 9.5v5"/><path d="M7 7v10M17 7v10"/><path d="M7 12h10"/></svg>`,
-	`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8.5v7M19 8.5v7"/><path d="M8.5 6v12M15.5 6v12"/><path d="M8.5 12h7"/></svg>`,
-	`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 8v8M19.5 8v8"/><path d="M8 5.5v13M16 5.5v13"/><path d="M8 12h8"/></svg>`,
-	`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5v9M20 7.5v9"/><path d="M7.5 5v14M16.5 5v14"/><path d="M7.5 12h9"/><path d="M12 2v1.6M6.2 3.6l1.1 1.1M17.8 3.6l-1.1 1.1"/></svg>`,
+	`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10.5v3M18 10.5v3"/><path d="M9.5 9v6M14.5 9v6"/><path d="M9.5 12h5"/></svg>`,
+	`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 9.5v5M18.5 9.5v5"/><path d="M8.5 7.5v9M15.5 7.5v9"/><path d="M8.5 12h7"/></svg>`,
+	`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 8.5v7M19.5 8.5v7"/><path d="M8 6v12M16 6v12"/><path d="M8 12h8"/></svg>`,
+	`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8v8M20.5 8v8"/><path d="M7.5 5.5v13M16.5 5.5v13"/><path d="M7.5 12h9"/></svg>`,
+	`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5v9M21 7.5v9"/><path d="M7 5v14M17 5v14"/><path d="M7 12h10"/><path d="M12 2.5v1.5"/></svg>`,
+	`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7v10M21.5 7v10"/><path d="M6.5 4.5v15M17.5 4.5v15"/><path d="M6.5 12h11"/><path d="M12 2v1.6M5.5 3.4l1.2 1.2M18.5 3.4l-1.2 1.2"/></svg>`,
 ];
 function effortTier(lv) {
-	if (lv === "off") return 0;
-	if (lv === "minimal" || lv === "low") return 1;
-	if (lv === "medium") return 2;
-	if (lv === "high" || lv === "xhigh") return 3;
-	return 4;
+	const i = THINKING_LEVELS.indexOf(lv);
+	return i < 0 ? 0 : i;
 }
 function syncEffort() {
 	const tier = effortTier(state.thinkingLevel || "off");
