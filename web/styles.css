@@ -760,7 +760,7 @@ details.tool-exec.error .tool-label { color: var(--red); }
 .pp-status.external { background: rgba(108,140,255,.14); color: var(--accent); }
 
 /* ---------- 会话刷新按钮:drift 黄色态 ---------- */
-#btn-refresh { color: var(--muted); } /* 默认中性, 仅 drift 时变蓝 */
+#btn-refresh { color: var(--text); } /* 与同行其他 adv 按钮一致; drift 时才高亮 */
 /* 需要重载(drift)时给主题色背景(同计划模式高亮), 但无边框无描边 */
 #btn-refresh.drift { background: var(--accent-bg); color: var(--accent); border: none; box-shadow: none; }
 
