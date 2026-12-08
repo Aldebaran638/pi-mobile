@@ -79,3 +79,9 @@
 ### 2. 空回合的两种命运
 - 只有 `toolCall`、本轮还会继续的助手消息（`stopReason === "toolUse"`）：气泡加 `.is-blank` 并 `display: none`，工具卡本身已在聊天流中，不再输出「(空回复)」。
 - `error` / `aborted` / `length` 且确实没有正文：仍显示 `(空回复)` 并保留错误条，用户需要知道「这一轮什么都没拿到」。
+
+### 3. 工具图标「至少动完一轮」
+- **MUST**：实时工具卡片（`makeToolCard(live=true)`、`liveBashItem`）创建时给图标加 `.tool-motion`；默认主题由 `.theme-default-tool-motion .tool-motion` 播放 `toolRunCycle`（`--dur-tool-cycle`，480ms）无限循环。
+- **MUST**：结果先渲染进 body，`ok/error` 状态与 ✓/✗ 由 `afterToolCycle()` 在第一轮动画结束时（`animationiteration` 冒泡）再落定 —— 工具秒回也能看见动画，慢工具则一直循环到真正结束。
+- **主题兼容**：等待时长取图标子树里最短的一轮动效（主题自带动效同样算，如 TNO 的 1.5s 激光扫描），上限 `TOOL_CYCLE_MAX_MS = 1600ms` 兜底；无动画（`prefers-reduced-motion` 或主题未定义）时立即落定。
+- **MUST NOT**：历史回放（`done=true` 或 `live=false`）不得武装动画，避免翻旧会话时满屏乱动。

@@ -990,6 +990,9 @@ function setToolStatus(item, st) {
 	el.setAttribute("aria-label", st === "run" ? "执行中" : st === "ok" ? "成功" : "失败");
 }
 
+const TOOL_CYCLE_MS = 480; // 与 styles.css --dur-tool-cycle 同步
+const TOOL_CYCLE_MAX_MS = 1600; // 等"至少一轮"的上限: 再长的主题动效也不该拖住完成标记
+const prefersReducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 const state = {
 	token: null,
 	ws: null,
@@ -1938,15 +1941,28 @@ function compactionCard(summary, metaText, label, parent, deferredItem) {
 	return det;
 }
 // Let the current cycle finish even if the tool result arrives before the first paint.
-function armToolMotion(icon, card) {
-	if (!icon) return;
+function armToolMotion(icon) {
+	if (!icon || prefersReducedMotion()) return;
 	icon.classList.add("tool-motion");
-	const finishCycle = (event) => {
-		if (event.target !== icon || event.animationName !== "toolRunCycle" || card.classList.contains("running")) return;
+}
+// 工具跑得比一轮动画还快时, 先把这一轮放完再落定 ok/error —— 否则动画来不及出现。
+// 主题自带的运行动效(挂在图标子元素上)同样计入: animationiteration 会冒泡到这里。
+function afterToolCycle(icon, fn) {
+	if (!icon || !icon.classList.contains("tool-motion") || prefersReducedMotion()) return fn();
+	let timer = 0;
+	const finish = () => {
+		icon.removeEventListener("animationiteration", finish);
+		clearTimeout(timer);
 		icon.classList.remove("tool-motion");
-		icon.removeEventListener("animationiteration", finishCycle);
+		fn();
 	};
-	icon.addEventListener("animationiteration", finishCycle);
+	// 主题自带动效的单轮时长由各自 CSS 决定(可能比默认 480ms 长): 取最短的一轮,
+	// 到边界(animationiteration 会冒泡)立刻落定; 定时器只是兜底, 防止动画被挂起卡住状态。
+	const running = typeof icon.getAnimations === "function" ? icon.getAnimations({ subtree: true }) : [];
+	const cycles = running.map((a) => Number(a.effect?.getComputedTiming?.().duration) || TOOL_CYCLE_MS);
+	const cycle = cycles.length ? Math.min(TOOL_CYCLE_MAX_MS, Math.max(TOOL_CYCLE_MS, Math.min(...cycles))) : TOOL_CYCLE_MS;
+	timer = setTimeout(finish, cycle + 120);
+	if (running.length) icon.addEventListener("animationiteration", finish);
 }
 // 实时 bash 卡片（! / !! 指令模式，流式回显）
 function liveBashItem(command, excluded) {
@@ -1958,8 +1974,8 @@ function liveBashItem(command, excluded) {
 	head.querySelector(".tool-args").textContent = command;
 	const body = document.createElement("div");
 	body.className = "tool-body";
-	const item = { card, head, bodyEl: body, statusEl: head.querySelector(".status") };
-	armToolMotion(head.querySelector(".ic"), card);
+	const item = { card, head, bodyEl: body, statusEl: head.querySelector(".status"), iconEl: head.querySelector(".ic") };
+	armToolMotion(item.iconEl);
 	setToolStatus(item, "run");
 	card.append(head, body);
 	hAppendNode(card);
@@ -1967,8 +1983,11 @@ function liveBashItem(command, excluded) {
 	return item;
 }
 function finishLiveBash(item, exitCode, cancelled, truncated) {
-	item.card.className = "tool-exec bash " + (cancelled || exitCode !== 0 ? "error" : "ok");
-	setToolStatus(item, cancelled || exitCode !== 0 ? "error" : "ok");
+	const bad = cancelled || exitCode !== 0;
+	afterToolCycle(item.iconEl, () => {
+		item.card.className = "tool-exec bash " + (bad ? "error" : "ok");
+		setToolStatus(item, bad ? "error" : "ok");
+	});
 	if (truncated) {
 		const note = document.createElement("div");
 		note.className = "tool-trunc";
@@ -2020,10 +2039,10 @@ function makeToolCard(toolCallId, name, args, done, isError, text, details, pare
 	head.querySelector(".tool-args").textContent = describePurpose(name, args); // 折叠态: bash 显示目的描述, 其他显示简短参数
 	const body = document.createElement("div");
 	body.className = "tool-body";
-	const item = { el: card, bodyEl: body, statusEl: head.querySelector(".status"), done: false, isError: false, name, args, toolCallId, command: name === "bash" ? (args?.command || "") : null };
+	const item = { el: card, bodyEl: body, statusEl: head.querySelector(".status"), iconEl: head.querySelector(".tool-ic-wrap"), done: false, isError: false, name, args, toolCallId, command: name === "bash" ? (args?.command || "") : null };
 	state.toolItems.set(toolCallId, item);
 	setToolStatus(item, "run");
-	if (live) armToolMotion(head.querySelector(".tool-ic-wrap"), card);
+	if (live) armToolMotion(item.iconEl); // 卡片尚未入 DOM, 只能直接从 head 取图标
 	if (done) finishToolCard(item, text, details, isError); // done=false 时保持 running/pulse 加载态, 等 tool_execution_end/attachToolResult 才完成
 	card.append(head, body);
 	if (parent) { parent.appendChild(card); }
@@ -2121,9 +2140,12 @@ function describePurpose(name, args) {
 function finishToolCard(item, text, details, isError) {
 	item.done = true;
 	item.isError = isError;
-	item.el.className = "tool-exec " + (isError ? "error" : "ok");
-	setToolStatus(item, isError ? "error" : "ok");
 	renderToolBody(item, text, details);
+	afterToolCycle(item.iconEl, () => {
+		if (!item.done) return;
+		item.el.className = "tool-exec " + (isError ? "error" : "ok");
+		setToolStatus(item, isError ? "error" : "ok");
+	});
 }
 function renderToolBody(item, text, details) {
 	const { bodyEl, name } = item;

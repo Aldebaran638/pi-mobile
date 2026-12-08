@@ -530,7 +530,7 @@ details.tool-exec summary {
 }
 details.tool-exec summary::-webkit-details-marker { display: none; }
 details.tool-exec summary .ic { color: var(--accent); flex: none; }
-/* Default live tool icon: one full lift-and-return, repeating until the tool finishes. */
+/* 实时工具图标: 一次完整的抬起-归位, 工具没跑完就循环(见 docs/FRONTEND_ARCHITECTURE.md §四.3) */
 @media (prefers-reduced-motion: no-preference) {
 	.theme-default-tool-motion .tool-motion {
 		display: inline-flex;
