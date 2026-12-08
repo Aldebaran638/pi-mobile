@@ -420,7 +420,9 @@ details.compaction-card summary .tri {
 details.compaction-card[open] summary .tri { transform: rotate(90deg); }
 /* 标签与思考块 .tlabel / 工具块 .tool-label 同样式: 等宽、同字重, 同化为一种组件元素 */
 details.compaction-card .cc-label { color: var(--text); font: 600 12.5px ui-monospace, monospace; flex: none; }
-details.compaction-card .cc-meta { color: var(--muted); font-size: 12px; }
+details.compaction-card .cc-meta { color: var(--muted); font-size: 12px; display:inline-flex; align-items:center; gap:5px; }
+.cc-spin { width:12px; height:12px; flex:none; border:2px solid var(--muted); border-top-color:var(--text); border-radius:50%; animation:ccSpin .7s linear infinite; }
+@keyframes ccSpin { to { transform:rotate(360deg); } }
 details.compaction-card .cc-body {
 	padding: 4px 0 8px 12px;
 	border-left: 2px solid var(--text);

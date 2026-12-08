@@ -1027,7 +1027,7 @@ function sysItem(iconName, text, tone, parent) {
 }
 // 压缩卡片: 可折叠的 markdown 摘要(对齐 pi TUI 的 CompactionSummaryMessage:
 // 默认收起, 展开后格式化全文)。几何同思考块: 无气泡、三角形旋转、左边竖线。
-function compactionCard(summary, metaText, label, parent) {
+function compactionCard(summary, metaText, label, parent, deferredItem) {
 	const det = document.createElement("details");
 	det.className = "compaction-card";
 	det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M7.5 5.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg><span class="cc-label"></span><span class="cc-meta"></span></summary><div class="cc-body md"></div>`;
@@ -1036,6 +1036,31 @@ function compactionCard(summary, metaText, label, parent) {
 	meta.textContent = metaText || "";
 	if (!metaText) meta.remove();
 	det.querySelector(".cc-body").innerHTML = mdToHtml(summary || "");
+	// 大摘要只带了 summary 时先显示卡片; 用户展开才视为"加载完整压缩摘要"。
+	if (deferredItem?.kind === "deferred") {
+		let loading = false, loaded = false;
+		det.addEventListener("toggle", async () => {
+			if (!det.open || loaded || loading) return;
+			loading = true;
+			const original = meta.textContent;
+			meta.innerHTML = '<span class="cc-spin" aria-label="正在加载"></span><span>正在加载完整摘要…</span>';
+			try {
+				const query = new URLSearchParams({ sessionFile: state.sessionFile, item: deferredItem.historyId });
+				const response = await api("/api/history?" + query);
+				const data = await response.json();
+				if (!response.ok) throw new Error(data.error || response.status);
+				const index = state.h.items.indexOf(deferredItem);
+				if (index >= 0) state.h.items[index] = data.item;
+				det.querySelector(".cc-body").innerHTML = mdToHtml(data.item.summary || summary || "");
+				meta.textContent = original;
+				loaded = true;
+				saveHistoryPage();
+			} catch (error) {
+				meta.textContent = original;
+				toast("加载完整摘要失败：" + error.message, "error");
+			} finally { loading = false; }
+		});
+	}
 	if (parent) { parent.appendChild(det); return det; }
 	hAppendNode(det);
 	scrollBottom();
@@ -3124,7 +3149,14 @@ function applyHistoryItem(item, parent) {
 			finishToolCard(card, item.text ?? toolResultText(item.content), item.details, item.isError);
 			break;
 		}
-		case "deferred": deferredHistoryItem(item, parent); break;
+		case "deferred":
+			// 压缩/分支摘要已随 wire item 带 summary + meta, 直接渲染原卡片;
+			// 卡片展开后自动按需加载完整正文。其余大项才用旧的加载按钮。
+			if (item.itemKind === "compaction" || item.itemKind === "branch") {
+				const label = item.itemKind === "compaction" ? "上下文压缩" : "分支摘要";
+				compactionCard(item.summary || "", item.tokensBefore ? fmtTokens(item.tokensBefore) + " tokens" : "", label, parent, item);
+			} else deferredHistoryItem(item, parent);
+			break;
 		case "bash": bashItem(item, parent); break;
 		case "custom": customItem(item.customType, item.text, parent); break;
 		case "compaction": compactionCard(item.summary, item.tokensBefore ? fmtTokens(item.tokensBefore) + " tokens" : "", "上下文压缩", parent); break;
