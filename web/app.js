@@ -2509,20 +2509,22 @@ function renderModelPop() {
 		byKey.get(k).models.push(m);
 	}
 	for (const g of groups) {
-		if (g.key) {
-			const h = document.createElement("div");
-			h.className = "mp-group";
-			const vin = (THEME.icons.models || {})[g.key];
-			h.innerHTML = `${vin ? `<span class="m-vendor"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${vin}</svg></span>` : ""}<span class="mp-group-label"></span>`;
-			h.querySelector(".mp-group-label").textContent = VENDOR_LABEL[g.key] || g.key;
-			listBox.appendChild(h);
-		}
+		const det = document.createElement("details");
+		det.className = "mp-vendor-group";
+		// 当前选中模型所在的供应商默认展开
+		const currentVendor = modelVendorKey(state.model);
+		if (g.key === currentVendor) det.open = true;
+		const vin = (THEME.icons.models || {})[g.key];
+		const label = g.key ? (VENDOR_LABEL[g.key] || g.key) : "其他";
+		det.innerHTML = `<summary>${vin ? `<span class="m-vendor"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${vin}</svg></span>` : ""}<span class="mp-group-label"></span><span class="mp-count">${g.models.length}</span></summary><div class="mp-model-list"></div>`;
+		det.querySelector(".mp-group-label").textContent = label;
+		const modelList = det.querySelector(".mp-model-list");
 		for (const m of g.models) {
 			const active = state.model && state.model.provider === m.provider && state.model.id === m.id;
 			const b = document.createElement("button");
 			b.className = "model-row" + (active ? " active" : "");
-			const vin = modelVendorInner(m);
-			b.innerHTML = `${vin ? `<span class="m-vendor"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${vin}</svg></span>` : ""}<span class="m-name"></span><span class="m-check">${active ? "✓" : ""}</span>`;
+			const mv = modelVendorInner(m);
+			b.innerHTML = `${mv ? `<span class="m-vendor"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${mv}</svg></span>` : ""}<span class="m-name"></span><span class="m-check">${active ? "✓" : ""}</span>`;
 			b.querySelector(".m-name").textContent = m.name || m.id;
 			b.onclick = () => {
 				state.ws?.send(JSON.stringify({ type: "model", provider: m.provider, id: m.id }));
@@ -2530,8 +2532,9 @@ function renderModelPop() {
 				$("#model-pop").classList.add("hidden");
 				renderComposerTools();
 			};
-			listBox.appendChild(b);
+			modelList.appendChild(b);
 		}
+		listBox.appendChild(det);
 	}
 }
 function curModelFull() {
