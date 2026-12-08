@@ -1824,17 +1824,23 @@ function onEvent(ev) {
 			if (e.type === "custom_message" && e.display) customItem(e.customType, userText(e.content));
 			else if (e.type === "label" && e.label) sysItem("pin", e.label, "label-pin");
 			else if (e.type === "model_change") sysItem(null, "模型 → " + e.provider + "/" + e.modelId);
-			else if (e.type === "thinking_level_change") sysItem(null, "思考级别 → " + e.thinkingLevel);
+			else if (e.type === "thinking_level_change") noteThinkLevel(e.thinkingLevel);
 			else if (e.type === "compaction") compactionCard(e.summary, e.tokensBefore ? fmtTokens(e.tokensBefore) + " tokens" : "", "上下文压缩"); // 兜底: 若未来 pi 为压缩条目发 entry_appended, 也走卡片
 			else if (e.type === "branch_summary") compactionCard(e.summary, "", "分支摘要");
 			break;
 		}
 		case "session_info_changed": state.sessionName = ev.name; if (ev.name) state.sessionTitle = ev.name;
 		if (renamePending && ev.name === renamePending) { toast("已改名为「" + ev.name + "」"); renamePending = null; }
-		updateHeader(); break;		case "thinking_level_changed": state.thinkingLevel = ev.level; updateHeader(); syncEffort(); break;
+		updateHeader(); break;		case "thinking_level_changed": state.thinkingLevel = ev.level; updateHeader(); syncEffort(); noteThinkLevel(ev.level); break;
 	}
 }
 
+let thinkSysTimer = null;
+// 思考级别提示: 防抖合并, 连续多次切换只落一条(最终级别)
+function noteThinkLevel(level) {
+	clearTimeout(thinkSysTimer);
+	thinkSysTimer = setTimeout(() => sysItem(null, "思考级别 → " + level), 600);
+}
 // ---------------------------------------------------------------------------
 // header / streaming state
 // ---------------------------------------------------------------------------
@@ -2475,20 +2481,37 @@ function ensureThinkingFor(m) {
 function renderModelPop() {
 	const listBox = $("#mp-models");
 	listBox.innerHTML = "";
+	const groups = [];
+	const byKey = new Map();
 	for (const m of state.models || []) {
-		const active = state.model && state.model.provider === m.provider && state.model.id === m.id;
-		const b = document.createElement("button");
-		b.className = "model-row" + (active ? " active" : "");
-		const vin = modelVendorInner(m);
-		b.innerHTML = `${vin ? `<span class="m-vendor"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${vin}</svg></span>` : ""}<span class="m-name"></span><span class="m-check">${active ? "✓" : ""}</span>`;
-		b.querySelector(".m-name").textContent = m.name || m.id;
-		b.onclick = () => {
-			state.ws?.send(JSON.stringify({ type: "model", provider: m.provider, id: m.id }));
-			ensureThinkingFor(m);
-			$("#model-pop").classList.add("hidden");
-			renderComposerTools();
-		};
-		listBox.appendChild(b);
+		const k = modelVendorKey(m);
+		if (!byKey.has(k)) { const g = { key: k, models: [] }; byKey.set(k, g); groups.push(g); }
+		byKey.get(k).models.push(m);
+	}
+	for (const g of groups) {
+		if (g.key) {
+			const h = document.createElement("div");
+			h.className = "mp-group";
+			const vin = (THEME.icons.models || {})[g.key];
+			h.innerHTML = `${vin ? `<span class="m-vendor"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${vin}</svg></span>` : ""}<span class="mp-group-label"></span>`;
+			h.querySelector(".mp-group-label").textContent = VENDOR_LABEL[g.key] || g.key;
+			listBox.appendChild(h);
+		}
+		for (const m of g.models) {
+			const active = state.model && state.model.provider === m.provider && state.model.id === m.id;
+			const b = document.createElement("button");
+			b.className = "model-row" + (active ? " active" : "");
+			const vin = modelVendorInner(m);
+			b.innerHTML = `${vin ? `<span class="m-vendor"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${vin}</svg></span>` : ""}<span class="m-name"></span><span class="m-check">${active ? "✓" : ""}</span>`;
+			b.querySelector(".m-name").textContent = m.name || m.id;
+			b.onclick = () => {
+				state.ws?.send(JSON.stringify({ type: "model", provider: m.provider, id: m.id }));
+				ensureThinkingFor(m);
+				$("#model-pop").classList.add("hidden");
+				renderComposerTools();
+			};
+			listBox.appendChild(b);
+		}
 	}
 }
 function curModelFull() {
@@ -2510,23 +2533,27 @@ const VENDOR_RULES = [
 	["qwen", ["qwen", "tongyi", "通义"]],
 	["glm", ["glm", "zhipu", "智谱", "chatglm"]],
 ];
-function modelVendorInner(m) {
+function modelVendorKey(m) {
 	if (!m) return null;
 	const map = THEME.icons && THEME.icons.models;
 	if (!map) return null;
 	const prov = (m.provider || "").toLowerCase();
 	const idn = (m.id || "").toLowerCase();
 	const nam = (m.name || "").toLowerCase();
-	// 优先模型 id/name(更具体), 再 provider(可能笼统, 如百炼托管多家模型)
 	for (const [vendor, kws] of VENDOR_RULES) {
 		if (!map[vendor]) continue;
-		if (kws.some((k) => idn.includes(k)) || kws.some((k) => nam.includes(k))) return map[vendor];
+		if (kws.some((k) => idn.includes(k)) || kws.some((k) => nam.includes(k))) return vendor;
 	}
 	for (const [vendor, kws] of VENDOR_RULES) {
 		if (!map[vendor]) continue;
-		if (kws.some((k) => prov.includes(k))) return map[vendor];
+		if (kws.some((k) => prov.includes(k))) return vendor;
 	}
 	return null;
+}
+const VENDOR_LABEL = { openai: "OpenAI", anthropic: "Claude", google: "Google", deepseek: "DeepSeek", kimi: "Kimi", nvidia: "NVIDIA", perplexity: "Perplexity", minimax: "MiniMax", qwen: "Qwen", glm: "GLM" };
+function modelVendorInner(m) {
+	const k = modelVendorKey(m);
+	return k ? (THEME.icons.models || {})[k] : null;
 }
 // effort 图标: 一档一个; 内层 path 来自主题契约(icons.effort), 描边色/线宽逐档由 app 提供
 const EFFORT_COLORS = ["#94a3b8", "#60a5fa", "#34d399", "#a3e635", "#facc15", "#fb923c", "#ef4444"];
