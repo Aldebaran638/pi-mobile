@@ -718,17 +718,7 @@ details.tool-exec.error .tool-label { color: var(--red); }
 .model-row .m-vendor { display: inline-flex; flex: none; width: 18px; height: 18px; color: var(--muted); }
 .model-row .m-vendor svg { width: 100%; height: 100%; fill: currentColor; stroke: none; }
 /* 单色线稿 logo: 无背景, 仅 currentColor(昼黑/夜白) */
-/* 满电(max)特效: 图标呼吸脉冲 + 贴片泛光, 提示已充满/活跃 */
-.effort.max > svg.on { animation: effPulse 1.15s ease-in-out infinite; }
-@keyframes effPulse {
-	0%, 100% { transform: scale(1) rotate(0deg); }
-	50% { transform: scale(1.14) rotate(0deg); }
-}
-.effort.max { border-radius: 6px; animation: effGlow 1.15s ease-in-out infinite; }
-@keyframes effGlow {
-	0%, 100% { box-shadow: 0 0 0 0 rgba(0,0,0,0); }
-	50% { box-shadow: 0 0 10px 2px rgba(140,140,140,.35); }
-}
+/* max 满格用静态外圈光环强调(见图标), 无动画 */
 .composer-tools .ct-btn > svg, .effort > svg, .model-row .m-vendor > svg, #btn-model > svg {
 	background: none; color: inherit;
 }
