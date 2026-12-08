@@ -509,15 +509,20 @@ function historyPage(history: any[], sessionFile: string | undefined, before?: s
 	while (start > 0 && page.length < HISTORY_PAGE_ITEMS) {
 		const item = history[start - 1];
 		const bytes = Buffer.byteLength(JSON.stringify(item));
-		// 压缩/分支摘要: 保留原 summary + 元数据, 前端默认显示漂亮卡片; 超阈值只标 deferred,
-		// 展开时再拉完整正文。其他大项维持原来的纯 deferred 按钮。
+		// 大项: 保留 kind + 关键字段, 前端先渲染折叠卡片, 展开时才拉完整正文。
 		const wireItem = bytes > HISTORY_INLINE_BYTES ? {
 			kind: "deferred", historyId: item.historyId, timestamp: item.timestamp,
 			itemKind: item.kind, toolName: item.toolName, bytes,
-			...((item.kind === "compaction" || item.kind === "branch") ? {
-				summary: item.summary ?? "",
-				tokensBefore: item.tokensBefore ?? 0,
-			} : {}),
+			...({
+				compaction: { summary: item.summary ?? "", tokensBefore: item.tokensBefore ?? 0 },
+				branch: { summary: item.summary ?? "" },
+				user: { text: item.text ?? "" },
+				assistant: { model: item.model, provider: item.provider, parts: (item.parts || []).slice(0, 2) },
+				toolResult: { toolName: item.toolName, text: (item.text || "").slice(0, 200) },
+				bash: { command: item.command ?? "", exitCode: item.exitCode },
+				system: { tone: item.tone, text: item.text ?? "" },
+				custom: { customType: item.customType, text: (item.text || "").slice(0, 200) },
+			}[item.kind] || {}),
 		} : item;
 		const wireBytes = bytes > HISTORY_INLINE_BYTES ? Buffer.byteLength(JSON.stringify(wireItem)) : bytes;
 		if (page.length && size + wireBytes > HISTORY_PAGE_BYTES) break;

@@ -2905,42 +2905,53 @@ async function hFetchOlder() {
 }
 
 function deferredHistoryItem(item, parent) {
-	const holder = document.createElement("div");
-	holder.className = "deferred-history";
-	const button = document.createElement("button");
-	button.className = "history-load-more";
-	const label = item.toolName || ({
+	// 所有大项都渲染成折叠卡片, 展开时才加载完整正文
+	const det = document.createElement("details");
+	det.className = "compaction-card deferred-card";
+	const label = ({
 		assistant: "回复", user: "消息", toolResult: "工具输出", bash: "命令输出",
-		compaction: "压缩摘要", branch: "分支摘要",
-	}[item.itemKind] || "消息");
-	button.textContent = "加载完整" + label + "（" + fmtTokens(Math.ceil(item.bytes / 1024)) + " KB）";
-	holder.appendChild(button);
+		compaction: "上下文压缩", branch: "分支摘要", system: "系统消息", custom: "自定义消息",
+	}[item.itemKind] || "消息") + (item.toolName ? " · " + item.toolName : "");
+	const sizeKB = fmtTokens(Math.ceil(item.bytes / 1024)) + " KB";
+	det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M7.5 5.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg><span class="cc-label"></span><span class="cc-meta">${sizeKB}</span></summary><div class="cc-body md"></div>`;
+	det.querySelector(".cc-label").textContent = label;
+	// 预览内容(如果有)
+	const preview = ({
+		user: item.text, assistant: (item.parts || []).map(p => p.type === "text" ? p.text : p.type === "thinking" ? "[思考]" : `[${p.toolName}]`).join(" "),
+		toolResult: item.text, bash: item.command, system: item.text, custom: item.text,
+	}[item.itemKind] || "");
+	if (preview) det.querySelector(".cc-body").innerHTML = mdToHtml(preview.slice(0, 500) + (preview.length > 500 ? "…" : ""));
+	// 展开时加载完整内容
+	let loading = false, loaded = false;
 	const file = state.sessionFile;
-	button.onclick = async () => {
-		button.disabled = true;
-		const originalLabel = button.textContent;
-		button.textContent = "正在加载…";
+	det.addEventListener("toggle", async () => {
+		if (!det.open || loaded || loading) return;
+		loading = true;
+		const meta = det.querySelector(".cc-meta");
+		const originalMeta = meta.textContent;
+		meta.innerHTML = '<span class="cc-spin" aria-label="正在加载"></span><span>加载中…</span>';
 		try {
 			const query = new URLSearchParams({ sessionFile: file, item: item.historyId });
 			const response = await api("/api/history?" + query);
 			const data = await response.json();
 			if (!response.ok) throw new Error(data.error || response.status);
-			if (state.sessionFile !== file || !holder.isConnected) return;
+			if (state.sessionFile !== file || !det.isConnected) return;
 			const index = state.h.items.indexOf(item);
 			if (index >= 0) state.h.items[index] = data.item;
+			det.querySelector(".cc-body").innerHTML = "";
 			const liveAssistant = state.currentAssistant;
-			holder.innerHTML = "";
-			try { applyHistoryItem(data.item, holder); }
+			try { applyHistoryItem(data.item, det.querySelector(".cc-body")); }
 			finally { state.currentAssistant = liveAssistant; }
-			if (!holder.childNodes.length) holder.remove();
+			meta.textContent = originalMeta;
+			loaded = true;
 			saveHistoryPage();
 		} catch (error) {
+			meta.textContent = originalMeta;
 			toast("加载消息失败：" + error.message, "error");
-			button.textContent = originalLabel;
-		} finally { button.disabled = false; }
-	};
-	if (parent) parent.appendChild(holder);
-	else hAppendNode(holder);
+		} finally { loading = false; }
+	});
+	if (parent) parent.appendChild(det);
+	else hAppendNode(det);
 }
 
 function hFoldBatch(batch, side) {
@@ -3144,14 +3155,7 @@ function applyHistoryItem(item, parent) {
 			finishToolCard(card, item.text ?? toolResultText(item.content), item.details, item.isError);
 			break;
 		}
-		case "deferred":
-			// 压缩/分支摘要已随 wire item 带 summary + meta, 直接渲染原卡片;
-			// 卡片展开后自动按需加载完整正文。其余大项才用旧的加载按钮。
-			if (item.itemKind === "compaction" || item.itemKind === "branch") {
-				const label = item.itemKind === "compaction" ? "上下文压缩" : "分支摘要";
-				compactionCard(item.summary || "", item.tokensBefore ? fmtTokens(item.tokensBefore) + " tokens" : "", label, parent, item);
-			} else deferredHistoryItem(item, parent);
-			break;
+		case "deferred": deferredHistoryItem(item, parent); break;
 		case "bash": bashItem(item, parent); break;
 		case "custom": customItem(item.customType, item.text, parent); break;
 		case "compaction": compactionCard(item.summary, item.tokensBefore ? fmtTokens(item.tokensBefore) + " tokens" : "", "上下文压缩", parent); break;
