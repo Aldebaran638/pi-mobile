@@ -2885,7 +2885,7 @@ async function hFetchOlder() {
 		}
 		h.start += count; h.end += count;
 		const liveAssistant = state.currentAssistant;
-		try { hRenderRange(0, count, button?.nextSibling || el.firstChild, "push"); }
+		try { hRenderRange(0, count, det?.nextSibling || el.firstChild, "push"); }
 		finally { state.currentAssistant = liveAssistant; }
 		h.start = 0;
 		state.remoteHistory = data.historyPage;
