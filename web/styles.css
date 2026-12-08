@@ -398,6 +398,8 @@ details.group .row { border: none; background: var(--bg); }
 }
 
 .turn { display: flex; flex-direction: column; gap: 8px; }
+/* 纯工具调用回合: 工具卡已在聊天流中, 不再留下"空回复"壳 */
+.turn.is-blank { display: none; }
 .assistant-bubble {
 	background: var(--chat-bg); /* 与聊天区同色: 气泡不显形(日间白底、夜间纯黑底行为一致) */
 	border-radius: 8px; padding: 11px 13px;

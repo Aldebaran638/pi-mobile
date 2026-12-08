@@ -2182,13 +2182,15 @@ function finishAssistant(m) {
 	if (!ia) return;
 	ia.md.innerHTML = "";
 	// rebuild from final content
-	let hasText = false;
+	let hasText = false, hasToolCall = false;
 	for (const b of m.content ?? []) {
 		if (b.type === "text") {
 			hasText = true;
 			const d = document.createElement("div");
 			d.innerHTML = mdToHtml(b.text);
 			ia.md.appendChild(d);
+		} else if (b.type === "toolCall") {
+			hasToolCall = true; // 工具卡渲染在聊天流里, 本 turn 只剩空白壳 → 整条隐藏, 不报"空回复"
 		} else if (b.type === "thinking") {
 			const det = document.createElement("details");
 			det.className = "thinking";
@@ -2198,7 +2200,8 @@ function finishAssistant(m) {
 		}
 	}
 	if (!hasText && !ia.md.children.length) {
-		ia.md.textContent = "(空回复)";
+		if (hasToolCall) ia.turn.classList.add("is-blank");
+		else ia.md.textContent = "(空回复)";
 	}
 	const meta = document.createElement("div");
 	meta.className = "msg-meta";
@@ -2208,7 +2211,7 @@ function finishAssistant(m) {
 	if (bits.length) meta.textContent = bits.join(" · ");
 	if (m.stopReason === "error" || m.stopReason === "aborted") {
 		// 空回复+出错 = 连接故障: 记录错误(供明细统计), 折叠整条旧故障 turn, 只留最新
-		if (!hasText && !ia.md.children.length) {
+		if (!hasText && !hasToolCall && !ia.md.children.length) {
 			troubleErrors.push(m.errorMessage || m.stopReason);
 			const prev = (ia.turn.parentNode || chatEl()).querySelector(".trouble-turn");
 			if (prev) prev.remove();
@@ -4098,7 +4101,7 @@ function applyHistoryItem(item, parent) {
 			startAssistantTurn(parent);
 			const ia = state.currentAssistant;
 			ia.md.innerHTML = "";
-			let hasText = false;
+			let hasText = false, hasToolCall = false;
 			for (const b of item.parts ?? []) {
 				if (b.type === "text") { hasText = true; const d = document.createElement("div"); d.innerHTML = mdToHtml(b.text); ia.md.appendChild(d); }
 				else if (b.type === "thinking") {
@@ -4108,10 +4111,14 @@ function applyHistoryItem(item, parent) {
 					det.querySelector(".thinking-body").textContent = b.text;
 					ia.md.prepend(det);
 				} else if (b.type === "toolCall") {
+					hasToolCall = true;
 					makeToolCard(b.toolCallId, b.toolName, b.args, false, false, null, null, parent);
 				}
 			}
-			if (!hasText && !ia.md.children.length) ia.md.textContent = "(空回复)";
+			if (!hasText && !ia.md.children.length) {
+				if (hasToolCall) ia.turn.classList.add("is-blank");
+				else ia.md.textContent = "(空回复)";
+			}
 			const meta = document.createElement("div");
 			meta.className = "msg-meta";
 			const bits = [];
@@ -4120,7 +4127,7 @@ function applyHistoryItem(item, parent) {
 			if (bits.length) meta.textContent = bits.join(" · ");
 			ia.bubble.appendChild(meta);
 			if (item.stopReason === "error" || item.stopReason === "aborted") {
-				if (!hasText && !ia.md.children.length) {
+				if (!hasText && !hasToolCall && !ia.md.children.length) {
 					troubleErrors.push(item.errorMessage || item.stopReason);
 					const prev = (ia.turn.parentNode || chatEl()).querySelector(".trouble-turn");
 					if (prev) prev.remove();
