@@ -62,3 +62,20 @@
 - Register all new icons in `DEFAULT_THEME.icons` and implement all visual skins/animations exclusively via `window.PiThemeEngine.register(...)`.
 - After every frontend edit, run `node check_architecture.mjs` and ensure all checks pass before finishing.
 ```
+
+---
+
+## 四、本项目补充约定（v2.3 聊天页落地）
+
+### 1. 吸顶只允许一个实现：`#sticky-head`
+- **MUST**：所有「滚过顶部后仍然常驻」的块标题（思考 / 上下文压缩 / 长工具输出）统一由 `#sticky-head` 承载，它是 `.chat-area` 内 `#chat-messages` 的兄弟节点。
+- **MUST NOT**：严禁再给 `details.thinking summary`、`details.compaction-card summary`、`details.tool-exec summary` 添加 `position: sticky` —— 那会与吸附头重复并遮挡正文。
+- **样式零成本原则**：吸附头内部放的是被吸附块 `summary` 的 1:1 克隆（外层 `details` 沿用原块 class + `.sticky-clone`，并置 `open` 以保持三角姿态）。因此主题插件通过 `.thinking / .compaction-card / .tool-exec` 选择器写的动效与配色自动生效，禁止为吸附头另写一套皮肤分支。
+- **选取规则**（`stickyPick()`）：文档序中最后一个「标题已越过消息区顶边、且整块尚未滚出视口」的展开块；`tool-exec` 额外要求展开高度 ≥ 200px，短输出不占用吸附位。
+- **退化规则**：没有任何展开块越过顶部时，显示上一条用户提问的单行缩写（`.su-text`，省略号截断）。
+- **交互**：点击吸附头 = 折叠被吸附的块；退化态点击 = 滚回该条提问。克隆体带 `aria-hidden` + `tabindex="-1"`，键盘焦点仍归聊天流本体。
+- **让位**：吸附头高度写入 `--sticky-h`，`.jump-btn` 据此下移，两者不得重叠。
+
+### 2. 空回合的两种命运
+- 只有 `toolCall`、本轮还会继续的助手消息（`stopReason === "toolUse"`）：气泡加 `.is-blank` 并 `display: none`，工具卡本身已在聊天流中，不再输出「(空回复)」。
+- `error` / `aborted` / `length` 且确实没有正文：仍显示 `(空回复)` 并保留错误条，用户需要知道「这一轮什么都没拿到」。

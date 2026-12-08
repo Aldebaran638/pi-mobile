@@ -2307,7 +2307,8 @@ function finishAssistant(m) {
 		}
 	}
 	if (!hasText && !ia.md.children.length) {
-		if (hasToolCall) ia.turn.classList.add("is-blank");
+		// 工具调用回合(还要继续跑)只留空气泡没意义; 真正空手而归(error/截断/中止)必须留痕。
+		if (hasToolCall && m.stopReason === "toolUse") ia.bubble.classList.add("is-blank");
 		else ia.md.textContent = "(空回复)";
 	}
 	const meta = document.createElement("div");
@@ -4224,7 +4225,7 @@ function applyHistoryItem(item, parent) {
 				}
 			}
 			if (!hasText && !ia.md.children.length) {
-				if (hasToolCall) ia.turn.classList.add("is-blank");
+				if (hasToolCall && item.stopReason === "toolUse") ia.bubble.classList.add("is-blank");
 				else ia.md.textContent = "(空回复)";
 			}
 			const meta = document.createElement("div");

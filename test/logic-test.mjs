@@ -168,7 +168,8 @@ await waitFor(() => {
 	return ok;
 }, "assistant reply + idle");
 check("user msg rendered", window.document.querySelectorAll(".msg-user").length >= 1);
-check("assistant bubble has content", (window.document.querySelector(".assistant-bubble .md")?.textContent || "").length > 0);
+// 纯工具调用的回合是空气泡(.is-blank, 已隐藏), 这里断言的是真正有正文的那一条。
+check("assistant bubble has content", [...window.document.querySelectorAll(".assistant-bubble:not(.is-blank) .md")].some((m) => (m.textContent || "").length > 0));
 // 会话名跟随第一条用户消息更新(服务器端 sessionTitle 重算, state 广播送达)。
 // state 广播在 agent_settled 事件之后一个消息, 用 waitFor 消除竞态。
 await waitFor(() => window.document.querySelector("#chat-title").textContent === "用 bash 工具执行 echo 手机逻辑测试,然后告诉我结果", "header title = first user message");
