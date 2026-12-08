@@ -2847,12 +2847,12 @@ function hHistoryButton() {
 	const old = document.getElementById("history-load-more");
 	if (old) old.remove();
 	if (!state.remoteHistory?.before) return;
-	const button = document.createElement("button");
-	button.id = "history-load-more";
-	button.className = "history-load-more";
-	button.textContent = "加载更早的消息";
-	button.onclick = hFetchOlder;
-	chatEl().prepend(button);
+	const det = document.createElement("details");
+	det.id = "history-load-more";
+	det.className = "compaction-card deferred-card";
+	det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M7.5 5.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg><span class="cc-label">加载更早的消息</span></summary><div class="cc-body md"></div>`;
+	det.addEventListener("toggle", () => { if (det.open && !det.dataset.loaded) hFetchOlder(det); });
+	chatEl().prepend(det);
 }
 function saveHistoryPage() {
 	sessionCacheSave(state.sessionFile, state.h.items, state.cachedVersion, {
@@ -2864,8 +2864,8 @@ async function hFetchOlder() {
 	const file = state.sessionFile;
 	if (!cursor?.before || cursor.loading || cursor.sessionFile !== file) return;
 	cursor.loading = true;
-	const button = document.getElementById("history-load-more");
-	if (button) { button.disabled = true; button.textContent = "正在加载…"; }
+	const det = document.getElementById("history-load-more");
+	if (det) { const meta = det.querySelector(".cc-meta"); if (meta) meta.innerHTML = '<span class="cc-spin"></span><span>加载中…</span>'; }
 	try {
 		const query = new URLSearchParams({ sessionFile: file, before: cursor.before });
 		const response = await api("/api/history?" + query);
@@ -2889,6 +2889,7 @@ async function hFetchOlder() {
 		finally { state.currentAssistant = liveAssistant; }
 		h.start = 0;
 		state.remoteHistory = data.historyPage;
+		if (det) { det.dataset.loaded = "1"; det.remove(); }
 		hHistoryButton();
 		el.scrollTop = previousTop + el.scrollHeight - previousHeight;
 		lastTop = el.scrollTop;
