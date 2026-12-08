@@ -932,7 +932,9 @@ window.PiThemeEngine = {
 		}
 		const id = plugin.id || ("custom-" + THEME_REGISTRY.size);
 		THEME_REGISTRY.set(id, Object.assign({ id, name: id }, plugin));
-		renderThemePluginMenu();
+		// Script plugins load after the engine; restore a saved selection when it becomes available.
+		if (id === savedThemePluginId() && !window.PI_THEME) this.use(id, false);
+		else renderThemePluginMenu();
 		return true;
 	},
 	unregister(id) {
@@ -971,9 +973,11 @@ if (window.PI_THEME && typeof window.PI_THEME === "object") {
 	const customId = window.PI_THEME.id || "custom";
 	THEME_REGISTRY.set(customId, Object.assign({ id: customId, name: window.PI_THEME.name || "自定义主题" }, window.PI_THEME));
 }
+function savedThemePluginId() {
+	try { return localStorage.getItem("pi-theme-plugin"); } catch { return null; }
+}
 (function bootThemePlugin() {
-	let savedPlugin = null;
-	try { savedPlugin = localStorage.getItem("pi-theme-plugin"); } catch { /* ignore */ }
+	const savedPlugin = savedThemePluginId();
 	const initialId = (window.PI_THEME && (window.PI_THEME.id || "custom")) || (savedPlugin && THEME_REGISTRY.has(savedPlugin) ? savedPlugin : DEFAULT_THEME.id);
 	window.PiThemeEngine.use(initialId, false);
 })();
