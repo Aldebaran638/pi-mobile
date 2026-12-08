@@ -597,12 +597,17 @@ details.tool-exec.error .tool-label { color: var(--red); }
 	flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
 	white-space: nowrap; text-align: left; font-size: 12.5px; font-weight: 600;
 }
-/* 浮动小菜单(非常规模态): 锚在按钮上方, 点外部收掉 */
+/* 浮动小菜单(非常规模态): 锚在按钮上方, 点外部收掉; 展开/收起带流畅动画 */
 .ct-pop {
 	position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 60;
 	background: var(--bg2); border: 1px solid var(--border); border-radius: 14px;
 	box-shadow: 0 8px 28px rgba(0,0,0,.45); padding: 8px;
 	max-height: 46dvh; overflow-y: auto;
+	opacity: 0; transform: translateY(8px) scale(.96); pointer-events: none;
+	transition: opacity .2s ease, transform .25s cubic-bezier(.34, 1.56, .64, 1);
+}
+.ct-pop:not(.hidden) {
+	opacity: 1; transform: translateY(0) scale(1); pointer-events: auto;
 }
 .ct-pop-model { width: min(320px, calc(100vw - 24px)); left: auto; right: 0; }
 .ct-think-btn { gap: 4px; padding: 6px 8px; justify-content: center; width: 100%; }
