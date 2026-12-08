@@ -2897,11 +2897,11 @@ async function hFetchOlder() {
 	} catch (error) {
 		if (state.remoteHistory === cursor) {
 			toast("加载历史失败：" + error.message, "error");
-			if (button) button.textContent = "重试加载历史";
+			const det = document.getElementById("history-load-more");
+			if (det) { const meta = det.querySelector(".cc-meta"); if (meta) meta.textContent = "重试"; }
 		}
 	} finally {
 		cursor.loading = false;
-		if (button?.isConnected) button.disabled = false;
 	}
 }
 
