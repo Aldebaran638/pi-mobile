@@ -512,14 +512,14 @@ details.tool-exec.error .tool-label { color: var(--red); }
 }
 .composer-adv { display: flex; gap: 8px; height: 44px; align-items: center; }
 .adv-btn {
-	width: 44px; height: 44px;
-	background: none; color: var(--text); border: none;
+	width: 38px; height: 34px;
+	background: var(--input-bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px;
 	display: inline-flex; align-items: center; justify-content: center;
 	opacity: 0; pointer-events: none; transform: translateY(4px);
 	transition: opacity .15s, transform .15s;
 }
 #screen-chat.streaming .adv-btn { opacity: 1; pointer-events: auto; transform: none; }
-.adv-btn:active { background: var(--bg2); }
+.adv-btn:active { background: color-mix(in srgb, var(--accent) 18%, var(--input-bg)); }
 #btn-steer .ic { color: var(--yellow); }
 /* 感叹号按钮常驻可见；三态：mode-0 终端提示符（灰色）→ mode-1 单叹号（主色蓝，喂模型）→ mode-2 双叹号（绿色，只记日志）*/
 .adv-btn.bang { opacity: 1; pointer-events: auto; transform: none; }
