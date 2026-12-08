@@ -1628,7 +1628,7 @@ details.compaction-card .cc-body {
 .menu-actions { display: flex; flex-direction: column; gap: var(--sp-1); }
 .menu-actions button { border-radius: var(--radius-sm); }
 
-/* 主题插件选择器（扁平克制色点标签，无厚重气泡感） */
+/* 主题插件选择器：静态 π 标识，选择、编辑与新建各自独立。 */
 .menu-themes-section {
 	margin: var(--sp-2) 0 var(--sp-4);
 	padding-bottom: var(--sp-4);
@@ -1639,34 +1639,52 @@ details.compaction-card .cc-body {
 	font-weight: 600;
 	color: var(--muted);
 	letter-spacing: 0.04em;
-	margin: 0 0 var(--sp-3);
+	margin: 0 0 var(--sp-2);
 }
-.menu-themes-grid { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.theme-pill {
+.menu-themes-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--sp-2);
+}
+.theme-tile {
+	display: flex;
+	align-items: stretch;
+	min-width: 0;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+}
+.theme-tile.active { border-color: var(--accent); }
+.theme-choice, .theme-edit {
 	display: inline-flex;
 	align-items: center;
-	gap: var(--sp-2);
-	padding: 7px 12px;
-	border-radius: var(--radius-sm);
-	border: 1px solid transparent;
+	min-height: 44px;
+	min-width: 0;
+	border: none;
 	background: none;
+	border-radius: var(--radius-sm);
 	color: var(--muted);
 	font: inherit;
-	font-size: 13px;
-	font-weight: 500;
-	cursor: pointer;
-	transition: color var(--dur-fast) var(--ease-std), border-color var(--dur-fast) var(--ease-std), opacity var(--dur-fast) var(--ease-std);
+	transition: color var(--dur-fast) var(--ease-std), opacity var(--dur-fast) var(--ease-std);
 }
-.theme-pill:active { opacity: 0.6; }
-.theme-pill.active {
-	border-color: var(--accent);
-	color: var(--text);
+.theme-choice { flex: 1; gap: var(--sp-1); padding: 0 0 0 var(--sp-1); text-align: left; font-size: 13px; }
+.theme-tile.active .theme-choice { color: var(--text); }
+.theme-choice-mark { display: inline-flex; flex: none; }
+.theme-choice-mark svg, .theme-choice-mark svg * { animation: none !important; transition: none !important; }
+.theme-choice-name {
+	min-width: 0;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	line-height: 1.2;
 }
-.theme-pill-dot {
-	width: 9px;
-	height: 9px;
-	border-radius: var(--radius-pill);
-	flex: none;
+.theme-edit { width: 40px; flex: none; justify-content: center; padding: 0; }
+.theme-add { gap: var(--sp-2); padding-inline: var(--sp-2); color: var(--accent); }
+.theme-choice:active, .theme-edit:active, .theme-choice:disabled, .theme-edit:disabled { opacity: 0.55; }
+.theme-choice:focus-visible, .theme-edit:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) {
+	.theme-choice:hover, .theme-edit:hover { color: var(--text); }
 }
 
 /* 仅桌面有真实悬停指针时才启用极轻文字提亮，移动端绝不粘滞 */

@@ -235,6 +235,10 @@ DEFAULT_THEME.icons.ui = {
 	moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/>'
 };
 
+// 主题制作包的入口有独立槽位，不影响会话菜单里的通用加号。
+DEFAULT_THEME.icons.ui.themeAdd = DEFAULT_THEME.icons.ui.plus;
+DEFAULT_THEME.icons.ui.themeEdit = '<path d="m5 16 10.5-10.5a2.1 2.1 0 0 1 3 3L8 19l-4 1zM13.7 7.3l3 3"/>';
+
 DEFAULT_THEME.icons.thinking = '<path d="M10 2 Q11.5 8.5 18 10 Q11.5 11.5 10 18 Q8.5 11.5 2 10 Q8.5 8.5 10 2 Z" fill="currentColor" stroke="none"/>';
 
 const THEME_PLUGIN_SCHEMA = {
@@ -246,6 +250,7 @@ const THEME_PLUGIN_SCHEMA = {
 		common: ["--radius-sm", "--radius", "--radius-md", "--radius-lg", "--radius-pill"]
 	},
 	iconGroups: ["pi", "thinking", "bang", "refresh", "compact", "steer", "queue", "send", "stop", "terminal", "perm", "permModes", "model", "effort", "ui", "tool", "file", "models"],
+	uiIconSlots: Object.keys(DEFAULT_THEME.icons.ui),
 	animationSlots: [
 		"fabIdle", "fabWaiting", "fabThinking", "fabGenerating", "fabTool",
 		"toolIconRunning", "toolIconDone", "toolPulse",
@@ -757,18 +762,15 @@ function applyThemeCss() {
 }
 
 // 应用主题素材: π 形状 + 所有 data-icon 声明式图标 + 输入区按钮图标
+function piIconInner(icon) {
+	const raw = String(icon || DEFAULT_THEME.icons.pi).trim();
+	return raw.startsWith("<") ? raw : `<path d="${esc(raw)}" stroke="currentColor" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
 function applyThemeIcons() {
 	rebuildToolIcons();
 	const fab = $("#chat-fab");
 	const piG = fab && fab.querySelector("svg g");
-	if (piG && THEME.icons.pi) {
-		const rawPi = String(THEME.icons.pi).trim();
-		if (rawPi.startsWith("<")) {
-			piG.innerHTML = rawPi;
-		} else {
-			piG.innerHTML = `<path d="${rawPi}" stroke="currentColor" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>`;
-		}
-	}
+	if (piG) piG.innerHTML = piIconInner(THEME.icons.pi);
 	const setInner = (sel, inner) => { const el = $(sel); if (el && inner) el.innerHTML = inner; };
 	setInner("#btn-bang svg.ic-m0", THEME.icons.bang.m0);
 	setInner("#btn-bang svg.ic-m1", THEME.icons.bang.m1);
@@ -802,24 +804,83 @@ function applyThemeIcons() {
 	}
 }
 
+function themeExportSnapshot(plugin) {
+	const { id, name, swatch, tokens, icons, animations, css, piMotion } = plugin;
+	// Only export documented theme fields, not arbitrary metadata on third-party plugins.
+	return JSON.parse(JSON.stringify({ id, name, swatch, tokens, icons, animations, css, piMotion },
+		(_key, value) => typeof value === "function" ? { source: Function.prototype.toString.call(value) } : value));
+}
+let themePackPending = false;
+async function downloadThemePack(plugin, button) {
+	if (themePackPending) return;
+	themePackPending = true;
+	button.disabled = true;
+	try {
+		const response = await api("/api/theme-pack", {
+			method: "POST", headers: { "Content-Type": "application/json" },
+			body: JSON.stringify(plugin ? { mode: "edit", theme: themeExportSnapshot(plugin) } : { mode: "new" })
+		});
+		if (response.status === 404) throw new Error("服务器未启用主题制作包，请更新后端后重试");
+		const result = await response.json();
+		if (!response.ok) throw new Error(result.error || "生成主题制作包失败");
+		// HTTP attachment rather than a blob URL: Android DownloadManager must be able to GET it.
+		const query = new URLSearchParams({ ticket: result.ticket, path: result.name, token: state.token || "" });
+		const link = document.createElement("a");
+		link.href = "/api/theme-pack?" + query;
+		link.download = result.name;
+		document.body.appendChild(link);
+		link.click();
+		link.remove();
+	} catch (e) {
+		toast(e.message || "无法下载主题制作包", "error");
+	} finally {
+		themePackPending = false;
+		button.disabled = false;
+	}
+}
 function renderThemePluginMenu() {
 	const box = $("#menu-themes");
 	if (!box) return;
-	box.innerHTML = "";
+	box.replaceChildren();
+	const mode = currentTheme() === "light" ? "light" : "dark";
 	for (const plugin of THEME_REGISTRY.values()) {
+		const row = document.createElement("div");
+		const active = plugin.id === THEME.id;
+		row.className = "theme-tile" + (active ? " active" : "");
 		const btn = document.createElement("button");
 		btn.type = "button";
-		btn.className = "theme-pill" + (plugin.id === THEME.id ? " active" : "");
-		btn.setAttribute("role", "radio");
-		btn.setAttribute("aria-checked", plugin.id === THEME.id ? "true" : "false");
-		const dot = document.createElement("span");
-		dot.className = "theme-pill-dot";
-		dot.style.background = plugin.swatch || (plugin.tokens && plugin.tokens.dark && plugin.tokens.dark["--accent"]) || "var(--accent)";
-		btn.appendChild(dot);
-		btn.appendChild(document.createTextNode(plugin.name || plugin.id));
-		btn.onclick = () => window.PiThemeEngine.use(plugin.id);
-		box.appendChild(btn);
+		btn.className = "theme-choice";
+		btn.setAttribute("aria-pressed", String(active));
+		const mark = document.createElement("span");
+		mark.className = "theme-choice-mark";
+		mark.style.color = plugin.tokens?.[mode]?.["--accent"] || plugin.tokens?.common?.["--accent"] || DEFAULT_THEME.tokens[mode]["--accent"];
+		mark.innerHTML = `<svg viewBox="0 0 48 48" width="24" height="24" fill="none" aria-hidden="true" focusable="false">${piIconInner(plugin.icons?.pi)}</svg>`;
+		const name = document.createElement("span");
+		name.className = "theme-choice-name";
+		name.textContent = plugin.name || plugin.id;
+		btn.title = name.textContent;
+		btn.append(mark, name);
+		btn.onclick = () => {
+			window.PiThemeEngine.use(plugin.id);
+			box.querySelector('.theme-choice[aria-pressed="true"]')?.focus({ preventScroll: true });
+		};
+		const edit = document.createElement("button");
+		edit.type = "button";
+		edit.className = "theme-edit";
+		edit.title = `编辑${name.textContent} · 下载制作包`;
+		edit.setAttribute("aria-label", edit.title);
+		edit.innerHTML = I(THEME.icons.ui.themeEdit, 17);
+		edit.onclick = () => downloadThemePack(plugin, edit);
+		row.append(btn, edit);
+		box.append(row);
 	}
+	const add = document.createElement("button");
+	add.type = "button";
+	add.className = "theme-choice theme-add";
+	add.title = "新建主题 · 下载制作包";
+	add.innerHTML = I(THEME.icons.ui.themeAdd, 20) + '<span>新建主题</span>';
+	add.onclick = () => downloadThemePack(null, add);
+	box.append(add);
 }
 
 function validateThemePlugin(plugin) {
@@ -901,6 +962,7 @@ window.PiThemeEngine = {
 	},
 	syncMode() {
 		applyThemeTokens();
+		renderThemePluginMenu();
 	}
 };
 

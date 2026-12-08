@@ -20,6 +20,7 @@ import {
 import type { ImageContent } from "@earendil-works/pi-ai";
 import { MobileCollaboration } from "./collaboration.mts";
 import { configureModelNetwork } from "./model-network.mts";
+import { getThemePack, parseThemePackRequest, prepareThemePack } from "./theme-pack.mts";
 
 configureModelNetwork();
 
@@ -646,6 +647,7 @@ const MIME: Record<string, string> = {
 function readBody(req: http.IncomingMessage): Promise<string> {
 	return new Promise((resolve, reject) => {
 		let data = "";
+		req.setEncoding("utf8");
 		req.on("data", (c) => { data += c; if (data.length > 1e6) { reject(new Error("body too large")); req.destroy(); } });
 		req.on("end", () => resolve(data));
 		req.on("error", reject);
@@ -746,6 +748,24 @@ const server = http.createServer(async (req, res) => {
 		}
 
 		if (!checkAuth(req, url)) return sendJson(res, 401, { error: "unauthorized" });
+
+		if (url.pathname === "/api/theme-pack") {
+			if (req.method === "POST") {
+				const request = parseThemePackRequest(await readBody(req));
+				if (!request) return sendJson(res, 400, { error: "主题制作包请求无效或过大" });
+				return sendJson(res, 200, await prepareThemePack(request));
+			}
+			if (req.method === "GET") {
+				const pack = getThemePack(url.searchParams.get("ticket"));
+				if (!pack) return sendJson(res, 404, { error: "下载已过期，请重新生成" });
+				res.writeHead(200, {
+					"Content-Type": "application/zip",
+					"Content-Disposition": `attachment; filename="${pack.name}"`,
+					"Content-Length": pack.data.length, "Cache-Control": "no-store",
+				});
+				return res.end(pack.data);
+			}
+		}
 
 		// Android pins a whole shell per navigation; API and session data are never bundled.
 		if (req.method === "GET" && url.pathname === "/api/android-shell") {

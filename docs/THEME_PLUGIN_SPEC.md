@@ -133,3 +133,9 @@ window.PiThemeEngine.register({
 
 - **图标槽位**：`icons.permModes.{strict, ask, allow}`（分别对应「严格只读盾牌锁 / 询问盾牌 / 全放行闪电盾」，向下兼容旧 `icons.perm`）
 - **切换动效槽位**：`animations.permTransition`（目标选择器 `.perm-ic > svg` 与 `.perm-ic > svg.on`，控制三态图标切换时的缩放、旋转或步进动效）
+
+## 五、主题菜单与制作包
+
+- 每个主题的静态卡片从自己的 `icons.pi` 渲染；没有定义时继承默认 π 造型。颜色跟随该主题当前昼夜模式的 `--accent`，不使用 `piMotion`。
+- `icons.ui.themeEdit` / `icons.ui.themeAdd` 分别替换菜单里的编辑图标与新建加号，和计划菜单等处的图标彼此独立；可用 `PiThemeEngine.getSchema().uiIconSlots` 查询。
+- 两个按钮只导出制作包，不切换、修改或安装主题。编辑包额外带有所选插件的配置快照；钩子函数以 `source` 字段存放，下载服务不会执行这些源码。
