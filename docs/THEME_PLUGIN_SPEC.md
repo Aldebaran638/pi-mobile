@@ -1,0 +1,135 @@
+# π Mobile 主题插件开发与可替换能力规范（v2.2 终版）
+
+本文档定义了 **π Mobile 前端架构（v2.2）** 中「主题插件（Theme Plugin）」的完整协议、全部可替换槽位与接入方式。任何符合本规范的插件，均可在**不修改核心业务代码**的前提下，热替换色彩、光标、圆角几何、全部图标、图标动效以及 `π` 状态阻尼与点击物理动效。
+
+---
+
+## 一、插件基本结构与注册方式
+
+1. **启动前静态注入（兼容旧版）**：在 `app.js` 加载前定义 `window.PI_THEME = { ... }`，系统启动时自动注册并激活。
+2. **运行时动态注册（推荐）**：调用 `window.PiThemeEngine.register(plugin)` 注册，随时通过 `window.PiThemeEngine.use(id)` 实时热切换（已渲染在消息流里的思考图标、工具图标、电池图标、光标色与圆角均会原地刷新）。
+
+```js
+window.PiThemeEngine.register({
+  id: "my-custom-theme",
+  name: "自定义主题",
+  swatch: "#34f5e6",
+  tokens: {
+    // 不分暗/亮模式的几何形态令牌（如尖锐直角风格）
+    common: {
+      "--radius-sm": "0px",
+      "--radius": "0px",
+      "--radius-md": "0px",
+      "--radius-lg": "0px",
+      "--radius-pill": "0px"
+    },
+    dark: {
+      "--accent": "#34f5e6",
+      "--accent-strong": "#12b8aa",
+      "--pi-spark": "#8afff5",
+      "--accent-bg": "#0b2a2d",
+      "--accent-ink": "#041315",
+      "--accent-soft": "rgba(52, 245, 230, 0.18)",
+      "--caret": "#34f5e6"
+    },
+    light: {
+      "--accent": "#0b6e6a",
+      "--accent-strong": "#074f4c",
+      "--pi-spark": "#14b8a6",
+      "--accent-bg": "#dcebe8",
+      "--accent-ink": "#ffffff",
+      "--accent-soft": "rgba(11, 110, 106, 0.14)",
+      "--caret": "#0b6e6a"
+    }
+  },
+  icons: {
+    // 支持纯 d 路径字符串，或完整多层 SVG 片段（以 < 开头）
+    pi: '<polygon points="10,12 38,12 38,16.5 32.5,16.5 32.5,38 28.5,38 28.5,16.5 19.5,16.5 19.5,38 15.5,38 15.5,16.5 10,16.5" fill="currentColor" stroke="none"/>',
+    thinking: '<polygon points="10,2 18,10 10,18 2,10" fill="none" stroke="currentColor" stroke-width="1.8"/>'
+  },
+  animations: {
+    thinkingIcon: "details.thinking.streaming summary .tri { animation: spin 1.6s steps(8) infinite; } @keyframes spin { to { transform: rotate(360deg); } }",
+    thinkingLabel: "details.thinking.streaming summary .tlabel { animation: blink 1.1s steps(2) infinite; } @keyframes blink { 50% { opacity: 0.45; } }",
+    thinkingToggle: "details.thinking[open] summary .tri { transform: rotate(180deg); }",
+    toolIconRunning: "details.tool-exec.running summary .ic { animation: pulse-op 0.8s steps(2) infinite; } @keyframes pulse-op { 50% { opacity: 0.35; } }",
+    effortTransition: ".effort > svg { transition: opacity .15s linear, transform .16s steps(4); transform: translateY(4px); } .effort > svg.on { transform: translateY(0); }",
+    fabClick: "#chat-fab.pi-tap svg { filter: drop-shadow(0 0 12px var(--accent)); }"
+  },
+  piMotion: {
+    damp: 24,
+    states: {
+      thinking: (t) => ({ sx: 1 + Math.sin(t * 5) * 0.1, sy: 1 - Math.sin(t * 5) * 0.1, rot: 0, lw: 4.8, spark: 0.6 })
+    },
+    onClick: () => ({ sx: 1.2, sy: 0.82, rot: 0.12, lw: 5.4, spark: 1.0 })
+  }
+});
+```
+
+---
+
+## 二、主题插件可替换能力完整清单
+
+所有字段均为**局部覆盖（Deep Merge）**——未声明的字段自动回退到默认「深蓝（Deep Blue）」主题。
+
+### 1. 色彩、光标与几何令牌槽位（`tokens.common` / `tokens.dark` / `tokens.light`）
+
+| 分组 | 所属层级 | 可替换 CSS 变量 | 用途说明 |
+| :--- | :--- | :--- | :--- |
+| **几何圆角（形态）** | `tokens.common` | `--radius-sm` / `--radius` / `--radius-md` / `--radius-lg` / `--radius-pill` | 统一控制全站按钮、代码块、消息条、输入框、弹层、抽屉与进度条圆角（如全设 `0px` 实现锐角直角风格） |
+| **主题色与光标** | `tokens.dark` / `light` | `--accent` / `--accent-strong` / `--pi-spark` / `--accent-bg` / `--accent-ink` / `--accent-soft` / `--caret` | 主强调色、滑块渐变起点、π 微光、选中淡底、实心面文字、柔光外环与**输入框光标颜色（`caret-color`）** |
+| **中性表面（可选）** | `tokens.dark` / `light` | `--surface-0` ~ `--surface-3`、`--border`、`--border-hover`、`--text`、`--muted`、`--user-bg`、`--code-bg` | 4 档画布/面板底色、描边、文字与代码块底色（如 TNO 的暗青 CRT 表面与日间机密档案纸） |
+| **功能语义色（慎改）** | `tokens.dark` / `light` | `--green` / `--red` / `--yellow` 及对应 `-bg` / `-soft` / `--red-ink` | 成功、错误/停止、警示/`!!` 本地模式 |
+
+### 2. 图标槽位（`icons`）
+
+普通图标采用 `viewBox="0 0 24 24"` 纯内层 SVG 片段，自动继承 `stroke="currentColor"`。
+
+| 图标分组 | 键名路径 | 说明与热替换范围 |
+| :--- | :--- | :--- |
+| **品牌核心 `π`** | `icons.pi` | `48×48` 视图盒：支持传统 `d` 路径字符串，也支持以 `<` 开头的**完整多层 SVG 徽标**（如 TNO 战术瞄准框 + 军工 `Π`） |
+| **思考图标** | `icons.thinking` | `20×20` 视图盒：思考块标题左侧独立图标（`svg.tri`），**与 `<span class="tlabel">思考中…</span>` 彻底分离**，支持原地热替换 |
+| **工具调用图标** | `icons.tool.{bash, read, write, edit, grep, find, ls, default}` | 消息流各类工具调用行左侧图标，支持原地热替换 |
+| **思考强度（电池）** | `icons.effort[0..6]` | 右下角思考强度按钮与滑块面板的 7 档图标数组（`off` ~ `max`），切主题时自动重绘 |
+| **计划模式双态** | `icons.ui.planOff` / `icons.ui.planOn` | 计划模式关闭（默认列表勾）/ 开启（默认只读锁）双态图标 |
+| **指令三态** | `icons.bang.m0` / `m1` / `m2` | 输入区左上角感叹号按钮（普通 `>_` / `!` / `!!`） |
+| **输入区操作** | `icons.refresh` / `compact` / `steer` / `queue` / `send` / `stop` / `terminal` / `perm` / `model` | 输入区上下两排与主行全部操作图标 |
+| **通用 UI** | `icons.ui.{arrowLeft, arrowDown, moreV, attach, image, doc, plus, x, sun, moon}` | 顶栏、附件、菜单与日/夜间切换图标 |
+| **文件类型** | `icons.file.{image, code, data, database, archive, audio, video, word, sheet, slides, pdf, text, font, exec, generic}` | 附件与助手文件卡片的扩展名图标 |
+| **模型厂家** | `icons.models.{openai, anthropic, google, deepseek, kimi, nvidia, perplexity, minimax, qwen, glm}` | 模型列表与当前模型按钮中的矢量厂家图标 |
+
+### 3. CSS 动效槽位（`animations`）
+
+| 动效槽位键名 | 目标选择器 | 控制范围 |
+| :--- | :--- | :--- |
+| `thinkingIcon` | `details.thinking.streaming summary .tri` | **流式「思考中…」左侧图标**的独立动态效果 |
+| `thinkingLabel` | `details.thinking.streaming summary .tlabel` | **流式「思考中…」文字**的独立动态效果 |
+| `thinkingToggle` | `details.thinking summary .tri` / `[open]` | **静态「思考」块点击展开/收起时**左侧图标的动态效果（默认顺时针旋转 90°） |
+| `toolIconRunning` | `details.tool-exec.running summary .ic` | **工具调用执行中**左侧工具图标动效 |
+| `toolIconDone` | `details.tool-exec.ok / .error summary .ic` | **工具调用完成/失败**左侧工具图标动效 |
+| `toolPulse` | `.status .pulse` / `.tm-item.running .st` | 工具右侧运行点与终端运行点脉冲动效 |
+| `effortTransition` | `.effort > svg` / `.effort > svg.on` | **右下角思考强度电池图标**等级切换动效 |
+| `fabIdle` ~ `fabTool` | `#chat-fab.st-{idle,waiting,thinking,generating,tool}` | `π` 5 种运行状态的 CSS 滤镜/微光/动效 |
+| `fabClick` | `#chat-fab.pi-tap` | **点击 `π` 图标瞬间**的 CSS 动效（持续约 460ms） |
+| `compactBusy` | `#btn-compact.busy` | 压缩上下文进行中动效 |
+| `sendReady` | `#btn-send.ready` | 输入框有内容可发送时的发送图标动效 |
+
+### 4. `π` 物理阻尼引擎钩子（`piMotion`）
+
+除 CSS 动效外，插件可直接接管 `π` 的 rAF 指数阻尼运动引擎：
+- `piMotion.damp`：正数，控制 `π` **多个形态之间切换的阻尼速度**（默认 `12`；数值越大如 `24~26` 切换越凌厉机械，越小越柔和弹性）。
+- `piMotion.states.{space, thinking, tool, loading}(t, defaultVal)`：返回 `{ sx, sy, rot, lw, spark }`，控制**每个形态内部的连续运动轨迹**。
+- `piMotion.onClick(cur, state)`：返回点击瞬间的物理冲击向量 `{ sx, sy, rot, lw, spark }`，随即由阻尼引擎自然回弹。
+
+---
+
+## 三、运行时引擎 API 速查
+
+- `PiThemeEngine.register(plugin)` / `unregister(id)` / `use(id, save = true)`
+- `PiThemeEngine.list()` / `getActive()` / `validate(plugin)` / `getSchema()` / `syncMode()`
+
+---
+
+## 四、v2.3 扩展槽位：三态多图标权限系统
+
+- **图标槽位**：`icons.permModes.{strict, ask, allow}`（分别对应「严格只读盾牌锁 / 询问盾牌 / 全放行闪电盾」，向下兼容旧 `icons.perm`）
+- **切换动效槽位**：`animations.permTransition`（目标选择器 `.perm-ic > svg` 与 `.perm-ic > svg.on`，控制三态图标切换时的缩放、旋转或步进动效）

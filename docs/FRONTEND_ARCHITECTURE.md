@@ -1,0 +1,64 @@
+# π Mobile 前端架构宪章与 AI 协作硬约束（v2.2）
+
+> **致所有后续参与本项目的开发者与 AI 编程助手（Cursor / Claude Code / Codex / Gemini / Copilot）**：
+> 在修改 `chat.html`、`styles.css`、`app.js` 或编写主题插件前，**必须先阅读本文档**，并在完成修改后执行 `node check_architecture.mjs` 通过全部静态门禁校验。
+
+---
+
+## 一、五条不可逾越的架构红线（MUST / MUST NOT）
+
+### 1. Design Tokens 绝对统一（零裸色值）
+- **MUST**：所有颜色、阴影、遮罩、间距、圆角、过渡时长必须引用 `styles.css` 顶部定义的 CSS 变量（`--surface-0` ~ `--surface-3`、`--accent*`、`--caret`、`--border*`、`--text`、`--muted`、`--green/--red/--yellow`、`--sp-*`、`--radius*`）。
+- **MUST NOT**：严禁在令牌定义区之外写入任何硬编码 `#hex`、`rgb()`、`rgba()`。
+- **双态基调**：默认暗色采用微灰 OLED 四档表面（`#0A0A0C` 起步），日间采用柔白微灰四档表面（`#F8F9FB` 起步），默认主题色为**深蓝双态映射**（暗色 `#5C85FF` / 亮色 `#1E40AF`）。
+
+### 2. 彻底「去气泡化」极简原则
+- **MUST NOT**：严禁给顶栏按钮（`.icon-btn`）、输入区上排按钮（`.adv-btn`）、回形针（`.attach-btn`）、发送/停止按钮（`.send-btn`）以及下排工具按钮（`.ct-btn`）添加外框边框或底色气泡。
+- **MUST**：所有图标按钮的状态必须仅靠**图标颜色**表达（例如发送按钮空态 `--muted`、可发送 `.ready` 为 `--accent`、停止 `.is-stop` 为 `--red`），点击反馈仅用轻度透明度变化与微缩放。
+- **MUST**：所有 `:hover` 样式必须包裹在 `@media (hover: hover)` 中，杜绝手机触屏点完后样式粘滞。
+
+### 3. 输入区几何与三态语义规范
+- **尺寸对齐**：输入区上排（`.composer-adv`）与下排（`.composer-tools`）统一采用 **`20px × 20px` 图标 + `40px × 40px` 触控热区**，窄屏移动端保持左对齐一致基线。
+- **零默认占位符**：`#chat-input` 在普通 / `!` / `!!` 全部三种形态下严禁设置 `placeholder` 默认文本。
+- **感叹号三态（方案 A）**：
+  - `mode-0`（普通聊天）：普通聚焦仅高亮中性描边，不占用主题色；
+  - `mode-1`（`!` 输出喂模型）：实线主题色边框 + 主题淡底 + 柔和外环；
+  - `mode-2`（`!!` 仅本地日志）：**虚线警示黄边框（`--yellow`）** + 淡黄底，严禁绑回 `--green`（避免与绿色主题插件撞色）。
+
+### 4. 图标与主题单一归口（禁止野生 SVG）
+- **MUST**：所有界面图标统一维护在 `app.js` 的 `DEFAULT_THEME.icons` 中，静态按钮通过 `data-icon="..."` 声明式挂载，动态元素通过 `THEME.icons` / `TOOL_ICON` / `thinkingIconSvg()` 渲染。
+- **MUST**：思考板块左侧图标（`svg.tri`）与右侧文字（`span.tlabel`）必须保持 DOM 独立分离，严禁合并。
+- **MUST NOT**：严禁在业务代码或 `chat.html` 里新增脱离 `THEME.icons` 管理的裸 `<svg>`。
+
+### 5. 皮肤定制必须走主题插件协议（严禁污染核心）
+- **MUST**：任何新主题（包括色彩、圆角几何、图标替换、图标动效、`π` 阻尼与点击动效）必须以标准插件对象通过 `window.PiThemeEngine.register(plugin)` 注册，不得在核心 `styles.css` 或 `app.js` 业务逻辑中写死某套皮肤的专属分支。
+- **校验要求**：所有插件必须通过 `window.PiThemeEngine.validate(plugin)` 校验；详细可替换槽位见同目录 `THEME_PLUGIN_SPEC.md`。
+
+---
+
+## 二、落地防漂移的三道防线（建议直接接入项目仓库）
+
+1. **仓库级 AI 指令文件（事前约束）**
+   将本节下方的「AI 协作指令块」粘贴进你主项目根目录的 `AGENTS.md`（或 `.cursorrules` / `CLAUDE.md`），让每个新开会话的 AI 在写第一行代码前先读架构红线。
+2. **自动化静态门禁（事中拦截）**
+   将 `check_architecture.mjs` 放入项目（如 `scripts/check_architecture.mjs`），并在 `package.json` 的 `scripts` 或 `.git/hooks/pre-commit` 中加入：
+   ```bash
+   node scripts/check_architecture.mjs web/
+   ```
+   一旦任何 AI 引入裸色值、裸 `:hover`、输入框 `placeholder`、破坏主题引擎契约或重复硬编码 SVG，脚本直接报错到具体行号并阻断提交。
+3. **运行时插件自检（事后兜底）**
+   在浏览器控制台或测试套件中，调用 `PiThemeEngine.validate(plugin)` 与 `PiThemeEngine.getSchema()`，确保第三方或 AI 生成的主题插件不会写入非法变量或越界样式。
+
+---
+
+## 三、可直接复制到 `AGENTS.md` / `CLAUDE.md` 的标准规则块
+
+```markdown
+## Frontend Architecture Rules (π Mobile Chat UI)
+- Read `FRONTEND_ARCHITECTURE.md` and `THEME_PLUGIN_SPEC.md` before modifying `chat.html`, `styles.css`, or `app.js`.
+- Never write hardcoded hex/rgb/rgba colors outside the `:root` and `[data-theme="light"]` token blocks in `styles.css`.
+- Keep all icon buttons borderless and bubble-free; wrap every `:hover` rule inside `@media (hover: hover)`.
+- Never add `placeholder` text to `#chat-input` in any mode.
+- Register all new icons in `DEFAULT_THEME.icons` and implement all visual skins/animations exclusively via `window.PiThemeEngine.register(...)`.
+- After every frontend edit, run `node check_architecture.mjs` and ensure all checks pass before finishing.
+```

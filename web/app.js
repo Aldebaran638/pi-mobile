@@ -21,6 +21,7 @@ window.addEventListener("unhandledrejection", (e) => {
 
 const $ = (sel) => document.querySelector(sel);
 const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
+const PERM_MODES = ["strict", "ask", "allow"];
 // 计划模式按钮双形态: 关=列表勾, 开=锁定(只读)
 const PLAN_ICON_OFF = '<path d="M9 5.5h11M9 12h11M9 18.5h11"/><path d="m4 5.5 1.5 1.5L8 4.5"/><path d="m4 12 1.5 1.5L8 11.5"/><path d="m4 18.5 1.5 1.5L8 17.5"/>';
 const PLAN_ICON_ON = '<rect x="5.5" y="10.5" width="13" height="9" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/><circle cx="12" cy="15" r="1.4" fill="currentColor" stroke="none"/>';
@@ -30,7 +31,7 @@ function setPlanUI(on) {
 	const pb = $("#btn-plan");
 	pb?.classList.toggle("on", state.planActive);
 	const svg = pb?.querySelector("svg");
-	if (svg) svg.innerHTML = state.planActive ? PLAN_ICON_ON : PLAN_ICON_OFF;
+	if (svg) svg.innerHTML = state.planActive ? ((THEME.icons.ui && THEME.icons.ui.planOn) || PLAN_ICON_ON) : ((THEME.icons.ui && THEME.icons.ui.planOff) || PLAN_ICON_OFF);
 }
 
 // ---------------------------------------------------------------------------
@@ -40,14 +41,18 @@ function currentTheme() { return document.documentElement.dataset.theme || "dark
 function setTheme(t, save = true) {
 	document.documentElement.dataset.theme = t;
 	const m = document.querySelector('meta[name="theme-color"]');
-	if (m) m.content = t === "light" ? "#f2f4fa" : "#0b0f1d";
+	if (m) m.content = t === "light" ? "#f8f9fb" : "#0a0a0c";
+	if (window.PiThemeEngine) window.PiThemeEngine.syncMode();
 	if (save) try { localStorage.setItem("pi-theme", t); } catch { /* ignore */ }
 	syncThemeBtns();
 }
 function syncThemeBtns() {
 	const t = currentTheme();
+	const uiIcons = (typeof THEME !== "undefined" && THEME && THEME.icons && THEME.icons.ui) || {};
+	const moonSvg = uiIcons.moon ? I(uiIcons.moon, 20) : ICON.moon;
+	const sunSvg = uiIcons.sun ? I(uiIcons.sun, 20) : ICON.sun;
 	for (const b of document.querySelectorAll(".theme-btn")) {
-		b.innerHTML = t === "light" ? ICON.moon : ICON.sun;
+		b.innerHTML = t === "light" ? moonSvg : sunSvg;
 		b.setAttribute("aria-label", t === "light" ? "切换到夜间模式" : "切换到日间模式");
 		b.title = b.getAttribute("aria-label");
 	}
@@ -159,6 +164,12 @@ const DEFAULT_THEME = {
 		stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/>',
 		terminal: '<path d="m5.5 7.5 4.5 4.5-4.5 4.5"/><path d="M12.5 16.5h6"/>',
 		perm: '<path d="M12 3l7 3v5c0 4.6-3 8.2-7 9.5-4-1.3-7-4.9-7-9.5V6z"/>',
+		// 权限三态独立图标：strict（盾牌+锁严格防护）/ ask（盾牌+询问点）/ allow（开放闪电全放行）
+		permModes: {
+			strict: '<path d="M12 2.8l7 3v5.2c0 4.6-3 8.2-7 9.5-4-1.3-7-4.9-7-9.5V5.8z"/><rect x="9.3" y="10.8" width="5.4" height="4.2" rx="1"/><path d="M10.4 10.8V9.2a1.6 1.6 0 0 1 3.2 0v1.6"/>',
+			ask: '<path d="M12 2.8l7 3v5.2c0 4.6-3 8.2-7 9.5-4-1.3-7-4.9-7-9.5V5.8z"/><path d="M10.2 9.4a1.9 1.9 0 0 1 3.6.7c0 1.2-1.8 1.4-1.8 2.4"/><circle cx="12" cy="15.2" r="0.9" fill="currentColor" stroke="none"/>',
+			allow: '<path d="M12 2.8l7 3v5.2c0 4.6-3 8.2-7 9.5-4-1.3-7-4.9-7-9.5V5.8z" opacity="0.45"/><path d="M13 7.5 9.2 12.6H12l-.8 4.4 3.8-5.1h-2.8z"/>'
+		},
 		model: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/>',
 		// 思考强度 effort 图标: 电池格纯线稿(描边格无填充), max=满格+静态外圈光环
 		effort: [
@@ -186,19 +197,578 @@ const DEFAULT_THEME = {
 	},
 	css: "" // 主题可注入的自定义 CSS: 定义/覆盖任意图标的动画、动效、过渡(如 @keyframes、.file-ic、.pulse 等)
 };
-const THEME = deepMerge(DEFAULT_THEME, window.PI_THEME || {});
-// 工具图标: 从主题取内层内容, I() 包成 16px stroke svg
-const TOOL_ICON = {
-	bash: I(THEME.icons.tool.bash, 16), read: I(THEME.icons.tool.read, 16),
-	write: I(THEME.icons.tool.write, 16), edit: I(THEME.icons.tool.edit, 16),
-	grep: I(THEME.icons.tool.grep, 16), find: I(THEME.icons.tool.find, 16),
-	ls: I(THEME.icons.tool.ls, 16), default: I(THEME.icons.tool.default, 16)
+// 扩展默认图标集，使 HTML 静态按钮与 JS 动态按钮共享同一套可替换图标源
+DEFAULT_THEME.id = "deep-blue";
+DEFAULT_THEME.name = "深蓝（默认）";
+DEFAULT_THEME.swatch = "#5c85ff";
+DEFAULT_THEME.tokens = {
+	dark: {
+		"--accent": "#5c85ff",
+		"--accent-strong": "#3b66f5",
+		"--pi-spark": "#38bdf8",
+		"--accent-bg": "#152242",
+		"--accent-ink": "#ffffff",
+		"--accent-soft": "rgba(92, 133, 255, 0.15)"
+	},
+	light: {
+		"--accent": "#1e40af",
+		"--accent-strong": "#1d4ed8",
+		"--pi-spark": "#0284c7",
+		"--accent-bg": "#e8eefc",
+		"--accent-ink": "#ffffff",
+		"--accent-soft": "rgba(30, 64, 175, 0.10)"
+	}
 };
-// 应用主题素材: π 形状 + 输入区按钮图标 (DOM 就绪后执行一次)
+DEFAULT_THEME.animations = {};
+DEFAULT_THEME.icons.ui = {
+	arrowLeft: '<path d="M19 12H5"/><path d="m11 18-6-6 6-6"/>',
+	arrowDown: '<path d="M12 5v14"/><path d="m18 13-6 6-6-6"/>',
+	moreV: '<circle cx="12" cy="5.2" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="18.8" r="1.7" fill="currentColor" stroke="none"/>',
+	attach: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+	image: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.7"/><path d="m5 17.5 4.5-4.5 3.5 3.5 2.5-2.5 3.5 3.5"/>',
+	doc: '<path d="M14 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z"/><path d="M14 4.5V9h4.5"/><path d="M9 13h6M9 16.5h4"/>',
+	planOff: PLAN_ICON_OFF,
+	planOn: PLAN_ICON_ON,
+	plus: '<path d="M12 5.5v13M5.5 12h13"/>',
+	x: '<path d="M6 6l12 12M18 6 6 18"/>',
+	sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4-1.4 1.4"/>',
+	moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/>'
+};
+
+DEFAULT_THEME.icons.thinking = '<path d="M10 2 Q11.5 8.5 18 10 Q11.5 11.5 10 18 Q8.5 11.5 2 10 Q8.5 8.5 10 2 Z" fill="currentColor" stroke="none"/>';
+
+const THEME_PLUGIN_SCHEMA = {
+	version: "2.1",
+	tokens: {
+		accent: ["--accent", "--accent-strong", "--pi-spark", "--accent-bg", "--accent-ink", "--accent-soft", "--caret"],
+		surface: ["--surface-0", "--surface-1", "--surface-2", "--surface-3", "--border", "--border-hover", "--text", "--muted", "--user-bg", "--code-bg"],
+		semantic: ["--green", "--red", "--yellow", "--green-bg", "--red-bg", "--yellow-bg", "--red-ink", "--green-soft", "--yellow-soft"],
+		common: ["--radius-sm", "--radius", "--radius-md", "--radius-lg", "--radius-pill"]
+	},
+	iconGroups: ["pi", "thinking", "bang", "refresh", "compact", "steer", "queue", "send", "stop", "terminal", "perm", "permModes", "model", "effort", "ui", "tool", "file", "models"],
+	animationSlots: [
+		"fabIdle", "fabWaiting", "fabThinking", "fabGenerating", "fabTool",
+		"toolIconRunning", "toolIconDone", "toolPulse",
+		"thinkingIcon", "thinkingLabel", "thinkingToggle",
+		"effortTransition", "permTransition", "compactBusy", "sendReady", "fabClick"
+	],
+	piMotion: {
+		damp: "number (状态切换阻尼系数，默认 12；越大切换越凌厉，越小越柔和)",
+		states: ["space", "thinking", "tool", "loading"],
+		onClick: "(cur, state) => partialImpulse (点击 π 时的物理冲击态)"
+	}
+};
+
+// ---------------------------------------------------------------------------
+// Theme Plugin Engine (运行时主题插件引擎)
+// 插件规范：{ id, name, swatch?, tokens?: { dark?, light? }, icons?: {...}, animations?: {...}, css?: string }
+// ---------------------------------------------------------------------------
+const BUILTIN_THEME_PLUGINS = [
+	DEFAULT_THEME,
+	{
+		id: "emerald",
+		name: "森翠",
+		swatch: "#34d399",
+		tokens: {
+			dark: {
+				"--accent": "#34d399",
+				"--accent-strong": "#10b981",
+				"--pi-spark": "#6ee7b7",
+				"--accent-bg": "#0f2922",
+				"--accent-ink": "#041a13",
+				"--accent-soft": "rgba(52, 211, 153, 0.16)"
+			},
+			light: {
+				"--accent": "#0f766e",
+				"--accent-strong": "#0d9488",
+				"--pi-spark": "#14b8a6",
+				"--accent-bg": "#e4f5f2",
+				"--accent-ink": "#ffffff",
+				"--accent-soft": "rgba(15, 118, 110, 0.12)"
+			}
+		},
+		animations: {
+			fabIdle: "#chat-fab.st-idle svg { animation: pi-emerald-float 3.6s ease-in-out infinite; } @keyframes pi-emerald-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }"
+		}
+	},
+	{
+		id: "amber",
+		name: "琥珀",
+		swatch: "#f59e0b",
+		tokens: {
+			dark: {
+				"--accent": "#f59e0b",
+				"--accent-strong": "#d97706",
+				"--pi-spark": "#fde68a",
+				"--accent-bg": "#2b1f0b",
+				"--accent-ink": "#1a1002",
+				"--accent-soft": "rgba(245, 158, 11, 0.16)"
+			},
+			light: {
+				"--accent": "#b45309",
+				"--accent-strong": "#d97706",
+				"--pi-spark": "#f59e0b",
+				"--accent-bg": "#fef3dc",
+				"--accent-ink": "#ffffff",
+				"--accent-soft": "rgba(180, 83, 9, 0.12)"
+			}
+		}
+	},
+	{
+		id: "violet",
+		name: "暮紫",
+		swatch: "#a78bfa",
+		tokens: {
+			dark: {
+				"--accent": "#a78bfa",
+				"--accent-strong": "#8b5cf6",
+				"--pi-spark": "#e879f9",
+				"--accent-bg": "#21183b",
+				"--accent-ink": "#ffffff",
+				"--accent-soft": "rgba(167, 139, 250, 0.16)"
+			},
+			light: {
+				"--accent": "#6d28d9",
+				"--accent-strong": "#7c3aed",
+				"--pi-spark": "#a855f7",
+				"--accent-bg": "#f1ebfe",
+				"--accent-ink": "#ffffff",
+				"--accent-soft": "rgba(109, 40, 217, 0.11)"
+			}
+		}
+	},
+	{
+		id: "tno-1962",
+		name: "TNO · 新秩序 1962",
+		swatch: "#34f5e6",
+		tokens: {
+			common: {
+				"--radius-sm": "0px",
+				"--radius": "0px",
+				"--radius-md": "0px",
+				"--radius-lg": "0px",
+				"--radius-pill": "0px"
+			},
+			dark: {
+				/* TNO 经典 EGA/CRT 荧光青 + 深冷青墨黑 */
+				"--accent": "#34f5e6",
+				"--accent-strong": "#12b8aa",
+				"--pi-spark": "#8afff5",
+				"--accent-bg": "#0b2a2d",
+				"--accent-ink": "#041315",
+				"--accent-soft": "rgba(52, 245, 230, 0.18)",
+				/* 4 档 CRT 深冷青黑表面层级 */
+				"--surface-0": "#071012",
+				"--surface-1": "#0c1a1e",
+				"--surface-2": "#102328",
+				"--surface-3": "#173238",
+				"--user-bg": "#0d1f24",
+				"--code-bg": "#050c0e",
+				"--border": "#1d5459",
+				"--border-hover": "#34f5e6",
+				"--text": "#d8f6f4",
+				"--muted": "#6ca4a4",
+				/* TNO 标志性 EGA 告警与读数语义色 */
+				"--green": "#4be38a",
+				"--red": "#ef4758",
+				"--yellow": "#f2be4c",
+				"--green-bg": "#0b2419",
+				"--red-bg": "#2b0f14",
+				"--yellow-bg": "#261d0b",
+				"--red-ink": "#ff9ea8"
+			},
+			light: {
+				/* 日间模式：TNO 事件窗口「冷战机密档案纸（Classified Dossier）」风格 */
+				"--accent": "#0b6e6a",
+				"--accent-strong": "#074f4c",
+				"--pi-spark": "#14b8a6",
+				"--accent-bg": "#dcebe8",
+				"--accent-ink": "#f7f4eb",
+				"--accent-soft": "rgba(11, 110, 106, 0.14)",
+				"--surface-0": "#ebe5d5",
+				"--surface-1": "#e1dac7",
+				"--surface-2": "#f2ede0",
+				"--surface-3": "#d5ccb6",
+				"--user-bg": "#dfd7c3",
+				"--code-bg": "#e4ddcb",
+				"--border": "#9a917c",
+				"--border-hover": "#0b6e6a",
+				"--text": "#191815",
+				"--muted": "#5b574c",
+				"--green": "#1b7a43",
+				"--red": "#b4232c",
+				"--yellow": "#9c6b08",
+				"--green-bg": "#dcece1",
+				"--red-bg": "#f3dddd",
+				"--yellow-bg": "#efe5c9",
+				"--red-ink": "#9e1c24"
+			}
+		},
+		icons: {
+			/* TNO 冷战战略终端徽标：四角战术瞄准框 + 锋利切角军工 Π（无任何圆头） */
+			pi: '<polyline points="4,13 4,4 13,4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" opacity="0.55"/><polyline points="35,4 44,4 44,13" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" opacity="0.55"/><polyline points="44,35 44,44 35,44" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" opacity="0.55"/><polyline points="13,44 4,44 4,35" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" opacity="0.55"/><polygon points="10,12 38,12 38,16.5 32.5,16.5 32.5,35.5 35.5,35.5 35.5,38 26.5,38 26.5,35.5 28.5,35.5 28.5,16.5 19.5,16.5 19.5,35.5 21.5,35.5 21.5,38 12.5,38 12.5,35.5 15.5,35.5 15.5,16.5 10,16.5" fill="currentColor" stroke="none"/><rect x="22.8" y="21" width="2.4" height="2.4" fill="currentColor" opacity="0.45"/>',
+			/* TNO 雷达准星菱形思考图标（20x20，与“思考中…”文字完全独立） */
+			thinking: '<polygon points="10,1.5 18.5,10 10,18.5 1.5,10" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="8.2" y="8.2" width="3.6" height="3.6" fill="currentColor" stroke="none"/>',
+			/* 硬核直角战术输入区图标（24x24） */
+			bang: {
+				m0: '<polyline points="4,7 10,12 4,17"/><line x1="12" y1="17" x2="20" y2="17"/>',
+				m1: '<rect x="10.8" y="4" width="2.4" height="11" fill="currentColor" stroke="none"/><rect x="10.8" y="17.5" width="2.4" height="2.4" fill="currentColor" stroke="none"/>',
+				m2: '<rect x="7.5" y="4.5" width="2.2" height="10.5" fill="currentColor" stroke="none"/><rect x="7.5" y="17.5" width="2.2" height="2.2" fill="currentColor" stroke="none"/><rect x="14.3" y="4.5" width="2.2" height="10.5" fill="currentColor" stroke="none"/><rect x="14.3" y="17.5" width="2.2" height="2.2" fill="currentColor" stroke="none"/>'
+			},
+			refresh: '<polyline points="20,4 20,10 14,10"/><polyline points="4,20 4,14 10,14"/><polyline points="4,10 4,5 19.5,5"/><polyline points="20,14 20,19 4.5,19"/>',
+			compact: '<polyline class="c-tl" points="9,4 9,9 4,9"/><polyline class="c-tr" points="15,4 15,9 20,9"/><polyline class="c-br" points="20,15 15,15 15,20"/><polyline class="c-bl" points="4,15 9,15 9,20"/>',
+			steer: '<polygon points="13,2 5,13 11,13 10,22 19,10 13,10" fill="none" stroke="currentColor" stroke-width="1.8"/>',
+			queue: '<line x1="3" y1="6" x2="14" y2="6"/><line x1="3" y1="12" x2="14" y2="12"/><line x1="3" y1="18" x2="11" y2="18"/><line x1="17" y1="13" x2="17" y2="21"/><line x1="13" y1="17" x2="21" y2="17"/>',
+			send: '<polygon points="4,5 20,12 4,19 7.5,12" fill="none" stroke="currentColor" stroke-width="1.9"/>',
+			stop: '<rect x="5.5" y="5.5" width="13" height="13" fill="currentColor" stroke="none"/>',
+			terminal: '<rect x="3" y="4" width="18" height="16"/><polyline points="7,9 11,12 7,15"/><line x1="13" y1="15" x2="17" y2="15"/>',
+			perm: '<polygon points="12,2.5 20,6 20,13 12,21 4,13 4,6"/>',
+			permModes: {
+				strict: '<polygon points="12,2.5 20,6 20,13 12,21 4,13 4,6"/><rect x="9" y="10.5" width="6" height="4.5"/><polyline points="10.3,10.5 10.3,8.5 13.7,8.5 13.7,10.5"/>',
+				ask: '<polygon points="12,2.5 20,6 20,13 12,21 4,13 4,6"/><polyline points="10,9.5 10,8 14,8 14,11 12,11 12,12.8"/><rect x="11.1" y="14.5" width="1.8" height="1.8" fill="currentColor" stroke="none"/>',
+				allow: '<polygon points="12,2.5 20,6 20,13 12,21 4,13 4,6" opacity="0.45"/><polygon points="13.2,7 8.8,12.8 11.8,12.8 10.8,17.2 15.2,11.4 12.2,11.4" fill="currentColor" stroke="none"/>'
+			},
+			model: '<rect x="6" y="6" width="12" height="12"/><rect x="10" y="10" width="4" height="4" fill="currentColor" stroke="none"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+			/* TNO 直角能源格思考强度指示器（0px 直角分段能量条） */
+			effort: [
+				'<rect x="2" y="6" width="18" height="12" stroke-width="1.6"/><rect x="20.5" y="9.5" width="2" height="5" fill="currentColor" stroke="none"/><rect x="4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="6.8" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="9.6" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="12.4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="15.2" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/>',
+				'<rect x="2" y="6" width="18" height="12" stroke-width="1.6"/><rect x="20.5" y="9.5" width="2" height="5" fill="currentColor" stroke="none"/><rect x="4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="6.8" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="9.6" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="12.4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="15.2" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/>',
+				'<rect x="2" y="6" width="18" height="12" stroke-width="1.6"/><rect x="20.5" y="9.5" width="2" height="5" fill="currentColor" stroke="none"/><rect x="4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="6.8" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="9.6" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="12.4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="15.2" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/>',
+				'<rect x="2" y="6" width="18" height="12" stroke-width="1.6"/><rect x="20.5" y="9.5" width="2" height="5" fill="currentColor" stroke="none"/><rect x="4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="6.8" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="9.6" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="12.4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="15.2" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/>',
+				'<rect x="2" y="6" width="18" height="12" stroke-width="1.6"/><rect x="20.5" y="9.5" width="2" height="5" fill="currentColor" stroke="none"/><rect x="4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="6.8" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="9.6" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="12.4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="15.2" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/>',
+				'<rect x="2" y="6" width="18" height="12" stroke-width="1.6"/><rect x="20.5" y="9.5" width="2" height="5" fill="currentColor" stroke="none"/><rect x="4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="6.8" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="9.6" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="12.4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="15.2" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/>',
+				'<rect x="0.8" y="4.5" width="20.4" height="15" stroke-width="1" opacity="0.55"/><rect x="2" y="6" width="18" height="12" stroke-width="1.6"/><rect x="20.5" y="9.5" width="2" height="5" fill="currentColor" stroke="none"/><rect x="4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="6.8" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="9.6" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="12.4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="15.2" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/>'
+			],
+			ui: {
+				arrowLeft: '<polyline points="12,5 5,12 12,19"/><line x1="6" y1="12" x2="20" y2="12"/>',
+				arrowDown: '<polyline points="5,12 12,19 19,12"/><line x1="12" y1="4" x2="12" y2="18"/>',
+				moreV: '<rect x="10.4" y="4" width="3.2" height="3.2" fill="currentColor" stroke="none"/><rect x="10.4" y="10.4" width="3.2" height="3.2" fill="currentColor" stroke="none"/><rect x="10.4" y="16.8" width="3.2" height="3.2" fill="currentColor" stroke="none"/>',
+				attach: '<polyline points="18,10 10,18 6,14 15,5 20,10 11,19"/>',
+				planOff: '<rect x="3.5" y="4.5" width="3" height="3" fill="currentColor" stroke="none"/><line x1="9" y1="6" x2="20" y2="6"/><rect x="3.5" y="10.5" width="3" height="3" fill="currentColor" stroke="none"/><line x1="9" y1="12" x2="20" y2="12"/><rect x="3.5" y="16.5" width="3" height="3" fill="currentColor" stroke="none"/><line x1="9" y1="18" x2="20" y2="18"/>',
+				planOn: '<rect x="5" y="10" width="14" height="10"/><polyline points="8,10 8,6 16,6 16,10"/><rect x="10.8" y="13.5" width="2.4" height="3" fill="currentColor" stroke="none"/>',
+				plus: '<line x1="12" y1="4" x2="12" y2="20"/><line x1="4" y1="12" x2="20" y2="12"/>',
+				x: '<line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/>'
+			},
+			tool: {
+				bash: '<rect x="3" y="4" width="18" height="16"/><polyline points="7,9 11,12 7,15"/><line x1="13" y1="15" x2="17" y2="15"/>',
+				read: '<rect x="4" y="3.5" width="16" height="17"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="13" y2="16"/>',
+				write: '<polygon points="4,4 15,4 20,9 20,20 4,20"/><polyline points="15,4 15,9 20,9"/><line x1="12" y1="12" x2="12" y2="17"/><line x1="9.5" y1="14.5" x2="14.5" y2="14.5"/>',
+				edit: '<polygon points="15,3 21,9 9,21 3,21 3,15"/>',
+				grep: '<polygon points="10,3 17,10 10,17 3,10"/><line x1="15" y1="15" x2="21" y2="21"/>',
+				find: '<rect x="4" y="4" width="16" height="16"/><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/>',
+				ls: '<rect x="3.5" y="5" width="3" height="3" fill="currentColor" stroke="none"/><line x1="9" y1="6.5" x2="20" y2="6.5"/><rect x="3.5" y="10.5" width="3" height="3" fill="currentColor" stroke="none"/><line x1="9" y1="12" x2="20" y2="12"/><rect x="3.5" y="16" width="3" height="3" fill="currentColor" stroke="none"/><line x1="9" y1="17.5" x2="20" y2="17.5"/>',
+				default: '<polygon points="12,3 21,8 21,16 12,21 3,16 3,8"/><rect x="10" y="10" width="4" height="4" fill="currentColor" stroke="none"/>'
+			}
+		},
+		animations: {
+			thinkingIcon: `
+				details.thinking.streaming summary .tri {
+					color: var(--accent);
+					filter: drop-shadow(0 0 6px var(--accent-soft));
+					animation: tno-reticle-spin 2s steps(8) infinite;
+				}
+				@keyframes tno-reticle-spin { to { transform: rotate(360deg); } }
+			`,
+			thinkingLabel: `
+				details.thinking.streaming summary .tlabel {
+					color: var(--accent);
+					letter-spacing: 0.08em;
+					text-shadow: 0 0 8px var(--accent-soft);
+					animation: tno-crt-flicker 1.2s steps(2) infinite;
+				}
+				@keyframes tno-crt-flicker { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
+			`,
+			toolIconRunning: `
+				details.tool-exec.running summary .ic {
+					filter: drop-shadow(0 0 5px var(--accent-soft));
+					animation: tno-tool-pulse 0.8s steps(2) infinite;
+				}
+				@keyframes tno-tool-pulse { 50% { opacity: 0.35; } }
+			`,
+			toolIconDone: `
+				details.tool-exec.ok summary .ic { color: var(--accent); }
+				details.tool-exec.error summary .ic { color: var(--red); filter: drop-shadow(0 0 5px var(--red-bg)); }
+			`,
+			effortTransition: `
+				.effort > svg {
+					transition: opacity 0.14s linear, transform 0.16s steps(4);
+					transform: translateY(4px) scale(0.92);
+				}
+				.effort > svg.on {
+					transform: translateY(0) scale(1);
+					filter: drop-shadow(0 0 5px var(--accent-soft));
+				}
+			`,
+			permTransition: `
+				.perm-ic > svg {
+					transition: opacity 0.14s linear, transform 0.16s steps(4);
+					transform: translateY(4px) scale(0.88);
+				}
+				.perm-ic > svg.on {
+					transform: translateY(0) scale(1);
+					filter: drop-shadow(0 0 5px var(--accent-soft));
+				}
+			`,
+			fabIdle: `
+				#chat-fab svg {
+					filter: drop-shadow(0 0 7px var(--accent-soft));
+				}
+			`,
+			sendReady: `
+				#btn-send.ready svg {
+					filter: drop-shadow(0 0 6px var(--accent-soft));
+				}
+			`,
+			fabClick: `
+				#chat-fab.pi-tap svg {
+					animation: tno-pi-lockon 0.42s steps(4) 1;
+				}
+				@keyframes tno-pi-lockon {
+					0%   { filter: drop-shadow(0 0 14px var(--accent)); opacity: 1; }
+					25%  { filter: drop-shadow(0 0 2px var(--accent)); opacity: 0.45; }
+					50%  { filter: drop-shadow(0 0 18px var(--pi-spark)); opacity: 1; }
+					100% { filter: drop-shadow(0 0 7px var(--accent-soft)); opacity: 1; }
+				}
+			`
+		},
+		piMotion: {
+			damp: 26,
+			states: {
+				thinking: (t) => ({ sx: 1 + Math.sign(Math.sin(t * 4.5)) * 0.09, sy: 1 - Math.sign(Math.sin(t * 4.5)) * 0.09, rot: 0, lw: 4.8, spark: 0.55 + 0.35 * Math.sin(t * 8) }),
+				tool: (t) => ({ sx: 1, sy: 1, rot: Math.round(Math.sin(t * 6.5) * 2) * 0.06, lw: 4.8, spark: (Math.floor(t * 6) % 2) ? 0.95 : 0.25 }),
+				loading: (t) => ({ sx: 1, sy: 1, rot: 0, lw: 4.0 + (Math.floor(t * 5) % 2) * 2.0, spark: 0.5 }),
+				onClick: () => ({ sx: 1.18, sy: 0.84, rot: 0.14, lw: 5.4, spark: 1.0 })
+			}
+		},
+		/* TNO 完整视觉外壳：CRT 极细扫描线 + 顶栏深青渐变高亮底线 + 分段式上下文刻度条 + 四角战术角标 */
+		css: `
+			[data-theme-plugin="tno-1962"] body {
+				font-variant-numeric: tabular-nums;
+				letter-spacing: 0.015em;
+			}
+			/* CRT 极克制扫描线与暗角（仅暗色模式启用，完全不遮挡交互） */
+			[data-theme-plugin="tno-1962"]:not([data-theme="light"]) #screen-chat::after {
+				content: "";
+				position: fixed;
+				inset: 0;
+				pointer-events: none;
+				z-index: 90;
+				background:
+					repeating-linear-gradient(
+						0deg,
+						rgba(0, 0, 0, 0) 0px,
+						rgba(0, 0, 0, 0) 2px,
+						rgba(0, 0, 0, 0.14) 2px,
+						rgba(0, 0, 0, 0.14) 3px
+					),
+					radial-gradient(circle at 50% 45%, transparent 62%, rgba(0, 0, 0, 0.32) 100%);
+			}
+			/* 顶栏：TNO 战略面板标题栏（深青渐变 + 荧光青底边线 + 微光文字） */
+			[data-theme-plugin="tno-1962"] .topbar.chat-top {
+				background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface-0) 100%);
+				border-bottom: 1px solid var(--accent);
+				box-shadow: 0 1px 12px var(--accent-soft);
+			}
+			[data-theme-plugin="tno-1962"] .chat-title {
+				font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, "PingFang SC", monospace;
+				letter-spacing: 0.05em;
+				text-transform: uppercase;
+				text-shadow: 0 0 8px var(--accent-soft);
+			}
+			/* 上下文占用条：TNO 标志性分段刻度进度条 */
+			[data-theme-plugin="tno-1962"] .ctx-bar {
+				height: 6px;
+				border: 1px solid var(--border);
+				background: var(--surface-0);
+				padding: 1px;
+			}
+			[data-theme-plugin="tno-1962"] .ctx-fill {
+				background: repeating-linear-gradient(
+					90deg,
+					var(--accent) 0px,
+					var(--accent) 6px,
+					var(--surface-0) 6px,
+					var(--surface-0) 8px
+				);
+				box-shadow: 0 0 8px var(--accent-soft);
+			}
+			[data-theme-plugin="tno-1962"] .ctx-chip.warn .ctx-fill {
+				background: repeating-linear-gradient(90deg, var(--yellow) 0px, var(--yellow) 6px, var(--surface-0) 6px, var(--surface-0) 8px);
+			}
+			[data-theme-plugin="tno-1962"] .ctx-chip.danger .ctx-fill {
+				background: repeating-linear-gradient(90deg, var(--red) 0px, var(--red) 6px, var(--surface-0) 6px, var(--surface-0) 8px);
+			}
+			[data-theme-plugin="tno-1962"] .ctx-label {
+				color: var(--accent);
+				font-weight: 700;
+				letter-spacing: 0.04em;
+			}
+			/* 用户消息：TNO 情报指令条（左亮青竖条 + 细青上下边界 + 四角微光） */
+			[data-theme-plugin="tno-1962"] .msg-user {
+				background: linear-gradient(90deg, var(--accent-bg) 0%, var(--user-bg) 28%, var(--user-bg) 100%);
+				border-left: 2px solid var(--accent);
+				border-top: 1px solid var(--border);
+				border-right: 1px solid var(--border);
+				border-bottom: 1px solid var(--border);
+				box-shadow: inset 0 0 14px var(--accent-soft);
+			}
+			/* 助手引用块与代码块：CRT 仪器读数盒 + 顶部双线压边 */
+			[data-theme-plugin="tno-1962"] .md blockquote {
+				border-left: 2px solid var(--yellow);
+				border-top: 1px solid var(--border);
+				border-right: 1px solid var(--border);
+				border-bottom: 1px solid var(--border);
+				background: var(--surface-1);
+			}
+			[data-theme-plugin="tno-1962"] .md code {
+				border-color: var(--border);
+				color: var(--accent);
+				background: var(--surface-1);
+			}
+			[data-theme-plugin="tno-1962"] .codeblock {
+				border: 1px solid var(--border);
+				box-shadow: inset 0 0 16px rgba(0, 0, 0, 0.35), 0 0 10px var(--accent-soft);
+			}
+			[data-theme-plugin="tno-1962"] .codeblock-head {
+				background: linear-gradient(90deg, var(--surface-2), var(--surface-1));
+				border-bottom: 1px solid var(--border);
+				color: var(--accent);
+				font-family: ui-monospace, Menlo, monospace;
+				letter-spacing: 0.06em;
+				text-transform: uppercase;
+			}
+			/* 思考块 & 工具行：等宽终端情报日志风 */
+			[data-theme-plugin="tno-1962"] details.thinking summary .tlabel,
+			[data-theme-plugin="tno-1962"] .tool-label {
+				letter-spacing: 0.06em;
+				color: var(--accent);
+			}
+			[data-theme-plugin="tno-1962"] details.thinking .thinking-body,
+			[data-theme-plugin="tno-1962"] .tool-body {
+				border-left: 1px solid var(--accent);
+			}
+			/* 底部输入区：冷战控制台底栏（顶亮青分割线 + 锐角终端输入框） */
+			[data-theme-plugin="tno-1962"] .composer {
+				background: linear-gradient(180deg, var(--surface-1) 0%, var(--surface-0) 100%);
+				border-top: 1px solid var(--accent);
+				box-shadow: 0 -2px 14px var(--accent-soft);
+			}
+			[data-theme-plugin="tno-1962"] .composer-main textarea {
+				border: 1px solid var(--border);
+				background: var(--surface-0);
+				box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.45);
+			}
+			[data-theme-plugin="tno-1962"] .composer-main textarea:focus {
+				border-color: var(--accent);
+				box-shadow: inset 0 0 12px var(--accent-soft), 0 0 8px var(--accent-soft);
+			}
+			/* 弹层与底部抽屉：TNO 机密面板双层框线 */
+			[data-theme-plugin="tno-1962"] .ct-pop,
+			[data-theme-plugin="tno-1962"] .pending-dialog,
+			[data-theme-plugin="tno-1962"] .menu-panel {
+				border: 1px solid var(--accent);
+				box-shadow: var(--shadow-lg), inset 0 0 18px var(--accent-soft);
+			}
+			[data-theme-plugin="tno-1962"] .menu-handle {
+				width: 48px;
+				height: 2px;
+				background: var(--accent);
+			}
+			[data-theme-plugin="tno-1962"] .tsl-track {
+				border: 1px solid var(--border);
+				background: var(--surface-0);
+			}
+			[data-theme-plugin="tno-1962"] .tsl-thumb {
+				border-radius: 0;
+				width: 12px;
+				height: 18px;
+				background: var(--accent);
+				border: 1px solid var(--text);
+			}
+		`
+	}
+];
+
+const THEME_REGISTRY = new Map();
+let themeStateReady = false;
+let THEME = deepMerge(DEFAULT_THEME, {});
+const TOOL_ICON = {};
+
+function resolveIconPath(iconsObj, path) {
+	if (!iconsObj || !path) return null;
+	const parts = String(path).split(".");
+	let cur = iconsObj;
+	for (const p of parts) {
+		if (cur && typeof cur === "object" && p in cur) cur = cur[p];
+		else return null;
+	}
+	return typeof cur === "string" ? cur : null;
+}
+
+function thinkingIconSvg() {
+	const inner = (THEME.icons && THEME.icons.thinking) || DEFAULT_THEME.icons.thinking;
+	return `<svg class="ic tri" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">${inner}</svg>`;
+}
+function rebuildToolIcons() {
+	const t = THEME.icons.tool || {};
+	for (const k of ["bash", "read", "write", "edit", "grep", "find", "ls", "default"]) {
+		TOOL_ICON[k] = I(t[k] || DEFAULT_THEME.icons.tool[k], 16);
+	}
+}
+
+function applyThemeTokens() {
+	const root = document.documentElement;
+	const mode = currentTheme() === "light" ? "light" : "dark";
+	const defaults = (DEFAULT_THEME.tokens && DEFAULT_THEME.tokens[mode]) || {};
+	const commonOverrides = (THEME.tokens && THEME.tokens.common) || {};
+	const modeOverrides = (THEME.tokens && THEME.tokens[mode]) || {};
+	// 清理旧插件可能写入的自定义变量，再写入通用形态令牌 + 当前模式的双态色板
+	const prevKeys = root.dataset.themeTokenKeys ? root.dataset.themeTokenKeys.split(",") : [];
+	for (const k of prevKeys) { if (k) root.style.removeProperty(k); }
+	const merged = Object.assign({}, defaults, commonOverrides, modeOverrides);
+	const appliedKeys = Object.keys(merged);
+	for (const k of appliedKeys) root.style.setProperty(k, merged[k]);
+	root.dataset.themeTokenKeys = appliedKeys.join(",");
+	root.dataset.themePlugin = THEME.id || "deep-blue";
+}
+
+function applyThemeCss() {
+	let st = document.getElementById("pi-theme-css");
+	const parts = [];
+	if (THEME.animations && typeof THEME.animations === "object") {
+		for (const v of Object.values(THEME.animations)) {
+			if (typeof v === "string" && v.trim()) parts.push(v.trim());
+		}
+	}
+	if (THEME.css && typeof THEME.css === "string" && THEME.css.trim()) {
+		parts.push(THEME.css.trim());
+	}
+	const combined = parts.join("\n");
+	if (combined) {
+		if (!st) {
+			st = document.createElement("style");
+			st.id = "pi-theme-css";
+			(document.head || document.documentElement).appendChild(st);
+		}
+		st.textContent = combined;
+	} else if (st) {
+		st.textContent = "";
+	}
+}
+
+// 应用主题素材: π 形状 + 所有 data-icon 声明式图标 + 输入区按钮图标
 function applyThemeIcons() {
+	rebuildToolIcons();
 	const fab = $("#chat-fab");
-	const piPath = fab && fab.querySelector("path");
-	if (piPath && THEME.icons.pi) piPath.setAttribute("d", THEME.icons.pi);
+	const piG = fab && fab.querySelector("svg g");
+	if (piG && THEME.icons.pi) {
+		const rawPi = String(THEME.icons.pi).trim();
+		if (rawPi.startsWith("<")) {
+			piG.innerHTML = rawPi;
+		} else {
+			piG.innerHTML = `<path d="${rawPi}" stroke="currentColor" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+		}
+	}
 	const setInner = (sel, inner) => { const el = $(sel); if (el && inner) el.innerHTML = inner; };
 	setInner("#btn-bang svg.ic-m0", THEME.icons.bang.m0);
 	setInner("#btn-bang svg.ic-m1", THEME.icons.bang.m1);
@@ -208,20 +778,144 @@ function applyThemeIcons() {
 	setInner("#btn-steer svg", THEME.icons.steer);
 	setInner("#btn-queue svg", THEME.icons.queue);
 	setInner("#btn-terminals svg", THEME.icons.terminal);
-	setInner("#btn-perm svg", THEME.icons.perm);
+	if (themeStateReady && typeof syncPermIcon === "function") syncPermIcon(true);
 	setInner("#btn-model svg", THEME.icons.model);
-}
-applyThemeIcons();
-// 主题自定义 CSS 注入: 定义/覆盖任意图标的动画、动效、过渡(π 呼吸、压缩旋转、脉冲、文件图标动画等)。
-// 只注入一次; id 固定, 便于调试时检查。(主题里的 @keyframes / 选择器会覆盖同名默认样式)
-(function injectThemeCss() {
-	if (THEME.css) {
-		const st = document.createElement("style");
-		st.id = "pi-theme-css";
-		st.textContent = THEME.css;
-		(document.head || document.documentElement).appendChild(st);
+	for (const el of document.querySelectorAll("[data-icon]")) {
+		const inner = resolveIconPath(THEME.icons, el.dataset.icon);
+		const svg = el.querySelector("svg");
+		if (svg && inner) svg.innerHTML = inner;
 	}
+	// 原地热替换消息流中已渲染的思考图标与工具图标
+	const thinkInner = (THEME.icons && THEME.icons.thinking) || DEFAULT_THEME.icons.thinking;
+	for (const svg of document.querySelectorAll("details.thinking summary svg.tri")) {
+		svg.innerHTML = thinkInner;
+	}
+	for (const wrap of document.querySelectorAll("[data-tool-icon]")) {
+		const tn = wrap.dataset.toolIcon;
+		wrap.innerHTML = TOOL_ICON[tn] || TOOL_ICON.default;
+	}
+	syncThemeBtns();
+	if (themeStateReady) {
+		if (typeof setPlanUI === "function") setPlanUI(state.planActive);
+		if (typeof syncSendButton === "function") syncSendButton();
+		if (typeof syncEffort === "function") syncEffort(true);
+	}
+}
+
+function renderThemePluginMenu() {
+	const box = $("#menu-themes");
+	if (!box) return;
+	box.innerHTML = "";
+	for (const plugin of THEME_REGISTRY.values()) {
+		const btn = document.createElement("button");
+		btn.type = "button";
+		btn.className = "theme-pill" + (plugin.id === THEME.id ? " active" : "");
+		btn.setAttribute("role", "radio");
+		btn.setAttribute("aria-checked", plugin.id === THEME.id ? "true" : "false");
+		const dot = document.createElement("span");
+		dot.className = "theme-pill-dot";
+		dot.style.background = plugin.swatch || (plugin.tokens && plugin.tokens.dark && plugin.tokens.dark["--accent"]) || "var(--accent)";
+		btn.appendChild(dot);
+		btn.appendChild(document.createTextNode(plugin.name || plugin.id));
+		btn.onclick = () => window.PiThemeEngine.use(plugin.id);
+		box.appendChild(btn);
+	}
+}
+
+function validateThemePlugin(plugin) {
+	const errors = [];
+	const warnings = [];
+	if (!plugin || typeof plugin !== "object") {
+		return { valid: false, errors: ["插件必须是一个对象"], warnings };
+	}
+	if (!plugin.id || typeof plugin.id !== "string") warnings.push("缺少字符串字段 id，将自动分配临时 ID");
+	if (!plugin.name || typeof plugin.name !== "string") warnings.push("缺少显示名称 name");
+	if (plugin.tokens) {
+		const allowedTokens = new Set([
+			...THEME_PLUGIN_SCHEMA.tokens.accent,
+			...THEME_PLUGIN_SCHEMA.tokens.surface,
+			...THEME_PLUGIN_SCHEMA.tokens.semantic,
+			...THEME_PLUGIN_SCHEMA.tokens.common
+		]);
+		for (const mode of ["common", "dark", "light"]) {
+			const map = plugin.tokens[mode];
+			if (!map) continue;
+			for (const k of Object.keys(map)) {
+				if (!k.startsWith("--")) errors.push(`tokens.${mode} 键名必须以 -- 开头: ${k}`);
+				else if (!allowedTokens.has(k)) warnings.push(`tokens.${mode} 包含未在标准清单内的变量: ${k}`);
+			}
+		}
+	}
+	if (plugin.animations && typeof plugin.animations === "object") {
+		const allowedSlots = new Set(THEME_PLUGIN_SCHEMA.animationSlots);
+		for (const slot of Object.keys(plugin.animations)) {
+			if (!allowedSlots.has(slot)) warnings.push(`animations 包含非标准动效槽位: ${slot}`);
+		}
+	}
+	return { valid: errors.length === 0, errors, warnings };
+}
+
+window.PiThemeEngine = {
+	schemaVersion: THEME_PLUGIN_SCHEMA.version,
+	getSchema() {
+		return deepMerge(THEME_PLUGIN_SCHEMA, {});
+	},
+	validate(plugin) {
+		return validateThemePlugin(plugin);
+	},
+	register(plugin) {
+		const check = validateThemePlugin(plugin);
+		if (!check.valid) {
+			console.warn("[PiThemeEngine] 插件校验失败:", check.errors);
+			return false;
+		}
+		const id = plugin.id || ("custom-" + THEME_REGISTRY.size);
+		THEME_REGISTRY.set(id, Object.assign({ id, name: id }, plugin));
+		renderThemePluginMenu();
+		return true;
+	},
+	unregister(id) {
+		if (!id || id === DEFAULT_THEME.id) return false;
+		const ok = THEME_REGISTRY.delete(id);
+		if (ok && THEME.id === id) this.use(DEFAULT_THEME.id, true);
+		else if (ok) renderThemePluginMenu();
+		return ok;
+	},
+	list() {
+		return Array.from(THEME_REGISTRY.values()).map(p => ({ id: p.id, name: p.name, swatch: p.swatch }));
+	},
+	getActive() {
+		return THEME;
+	},
+	use(id, save = true) {
+		const plugin = THEME_REGISTRY.get(id) || DEFAULT_THEME;
+		THEME = deepMerge(DEFAULT_THEME, plugin);
+		applyThemeTokens();
+		applyThemeIcons();
+		applyThemeCss();
+		renderThemePluginMenu();
+		if (save) {
+			try { localStorage.setItem("pi-theme-plugin", THEME.id); } catch { /* ignore */ }
+		}
+		return THEME;
+	},
+	syncMode() {
+		applyThemeTokens();
+	}
+};
+
+for (const p of BUILTIN_THEME_PLUGINS) THEME_REGISTRY.set(p.id, p);
+if (window.PI_THEME && typeof window.PI_THEME === "object") {
+	const customId = window.PI_THEME.id || "custom";
+	THEME_REGISTRY.set(customId, Object.assign({ id: customId, name: window.PI_THEME.name || "自定义主题" }, window.PI_THEME));
+}
+(function bootThemePlugin() {
+	let savedPlugin = null;
+	try { savedPlugin = localStorage.getItem("pi-theme-plugin"); } catch { /* ignore */ }
+	const initialId = (window.PI_THEME && (window.PI_THEME.id || "custom")) || (savedPlugin && THEME_REGISTRY.has(savedPlugin) ? savedPlugin : DEFAULT_THEME.id);
+	window.PiThemeEngine.use(initialId, false);
 })();
+
 function setToolStatus(item, st) {
 	const el = item.statusEl;
 	el.className = "status " + st;
@@ -1133,7 +1827,7 @@ function makeToolCard(toolCallId, name, args, done, isError, text, details, pare
 	card.className = "tool-exec " + (done ? (isError ? "error" : "ok") : "running");
 	const head = document.createElement("summary");
 	head.className = "tool-summary";
-	head.innerHTML = `${TOOL_ICON[name] || TOOL_ICON.default}<span class="tool-label">${esc(name)}</span><span class="tool-args"></span><span class="status" role="status"></span>`;
+	head.innerHTML = `<span class="tool-ic-wrap" data-tool-icon="${esc(name)}">${TOOL_ICON[name] || TOOL_ICON.default}</span><span class="tool-label">${esc(name)}</span><span class="tool-args"></span><span class="status" role="status"></span>`;
 	head.querySelector(".tool-args").textContent = describePurpose(name, args); // 折叠态: bash 显示目的描述, 其他显示简短参数
 	const body = document.createElement("div");
 	body.className = "tool-body";
@@ -1387,7 +2081,7 @@ function assistantAppend(contentIndex, type, delta) {
 		if (!det) {
 			det = document.createElement("details");
 			det.className = "thinking streaming";
-			det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 2 Q11.5 8.5 18 10 Q11.5 11.5 10 18 Q8.5 11.5 2 10 Q8.5 8.5 10 2 Z" fill="currentColor" stroke="none"/></svg><span class="tlabel">思考中…</span></summary><div class='thinking-body'></div>`;
+			det.innerHTML = `<summary>${thinkingIconSvg()}<span class="tlabel">思考中…</span></summary><div class='thinking-body'></div>`;
 			const prev = ia.md.querySelector(".md-part");
 			ia.md.insertBefore(det, prev || ia.cursor);
 			ia.thinking.set(contentIndex, det);
@@ -1415,7 +2109,7 @@ function finishAssistant(m) {
 		} else if (b.type === "thinking") {
 			const det = document.createElement("details");
 			det.className = "thinking";
-			det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 2 Q11.5 8.5 18 10 Q11.5 11.5 10 18 Q8.5 11.5 2 10 Q8.5 8.5 10 2 Z" fill="currentColor" stroke="none"/></svg><span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
+			det.innerHTML = `<summary>${thinkingIconSvg()}<span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
 			det.querySelector(".thinking-body").textContent = b.thinking;
 			ia.md.prepend(det);
 		}
@@ -1873,6 +2567,15 @@ function setStreaming(on) {
 }
 // 发送按钮统一 busy 语义: bashRunning / streaming / compacting 三者任一为真即"停止"态。
 // 压缩也是一种"进行中"——压缩中按钮变停止, 点它发 abort(服务器 abort 处理器兼顾 abortCompaction)。
+function syncSendReady() {
+	const send = $("#btn-send");
+	if (!send) return;
+	const inp = $("#chat-input");
+	const hasText = !!(inp && inp.value.trim().length > 0);
+	const hasFiles = !!(state.pendingFiles && state.pendingFiles.length > 0);
+	const busy = !!(state.bashRunning || state.streaming || state.compacting);
+	send.classList.toggle("ready", !busy && (hasText || hasFiles));
+}
 function syncSendButton() {
 	const busy = state.bashRunning || state.streaming || state.compacting;
 	const send = $("#btn-send");
@@ -1882,6 +2585,8 @@ function syncSendButton() {
 	send.setAttribute("aria-label", label);
 	send.title = label;
 	$("#screen-chat").classList.toggle("streaming", state.streaming || state.compacting);
+	syncSendReady();
+	syncAdvBar();
 }
 
 // 从 WS 处理器抽出, 让确定性测试走同一条 bash_start 路径(置位 bashRunning + 建 live item)。
@@ -1918,17 +2623,31 @@ const piIcon = (function () {
 	let state = "space";
 	let cur = { sx: 1, sy: 1, rot: 0, lw: 4.6, spark: 0 };
 	let rafId = null, lastTs = null, time = 0;
-	const DAMP = 12; // ~0.25-0.35s 丝滑收敛
-	function target(t) {
-		if (state === "thinking") { const s = Math.sin(t * 3.6); return { sx: 1 + s * 0.16, sy: 1 - s * 0.14, rot: 0, lw: 4.6, spark: 0 }; }
-		if (state === "tool") { const p = t * 5.2; return { sx: 1, sy: 1, rot: Math.sin(p) * 0.16, lw: 4.6, spark: 0.5 - 0.5 * Math.cos(p) }; }
-		if (state === "loading") { return { sx: 1, sy: 1, rot: 0, lw: 4.6 + Math.sin(t * 5.5) * 1.4, spark: 0 }; }
+	const DEFAULT_DAMP = 12; // ~0.25-0.35s 丝滑收敛
+	function getDamp() {
+		const pm = typeof THEME !== "undefined" && THEME && THEME.piMotion;
+		return (pm && typeof pm.damp === "number" && pm.damp > 0) ? pm.damp : DEFAULT_DAMP;
+	}
+	function defaultTarget(st, t) {
+		if (st === "thinking") { const s = Math.sin(t * 3.6); return { sx: 1 + s * 0.16, sy: 1 - s * 0.14, rot: 0, lw: 4.6, spark: 0 }; }
+		if (st === "tool") { const p = t * 5.2; return { sx: 1, sy: 1, rot: Math.sin(p) * 0.16, lw: 4.6, spark: 0.5 - 0.5 * Math.cos(p) }; }
+		if (st === "loading") { return { sx: 1, sy: 1, rot: 0, lw: 4.6 + Math.sin(t * 5.5) * 1.4, spark: 0 }; }
 		return { sx: 1, sy: 1, rot: 0, lw: 4.6, spark: 0 }; // space
+	}
+	function target(t) {
+		const pm = typeof THEME !== "undefined" && THEME && THEME.piMotion;
+		const customFn = pm && pm.states && typeof pm.states[state] === "function" ? pm.states[state] : null;
+		if (customFn) {
+			const res = customFn(t, defaultTarget(state, t));
+			if (res && typeof res === "object") return Object.assign({ sx: 1, sy: 1, rot: 0, lw: 4.6, spark: 0 }, res);
+		}
+		return defaultTarget(state, t);
 	}
 	function render() {
 		const deg = (cur.rot * 180) / Math.PI;
 		g.setAttribute("transform", `translate(24 25) rotate(${deg.toFixed(3)}) scale(${cur.sx.toFixed(4)} ${cur.sy.toFixed(4)}) translate(-24 -25)`);
-		path.setAttribute("stroke-width", cur.lw.toFixed(3));
+		const activePath = g.querySelector("[data-pi-stroke]") || g.querySelector("path");
+		if (activePath && !activePath.hasAttribute("data-fixed-stroke")) activePath.setAttribute("stroke-width", cur.lw.toFixed(3));
 		if (dot) {
 			if (cur.spark > 0.01) {
 				dot.setAttribute("cy", (7.5 - cur.spark * 2.5).toFixed(3));
@@ -1947,7 +2666,7 @@ const piIcon = (function () {
 		lastTs = now;
 		time += dt;
 		const tgt = target(time);
-		const alpha = 1 - Math.exp(-DAMP * dt); // 帧率无关指数阻尼
+		const alpha = 1 - Math.exp(-getDamp() * dt); // 帧率无关指数阻尼（支持主题插件覆写 piMotion.damp）
 		cur.sx += (tgt.sx - cur.sx) * alpha;
 		cur.sy += (tgt.sy - cur.sy) * alpha;
 		cur.rot += (tgt.rot - cur.rot) * alpha;
@@ -1977,8 +2696,26 @@ const piIcon = (function () {
 		}
 		startLoop();
 	}
+	let tapTimer = null;
+	function triggerClick() {
+		if (btn) {
+			btn.classList.remove("pi-tap");
+			void btn.offsetWidth;
+			btn.classList.add("pi-tap");
+			clearTimeout(tapTimer);
+			tapTimer = setTimeout(() => btn.classList.remove("pi-tap"), 460);
+		}
+		if (reduced) return;
+		const pm = typeof THEME !== "undefined" && THEME && THEME.piMotion;
+		const customClick = (pm && typeof pm.onClick === "function" ? pm.onClick : (pm && pm.states && typeof pm.states.onClick === "function" ? pm.states.onClick : null));
+		const impulse = customClick ? customClick(cur, state) : { sx: 1.24, sy: 0.78, rot: -0.1, lw: 5.4, spark: 1.0 };
+		if (impulse && typeof impulse === "object") Object.assign(cur, impulse);
+		render();
+		startLoop();
+	}
+	if (btn) btn.addEventListener("click", triggerClick);
 	render(); // 初始静止 π
-	return { setState, state: () => state, cur: () => cur };
+	return { setState, triggerClick, state: () => state, cur: () => cur };
 })();
 
 function setStarState(s) {
@@ -2082,7 +2819,7 @@ function sendText(queue) {
 	if (!bang) setStarState("waiting"); // 普通模型提示: 按下即等待(脉冲), 覆盖发送→agent_start 的间隙; !/!! 指令走 bash_start→tool
 	state.bangMode = 0;
 	syncBangUI();
-	input().value = "";
+	input().value = ""; syncSendReady();
 	clearDraft();
 	autosize();
 	input().focus();
@@ -2127,7 +2864,7 @@ async function restoreDraft(sessionFile) {
 			const r = db.transaction(DRAFT_STORE, "readonly").objectStore(DRAFT_STORE).get(key);
 			r.onsuccess = () => res(r.result || null); r.onerror = () => res(null);
 		});
-		if (!rec) { input().value = ""; autosize(); state.pendingFiles = []; renderAttachPreview(); return; }
+		if (!rec) { input().value = ""; syncSendReady(); autosize(); state.pendingFiles = []; renderAttachPreview(); return; }
 		input().value = rec.text || "";
 		autosize();
 		state.pendingFiles = (rec.files || []).map((f) => ({
@@ -2147,7 +2884,7 @@ window.addEventListener("visibilitychange", () => { if (document.hidden) saveDra
 const bangBtn = () => $("#btn-bang");
 let caret = { s: 0, e: 0 };
 const trackCaret = () => { const t = input(); caret = { s: t.selectionStart ?? 0, e: t.selectionEnd ?? 0 }; };
-input().addEventListener("input", trackCaret);
+input().addEventListener("input", () => { trackCaret(); syncSendReady(); });
 input().addEventListener("click", trackCaret);
 input().addEventListener("keyup", trackCaret);
 bangBtn().addEventListener("click", () => {
@@ -2158,11 +2895,13 @@ bangBtn().addEventListener("click", () => {
 function syncBangUI() {
 	const n = state.bangMode;
 	const b = bangBtn();
+	const inp = input();
 	b.classList.toggle("mode-0", n === 0);
 	b.classList.toggle("mode-1", n === 1);
 	b.classList.toggle("mode-2", n === 2);
-	input().classList.toggle("cmd-1", n === 1);
-	input().classList.toggle("cmd-2", n === 2);
+	inp.classList.toggle("cmd-1", n === 1);
+	inp.classList.toggle("cmd-2", n === 2);
+	inp.removeAttribute("placeholder");
 	b.setAttribute("aria-label", n === 0 ? "切换指令模式" : n === 1 ? "指令模式一：输出喂给模型" : "指令模式二：只记日志不喂模型");
 }
 $("#btn-send").onclick = () => {
@@ -2218,6 +2957,7 @@ async function compressImage(file, maxDim, maxBytes) {
 	} finally { URL.revokeObjectURL(url); }
 }
 function renderAttachPreview() {
+	syncSendReady();
 	const box = document.getElementById("attach-preview");
 	if (!box) return;
 	if (!state.pendingFiles.length) { box.hidden = true; box.innerHTML = ""; return; }
@@ -2318,6 +3058,7 @@ function syncRefreshBtn(drift) {
 	if (!b) return;
 	b.classList.toggle("drift", drift);
 	b.title = drift ? "会话文件已被外部修改,点击重新从磁盘加载" : "会话文件被外部修改过(TUI、压缩、手工编辑)时,重新从磁盘加载。黄色 = 内存节点与文件末尾不一致";
+	syncAdvBar();
 }
 // Drift polling: external file writes fire no server event, so while a session
 // is open we poll /api/state (cheap tail read server-side) to keep the button's
@@ -2340,6 +3081,7 @@ function setCompactBtnBusy(busy) {
 	b.classList.toggle("busy", busy);
 	b.setAttribute("aria-label", busy ? "停止压缩" : "压缩上下文");
 	b.title = busy ? "停止压缩" : "压缩上下文(会先中止当前回合);再点一次取消";
+	syncAdvBar();
 }
 // 焦点守卫: 按钮点击不改变键盘的当前状态。
 // pointerdown 先于焦点变化触发, 记录点击前输入框是否有焦点;
@@ -2493,10 +3235,16 @@ function renderComposerTools() {
 		$("#btn-model").classList.toggle("has-vendor", !!inner);
 	}
 	$("#think-btn-label").textContent = state.thinkingLevel || "off";
-	// 权限为单按钮, 点开展开菜单选择
+	// 权限为单按钮（三态独立图标 + 叠层切换动效），点开展开菜单选择
 	const permShort = { strict: "严格", ask: "询问", allow: "放行" };
-	$("#perm-btn-label").textContent = permShort[state.permissionMode] || "权限";
-	$("#btn-perm").setAttribute("aria-label", `权限模式：${$("#perm-btn-label").textContent}`);
+	const pMode = state.permissionMode || "ask";
+	$("#perm-btn-label").textContent = permShort[pMode] || "权限";
+	const permBtn = $("#btn-perm");
+	permBtn.classList.toggle("perm-strict", pMode === "strict");
+	permBtn.classList.toggle("perm-ask", pMode === "ask");
+	permBtn.classList.toggle("perm-allow", pMode === "allow");
+	permBtn.setAttribute("aria-label", `权限模式：${$("#perm-btn-label").textContent}`);
+	syncPermIcon();
 	renderModelPop();
 	renderThinkPop();
 	updateTermBadge();
@@ -2509,22 +3257,60 @@ function closeCtPops(except) {
 	}
 }
 // 权限菜单: 三档单选, 点即切换并收起
+function getPermModeInner(mode) {
+	const pm = (THEME.icons && THEME.icons.permModes) || {};
+	const defPm = DEFAULT_THEME.icons.permModes || {};
+	return pm[mode] || defPm[mode] || THEME.icons.perm || DEFAULT_THEME.icons.perm;
+}
+function syncPermIcon(rebuild = false) {
+	const host = $("#perm-icon");
+	if (!host) return;
+	const cur = (themeStateReady && state.permissionMode) || "ask";
+	if (rebuild || host.childElementCount !== PERM_MODES.length) {
+		host.innerHTML = PERM_MODES.map((m) =>
+			`<svg data-pm="${m}" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${getPermModeInner(m)}</svg>`
+		).join("");
+	}
+	for (const svg of host.querySelectorAll("svg[data-pm]")) {
+		svg.classList.toggle("on", svg.dataset.pm === cur);
+	}
+}
+function syncAdvBar() {
+	const bar = $("#composer-adv");
+	if (!bar || !themeStateReady) return;
+	const streaming = !!(state.streaming || state.compacting);
+	const drift = !!$("#btn-refresh")?.classList.contains("drift");
+	const highCtx = !!(state.contextUsage && state.contextUsage.percent >= 70);
+	const showCompact = !!(state.compacting || highCtx);
+	$("#btn-refresh")?.classList.toggle("cond-on", drift);
+	$("#btn-compact")?.classList.toggle("cond-on", showCompact);
+	$("#btn-steer")?.classList.toggle("cond-on", streaming);
+	$("#btn-queue")?.classList.toggle("cond-on", streaming);
+	bar.classList.toggle("open", drift || showCompact || streaming);
+}
 function renderPermPop() {
 	const box = $("#perm-pop");
 	box.innerHTML = "";
-	for (const [mode, label] of [["strict", "严格(只读)"], ["ask", "询问"], ["allow", "全放行"]]) {
+	const grid = document.createElement("div");
+	grid.className = "perm-grid";
+	for (const [mode, label] of [["strict", "严格"], ["ask", "询问"], ["allow", "全放行"]]) {
 		const active = state.permissionMode === mode;
 		const b = document.createElement("button");
-		b.className = "model-row" + (active ? " active" : "");
-		b.innerHTML = `<span class="m-name"></span><span class="m-check">${active ? "✓" : ""}</span>`;
-		b.querySelector(".m-name").textContent = label;
+		b.type = "button";
+		b.className = "perm-tile perm-opt-" + mode + (active ? " active" : "");
+		b.setAttribute("role", "menuitemradio");
+		b.setAttribute("aria-checked", active ? "true" : "false");
+		b.innerHTML = `<span class="perm-tile-ic">${I(getPermModeInner(mode), 22)}</span><span class="perm-tile-label"></span>`;
+		b.querySelector(".perm-tile-label").textContent = label;
 		b.onclick = () => {
+			state.permissionMode = mode;
 			state.ws?.send(JSON.stringify({ type: "permission-mode", mode }));
 			$("#perm-pop").classList.add("hidden");
 			renderComposerTools();
 		};
-		box.appendChild(b);
+		grid.appendChild(b);
 	}
+	box.appendChild(grid);
 }
 // 模型/思考强度回退: 新模型不支持当前思考强度时, 回退到默认(若无)或最低支持级别
 function lowestSupportedThinking(m) {
@@ -2647,13 +3433,24 @@ function effortTier(lv) {
 	const i = THINKING_LEVELS.indexOf(lv);
 	return i < 0 ? 0 : i;
 }
-function syncEffort() {
-	const tier = effortTier(state.thinkingLevel || "off");
-	document.querySelectorAll(".effort").forEach((b) => b.classList.toggle("max", tier === EFFORT_ICONS.length - 1));
-	document.querySelectorAll(".effort").forEach((box) => {
-		if (!box.childElementCount) EFFORT_ICONS.forEach((s) => { const d = document.createElement("span"); d.innerHTML = s; if (d.firstChild) box.appendChild(d.firstChild); });
-		[...box.children].forEach((c, i) => c.classList.toggle("on", i === tier));
-	});
+function setEffortEl(box, lv, rebuild = false) {
+	if (!box) return;
+	const icons = (THEME.icons && Array.isArray(THEME.icons.effort) && THEME.icons.effort.length) ? THEME.icons.effort : EFFORT_ICONS;
+	const tier = effortTier(lv || "off");
+	box.classList.toggle("max", tier === icons.length - 1);
+	if (rebuild || box.childElementCount !== icons.length) {
+		box.innerHTML = "";
+		icons.forEach((inner, idx) => {
+			const d = document.createElement("span");
+			d.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${EFFORT_W[idx] || 1.8}" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+			if (d.firstChild) box.appendChild(d.firstChild);
+		});
+	}
+	[...box.children].forEach((c, i) => c.classList.toggle("on", i === tier));
+}
+function syncEffort(rebuild = false) {
+	const lv = state.thinkingLevel || "off";
+	document.querySelectorAll(".effort").forEach((box) => setEffortEl(box, lv, rebuild));
 }
 function commitThink(lv) {
 	if (!lv) return;
@@ -2663,7 +3460,7 @@ function commitThink(lv) {
 	syncEffort();
 	// 松手不关弹窗: 保留面板方便继续微调/查看; 关闭走点外部或再点按钮
 }
-// 思考强度: 滑块式 popover —— 渐变填充轨道 + 离散刻度点 + 白色圆 thumb, 拖拽/点按即选
+// 思考强度: 滑块式 popover —— 拖拽时弹窗内图标实时联动，松手确认后再同步到底栏按钮
 function renderThinkPop() {
 	const box = $("#think-pop");
 	box.innerHTML = "";
@@ -2672,12 +3469,13 @@ function renderThinkPop() {
 	let cur = Math.max(0, lvs.indexOf(state.thinkingLevel));
 	const pct = (i) => (n <= 1 ? 0 : (i / (n - 1)) * 100);
 	box.innerHTML = `
-		<div class="tsl-head"><span class="effort tsl-effort" aria-hidden="true"></span><span class="tsl-cur"></span><span class="tsl-sub">思考强度</span></div>
+		<div class="tsl-head"><span class="effort tsl-effort" aria-hidden="true"></span><span class="tsl-cur"></span></div>
 		<div class="tsl-track"><div class="tsl-fill"></div><div class="tsl-thumb"></div></div>`;
 	const track = box.querySelector(".tsl-track");
 	const fill = box.querySelector(".tsl-fill");
 	const thumb = box.querySelector(".tsl-thumb");
 	const curEl = box.querySelector(".tsl-cur");
+	const popEffort = box.querySelector(".tsl-effort");
 	curEl.textContent = lvs[cur] || "off";
 	for (let i = 0; i < n; i++) {
 		const d = document.createElement("i");
@@ -2688,18 +3486,22 @@ function renderThinkPop() {
 	const colFor = (i) => EFFORT_COLORS[Math.max(0, Math.min(EFFORT_COLORS.length - 1, i))] || "#94a3b8";
 	const place = (i) => { fill.style.width = pct(i) + "%"; thumb.style.left = pct(i) + "%"; const c = colFor(i); fill.style.background = `linear-gradient(90deg, ${c}55, ${c})`; thumb.style.borderColor = c; };
 	place(cur);
+	setEffortEl(popEffort, lvs[cur] || "off");
 	let dragging = false;
 	const setFromX = (cx) => {
 		const r = track.getBoundingClientRect();
 		const t = Math.min(1, Math.max(0, (cx - r.left) / (r.width || 1)));
 		const i = Math.round(t * (n - 1));
-		place(i); curEl.textContent = lvs[i] || "off";
-		return lvs[i];
+		const lv = lvs[i] || "off";
+		place(i);
+		curEl.textContent = lv;
+		setEffortEl(popEffort, lv); // 仅实时更新弹窗内图标，底栏按钮等松手后再同步
+		return lv;
 	};
 	track.addEventListener("pointerdown", (e) => { dragging = true; try { track.setPointerCapture(e.pointerId); } catch {} setFromX(e.clientX); });
 	track.addEventListener("pointermove", (e) => { if (dragging) setFromX(e.clientX); });
-	track.addEventListener("pointerup", (e) => { if (!dragging) return; dragging = false; commitThink(setFromX(e.clientX)); });
-	track.addEventListener("pointercancel", () => { dragging = false; place(cur); });
+	track.addEventListener("pointerup", (e) => { if (!dragging) return; dragging = false; const lv = setFromX(e.clientX); cur = Math.max(0, lvs.indexOf(lv)); commitThink(lv); });
+	track.addEventListener("pointercancel", () => { dragging = false; place(cur); curEl.textContent = lvs[cur] || "off"; setEffortEl(popEffort, lvs[cur] || "off"); });
 	syncEffort();
 }
 function updateTermBadge() {
@@ -3183,7 +3985,7 @@ function applyHistoryItem(item, parent) {
 				else if (b.type === "thinking") {
 					const det = document.createElement("details");
 					det.className = "thinking";
-					det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 2 Q11.5 8.5 18 10 Q11.5 11.5 10 18 Q8.5 11.5 2 10 Q8.5 8.5 10 2 Z" fill="currentColor" stroke="none"/></svg><span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
+					det.innerHTML = `<summary>${thinkingIconSvg()}<span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
 					det.querySelector(".thinking-body").textContent = b.text;
 					ia.md.prepend(det);
 				} else if (b.type === "toolCall") {
@@ -3505,11 +4307,30 @@ document.addEventListener("click", (e) => {
 	if (!btn) return;
 	const pre = document.getElementById(btn.dataset.target);
 	if (!pre) return;
-	navigator.clipboard.writeText(pre.textContent).then(() => {
+	const done = () => {
 		btn.classList.add("ok");
 		btn.innerHTML = ICON.checkSm;
 		setTimeout(() => { btn.classList.remove("ok"); btn.innerHTML = ICON.copy; }, 1200);
-	});
+	};
+	const fallbackCopy = (text) => {
+		try {
+			const ta = document.createElement("textarea");
+			ta.value = text;
+			ta.setAttribute("readonly", "");
+			ta.style.position = "fixed";
+			ta.style.opacity = "0";
+			document.body.appendChild(ta);
+			ta.select();
+			const ok = document.execCommand("copy");
+			ta.remove();
+			if (ok) done(); else toast("当前环境限制剪贴板访问，请长按手动复制", "warn");
+		} catch { toast("当前环境限制剪贴板访问，请长按手动复制", "warn"); }
+	};
+	if (navigator.clipboard && navigator.clipboard.writeText) {
+		navigator.clipboard.writeText(pre.textContent).then(done).catch(() => fallbackCopy(pre.textContent));
+	} else {
+		fallbackCopy(pre.textContent);
+	}
 });
 
 // 下载按钮(助手用 file: 链接发给用户的文件): 走 /api/file 取回 blob 触发浏览器下载。
@@ -3572,10 +4393,16 @@ if ("serviceWorker" in navigator) {
 	document.addEventListener("keydown", ask, { once: true });
 })();
 
+themeStateReady = true;
+syncSendReady();
+syncPermIcon(true);
+syncAdvBar();
+const ctxChipEl = $("#ctx-chip"); if (ctxChipEl) { ctxChipEl.style.cursor = "pointer"; ctxChipEl.title = "点击压缩上下文"; ctxChipEl.onclick = () => $("#btn-compact")?.click(); }
+
 // boot: token from URL query, then localStorage
 const urlToken = new URLSearchParams(location.search).get("token");
 if (urlToken) setToken(urlToken);
-const saved = localStorage.getItem("pi-mobile-token");
+let saved = null; try { saved = localStorage.getItem("pi-mobile-token"); } catch { /* sandboxed storage */ }
 if (!urlToken && saved) setToken(saved);
 if (state.token) {
 	if (window.PiSessionSocket) {
