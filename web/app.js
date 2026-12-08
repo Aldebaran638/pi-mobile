@@ -1004,6 +1004,7 @@ const state = {
 	h: {                 // history windowing state (see windowing section)
 		items: [], start: 0, end: 0, batches: [], tailSpacer: null, io: null,
 	},
+	activeTools: new Set(),
 	toolItems: new Map(), // toolCallId -> {el, bodyEl, statusEl, done, isError}
 	currentAssistant: null,
 	assistantParts: new Map(), // "text:0" -> element
@@ -1610,7 +1611,7 @@ async function resumeSession(s) {
 	try {
 		const res = await api("/api/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cwd, sessionFile: s.path }) });
 		if (!res.ok) throw new Error((await res.json()).error || res.status);
-		enterChat(cached?.history ?? null, cached?.historyVersion ?? null, cached?.historyPage ?? null);
+		enterChat(await res.json(), cached?.history ?? null, cached?.historyVersion ?? null, cached?.historyPage ?? null);
 	} catch (e) { toast("打开会话失败：" + e.message, "error"); }
 }
 async function startNewSession(cwd) {
@@ -1618,10 +1619,11 @@ async function startNewSession(cwd) {
 	try {
 		const res = await api("/api/open", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cwd }) });
 		if (!res.ok) throw new Error((await res.json()).error || res.status);
-		enterChat();
+		enterChat(await res.json());
 	} catch (e) { toast("打开目录失败：" + e.message, "error"); }
 }
-function enterChat(cachedHistory = null, cachedVersion = null, historyPage = null) {
+function enterChat(opened, cachedHistory = null, cachedVersion = null, historyPage = null) {
+	if (!opened.sessionFile || state.ws?.readyState !== WebSocket.OPEN) throw new Error("会话连接未就绪，请重试");
 	state.remoteHistory = historyPage;
 	// 瞬开: 有缓存历史就先渲染(不等 hello 往返)。hello 到达后指纹一致则
 	// 不再重渲(applyHello 里判); 不一致才重渲 + 覆写缓存。
@@ -1633,7 +1635,8 @@ function enterChat(cachedHistory = null, cachedVersion = null, historyPage = nul
 	state.assistantParts.clear();
 	if (cachedHistory) hReset(cachedHistory);
 	show("chat");
-	if (state.ws && state.ws.readyState === WebSocket.OPEN) state.ws.send(JSON.stringify({ type: "hello", ...(state.cachedVersion ? { historyVersion: state.cachedVersion } : {}) }));
+	// HTTP open resolves the file; WS open binds this connection to exactly that file.
+	state.ws.send(JSON.stringify({ type: "open", cwd: opened.cwd, sessionFile: opened.sessionFile }));
 }
 
 // ---------------------------------------------------------------------------
@@ -2505,11 +2508,13 @@ function onEvent(ev) {
 		case "agent_end": {
 			// 本轮结束。若 pi 预告要自动重试(willRetry), 保持停止键 + 等待脉冲,
 			// 让重试间隙(报错→下一次重试)也能点停止; 不重试才归位。
+			state.activeTools.clear();
 			if (!ev.willRetry) { setStreaming(false); setStarState("idle"); }
+			else setStarState("waiting");
 			state.suppressUserEcho = false; // 兜底: 本轮结束仍未消费的抑制位清零
 			break;
 		}
-		case "agent_settled": setStreaming(false); setStarState("idle"); break; // pi's true end-of-turn signal (run-active flag cleared)
+		case "agent_settled": state.activeTools.clear(); setStreaming(false); setStarState("idle"); break; // pi's true end-of-turn signal (run-active flag cleared)
 		case "message_start": {
 			const m = ev.message;
 			if (m.role === "user") {
@@ -2528,6 +2533,7 @@ function onEvent(ev) {
 			if (!ae) break;
 			if ((ae.type === "text_delta" || ae.type === "thinking_delta" || ae.type === "toolcall_end") && !state.currentAssistant) startAssistantTurn();
 			if (ae.type === "text_delta") { assistantAppend(ae.contentIndex, "text", ae.delta); setStarState("generating"); }
+			else if (ae.type === "thinking_start") setStarState("thinking");
 			else if (ae.type === "thinking_delta") { assistantAppend(ae.contentIndex, "thinking", ae.delta); setStarState("thinking"); }
 			else if (ae.type === "toolcall_end") { addToolFromToolCall(ae.toolCall.id, ae.toolCall.name, ae.toolCall.arguments, ae.toolCall.parentToolCallId); setStarState("tool"); }
 			break;
@@ -2538,7 +2544,7 @@ function onEvent(ev) {
 			else if (m.role === "toolResult") attachToolResult(m);
 			break;
 		}
-		case "tool_execution_start": addToolFromToolCall(ev.toolCallId, ev.toolName, ev.args, ev.parentToolCallId); setStarState("tool"); break;
+		case "tool_execution_start": state.activeTools.add(ev.toolCallId); addToolFromToolCall(ev.toolCallId, ev.toolName, ev.args, ev.parentToolCallId); setStarState("tool"); break;
 		case "tool_execution_update": {
 			let item = state.toolItems.get(ev.toolCallId);
 			if (!item) item = makeToolCard(ev.toolCallId, ev.toolName, ev.args, false, false, null, null);
@@ -2556,9 +2562,8 @@ function onEvent(ev) {
 				const t = r && typeof r !== "string" && Array.isArray(r.content) ? toolResultText(r.content) : (typeof r === "string" ? r : "");
 				finishToolCard(item, t, r?.details, ev.isError);
 			}
-			// 卡片可能已被 makeToolCard 提前完成(done=true), 但工具执行确实结束了,
-			// 等模型下一句 → 等待(脉冲); 星星归位不依赖卡片 done 状态
-			setStarState("waiting");
+			state.activeTools.delete(ev.toolCallId);
+			setStarState(state.activeTools.size ? "tool" : "waiting");
 			break;
 		}
 		case "queue_update": queueBanner(ev.steering, ev.followUp); break;
@@ -2670,7 +2675,7 @@ function onBashStart(p) {
 //           waiting+generating→loading(笔画脉冲) / tool→tool(轻倾+微光点)。
 let starState = "idle";
 const STAR_LABEL = { idle: "空闲", waiting: "等待模型响应", thinking: "模型思考中", generating: "模型生成中", tool: "工具执行中" };
-const STAR_TO_PI = { idle: "space", waiting: "loading", thinking: "thinking", generating: "thinking", tool: "tool" };
+const STAR_TO_PI = { idle: "space", waiting: "loading", thinking: "thinking", generating: "loading", tool: "tool" };
 
 // 呼吸π核引擎: 参数阻尼插值, 任意两态切换无缝过渡, 静止态自动休眠。
 // 直接操作 HTML 里已有的 <g>/<path>/<circle>, 不重建 DOM(规格书铁律)。
@@ -2678,9 +2683,9 @@ const piIcon = (function () {
 	const btn = $("#chat-fab");
 	const svg = btn && btn.querySelector("svg");
 	const g = svg && svg.querySelector("g");
-	const path = svg && svg.querySelector("path");
 	const dot = svg && svg.querySelector(".pi-spark");
-	if (!g || !path) return { setState() {}, state: () => "space", cur: () => ({}) };
+	// A theme may draw π with polygons or other SVG primitives, without any path.
+	if (!g) return { setState() {}, state: () => "space", cur: () => ({}) };
 	const reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 	let state = "space";
 	let cur = { sx: 1, sy: 1, rot: 0, lw: 4.6, spark: 0 };
@@ -2781,6 +2786,7 @@ const piIcon = (function () {
 })();
 
 function setStarState(s) {
+	if (state.activeTools.size && s !== "idle") s = "tool";
 	if (starState === s) return;
 	const wasThinking = starState === "thinking";
 	starState = s;
@@ -3374,19 +3380,6 @@ function renderPermPop() {
 	}
 	box.appendChild(grid);
 }
-// 模型/思考强度回退: 新模型不支持当前思考强度时, 回退到默认(若无)或最低支持级别
-function lowestSupportedThinking(m) {
-	for (const lv of THINKING_LEVELS) if (lv !== "off" && supportedThinkingLevels(m).includes(lv)) return lv;
-	return "off";
-}
-function ensureThinkingFor(m) {
-	if (!m) return;
-	const sup = supportedThinkingLevels(m);
-	if (sup.includes(state.thinkingLevel)) return;
-	const fb = (m.defaultThinkingLevel != null && sup.includes(m.defaultThinkingLevel)) ? m.defaultThinkingLevel : lowestSupportedThinking(m);
-	state.thinkingLevel = fb;
-	state.ws?.send(JSON.stringify({ type: "thinking", level: fb }));
-}
 function renderModelPop() {
 	const listBox = $("#mp-models");
 	listBox.innerHTML = "";
@@ -3414,8 +3407,8 @@ function renderModelPop() {
 			b.innerHTML = `${vendorIconHtml(modelVendorKey(m))}<span class="m-name"></span><span class="m-check">${active ? "✓" : ""}</span>`;
 			b.querySelector(".m-name").textContent = m.name || m.id;
 			b.onclick = () => {
-				state.ws?.send(JSON.stringify({ type: "model", provider: m.provider, id: m.id }));
-				ensureThinkingFor(m);
+				if (state.ws?.readyState !== WebSocket.OPEN) return toast("未连接", "error");
+				state.ws.send(JSON.stringify({ type: "model", provider: m.provider, id: m.id }));
 				$("#model-pop").classList.add("hidden");
 				renderComposerTools();
 			};
@@ -3954,11 +3947,9 @@ function bootRestoreLastSession() {
 	bootRestored = true;
 	let s = null;
 	try { s = JSON.parse(localStorage.getItem("pi-mobile-last-session") || "null"); } catch {}
-	if (!s || !s.sessionFile) return;
-	// 服务器推的会话和记住的不同(被污染了) → 重新打开记住的那个。
-	if (s.sessionFile !== state.sessionFile) {
-		state.ws?.send(JSON.stringify({ type: "open", cwd: s.cwd, sessionFile: s.sessionFile }));
-	}
+	// Even a matching initial snapshot is not proof the new socket is subscribed.
+	s = s?.sessionFile ? s : { cwd: state.cwd, sessionFile: state.sessionFile };
+	if (s.cwd && s.sessionFile) state.ws?.send(JSON.stringify({ type: "open", cwd: s.cwd, sessionFile: s.sessionFile }));
 }
 function applyHello(p) {
 	const nativeStatus = document.getElementById("native-connection-status");
@@ -3987,6 +3978,7 @@ function applyHello(p) {
 	// 应用新会话快照时清掉(当前查看会话的 live bash 由它自己的 bash_start 重建)。
 	state.bashRunning = false;
 	state.bashItem = null;
+	state.activeTools.clear();
 	state.contextUsage = p.state.contextUsage ?? null;
 	state.compacting = !!p.state.compacting;
 	setCompactBtnBusy(!!p.state.compacting);
