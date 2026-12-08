@@ -3300,6 +3300,10 @@ function connect() {
 		try { p = JSON.parse(e.data); } catch { return; }
 		if (p.type === "hello") applyHello(p);
 		else if (p.type === "event") { if (!p.sessionFile || p.sessionFile === state.sessionFile) onEvent(p.event); }
+		else if (p.type === "models") {
+			state.models = p.models || [];
+			renderComposerTools();
+		}
 		else if (p.type === "state" && (!p.sessionFile || !state.sessionFile || p.sessionFile === state.sessionFile)) {
 			state.open = p.open; state.cwd = p.cwd; state.model = p.model;
 			state.thinkingLevel = p.thinkingLevel; state.sessionName = p.sessionName; syncEffort();

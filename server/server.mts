@@ -158,9 +158,26 @@ function sendCompletion(sessionFile: string, entry: SessionEntry) {
 	}
 }
 
+// Keep the shared runtime (sessions hold a reference to it), but reload its local catalog
+// when models.json changes. Serialize refreshes so requests never validate against a half-built catalog.
+let runtimeSync: Promise<Awaited<ReturnType<typeof ModelRuntime.create>>> | undefined;
+let modelsRevision: string | undefined;
 async function getRuntime() {
-	if (!modelRuntime) modelRuntime = await ModelRuntime.create();
-	return modelRuntime;
+	if (runtimeSync) return runtimeSync;
+	runtimeSync = (async () => {
+		let revision: string;
+		try { revision = fs.readFileSync(path.join(getAgentDir(), "models.json"), "utf8"); }
+		catch (e) { if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e; revision = ""; }
+		if (!modelRuntime) modelRuntime = await ModelRuntime.create();
+		else if (revision !== modelsRevision) await modelRuntime.refresh({ allowNetwork: false });
+		modelsRevision = revision;
+		return modelRuntime;
+	})();
+	try { return await runtimeSync; } finally { runtimeSync = undefined; }
+}
+
+async function availableModels(rt: Awaited<ReturnType<typeof getRuntime>>) {
+	return (await rt.getAvailable()).map((m) => ({ provider: m.provider, id: m.id, name: m.name, reasoning: m.reasoning, thinkingLevelMap: m.thinkingLevelMap }));
 }
 
 function broadcast(msg: unknown) {
@@ -360,7 +377,7 @@ function loadPermissionMode(sessionFile: string): "strict" | "ask" | "allow" | u
 		return m === "strict" || m === "ask" || m === "allow" ? m : undefined;
 	} catch { return undefined; }
 }
-async function openSession(targetCwd: string, sessionFile?: string, forceNew = false): Promise<void> {
+async function openSession(targetCwd: string, sessionFile?: string, forceNew = false, replace?: SessionEntry): Promise<void> {
 	const resolvedCwd = path.resolve(targetCwd);
 	// If the exact same session is already live in the Map, just re-view it —
 	// re-creating would abort any in-flight turn and drop queued follow-ups.
@@ -369,7 +386,7 @@ async function openSession(targetCwd: string, sessionFile?: string, forceNew = f
 	// background. That is the whole point of multi-session.)
 	if (sessionFile) {
 		const key = path.resolve(sessionFile);
-		if (sessions.has(key)) { setViewed(key); return; }
+		if (!replace && sessions.has(key)) { setViewed(key); return; }
 	} else if (!forceNew) {
 		// Open by cwd (no explicit file): resume the live session for this cwd
 		// if one exists (switching back to a directory you were just in), else
@@ -457,6 +474,12 @@ async function openSession(targetCwd: string, sessionFile?: string, forceNew = f
 			broadcast({ type: "state", sessionFile: key, ...(await stateOf(entry)), compacting: false });
 		}
 	});
+	if (replace && (sessions.get(key) !== replace || replace.session.isStreaming || replace.session.isCompacting)) {
+		entry.unsubscribe();
+		entry.session.dispose();
+		return;
+	}
+	if (replace) { replace.unsubscribe(); replace.session.dispose(); }
 	sessions.set(key, entry);
 	// 挂载交互协作(选择题/计划模式/后台shell/工具权限)。attach 设置 pi 的
 	// interactive hooks, 必须在首次 prompt 前完成, 否则 agent 调不到 tool_use。
@@ -480,6 +503,11 @@ async function openSession(targetCwd: string, sessionFile?: string, forceNew = f
 		collab.pushTasks();
 	} catch (e) {
 		broadcast({ type: "error", message: "协作功能初始化失败: " + (e instanceof Error ? e.message : String(e)) });
+	}
+	if (replace) {
+		if (viewedKey === key) setViewed(key);
+		sendToViewing(key, { type: "state", ...(await stateOf(entry)) });
+		return;
 	}
 	setViewed(key);
 	if (result.modelFallbackMessage) broadcast({ type: "event", event: { type: "custom_message", customType: "mobile", content: result.modelFallbackMessage, display: true, id: "fallback", parentId: null, timestamp: new Date().toISOString() } });
@@ -556,11 +584,36 @@ function sendHistoryJson(req: http.IncomingMessage, res: http.ServerResponse, va
 	});
 }
 
+// Re-open idle sessions with invalid selections through the same SDK path as TUI.
+// Do not append a model change from a stale SessionManager (the TUI may have written meanwhile).
+let announcedModelsRevision: string | undefined;
+let modelCheckPending = false;
+async function syncModelSelections() {
+	const rt = await getRuntime();
+	for (const [key, entry] of sessions) {
+		const model = entry.session.model;
+		if (entry.session.isStreaming || entry.session.isCompacting || entry.streaming || entry.compacting) continue;
+		const current = model && rt.getModel(model.provider, model.id);
+		if (model && (!current || current.name !== model.name)) await openSession(entry.cwd, key, false, entry);
+	}
+	if (announcedModelsRevision !== modelsRevision) {
+		const revision = modelsRevision;
+		broadcast({ type: "models", models: await availableModels(rt) });
+		announcedModelsRevision = revision;
+	}
+	return rt;
+}
+setInterval(() => {
+	if (!sessions.size || modelCheckPending) return;
+	modelCheckPending = true;
+	void withExclusive(syncModelSelections).catch((e) => console.warn("Model sync:", e.message)).finally(() => { modelCheckPending = false; });
+}, 2500).unref();
+
 async function helloPayload(clientVersion?: { count: number; tailId: string | null; format?: string }, paged = false) {
-	const rt = await getRuntime().catch(() => undefined);
+	const rt = await syncModelSelections().catch(() => undefined);
 	let models: unknown[] = [];
 	if (rt) {
-		models = (await rt.getAvailable().catch(() => [])).map((m) => ({ provider: m.provider, id: m.id, name: m.name, reasoning: m.reasoning, thinkingLevelMap: m.thinkingLevelMap }));
+		models = await availableModels(rt).catch(() => []);
 	}
 	const history = buildHistory();
 	const version = { ...historyVersion(history), ...(paged ? { format: "paged-v1" } : {}) };
@@ -1100,11 +1153,16 @@ wss.on("connection", (ws, req) => {
 				}
 				case "model": {
 					if (!session || !msg.provider || !msg.id) break;
-					const rt = await getRuntime();
-					const model = rt.getModel(msg.provider, msg.id);
-					if (!model) return ws.send(JSON.stringify({ type: "error", message: `Model not found: ${msg.provider}/${msg.id}` }));
-					await session.setModel(model);
-					broadcast({ type: "state", ...(await state()) });
+					const key = viewedKey;
+					await withExclusive(async () => {
+						const rt = await syncModelSelections();
+						const entry = key ? sessions.get(key) : undefined;
+						if (!entry) return;
+						const model = rt.getModel(msg.provider, msg.id);
+						if (!model) return ws.send(JSON.stringify({ type: "error", message: `Model not found: ${msg.provider}/${msg.id}` }));
+						await entry.session.setModel(model);
+						sendToViewing(key, { type: "state", ...(await stateOf(entry)) });
+					});
 					break;
 				}
 				case "rename": {
