@@ -1849,23 +1849,18 @@ function onEvent(ev) {
 			if (e.type === "custom_message" && e.display) customItem(e.customType, userText(e.content));
 			else if (e.type === "label" && e.label) sysItem("pin", e.label, "label-pin");
 			else if (e.type === "model_change") sysItem(null, "模型 → " + e.provider + "/" + e.modelId);
-			else if (e.type === "thinking_level_change") noteThinkLevel(e.thinkingLevel);
+			else if (e.type === "thinking_level_change") { /* 思考级别切换不进聊天流, effort 图标已表达 */ }
 			else if (e.type === "compaction") compactionCard(e.summary, e.tokensBefore ? fmtTokens(e.tokensBefore) + " tokens" : "", "上下文压缩"); // 兜底: 若未来 pi 为压缩条目发 entry_appended, 也走卡片
 			else if (e.type === "branch_summary") compactionCard(e.summary, "", "分支摘要");
 			break;
 		}
 		case "session_info_changed": state.sessionName = ev.name; if (ev.name) state.sessionTitle = ev.name;
 		if (renamePending && ev.name === renamePending) { toast("已改名为「" + ev.name + "」"); renamePending = null; }
-		updateHeader(); break;		case "thinking_level_changed": state.thinkingLevel = ev.level; updateHeader(); syncEffort(); noteThinkLevel(ev.level); break;
+		updateHeader(); break;		case "thinking_level_changed": state.thinkingLevel = ev.level; updateHeader(); syncEffort(); break;
 	}
 }
 
-let thinkSysTimer = null;
-// 思考级别提示: 防抖合并, 连续多次切换只落一条(最终级别)
-function noteThinkLevel(level) {
-	clearTimeout(thinkSysTimer);
-	thinkSysTimer = setTimeout(() => sysItem(null, "思考级别 → " + level), 600);
-}
+// 思考级别切换不进聊天流: effort 图标已表达当前级别
 // ---------------------------------------------------------------------------
 // header / streaming state
 // ---------------------------------------------------------------------------
