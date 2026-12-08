@@ -1,4 +1,4 @@
-const CACHE = "pi-mobile-v145";
+const CACHE = "pi-mobile-v146";
 const SHELL = [
 	"/",
 	"/app.js",

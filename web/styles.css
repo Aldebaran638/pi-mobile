@@ -89,6 +89,7 @@
 
 	--dur-fast: 0.16s;
 	--dur-base: 0.24s;
+	--dur-tool-cycle: 0.48s;
 	--ease-std: cubic-bezier(0.4, 0, 0.2, 1);
 
 	--safe-b: env(safe-area-inset-bottom, 0px);
@@ -514,6 +515,17 @@ details.tool-exec summary {
 }
 details.tool-exec summary::-webkit-details-marker { display: none; }
 details.tool-exec summary .ic { color: var(--accent); flex: none; }
+/* Default live tool icon: one full lift-and-return, repeating until the tool finishes. */
+@media (prefers-reduced-motion: no-preference) {
+	.theme-default-tool-motion .tool-motion {
+		display: inline-flex;
+		animation: toolRunCycle var(--dur-tool-cycle) var(--ease-std) infinite;
+	}
+}
+@keyframes toolRunCycle {
+	0%, 100% { transform: none; }
+	45% { transform: translateY(-2px) rotate(-12deg) scale(1.08); }
+}
 .tool-label { color: var(--text); font: 600 12.5px ui-monospace, monospace; flex: none; }
 .tool-args { color: var(--muted); font-weight: 400; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
 details.tool-exec .status { display: inline-flex; align-items: center; flex: none; }

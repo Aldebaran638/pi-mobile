@@ -738,6 +738,7 @@ function applyThemeTokens() {
 }
 
 function applyThemeCss() {
+	document.documentElement.classList.toggle("theme-default-tool-motion", !THEME.animations?.toolIconRunning);
 	let st = document.getElementById("pi-theme-css");
 	const parts = [];
 	if (THEME.animations && typeof THEME.animations === "object") {
@@ -1829,6 +1830,17 @@ function compactionCard(summary, metaText, label, parent, deferredItem) {
 	scrollBottom();
 	return det;
 }
+// Let the current cycle finish even if the tool result arrives before the first paint.
+function armToolMotion(icon, card) {
+	if (!icon) return;
+	icon.classList.add("tool-motion");
+	const finishCycle = (event) => {
+		if (event.target !== icon || event.animationName !== "toolRunCycle" || card.classList.contains("running")) return;
+		icon.classList.remove("tool-motion");
+		icon.removeEventListener("animationiteration", finishCycle);
+	};
+	icon.addEventListener("animationiteration", finishCycle);
+}
 // 实时 bash 卡片（! / !! 指令模式，流式回显）
 function liveBashItem(command, excluded) {
 	const card = document.createElement("details");
@@ -1840,6 +1852,7 @@ function liveBashItem(command, excluded) {
 	const body = document.createElement("div");
 	body.className = "tool-body";
 	const item = { card, head, bodyEl: body, statusEl: head.querySelector(".status") };
+	armToolMotion(head.querySelector(".ic"), card);
 	setToolStatus(item, "run");
 	card.append(head, body);
 	hAppendNode(card);
@@ -1890,7 +1903,7 @@ function bashItem(m, parent) {
 	hAppendNode(card);
 	scrollBottom();
 }
-function makeToolCard(toolCallId, name, args, done, isError, text, details, parent) {
+function makeToolCard(toolCallId, name, args, done, isError, text, details, parent, live = false) {
 	if (state.toolItems.has(toolCallId)) return state.toolItems.get(toolCallId);
 	const card = document.createElement("details");
 	card.className = "tool-exec " + (done ? (isError ? "error" : "ok") : "running");
@@ -1903,6 +1916,7 @@ function makeToolCard(toolCallId, name, args, done, isError, text, details, pare
 	const item = { el: card, bodyEl: body, statusEl: head.querySelector(".status"), done: false, isError: false, name, args, toolCallId, command: name === "bash" ? (args?.command || "") : null };
 	state.toolItems.set(toolCallId, item);
 	setToolStatus(item, "run");
+	if (live) armToolMotion(head.querySelector(".tool-ic-wrap"), card);
 	if (done) finishToolCard(item, text, details, isError); // done=false 时保持 running/pulse 加载态, 等 tool_execution_end/attachToolResult 才完成
 	card.append(head, body);
 	if (parent) { parent.appendChild(card); }
@@ -2213,7 +2227,7 @@ function finishAssistant(m) {
 function addToolFromToolCall(toolCallId, name, args, parentToolCallId) {
 	// 嵌套工具调用(parentToolCallId 存在) → 渲染进父卡的 .tool-nested 容器; 否则进主聊天流。
 	const container = parentToolCallId ? nestedContainer(parentToolCallId) : undefined;
-	makeToolCard(toolCallId, name, args, false, false, null, null, container);
+	makeToolCard(toolCallId, name, args, false, false, null, null, container, true);
 }
 function attachToolResult(m) {
 	const item = state.toolItems.get(m.toolCallId);
@@ -2551,7 +2565,7 @@ function onEvent(ev) {
 		case "tool_execution_start": state.activeTools.add(ev.toolCallId); addToolFromToolCall(ev.toolCallId, ev.toolName, ev.args, ev.parentToolCallId); setStarState("tool"); break;
 		case "tool_execution_update": {
 			let item = state.toolItems.get(ev.toolCallId);
-			if (!item) item = makeToolCard(ev.toolCallId, ev.toolName, ev.args, false, false, null, null);
+			if (!item) item = makeToolCard(ev.toolCallId, ev.toolName, ev.args, false, false, null, null, undefined, true);
 			const pr = ev.partialResult;
 			if (pr) {
 				const t = typeof pr === "string" ? pr : Array.isArray(pr?.content) ? toolResultText(pr.content) : "";
