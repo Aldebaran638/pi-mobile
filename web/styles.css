@@ -566,8 +566,8 @@ details.tool-exec.error .tool-label { color: var(--red); }
 }
 .attach-btn:active { background: color-mix(in srgb, var(--accent) 18%, var(--input-bg)); }
 /* ---------- 输入区工具排: 终端(弹出列表) / 权限(单击切换) / 模型+思考(浮动小菜单) ---------- */
-.composer-tools { display: flex; align-items: center; gap: 8px; }
-.ct-cell { position: relative; display: inline-flex; flex: 0 0 72px; min-width: 0; }
+.composer-tools { position: relative; display: flex; align-items: center; gap: 8px; }
+.ct-cell { display: inline-flex; flex: 0 0 72px; min-width: 0; }
 .composer-tools > .ct-cell:first-child { flex: 0 0 44px; }
 .ct-btn {
 	position: relative; width: 44px; height: 44px;
@@ -585,11 +585,11 @@ details.tool-exec.error .tool-label { color: var(--red); }
 .ct-perm-btn { width: 100%; height: 34px; gap: 5px; padding: 0 8px; justify-content: flex-start; color: var(--text); }
 .ct-perm-btn svg { flex: none; color: var(--muted); }
 .ct-perm-label { font-size: 12.5px; font-weight: 600; }
-.ct-pop-perm { left: 0; right: auto; width: min(190px, calc(100vw - 24px)); }
+.ct-pop-perm { --ct-pop-width: 190px; }
 #mp-thinking.chips { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
 .mp-back .m-name { color: var(--muted); }
-.ct-model-cell { flex: 0 0 32%; min-width: 0; margin-left: auto; } /* 固定比例 + 靠右(留空隙贴右) */
-.ct-think-cell { flex: 0 0 88px; min-width: 0; }
+.ct-model-cell { flex: 1 1 0; min-width: 44px; max-width: 228px; }
+.ct-think-cell { flex: 0 0 44px; }
 .ct-perm-btn span, .ct-model-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ct-model-btn { width: 100%; height: 34px; gap: 5px; padding: 0 8px; justify-content: flex-start; color: var(--text); }
 .ct-model-btn svg { flex: none; color: var(--muted); }
@@ -599,20 +599,24 @@ details.tool-exec.error .tool-label { color: var(--red); }
 }
 /* 浮动小菜单(非常规模态): 锚在按钮上方, 点外部收掉; 展开/收起带流畅动画 */
 .ct-pop {
-	position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 60;
+	position: absolute; bottom: calc(100% + 8px); left: 50%; z-index: 60;
+	width: min(var(--ct-pop-width, 260px), 100%);
 	background: var(--bg2); border: 1px solid var(--border); border-radius: 14px;
 	box-shadow: 0 8px 28px rgba(0,0,0,.45); padding: 8px;
-	max-height: 46dvh; overflow-y: auto;
-	opacity: 0; transform: translateY(8px) scale(.96); pointer-events: none;
-	transition: opacity .2s ease, transform .25s cubic-bezier(.34, 1.56, .64, 1);
+	max-height: min(34dvh, 320px); overflow-y: auto; overscroll-behavior: contain;
+	visibility: hidden; opacity: 0; pointer-events: none;
+	transform: translateX(-50%) translateY(8px) scale(.96); transform-origin: bottom center;
+	transition: opacity .2s ease, transform .25s ease-out, visibility 0s linear .25s;
 }
+.ct-pop.hidden { display: block !important; } /* Keep a rendered box for the enter/exit transitions. */
 .ct-pop:not(.hidden) {
-	opacity: 1; transform: translateY(0) scale(1); pointer-events: auto;
+	visibility: visible; opacity: 1; transform: translateX(-50%); pointer-events: auto; transition-delay: 0s;
 }
-.ct-pop-model { width: min(320px, calc(100vw - 24px)); left: auto; right: 0; }
+@media (prefers-reduced-motion: reduce) { .ct-pop { transition: none; } }
+.ct-pop-model { --ct-pop-width: 280px; }
 .ct-think-btn { gap: 4px; padding: 6px 8px; justify-content: center; width: 100%; }
 .ct-think-label { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; min-width: 0; }
-.ct-pop-think { width: min(240px, calc(100vw - 24px)); left: auto; right: 0; padding: 12px 14px; }
+.ct-pop-think { --ct-pop-width: 240px; padding: 12px 14px; }
 /* 思考强度滑块: 渐变填充 + 离散刻度点 + 白色圆 thumb, 缓动流畅 */
 .tsl-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14px; }
 .tsl-cur { font-size: 15px; font-weight: 700; color: var(--text); letter-spacing: .2px; }
@@ -628,7 +632,13 @@ details.tool-exec.error .tool-label { color: var(--red); }
 .effort > svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transform: scale(.4) rotate(-40deg); transition: opacity .26s ease, transform .32s cubic-bezier(.34, 1.56, .64, 1); }
 .effort > svg.on { opacity: 1; transform: scale(1) rotate(0deg); }
 .tsl-head .effort { margin-right: 8px; }
-.ct-pop-term { width: min(280px, calc(100vw - 24px)); }
+.ct-pop-term { --ct-pop-width: 260px; }
+@media (max-width: 400px) {
+	.composer-tools { justify-content: space-evenly; gap: 4px; }
+	.composer-tools > .ct-cell { flex: 0 0 44px; }
+	.composer-tools .ct-btn { width: 44px; height: 44px; justify-content: center; padding: 0; }
+	.ct-perm-label, .ct-model-label { display: none; }
+}
 .mp-title { font-size: 12px; color: var(--muted); letter-spacing: .05em; margin: 6px 4px; }
 .mp-title:not(:first-child) { margin-top: 12px; }
 .ct-pop-model .menu-models { gap: 4px; }
@@ -698,9 +708,9 @@ details.tool-exec.error .tool-label { color: var(--red); }
 /* ---------- menu overlay ---------- */
 .overlay { position: fixed; inset: 0; background: rgba(4,6,12,.6); z-index: 50; display: flex; align-items: flex-end; }
 .menu-panel {
-	width: 100%; background: var(--bg2); border-radius: 20px 20px 0 0;
+	width: min(100%, 420px); margin-inline: auto; background: var(--bg2); border-radius: 20px 20px 0 0;
 	border-top: 1px solid var(--border); padding: 10px 16px calc(18px + var(--safe-b));
-	max-height: 82dvh; overflow-y: auto;
+	max-height: min(55dvh, 420px); overflow-y: auto; overscroll-behavior: contain;
 }
 .menu-handle { width: 36px; height: 4px; border-radius: 2px; background: var(--border); margin: 4px auto 10px; }
 .menu-panel h3 { margin: 14px 0 8px; font-size: 13px; color: var(--muted); letter-spacing: .05em; }

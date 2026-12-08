@@ -2474,6 +2474,9 @@ function renderComposerTools() {
 	bindComposerTools();
 	const m = state.model;
 	$("#model-btn-label").textContent = m ? (m.name || m.id) : "模型";
+	const modelLabel = m ? `模型：${m.name || m.id}` : "选择模型";
+	$("#btn-model").title = modelLabel;
+	$("#btn-model").setAttribute("aria-label", modelLabel);
 	// 模型按钮上的厂家标识: 官方 PNG 换掉通用芯片, 主题线稿仍走 svg
 	const vk = modelVendorKey(m);
 	const vmark = $("#model-vendor-mark");
@@ -2493,6 +2496,7 @@ function renderComposerTools() {
 	// 权限为单按钮, 点开展开菜单选择
 	const permShort = { strict: "严格", ask: "询问", allow: "放行" };
 	$("#perm-btn-label").textContent = permShort[state.permissionMode] || "权限";
+	$("#btn-perm").setAttribute("aria-label", `权限模式：${$("#perm-btn-label").textContent}`);
 	renderModelPop();
 	renderThinkPop();
 	updateTermBadge();
