@@ -743,6 +743,25 @@ details.tool-exec.error .tool-label { color: var(--red); }
 .composer-tools .ct-btn > svg { padding: 2px; }
 .model-row.active .m-vendor { color: var(--accent); }
 #btn-model.has-vendor svg { fill: currentColor; stroke: none; }
+/* 官方厂家标识: 单色 PNG 当蒙版, 颜色走 currentColor(昼黑/夜白, 选中态跟着强调色变) */
+.m-vendor.pv {
+	background: currentColor;
+	-webkit-mask: var(--pv) center / contain no-repeat;
+	mask: var(--pv) center / contain no-repeat;
+}
+#btn-model .m-vendor { width: 17px; height: 17px; flex: none; }
+#btn-model .m-vendor[hidden] { display: none; }
+/* 桌面端拖放文件到页面时的提示遮罩(纯提示, 不吃事件) */
+#drop-veil {
+	position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center;
+	background: color-mix(in srgb, var(--bg) 68%, transparent); pointer-events: none;
+}
+#drop-veil[hidden] { display: none; }
+.drop-hint {
+	display: flex; align-items: center; gap: 9px; padding: 14px 22px;
+	border: 1.5px dashed var(--border); border-radius: 14px;
+	background: var(--bg); color: var(--text); font-size: 14px;
+}
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
 	background: var(--bg); border: 1px solid var(--border); color: var(--text);

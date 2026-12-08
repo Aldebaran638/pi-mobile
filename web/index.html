@@ -17,7 +17,7 @@
 	<link rel="manifest" href="manifest.webmanifest">
 	<link rel="icon" href="icon-192.png">
 	<link rel="apple-touch-icon" href="apple-touch-icon.png">
-	<link rel="stylesheet" href="styles.css?v=107">
+	<link rel="stylesheet" href="styles.css?v=108">
 </head>
 <body>
 	<div id="app">
@@ -166,6 +166,7 @@
 					<div class="ct-cell ct-model-cell">
 						<button id="btn-model" class="ct-btn ct-model-btn" aria-label="模型与思考级别" title="模型与思考级别">
 							<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/></svg>
+							<span id="model-vendor-mark" class="m-vendor pv" hidden aria-hidden="true"></span>
 							<span id="model-btn-label" class="ct-model-label">模型</span>
 						</button>
 						<div id="model-pop" class="ct-pop ct-pop-model hidden" role="menu" aria-label="模型">
@@ -197,10 +198,15 @@
 		</section>
 	</div>
 	<div id="toast" role="status" aria-live="polite"></div>
+	<!-- 桌面端拖放文件到页面: 松手即挂到输入框(与回形针/粘贴同一条通道) -->
+	<div id="drop-veil" hidden><div class="drop-hint">
+		<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v11"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M5 19h14"/></svg>
+		<span>松开以添加文件</span>
+	</div></div>
 	<!-- 图片灯箱: 点聊天里的图片全屏放大; 双指缩放/拖动, 双击切换放大, 下滑或点空白关闭 -->
 	<div id="lightbox" hidden><img id="lightbox-img" alt=""></div>
 	<!-- 主题/素材包: 取消下面注释即可加载一套自定义图标(如 themes/demo.js); 注释掉 = 用内置默认主题 -->
 	<!-- <script src="themes/demo.js"></script> -->
-	<script src="app.js?v=167"></script>
+	<script src="app.js?v=169"></script>
 </body>
 </html>

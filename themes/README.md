@@ -65,4 +65,8 @@ window.PI_THEME = {
 ## icons.models — 模型厂家图标
 
 `models` 是对象映射(厂家键 → 内层 `<path>`): `openai` / `anthropic` / `google` / `deepseek` / `kimi` / `nvidia` / `perplexity` / `minimax`。
-按 provider/id/name 关键字匹配(simple-icons, CC0); 未命中回退通用芯片图标。厂家图标以 `fill: currentColor` 渲染(描边被禁用)。
+按 provider/id/name 关键字匹配; 未命中回退通用芯片图标。厂家图标以 `fill: currentColor` 渲染(描边被禁用)。
+
+内置默认主题下, 有官方标识的厂家(openai / anthropic / google / deepseek / kimi / minimax / qwen / glm / hunyuan / meta)
+直接用 `web/icons/providers/<name>-96.png`: 单色 PNG 当 CSS `mask`, 颜色走 `currentColor`, 所以昼/夜与选中态自动跟随。
+**只要主题改写了某个厂家的 `models` 值, 该厂家就回到主题的线稿**(与内置默认值逐字比较, 相同视为没改)。

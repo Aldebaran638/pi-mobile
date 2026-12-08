@@ -2280,6 +2280,31 @@ input().addEventListener("paste", (e) => {
 		handleFilesChosen(files, null);
 	}
 });
+// 桌面端: 把文件直接拖进页面即可挂到输入框(手机触屏无此交互)。
+// 必须 preventDefault, 否则浏览器会导航去打开拖进来的文件, 看起来就是"拖了没反应"。
+{
+	const veil = document.getElementById("drop-veil");
+	let depth = 0;
+	const hasFiles = (e) => {
+		const t = e.dataTransfer && e.dataTransfer.types;
+		return !!t && Array.prototype.indexOf.call(t, "Files") >= 0;
+	};
+	const show = (on) => { if (veil) veil.hidden = !on; };
+	window.addEventListener("dragenter", (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; show(true); });
+	window.addEventListener("dragover", (e) => {
+		if (!hasFiles(e)) return;
+		e.preventDefault();
+		if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+		show(true);
+	});
+	window.addEventListener("dragleave", (e) => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) show(false); });
+	window.addEventListener("drop", (e) => {
+		if (!hasFiles(e)) return;
+		e.preventDefault();
+		depth = 0; show(false);
+		handleFilesChosen(e.dataTransfer.files, null);
+	});
+}
 function refreshSession() {
 	if (!state.open) { toast("没有打开的会话"); return; }
 	if (state.streaming || state.bashRunning || state.compacting) { toast("会话进行中,先停止再刷新", "error"); return; }
@@ -2385,6 +2410,7 @@ const COMPOSER_TOOLS_HTML = `
 	<div class="ct-cell ct-model-cell">
 		<button id="btn-model" class="ct-btn ct-model-btn" aria-label="模型与思考级别" title="模型与思考级别">
 			<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/></svg>
+			<span id="model-vendor-mark" class="m-vendor pv" hidden aria-hidden="true"></span>
 			<span id="model-btn-label" class="ct-model-label">模型</span>
 		</button>
 		<div id="model-pop" class="ct-pop ct-pop-model hidden" role="menu" aria-label="模型">
@@ -2444,13 +2470,20 @@ function renderComposerTools() {
 	bindComposerTools();
 	const m = state.model;
 	$("#model-btn-label").textContent = m ? (m.name || m.id) : "模型";
-	const vendorInner = modelVendorInner(m);
-	if (vendorInner) {
-		$("#btn-model").querySelector("svg").innerHTML = vendorInner;
-		$("#btn-model").classList.add("has-vendor");
-	} else {
-		$("#btn-model").querySelector("svg").innerHTML = THEME.icons.model;
-		$("#btn-model").classList.remove("has-vendor");
+	// 模型按钮上的厂家标识: 官方 PNG 换掉通用芯片, 主题线稿仍走 svg
+	const vk = modelVendorKey(m);
+	const vmark = $("#model-vendor-mark");
+	const vsvg = $("#btn-model").querySelector("svg");
+	const vasset = !vendorThemedInner(vk || "") && vk && PROVIDER_MARKS[vk];
+	if (vmark) {
+		vmark.hidden = !vasset;
+		if (vasset) vmark.style.setProperty("--pv", `url('icons/providers/${vasset}-96.png')`);
+	}
+	if (vsvg) vsvg.style.display = vasset ? "none" : "";
+	if (!vasset) {
+		const inner = (vk && ((THEME.icons.models || {})[vk])) || null;
+		if (vsvg) vsvg.innerHTML = inner || THEME.icons.model;
+		$("#btn-model").classList.toggle("has-vendor", !!inner);
 	}
 	$("#think-btn-label").textContent = state.thinkingLevel || "off";
 	// 权限为单按钮, 点开展开菜单选择
@@ -2514,17 +2547,15 @@ function renderModelPop() {
 		// 当前选中模型所在的供应商默认展开
 		const currentVendor = modelVendorKey(state.model);
 		if (g.key === currentVendor) det.open = true;
-		const vin = (THEME.icons.models || {})[g.key];
 		const label = g.key ? (VENDOR_LABEL[g.key] || g.key) : "其他";
-		det.innerHTML = `<summary>${vin ? `<span class="m-vendor"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${vin}</svg></span>` : ""}<span class="mp-group-label"></span><span class="mp-count">${g.models.length}</span></summary><div class="mp-model-list"></div>`;
+		det.innerHTML = `<summary>${vendorIconHtml(g.key)}<span class="mp-group-label"></span><span class="mp-count">${g.models.length}</span></summary><div class="mp-model-list"></div>`;
 		det.querySelector(".mp-group-label").textContent = label;
 		const modelList = det.querySelector(".mp-model-list");
 		for (const m of g.models) {
 			const active = state.model && state.model.provider === m.provider && state.model.id === m.id;
 			const b = document.createElement("button");
 			b.className = "model-row" + (active ? " active" : "");
-			const mv = modelVendorInner(m);
-			b.innerHTML = `${mv ? `<span class="m-vendor"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${mv}</svg></span>` : ""}<span class="m-name"></span><span class="m-check">${active ? "✓" : ""}</span>`;
+			b.innerHTML = `${vendorIconHtml(modelVendorKey(m))}<span class="m-name"></span><span class="m-check">${active ? "✓" : ""}</span>`;
 			b.querySelector(".m-name").textContent = m.name || m.id;
 			b.onclick = () => {
 				state.ws?.send(JSON.stringify({ type: "model", provider: m.provider, id: m.id }));
@@ -2543,7 +2574,29 @@ function curModelFull() {
 	return (state.models || []).find((x) => x.provider === m.provider && x.id === m.id) || m;
 }
 
-// 模型厂家识别: provider/id/name 关键字 → 主题 icons.models 内层 path; 未命中返回 null(回退通用芯片)
+// 官方厂家标识: 单色 PNG(512 原始稿裁边后重采样到 96), 用 CSS mask 以 currentColor 上色,
+// 因此昼/夜主题与选中态(强调色)自动跟随, 不需要两套图。键 = 厂家键, 值 = 文件名(不含后缀)。
+const PROVIDER_MARKS = {
+	openai: "openai", anthropic: "anthropic", google: "gemini", deepseek: "deepseek",
+	kimi: "moonshot", minimax: "minimax", qwen: "qwen", glm: "zhipu", hunyuan: "hunyuan", meta: "meta",
+};
+// 主题若显式改写了某厂家的线稿, 就尊重主题; 否则用官方 PNG 标识
+function vendorThemedInner(key) {
+	const inner = (THEME.icons.models || {})[key];
+	return inner && inner !== DEFAULT_THEME.icons.models[key] ? inner : null;
+}
+const vendorSvgHtml = (inner) => `<span class="m-vendor"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${inner}</svg></span>`;
+// 厂家标识 HTML: 主题覆盖 → 官方 PNG → 内置线稿兜底 → 都没有则不显示
+function vendorIconHtml(key) {
+	if (!key) return "";
+	const themed = vendorThemedInner(key);
+	if (themed) return vendorSvgHtml(themed);
+	const asset = PROVIDER_MARKS[key];
+	if (asset) return `<span class="m-vendor pv" style="--pv:url('icons/providers/${asset}-96.png')" aria-hidden="true"></span>`;
+	const inner = (THEME.icons.models || {})[key];
+	return inner ? vendorSvgHtml(inner) : "";
+}
+// 模型厂家识别: provider/id/name 关键字 → 厂家键(供 vendorIconHtml / 分组用); 未命中返回 null
 const VENDOR_RULES = [
 	["openai", ["openai", "gpt-", "o1", "o3", "o4", "chatgpt", "dall-e", "whisper"]],
 	["anthropic", ["anthropic", "claude"]],
@@ -2553,31 +2606,29 @@ const VENDOR_RULES = [
 	["nvidia", ["nvidia"]],
 	["perplexity", ["perplexity", "pplx"]],
 	["minimax", ["minimax", "abab"]],
+	["hunyuan", ["hunyuan", "混元", "tencent"]],
+	["meta", ["meta", "llama"]],
 	["qwen", ["qwen", "tongyi", "通义"]],
 	["glm", ["glm", "zhipu", "智谱", "chatglm"]],
 ];
 function modelVendorKey(m) {
 	if (!m) return null;
-	const map = THEME.icons && THEME.icons.models;
-	if (!map) return null;
+	const map = (THEME.icons && THEME.icons.models) || {};
+	const known = (v) => !!map[v] || !!PROVIDER_MARKS[v];
 	const prov = (m.provider || "").toLowerCase();
 	const idn = (m.id || "").toLowerCase();
 	const nam = (m.name || "").toLowerCase();
 	for (const [vendor, kws] of VENDOR_RULES) {
-		if (!map[vendor]) continue;
+		if (!known(vendor)) continue;
 		if (kws.some((k) => idn.includes(k)) || kws.some((k) => nam.includes(k))) return vendor;
 	}
 	for (const [vendor, kws] of VENDOR_RULES) {
-		if (!map[vendor]) continue;
+		if (!known(vendor)) continue;
 		if (kws.some((k) => prov.includes(k))) return vendor;
 	}
 	return null;
 }
-const VENDOR_LABEL = { openai: "OpenAI", anthropic: "Claude", google: "Google", deepseek: "DeepSeek", kimi: "Kimi", nvidia: "NVIDIA", perplexity: "Perplexity", minimax: "MiniMax", qwen: "Qwen", glm: "GLM" };
-function modelVendorInner(m) {
-	const k = modelVendorKey(m);
-	return k ? (THEME.icons.models || {})[k] : null;
-}
+const VENDOR_LABEL = { openai: "OpenAI", anthropic: "Claude", google: "Google", deepseek: "DeepSeek", kimi: "Kimi", nvidia: "NVIDIA", perplexity: "Perplexity", minimax: "MiniMax", qwen: "Qwen", glm: "GLM", hunyuan: "腾讯混元", meta: "Meta" };
 // effort 图标: 一档一个; 内层 path 来自主题契约(icons.effort), 描边色/线宽逐档由 app 提供
 const EFFORT_COLORS = ["#94a3b8", "#60a5fa", "#34d399", "#a3e635", "#facc15", "#fb923c", "#ef4444"];
 const EFFORT_W = [1.6, 1.8, 2, 2.4, 2.8, 3.2, 3.6];
