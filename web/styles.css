@@ -722,6 +722,18 @@ details.tool-exec.error .tool-label { color: var(--red); }
 .mi-text { word-break: break-all; line-height: 1.35; }
 .menu-models { display: flex; flex-direction: column; gap: 6px; }
 .mp-vendor-group { margin-bottom: 4px; }
+/* Animate the native details body, not the whole model popover. */
+@supports selector(details::details-content) and (interpolate-size: allow-keywords) {
+	.mp-vendor-group::details-content {
+		interpolate-size: allow-keywords;
+		height: 0; overflow: clip;
+		transition: height .26s ease, content-visibility .26s allow-discrete;
+	}
+	.mp-vendor-group[open]::details-content { height: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.mp-vendor-group::details-content { transition: none; }
+}
 .mp-vendor-group summary {
 	display: flex; align-items: center; gap: 8px; padding: 8px 6px;
 	color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer;
