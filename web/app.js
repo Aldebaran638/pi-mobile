@@ -603,14 +603,14 @@ const BUILTIN_THEME_PLUGINS = [
 				font-weight: 700;
 				letter-spacing: 0.04em;
 			}
-			/* 用户消息：TNO 情报指令条（左亮青竖条 + 细青上下边界 + 四角微光） */
+			/* 用户消息：TNO 情报指令条，纯色底保留战术边框。 */
 			[data-theme-plugin="tno-1962"] .msg-user {
-				background: linear-gradient(90deg, var(--accent-bg) 0%, var(--user-bg) 28%, var(--user-bg) 100%);
+				background: var(--user-bg);
 				border-left: 2px solid var(--accent);
 				border-top: 1px solid var(--border);
 				border-right: 1px solid var(--border);
 				border-bottom: 1px solid var(--border);
-				box-shadow: inset 0 0 14px var(--accent-soft);
+				box-shadow: none;
 			}
 			/* 助手引用块与代码块：CRT 仪器读数盒 + 顶部双线压边 */
 			[data-theme-plugin="tno-1962"] .md blockquote {
