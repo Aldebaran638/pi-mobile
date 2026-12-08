@@ -342,13 +342,14 @@ details.group .row { border: none; background: var(--bg); }
 
 /* 回到底部按钮：顶栏下方中央, 平时藏在顶栏背后 */
 .jump-btn {
-	position: absolute; top: 8px; left: 50%; right: auto; z-index: 10;
+	/* 吸附条出现时整体下移, 不和它叠在一起 */
+	position: absolute; top: calc(8px + var(--sticky-h, 0px)); left: 50%; right: auto; z-index: 10;
 	width: 44px; height: 44px; border-radius: 50%;
 	background: var(--bg3); border: 1px solid var(--border); color: var(--accent);
 	display: inline-flex; align-items: center; justify-content: center;
 	box-shadow: var(--shadow-sm);
 	transform: translateX(-50%);
-	transition: transform .28s ease, opacity .22s ease;
+	transition: transform .28s ease, opacity .22s ease, top var(--dur-fast) var(--ease-std);
 }
 .jump-btn.retracted {
 	opacity: 0;
@@ -381,6 +382,26 @@ details.group .row { border: none; background: var(--bg); }
 	-webkit-user-select: text; user-select: text;
 }
 .messages > * { flex: none; }
+/* 吸附头: 常驻在消息区顶部, 内容是被吸附块标题的 1:1 克隆(同 class, 无 open)
+   或上一条用户提问的单行缩写; 底色与聊天区一致以盖住滑过其下的正文 */
+#sticky-head {
+	position: absolute; top: 0; left: 0; right: 0; z-index: 6;
+	padding: 0 var(--sp-4);
+	background: var(--chat-bg);
+	border-bottom: 1px solid var(--border);
+	animation: stickyIn var(--dur-fast) var(--ease-std);
+}
+#sticky-head[hidden] { display: none; }
+#sticky-head .sticky-clone { margin: 0; background: none; }
+#sticky-head .sticky-clone.thinking { margin-left: 0; }
+#sticky-head .sticky-clone > summary { cursor: pointer; }
+#sticky-head .sticky-user { display: flex; align-items: center; min-height: 38px; }
+#sticky-head .su-text {
+	min-width: 0; flex: 1; font-size: 13px; color: var(--muted);
+	white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@keyframes stickyIn { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { #sticky-head { animation: none; } }
 /* 历史窗口化占位块:未渲染范围的高度代理,不参与交互 */
 .h-spacer { width: 100%; pointer-events: none; }
 
@@ -444,10 +465,6 @@ details.group .row { border: none; background: var(--bg); }
    去气泡化: 无底色无边框, 与白色聊天区融为一体;
    展开后正文左边一条竖线标示思考区域; 字体比正文小一号 */
 details.thinking { background: none; margin-left: -13px; } /* -13px 突破助手气泡的 13px 左内边距, 让思考框图标与工具调用框图标同处 messages 左缘同一条竖线 */
-details.thinking[open] summary {
-	position: sticky; top: 0; z-index: 5;
-	background: var(--chat-bg); /* 必须与被盖住的气泡同色(--chat-bg), 否则吸顶时露出色带 */
-}
 details.thinking summary .tri {
 	flex: none; transform-origin: 50% 50%;
 	transition: transform .18s ease;
@@ -481,10 +498,6 @@ details.thinking.streaming summary .tri {
 
 /* 压缩卡片: 几何同思考块(无气泡、三角形旋转、左边竖线), 正文是格式化 markdown */
 details.compaction-card { background: none; }
-details.compaction-card[open] summary {
-	position: sticky; top: 0; z-index: 5;
-	background: var(--chat-bg); /* 吸顶必须与被盖住的聊天区同色 */
-}
 details.compaction-card summary {
 	padding: 6px 0; color: var(--text); font-size: 12.5px; cursor: pointer;
 	/* 几何与思考块/工具块完全一致: gap 7px, 同一条竖线、同一种组件 */

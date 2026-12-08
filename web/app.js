@@ -1664,7 +1664,113 @@ const fabEl = $("#chat-fab");
 	msgs.appendChild(fabEl);
 	new MutationObserver(() => { if (msgs.lastChild !== fabEl) msgs.appendChild(fabEl); }).observe(msgs, { childList: true });
 }
+// ---------------------------------------------------------------------------
+// 吸附头: 顶栏下常驻一条 —— 1:1 复刻当前滚过顶部的块标题(思考/压缩/工具输出),
+// 没有展开块时退回"上一条用户提问"的单行缩写。点按折叠该块 / 滚回该提问。
+// ---------------------------------------------------------------------------
+const stickyIds = new WeakMap();
+let stickySeq = 0, stickyTarget = null, stickyUser = null, stickyKey = "", stickyRaf = 0;
+const stickyHead = () => $("#sticky-head");
+function stickyId(el) {
+	let id = stickyIds.get(el);
+	if (!id) { id = "s" + (++stickySeq); stickyIds.set(el, id); }
+	return id;
+}
+function stickyPick() {
+	const el = chatEl();
+	if (!el) return null;
+	const areaTop = el.getBoundingClientRect().top;
+	let pick = null;
+	// 文档顺序: 越靠后的块越"当前", 多个同时越过顶部时取最后一个
+	for (const d of el.querySelectorAll("details.thinking[open], details.compaction-card[open], details.tool-exec[open]")) {
+		const sum = d.querySelector("summary");
+		if (!sum) continue;
+		const sr = sum.getBoundingClientRect(), dr = d.getBoundingClientRect();
+		if (sr.top >= areaTop - 0.5) continue; // 标题还在视口内, 没被顶走
+		if (dr.bottom <= areaTop + 8) continue; // 整块已经滚过去
+		if (d.classList.contains("tool-exec") && dr.height < 200) continue; // 短输出不占吸附位
+		pick = d;
+	}
+	return pick;
+}
+function stickyUserPick(pick) {
+	if (pick) return null;
+	const el = chatEl();
+	const areaTop = el.getBoundingClientRect().top;
+	let user = null;
+	for (const m of el.querySelectorAll(".msg-user")) {
+		if (m.getBoundingClientRect().top <= areaTop + 0.5) user = m;
+	}
+	return user;
+}
+function updateStickyHead() {
+	const head = stickyHead();
+	if (!head) return;
+	const pick = stickyPick();
+	const user = stickyUserPick(pick);
+	const key = pick ? "b:" + stickyId(pick) : user ? "u:" + stickyId(user) : "";
+	stickyTarget = pick;
+	stickyUser = user;
+	if (key === stickyKey) return;
+	stickyKey = key;
+	head.innerHTML = "";
+	if (!key) { head.hidden = true; return; }
+	if (pick) {
+		// 同 class + 不设 open 的 details 壳: 只显示 summary 一行, 样式与块内完全一致
+		const wrap = document.createElement("details");
+		wrap.className = pick.className + " sticky-clone";
+		wrap.open = true; // 让三角/图标保持"已展开"姿态, 与块内一致(克隆体没有正文, 不占高)
+		const sum = pick.querySelector("summary").cloneNode(true);
+		sum.setAttribute("aria-hidden", "true");
+		sum.setAttribute("tabindex", "-1");
+		wrap.appendChild(sum);
+		head.appendChild(wrap);
+	} else {
+		const row = document.createElement("div");
+		row.className = "sticky-user";
+		const text = document.createElement("span");
+		text.className = "su-text";
+		text.textContent = (user.querySelector(".user-text")?.textContent || user.textContent || "").replace(/\s+/g, " ").trim() || "(图片/附件)";
+		row.appendChild(text);
+		head.appendChild(row);
+	}
+	head.hidden = false;
+	setStickyOffset();
+}
+function setStickyOffset() {
+	const head = stickyHead();
+	const h = head && !head.hidden ? head.getBoundingClientRect().height : 0;
+	document.documentElement.style.setProperty("--sticky-h", (h ? Math.round(h) : 0) + "px");
+}
+function scheduleStickyHead() {
+	if (stickyRaf) return;
+	stickyRaf = (window.requestAnimationFrame || ((f) => setTimeout(f, 50)))(() => {
+		stickyRaf = 0;
+		updateStickyHead();
+	});
+}
+function resetStickyHead() {
+	stickyKey = "";
+	stickyTarget = stickyUser = null;
+	const head = stickyHead();
+	if (!head) return;
+	head.hidden = true;
+	head.innerHTML = "";
+	setStickyOffset();
+}
 const jumpBtn = () => $("#btn-jump");
+stickyHead().addEventListener("click", (e) => {
+	e.preventDefault(); // 别让克隆壳自己 toggle
+	if (stickyTarget && stickyTarget.isConnected) stickyTarget.open = false;
+	else if (stickyUser && stickyUser.isConnected) stickyUser.scrollIntoView({ block: "start", behavior: "smooth" });
+	scheduleStickyHead();
+});
+chatEl().addEventListener("scroll", scheduleStickyHead, { passive: true });
+chatEl().addEventListener("toggle", scheduleStickyHead, true);
+new MutationObserver(scheduleStickyHead).observe(chatEl(), {
+	childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["open", "class"],
+});
+window.addEventListener("resize", scheduleStickyHead);
 function scrollBottom(force) {
 	if (force) state.stick = true;
 	if (!state.stick) return;
@@ -1695,6 +1801,7 @@ chatEl().addEventListener("scroll", () => {
 	const top = el.scrollTop;
 	const delta = top - lastTop;
 	lastTop = top;
+	scheduleStickyHead();
 	if (delta < -3) {
 		// 下滑(翻历史): 脱钉, 不在最底部时从顶栏背后滑出到顶栏下方中央
 		state.stick = false;
@@ -3695,6 +3802,7 @@ function hReset(items) {
 	h.items = items || [];
 	h.batches = [];
 	h.tailSpacer = null;
+	resetStickyHead();
 	state.toolItems.clear();
 	state.currentAssistant = null;
 	const n = h.items.length;
