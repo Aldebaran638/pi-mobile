@@ -586,31 +586,19 @@ function sendHistoryJson(req: http.IncomingMessage, res: http.ServerResponse, va
 
 // Re-open idle sessions with invalid selections through the same SDK path as TUI.
 // Do not append a model change from a stale SessionManager (the TUI may have written meanwhile).
-let announcedModelsRevision: string | undefined;
-let modelCheckPending = false;
-async function syncModelSelections() {
+async function syncModelSelection(key: string | undefined) {
 	const rt = await getRuntime();
-	for (const [key, entry] of sessions) {
+	const entry = key ? sessions.get(key) : undefined;
+	if (key && entry && !entry.session.isStreaming && !entry.session.isCompacting && !entry.streaming && !entry.compacting) {
 		const model = entry.session.model;
-		if (entry.session.isStreaming || entry.session.isCompacting || entry.streaming || entry.compacting) continue;
 		const current = model && rt.getModel(model.provider, model.id);
 		if (model && (!current || current.name !== model.name)) await openSession(entry.cwd, key, false, entry);
 	}
-	if (announcedModelsRevision !== modelsRevision) {
-		const revision = modelsRevision;
-		broadcast({ type: "models", models: await availableModels(rt) });
-		announcedModelsRevision = revision;
-	}
 	return rt;
 }
-setInterval(() => {
-	if (!sessions.size || modelCheckPending) return;
-	modelCheckPending = true;
-	void withExclusive(syncModelSelections).catch((e) => console.warn("Model sync:", e.message)).finally(() => { modelCheckPending = false; });
-}, 2500).unref();
 
 async function helloPayload(clientVersion?: { count: number; tailId: string | null; format?: string }, paged = false) {
-	const rt = await syncModelSelections().catch(() => undefined);
+	const rt = await getRuntime().catch(() => undefined);
 	let models: unknown[] = [];
 	if (rt) {
 		models = await availableModels(rt).catch(() => []);
@@ -1173,15 +1161,24 @@ wss.on("connection", (ws, req) => {
 					})();
 					break;
 				}
+				case "model-catalog": {
+					const key = vk;
+					const models = await withExclusive(async () => availableModels(await syncModelSelection(key)));
+					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "models", models }));
+					break;
+				}
 				case "model": {
 					if (!session || !msg.provider || !msg.id) break;
 					const key = viewedKey;
 					await withExclusive(async () => {
-						const rt = await syncModelSelections();
+						const rt = await syncModelSelection(key);
 						const entry = key ? sessions.get(key) : undefined;
 						if (!entry) return;
 						const model = rt.getModel(msg.provider, msg.id);
-						if (!model) return ws.send(JSON.stringify({ type: "error", message: `Model not found: ${msg.provider}/${msg.id}` }));
+						if (!model) {
+							ws.send(JSON.stringify({ type: "models", models: await availableModels(rt) }));
+							return ws.send(JSON.stringify({ type: "error", message: `Model not found: ${msg.provider}/${msg.id}` }));
+						}
 						await entry.session.setModel(model);
 						sendToViewing(key, { type: "state", ...(await stateOf(entry)) });
 					});

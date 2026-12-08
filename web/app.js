@@ -2440,7 +2440,11 @@ function bindComposerTools() {
 	$("#btn-model").onclick = () => {
 		const willOpen = $("#model-pop").classList.contains("hidden");
 		closeCtPops(willOpen ? "#model-pop" : null);
-		if (willOpen) { renderModelPop(); $("#model-pop").classList.remove("hidden"); }
+		if (willOpen) {
+			renderModelPop();
+			$("#model-pop").classList.remove("hidden");
+			if (state.ws?.readyState === WebSocket.OPEN) state.ws.send(JSON.stringify({ type: "model-catalog" }));
+		}
 	};
 	$("#btn-think").onclick = () => {
 		const willOpen = $("#think-pop").classList.contains("hidden");
