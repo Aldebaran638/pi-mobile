@@ -3251,7 +3251,7 @@ function bindComposerTools() {
 		const willOpen = $("#model-pop").classList.contains("hidden");
 		closeCtPops(willOpen ? "#model-pop" : null);
 		if (willOpen) {
-			renderModelPop();
+			renderModelPop(true);
 			$("#model-pop").classList.remove("hidden");
 			if (state.ws?.readyState === WebSocket.OPEN) state.ws.send(JSON.stringify({ type: "model-catalog" }));
 		}
@@ -3380,9 +3380,27 @@ function renderPermPop() {
 	}
 	box.appendChild(grid);
 }
-function renderModelPop() {
+let renderedModelList;
+function renderModelPop(reopen = false) {
 	const listBox = $("#mp-models");
-	listBox.innerHTML = "";
+	const currentVendor = modelVendorKey(state.model) || "";
+	const signature = JSON.stringify(state.models.map(m => [m.provider, m.id, m.name, modelVendorKey(m)]));
+	const isActive = (provider, id) => state.model?.provider === provider && state.model?.id === id;
+	const applySelection = (button, active) => {
+		button.classList.toggle("active", active);
+		button.setAttribute("aria-pressed", String(active));
+		button.querySelector(".m-check").textContent = active ? "✓" : "";
+	};
+	if (renderedModelList?.signature === signature && renderedModelList.theme === THEME) {
+		for (const button of listBox.querySelectorAll(".model-row")) applySelection(button, isActive(button.dataset.provider, button.dataset.modelId));
+		if (reopen) for (const group of listBox.children) if (group.dataset.vendor === currentVendor) group.open = true;
+		return;
+	}
+	const folded = new Map([...listBox.children].map(group => [group.dataset.vendor, group.open]));
+	const pop = $("#model-pop");
+	const scrollTop = pop.scrollTop;
+	renderedModelList = { signature, theme: THEME };
+	listBox.replaceChildren();
 	const groups = [];
 	const byKey = new Map();
 	for (const m of state.models || []) {
@@ -3393,29 +3411,29 @@ function renderModelPop() {
 	for (const g of groups) {
 		const det = document.createElement("details");
 		det.className = "mp-vendor-group";
-		// 当前选中模型所在的供应商默认展开
-		const currentVendor = modelVendorKey(state.model);
-		if (g.key === currentVendor) det.open = true;
+		det.dataset.vendor = g.key || "";
+		det.open = (reopen && det.dataset.vendor === currentVendor) || (folded.get(det.dataset.vendor) ?? det.dataset.vendor === currentVendor);
 		const label = g.key ? (VENDOR_LABEL[g.key] || g.key) : "其他";
 		det.innerHTML = `<summary>${vendorIconHtml(g.key)}<span class="mp-group-label"></span><span class="mp-count">${g.models.length}</span></summary><div class="mp-model-list"></div>`;
 		det.querySelector(".mp-group-label").textContent = label;
 		const modelList = det.querySelector(".mp-model-list");
 		for (const m of g.models) {
-			const active = state.model && state.model.provider === m.provider && state.model.id === m.id;
 			const b = document.createElement("button");
-			b.className = "model-row" + (active ? " active" : "");
-			b.innerHTML = `${vendorIconHtml(modelVendorKey(m))}<span class="m-name"></span><span class="m-check">${active ? "✓" : ""}</span>`;
+			b.className = "model-row";
+			b.dataset.provider = m.provider;
+			b.dataset.modelId = m.id;
+			b.innerHTML = `${vendorIconHtml(modelVendorKey(m))}<span class="m-name"></span><span class="m-check" aria-hidden="true"></span>`;
+			applySelection(b, isActive(m.provider, m.id));
 			b.querySelector(".m-name").textContent = m.name || m.id;
 			b.onclick = () => {
 				if (state.ws?.readyState !== WebSocket.OPEN) return toast("未连接", "error");
 				state.ws.send(JSON.stringify({ type: "model", provider: m.provider, id: m.id }));
-				$("#model-pop").classList.add("hidden");
-				renderComposerTools();
 			};
 			modelList.appendChild(b);
 		}
 		listBox.appendChild(det);
 	}
+	pop.scrollTop = scrollTop;
 }
 function curModelFull() {
 	const m = state.model;
@@ -3516,10 +3534,15 @@ function commitThink(lv) {
 	// 松手不关弹窗: 保留面板方便继续微调/查看; 关闭走点外部或再点按钮
 }
 // 思考强度: 滑块式 popover —— 拖拽时弹窗内图标实时联动，松手确认后再同步到底栏按钮
+let renderedThinkSlider;
 function renderThinkPop() {
 	const box = $("#think-pop");
-	box.innerHTML = "";
 	const lvs = supportedThinkingLevels(curModelFull() || {});
+	const signature = lvs.join(",");
+	if (renderedThinkSlider?.signature === signature) {
+		renderedThinkSlider.sync();
+		return;
+	}
 	const n = lvs.length;
 	let cur = Math.max(0, lvs.indexOf(state.thinkingLevel));
 	const pct = (i) => (n <= 1 ? 0 : (i / (n - 1)) * 100);
@@ -3531,32 +3554,56 @@ function renderThinkPop() {
 	const thumb = box.querySelector(".tsl-thumb");
 	const curEl = box.querySelector(".tsl-cur");
 	const popEffort = box.querySelector(".tsl-effort");
-	curEl.textContent = lvs[cur] || "off";
 	for (let i = 0; i < n; i++) {
 		const d = document.createElement("i");
 		d.className = "tsl-stop";
 		d.style.left = pct(i) + "%";
 		track.insertBefore(d, thumb);
 	}
-	const colFor = (i) => EFFORT_COLORS[Math.max(0, Math.min(EFFORT_COLORS.length - 1, i))] || "#94a3b8";
-	const place = (i) => { fill.style.width = pct(i) + "%"; thumb.style.left = pct(i) + "%"; const c = colFor(i); fill.style.background = `linear-gradient(90deg, ${c}55, ${c})`; thumb.style.borderColor = c; };
-	place(cur);
-	setEffortEl(popEffort, lvs[cur] || "off");
-	let dragging = false;
+	const showLevel = (i) => {
+		const position = pct(i) + "%";
+		const color = EFFORT_COLORS[effortTier(lvs[i] || "off")];
+		fill.style.width = position;
+		fill.style.color = color;
+		thumb.style.left = position;
+		thumb.style.borderColor = color;
+		curEl.textContent = lvs[i] || "off";
+		setEffortEl(popEffort, lvs[i] || "off");
+	};
+	showLevel(cur);
+	let pointerId = null;
+	renderedThinkSlider = {
+		signature,
+		sync() {
+			cur = Math.max(0, lvs.indexOf(state.thinkingLevel));
+			if (pointerId === null) showLevel(cur);
+		}
+	};
 	const setFromX = (cx) => {
 		const r = track.getBoundingClientRect();
 		const t = Math.min(1, Math.max(0, (cx - r.left) / (r.width || 1)));
 		const i = Math.round(t * (n - 1));
-		const lv = lvs[i] || "off";
-		place(i);
-		curEl.textContent = lv;
-		setEffortEl(popEffort, lv); // 仅实时更新弹窗内图标，底栏按钮等松手后再同步
-		return lv;
+		showLevel(i);
+		return i;
 	};
-	track.addEventListener("pointerdown", (e) => { dragging = true; try { track.setPointerCapture(e.pointerId); } catch {} setFromX(e.clientX); });
-	track.addEventListener("pointermove", (e) => { if (dragging) setFromX(e.clientX); });
-	track.addEventListener("pointerup", (e) => { if (!dragging) return; dragging = false; const lv = setFromX(e.clientX); cur = Math.max(0, lvs.indexOf(lv)); commitThink(lv); });
-	track.addEventListener("pointercancel", () => { dragging = false; place(cur); curEl.textContent = lvs[cur] || "off"; setEffortEl(popEffort, lvs[cur] || "off"); });
+	track.addEventListener("pointerdown", (e) => {
+		if (pointerId !== null || e.button !== 0) return;
+		pointerId = e.pointerId;
+		try { track.setPointerCapture(pointerId); } catch {}
+		setFromX(e.clientX);
+	});
+	track.addEventListener("pointermove", (e) => { if (e.pointerId === pointerId) setFromX(e.clientX); });
+	track.addEventListener("pointerup", (e) => {
+		if (e.pointerId !== pointerId) return;
+		pointerId = null;
+		cur = setFromX(e.clientX);
+		commitThink(lvs[cur]);
+	});
+	track.addEventListener("pointercancel", (e) => {
+		if (e.pointerId !== pointerId) return;
+		pointerId = null;
+		showLevel(cur);
+	});
 	syncEffort();
 }
 function updateTermBadge() {
