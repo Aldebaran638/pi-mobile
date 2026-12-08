@@ -759,6 +759,28 @@ const server = http.createServer(async (req, res) => {
 
 		if (!checkAuth(req, url)) return sendJson(res, 401, { error: "unauthorized" });
 
+		// Android pins a whole shell per navigation; API and session data are never bundled.
+		if (req.method === "GET" && url.pathname === "/api/android-shell") {
+			const files: Record<string, string> = {};
+			let bytes = 0;
+			function add(dir: string, prefix = "") {
+				for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+					if (entry.name.startsWith(".")) continue;
+					const key = prefix + "/" + entry.name;
+					const full = path.join(dir, entry.name);
+					if (entry.isDirectory()) add(full, key);
+					else if (entry.isFile() && /\.(html|js|css|webmanifest|png|svg|webp|ico|woff2)$/.test(entry.name)) {
+						bytes += fs.statSync(full).size;
+						if (bytes > 4 * 1024 * 1024) throw new Error("Android shell exceeds size limit");
+						files[key] = fs.readFileSync(full).toString("base64");
+					}
+				}
+			}
+			add(WEB_DIR);
+			add(THEMES_DIR, "/themes");
+			return sendJson(res, 200, { files });
+		}
+
 		if (req.method === "GET" && url.pathname === "/api/history") {
 			const file = url.searchParams.get("sessionFile");
 			const entry = file ? sessions.get(path.resolve(file)) : undefined;

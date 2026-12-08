@@ -18,7 +18,6 @@ echo "==> [1/6] aapt2 compile (资源)"
 echo "==> [2/6] aapt2 link (manifest+资源 → base.apk, 生成 R.java)"
 "$BT/aapt2" link -o "$WORK/base.apk" -I "$AAR" \
   --manifest "$SRC/AndroidManifest.xml" \
-  -A "$DIR/../web" \
   --java "$WORK/rgen" \
   "$WORK/compiled/res.zip"
 
@@ -30,6 +29,7 @@ echo "==> [3/6] javac (MainActivity + CompletionService + RelayService + ZTProxy
   "$SRC/java/com/aldebaran/pimobile/CompletionService.java" \
   "$SRC/java/com/aldebaran/pimobile/SessionSocket.java" \
   "$SRC/java/com/aldebaran/pimobile/RelayService.java" \
+  "$SRC/java/com/aldebaran/pimobile/FrontendShell.java" \
   "$SRC/java/com/aldebaran/pimobile/ZTProxy.java"
 
 echo "==> [4/6] d8 (classes → classes.dex)"

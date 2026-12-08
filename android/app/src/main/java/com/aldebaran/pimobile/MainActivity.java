@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     static final int REQ_FILECHOOSER = 4242;
 
     private WebView webView;
+    private FrontendShell frontend;
     private ValueCallback<Uri[]> fileCb;
     private CompletionService completionService;
     private boolean bound;
@@ -76,6 +77,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         webView = CompletionService.page(this);
+        frontend = new FrontendShell(this);
         pageUrl = "http://127.0.0.1:" + ZTProxy.localPort(currentPort()) + "/?token=" + TOKEN;
         reloadRequested = !pageUrl.equals(webView.getUrl());
         WebSettings ws = webView.getSettings();
@@ -138,28 +140,8 @@ public class MainActivity extends Activity {
     }
 
     private WebResourceResponse pageAssetResponse(WebResourceRequest request) {
-        Uri uri = request.getUrl();
-        if (!"GET".equals(request.getMethod()) || !"127.0.0.1".equals(uri.getHost())
-                || (uri.getPort() != ZTProxy.localPort(PORT_STABLE)
-                && uri.getPort() != ZTProxy.localPort(PORT_DEV))) return null;
-        String path = uri.getPath();
-        if (path == null || path.startsWith("/api/") || path.equals("/ws")) return null;
-        String asset = path.equals("/") ? "index.html" : path.substring(1);
-        if (asset.contains("..") || asset.contains("/")) return null;
-        String mime;
-        if (asset.endsWith(".html")) mime = "text/html";
-        else if (asset.endsWith(".js")) mime = "application/javascript";
-        else if (asset.endsWith(".css")) mime = "text/css";
-        else if (asset.endsWith(".png")) mime = "image/png";
-        else if (asset.endsWith(".webmanifest")) mime = "application/manifest+json";
-        else return null;
-        try {
-            return new WebResourceResponse(mime, "UTF-8", getAssets().open(asset));
-        } catch (java.io.IOException error) {
-            return null;
-        }
+        return frontend.intercept(request);
     }
-
 
     private FrameLayout createContent() {
         content = new FrameLayout(this);
@@ -311,7 +293,7 @@ public class MainActivity extends Activity {
         if (completionService == null) return;
         int port = currentPort();
         completionService.connect(port, () -> {
-            if (reloadRequested && !isDestroyed() && currentPort() == port) loadPort(port);
+            if (!isDestroyed() && currentPort() == port && (reloadRequested || frontend.needsInitialPage(ZTProxy.localPort(port)))) loadPort(port);
         }, this::showConnectionError);
         completionService.requestHealthCheck(false);
     }
