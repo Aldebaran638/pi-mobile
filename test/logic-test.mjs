@@ -78,6 +78,23 @@ const waitFor = async (fn, what, timeout = 120000) => {
 const results = [];
 const check = (name, cond) => { results.push([name, !!cond]); console.log((cond ? "PASS" : "FAIL"), name); };
 
+// 工具审批对话框: 自动化环境里没人点它, 超时后按 "dismissed" 处理并中止回合,
+// 于是模型永远给不出正文, 后续断言全部失真。这里统一选「Allow once」。
+let pumpStop = false;
+let pumpAllowed = 0;
+const pumpDialogs = (async () => {
+	while (!pumpStop) {
+		const dlg = window.document.querySelector("#pending-dialog");
+		if (dlg && !dlg.classList.contains("hidden")) {
+			for (const b of dlg.querySelectorAll(".dialog-opt")) {
+				const label = (b.querySelector(".opt-label")?.textContent || b.textContent || "").trim();
+				if (label === "Allow once") { b.click(); pumpAllowed++; break; }
+			}
+		}
+		await sleep(120);
+	}
+})();
+
 window.eval(script);
 
 // 0. ensure a clean slate: close any session left over from previous tests
@@ -427,13 +444,43 @@ check("!! command logged with excludeFromContext", bashEntries.some((b) => b.mes
 }
 
 
-// 5. menu: models + thinking chips render
-window.document.querySelector("#chat-menu").click();
+// 会话行点击: #sessions-list 会随状态推送重渲染, 之前抓到的行节点可能已脱离文档,
+// 点上去毫无反应 → 历史断言会等错会话。这里点完用消息正文确认打开的是哪一个。
+const clickSession = async (needle) => {
+	for (let attempt = 0; attempt < 4; attempt++) {
+		const row = [...window.document.querySelectorAll("#sessions-list .row")]
+			.find((r) => (r.querySelector(".row-title")?.textContent || "").includes(needle));
+		if (!row) return false;
+		row.click();
+		await sleep(500);
+		const texts = [...window.document.querySelectorAll("#chat-messages .msg-user")].map((m) => m.textContent).join("|");
+		if (texts.includes(needle)) return true;
+	}
+	return false;
+};
+
+// 5. composer tools: model list + thinking-level slider (v2.3 结构)
+window.document.querySelector("#btn-model").click();
 await sleep(400);
-check("model list rendered", window.document.querySelectorAll(".model-row").length >= 3);
-check("thinking chips rendered", window.document.querySelectorAll(".chip").length >= 7);
-window.document.querySelector("#menu-overlay").dispatchEvent(new window.Event("click"));
+check("model list rendered", window.document.querySelectorAll("#model-pop .model-row").length >= 3);
+check("model row selection mirrors the composer label", (() => {
+	const active = window.document.querySelector('#model-pop .model-row[aria-pressed="true"]');
+	const label = (window.document.querySelector("#model-btn-label").textContent || "").trim();
+	return !!active && !!label && (active.textContent || "").includes(label);
+})());
+window.document.querySelector("#btn-model").click(); // 关掉模型弹层
+await sleep(200);
+window.document.querySelector("#btn-think").click();
 await sleep(300);
+check("thinking slider rendered with stops", window.document.querySelectorAll("#think-pop .tsl-stop").length >= 2
+	&& (window.document.querySelector("#think-pop .tsl-cur")?.textContent || "").length > 0);
+check("thinking level shown on both slider and tool button", (() => {
+	const pop = (window.document.querySelector("#think-pop .tsl-cur")?.textContent || "").trim();
+	const btn = (window.document.querySelector("#think-btn-label")?.textContent || "").trim();
+	return pop.length > 0 && btn === pop;
+})());
+window.document.querySelector("#btn-think").click();
+await sleep(200);
 
 // 6. back to home, resume the mobile-app session (this conversation)
 window.document.querySelector("#chat-home").click();
@@ -470,7 +517,15 @@ check("resumed history tools", window.document.querySelectorAll(".tool-exec").le
 check("resumed tool cards non-empty", [...window.document.querySelectorAll(".tool-exec")].slice(0, 20).every((t) => (t.querySelector("summary")?.textContent || "").trim().length > 0 && t.querySelector(".tool-body") !== null));
 check("resumed thinking closed by default", [...window.document.querySelectorAll("details.thinking")].every((d) => !d.open));
 check("resumed history has content", window.document.querySelectorAll(".msg-user, .turn, .tool-exec").length >= 5);
-check("menu info model line populated", (window.document.querySelector("#mi-model").textContent || "").includes("qwen-lan"));
+// v2.3: 菜单信息区已取消, 当前模型改由输入区工具排按钮 + 模型弹层承担
+check("composer model button populated after resume", (window.document.querySelector("#model-btn-label").textContent || "").trim().length > 0);
+check("composer model button matches the active model row", (() => {
+	window.document.querySelector("#btn-model").click();
+	const active = window.document.querySelector('#model-pop .model-row[aria-pressed="true"]');
+	const label = (window.document.querySelector("#model-btn-label").textContent || "").trim();
+	window.document.querySelector("#btn-model").click();
+	return !!active && (active.textContent || "").includes(label);
+})());
 
 // 4k. history windowing: a long session renders a bounded DOM window,
 // lazy-fills spacers on scroll, reclaims abandoned batches, refills on return
@@ -485,7 +540,8 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 		const aid = "00000000-0000-4000-8000-" + String(100 + i).padStart(12, "0");
 		lines.push(JSON.stringify({ type: "message", id: uid, parentId: prev, timestamp: now2, message: { role: "user", content: [{ type: "text", text: "用户消息 " + i }] } }));
 		prev = uid;
-		lines.push(JSON.stringify({ type: "message", id: aid, parentId: prev, timestamp: now2, message: { role: "assistant", content: [{ type: "text", text: "助手回复 " + i }], stopReason: "stop" } }));
+		// usage 是真实 pi 会话必带的字段; 缺了会让服务端算上下文时抛(calculateContextTokens)
+		lines.push(JSON.stringify({ type: "message", id: aid, parentId: prev, timestamp: now2, message: { role: "assistant", content: [{ type: "text", text: "助手回复 " + i }], stopReason: "stop", usage: { input: 300, output: 30, cacheRead: 0, cacheWrite: 0, totalTokens: 330, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } } }));
 		prev = aid;
 		// bash history items: the windowed renderer must pass its parent (fragment)
 		// through to bashItem — regression for the missing `parent` parameter that
@@ -507,28 +563,23 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	await clickRow("pi-jsdom-test"); await waitFor(() => window.document.querySelector("#browse-path").textContent === SCRATCH, "path scratch (4k)");
 	window.document.querySelector("#browse-open").click();
 	await waitFor(() => window.document.querySelectorAll("#sessions-list .row").length >= 1, "sessions (4k)");
-	const fixRow2 = [...window.document.querySelectorAll("#sessions-list .row")].find((r) => (r.querySelector(".row-title")?.textContent || "").includes("用户消息 1"));
-	check("4k: fixture session row present", !!fixRow2);
-	fixRow2.click();
+	check("4k: fixture session opened", await clickSession("用户消息 1"));
 	const messages = window.document.querySelector("#chat-messages");
 	await waitFor(() => visible("#screen-chat") && messages.childElementCount >= 40, "windowed chat rendered");
-	// pi writes model_change/thinking_level_change entries on open, so the
-	// history is longer than the 60 fixture messages — assert relative counts.
-	// 内容计数排除 #chat-fab (它是 UI 不是消息, 始终钉在队尾)
-	const contentCount = () => [...messages.children].filter((c) => c.id !== "chat-fab").length;
-	check("4k: initial render is a window (40 items + exactly 1 spacer)", contentCount() === 41 && messages.querySelectorAll(".h-spacer").length === 1);
-	const est = messages.querySelector(".h-spacer[data-kind=estimate]");
-	const estCount = est ? +est.dataset.count : -1;
-	check("4k: head estimate spacer present with positive count", estCount > 0);
+	// v2.3: 历史由服务端分页(首页 40 条), 更早的部分不是占位块而是队首的
+	// 「加载更早的消息」卡片。内容计数排除 #chat-fab(UI) 与 #history-load-more(动作)。
+	const contentCount = () => [...messages.children].filter((c) => c.id !== "chat-fab" && c.id !== "history-load-more").length;
 	const userTexts = () => [...messages.querySelectorAll(".msg-user")].map((m) => m.textContent);
-	check("4k: newest item rendered, oldest hidden", userTexts().includes("用户消息 30") && !userTexts().includes("用户消息 1"));
-	// scroll up: the IO fires on the spacer, it fills with the next batch
-	window.__ioInstances[0].trigger(est);
-	await sleep(200);
+	check("4k: first page is a bounded window", contentCount() <= 40 && contentCount() >= 20);
+	check("4k: older history offered by the load-more card", !!messages.querySelector("#history-load-more"));
+	check("4k: newest item rendered, oldest not yet", userTexts().includes("用户消息 30") && !userTexts().includes("用户消息 1"));
+	// 展开队首卡片 → 向服务端要更早的一页并前插
+	messages.querySelector("#history-load-more summary").click();
+	await waitFor(() => userTexts().includes("用户消息 1"), "older page loaded", 30000);
 	const n = contentCount();
-	check("4k: estimate spacer filled (all rendered, spacer gone)", n >= 60 && !messages.querySelector(".h-spacer"));
-	check("4k: spacer count matched the hidden items", estCount === n - 40);
+	check("4k: older page prepended", n > 40 && !messages.querySelector(".h-spacer"));
 	check("4k: oldest message now rendered", userTexts().includes("用户消息 1"));
+	check("4k: no load-more card left once history is exhausted", !messages.querySelector("#history-load-more"));
 	check("4k: bash history items rendered as tool cards (parent-param regression)",
 		messages.querySelectorAll(".tool-exec.bash").length === 2 && messages.textContent.includes("fixture-bash 5") && messages.textContent.includes("fixture-bash 25"));
 	// scroll away: the oldest batch folds back into a spacer
@@ -557,14 +608,16 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	const fix3 = path.join(process.env.HOME ?? "/home/aldebaran", ".pi", "agent", "sessions", "--tmp-pi-jsdom-test--", "2026-11-21T07-00-00-000Z_00000000-0000-4000-8000-0000000000f2.jsonl");
 	fs.rmSync(fix3, { force: true });
 	const now3 = new Date().toISOString();
-	const cUid = "00000000-0000-4000-8000-000000000001";
-	const cAid = "00000000-0000-4000-8000-000000000002";
-	const cCid = "00000000-0000-4000-8000-000000000003";
+	// 条目 id 必须避开 4k 夹具的 0001…0130 段: historyId 相同会让两份历史互相顶掉
+	const cUid = "00000000-0000-4000-8000-00000f200001";
+	const cAid = "00000000-0000-4000-8000-00000f200002";
+	const cCid = "00000000-0000-4000-8000-00000f200003";
 	const summary = "## Goal\n- 测试条目一\n- 测试条目二\n\n**加粗片段** 和收尾说明。\n\n<read-files>\n/tmp/a.py\n/tmp/b.py\n</read-files>";
 	fs.writeFileSync(fix3, [
 		JSON.stringify({ type: "session", version: 3, id: "00000000-0000-4000-8000-0000000000f2", timestamp: now3, cwd: SCRATCH }),
 		JSON.stringify({ type: "message", id: cUid, parentId: null, timestamp: now3, message: { role: "user", content: [{ type: "text", text: "压缩卡片测试消息" }] } }),
-		JSON.stringify({ type: "message", id: cAid, parentId: cUid, timestamp: now3, message: { role: "assistant", content: [{ type: "text", text: "助手占位回复" }], stopReason: "stop" } }),
+		// usage 是真实 pi 会话都有的字段, 缺了会让服务端算上下文时炸掉
+		JSON.stringify({ type: "message", id: cAid, parentId: cUid, timestamp: now3, message: { role: "assistant", content: [{ type: "text", text: "助手占位回复" }], stopReason: "stop", usage: { input: 1200, output: 30, cacheRead: 0, cacheWrite: 0, totalTokens: 1230, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } } }),
 		JSON.stringify({ type: "compaction", id: cCid, parentId: cAid, timestamp: now3, summary, firstKeptEntryId: cAid, tokensBefore: 58928, details: { readFiles: [], modifiedFiles: [] } }),
 	].join("\n") + "\n");
 	window.document.querySelector("#chat-home").click();
@@ -577,9 +630,7 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	await clickRow("pi-jsdom-test"); await waitFor(() => window.document.querySelector("#browse-path").textContent === SCRATCH, "path scratch (4k2)");
 	window.document.querySelector("#browse-open").click();
 	await waitFor(() => window.document.querySelectorAll("#sessions-list .row").length >= 1, "sessions (4k2)");
-	const fixRow3 = [...window.document.querySelectorAll("#sessions-list .row")].find((r) => (r.querySelector(".row-title")?.textContent || "").includes("压缩卡片测试消息"));
-	check("4k2: fixture session row present", !!fixRow3);
-	fixRow3.click();
+	check("4k2: fixture session opened", await clickSession("压缩卡片测试消息"));
 	const messages = window.document.querySelector("#chat-messages");
 	// 历史路径: 会话文件里的压缩条目必须直接渲染成卡片, 不需要刷新页面
 	await waitFor(() => messages.querySelector("details.compaction-card"), "history compaction card");
@@ -708,7 +759,8 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	check("4s: pi engine -> thinking (squash/stretch)", window.__hTest.piState() === "thinking");
 	window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "x" } });
 	check("4s: text_delta -> generating", fab.classList.contains("st-generating") && !fab.classList.contains("st-thinking"));
-	check("4s: pi engine -> thinking form for generating (squash/stretch, same as thinking)", window.__hTest.piState() === "thinking");
+	// STAR_TO_PI.generating = "loading": 生成态与等待态共用笔画脉冲(见 app.js 状态映射表)
+	check("4s: pi engine -> loading form for generating (same as waiting)", window.__hTest.piState() === "loading");
 	// 连续多个 text_delta: 生成期全程保持生成态, 不被拨回静止
 	for (let i = 0; i < 5; i++) window.__hTest.onEvent({ type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "…" } });
 	check("4s: sustained generation stays generating", fab.classList.contains("st-generating"));
@@ -755,6 +807,9 @@ check("menu info model line populated", (window.document.querySelector("#mi-mode
 	check("4u: compaction_end → send button back to 发送", window.document.querySelector("#btn-send").getAttribute("aria-label") === "发送");
 }
 
+pumpStop = true;
+await pumpDialogs;
+console.log(`approvals auto-allowed: ${pumpAllowed}`);
 const failed = results.filter(([, ok]) => !ok);
 console.log(failed.length ? `E2E LOGIC: ${failed.length} FAILURES` : "E2E LOGIC: ALL PASS");
 process.exit(failed.length ? 1 : 0);

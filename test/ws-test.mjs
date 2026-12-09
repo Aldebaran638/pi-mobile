@@ -74,7 +74,7 @@ ws.on("message", (raw) => {
 					const para = "两阶段提交协议要求所有参与者先投票再提交，协调者在全部同意后进入提交阶段。它的优点是强一致性，缺点是在网络分区或协调者宕机时会阻塞整个资源，等待超时或人工介入。在移动应用的离线同步场景中，2PC 的阻塞特性会放大延迟，因此通常需要退而求其次，采用最终一致性加补偿事务的方案。";
 					let replyC = "";
 					while (replyC.length < 6000) replyC += para + " 第" + i + "段。";
-					linesC.push(JSON.stringify({ type: "message", id: aidC, parentId: prevC, timestamp: nowC, message: { role: "assistant", content: [{ type: "text", text: replyC }], stopReason: "stop" } }));
+					linesC.push(JSON.stringify({ type: "message", id: aidC, parentId: prevC, timestamp: nowC, message: { role: "assistant", content: [{ type: "text", text: replyC }], stopReason: "stop", usage: { input: 400, output: 40, cacheRead: 0, cacheWrite: 0, totalTokens: 440, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } } }));
 					prevC = aidC;
 				}
 				fs.writeFileSync(fixFile, linesC.join("\n") + "\n");

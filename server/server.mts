@@ -239,6 +239,14 @@ async function sessionDrift(e?: SessionEntry): Promise<boolean> {
 	}
 }
 
+// pi 的 getContextUsage() 遇到"压缩条目之后仍缺 usage 的 assistant 条目"会直接抛
+// (compaction.ts 里 calculateContextTokens(message.usage) 没有判空)。一个不完整的会话
+// 文件不该让整份 state 快照失败: 否则 /api/open 报 500、compaction_end 后不再有 state,
+// 客户端按钮永远停在"压缩中"。拿不到就把上下文用量当作未知。
+function safeContextUsage(sess?: { getContextUsage?: () => unknown }) {
+	try { return sess?.getContextUsage?.() ?? null; } catch { return null; }
+}
+
 async function stateOf(e?: SessionEntry) {
 	const sess = e?.session ?? session;
 	return {
@@ -252,7 +260,7 @@ async function stateOf(e?: SessionEntry) {
 		model: sess?.model ? { provider: sess.model.provider, id: sess.model.id, name: sess.model.name } : null,
 		thinkingLevel: sess?.thinkingLevel,
 		permissionMode: (e?.collab ?? sessions.get(viewedKey)?.collab)?.permissionMode ?? "ask",
-		contextUsage: sess?.getContextUsage() ?? null,
+		contextUsage: safeContextUsage(sess),
 		drift: await sessionDrift(e),
 	};
 }
