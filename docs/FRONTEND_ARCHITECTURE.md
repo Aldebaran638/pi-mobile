@@ -98,3 +98,8 @@
 - **MUST**：`finishAssistant()` 重建气泡前先记录该消息里各思考块的展开状态，重建后原样恢复；历史回放（`applyHistoryItem()`）同样恢复。
 - **MUST**：展开状态以 `消息时间戳:块序号` 记入 `OPENED_THINKING`（上限 300 条），由 `#chat-messages` 上的 `toggle` 捕获监听维护；`toggle` 是异步派发的，元素已脱离聊天流的事件必须忽略，否则会误记账。
 - **理由**：流式思考块正在被阅读时，紧接着的 `message_end`（工具调用/新消息）会重建整条气泡；不保留就会把用户正在读的内容突然折叠。
+
+### 6. 运行中的 bash 标题显示真实命令
+- **MUST**：`tool-exec.running` 的 bash 卡片，折叠态标题（`.tool-args`）显示**发出去的命令本体**（空白压扁，`show-cmd` 限最多 3 行 + 省略号），而不是「运行 npm 脚本 · xxx」这类目的摘要。理由：执行中的摘要回答不了「到底在跑什么」。
+- **MUST**：卡片完成（`finishToolCard()` 的 `afterToolCycle` 回调内）才收回成一行目的摘要，与状态灯翻转同一帧发生，不做第二次跳动。展开态 body 顶部始终保留完整原始命令（`.tool-cmd`）。
+- **MUST NOT**：历史回放（`done=true` 建卡）不得进入 `show-cmd` 形态 —— 长命令不该把历史列表撑高。

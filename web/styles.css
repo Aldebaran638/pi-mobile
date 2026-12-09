@@ -543,6 +543,13 @@ details.tool-exec summary .ic { color: var(--accent); flex: none; }
 }
 .tool-label { color: var(--text); font: 600 12.5px ui-monospace, monospace; flex: none; }
 .tool-args { color: var(--muted); font-weight: 400; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+/* 运行中的 bash: 折叠态标题就是发出去的那条命令(等宽, 最多 3 行), 见 §四.6 */
+details.tool-exec.show-cmd summary { align-items: flex-start; }
+details.tool-exec.show-cmd .tool-args {
+	display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+	white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; text-overflow: ellipsis;
+	font: 400 12px/1.45 var(--mono); padding-top: 2px;
+}
 details.tool-exec .status { display: inline-flex; align-items: center; flex: none; }
 details.tool-exec.running .status { color: var(--yellow); }
 details.tool-exec.ok .status { color: var(--green); }

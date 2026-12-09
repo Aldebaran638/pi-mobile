@@ -2233,10 +2233,13 @@ function makeToolCard(toolCallId, name, args, done, isError, text, details, pare
 	const head = document.createElement("summary");
 	head.className = "tool-summary";
 	head.innerHTML = `<span class="tool-ic-wrap" data-tool-icon="${esc(name)}">${TOOL_ICON[name] || TOOL_ICON.default}</span><span class="tool-label">${esc(name)}</span><span class="tool-args"></span><span class="status" role="status"></span>`;
-	head.querySelector(".tool-args").textContent = describePurpose(name, args); // 折叠态: bash 显示目的描述, 其他显示简短参数
+	const argsEl = head.querySelector(".tool-args");
+	const headCmd = toolHeadCommand(name, args, !done); // 发出去的瞬间就能看到真实命令
+	argsEl.textContent = headCmd || describePurpose(name, args);
+	card.classList.toggle("show-cmd", !!headCmd);
 	const body = document.createElement("div");
 	body.className = "tool-body";
-	const item = { el: card, bodyEl: body, statusEl: head.querySelector(".status"), iconEl: head.querySelector(".tool-ic-wrap"), done: false, isError: false, name, args, toolCallId, command: name === "bash" ? (args?.command || "") : null };
+	const item = { el: card, bodyEl: body, statusEl: head.querySelector(".status"), iconEl: head.querySelector(".tool-ic-wrap"), done: false, isError: false, name, args, toolCallId, command: name === "bash" ? (args?.command || "") : null, headCmd: !!headCmd };
 	state.toolItems.set(toolCallId, item);
 	setToolStatus(item, "run");
 	if (live) armToolMotion(item.iconEl); // 卡片尚未入 DOM, 只能直接从 head 取图标
@@ -2245,6 +2248,15 @@ function makeToolCard(toolCallId, name, args, done, isError, text, details, pare
 	if (parent) { parent.appendChild(card); }
 	else { hAppendNode(card); scrollBottom(); }
 	return item;
+}
+// 运行中的 bash: 折叠态标题直接显示发出去的命令本体(空白压扁, CSS 限 3 行)。
+// 目的摘要("运行 npm 脚本 · …")是完成后的归档写法, 但执行中它回答不了"到底在跑什么"。
+const TOOL_CMD_HEAD_MAX = 320;
+function toolHeadCommand(name, args, running) {
+	if (!running || name !== "bash") return "";
+	const one = String(args?.command || "").replace(/\s+/g, " ").trim();
+	if (!one) return "";
+	return one.length > TOOL_CMD_HEAD_MAX ? one.slice(0, TOOL_CMD_HEAD_MAX) + "…" : one;
 }
 function describeArgs(name, args) {
 	if (!args || typeof args !== "object") return "";
@@ -2342,6 +2354,12 @@ function finishToolCard(item, text, details, isError) {
 		if (!item.done) return;
 		item.el.className = "tool-exec " + (isError ? "error" : "ok");
 		setToolStatus(item, isError ? "error" : "ok");
+		// 收尾时收回成一行目的摘要, 与状态灯同一刻切换, 不产生第二次跳动
+		if (item.headCmd) {
+			item.headCmd = false;
+			const el = item.el.querySelector(".tool-args");
+			if (el) el.textContent = describePurpose(item.name, item.args);
+		}
 	});
 }
 function renderToolBody(item, text, details) {
