@@ -99,16 +99,26 @@
 			},
 		},
 		icons: {
-			// 48x48 战术瞄准框 + 核控 Π 核心
+			// 48x48 冷战大型机 · 编程指令核 Π（四角火控框 + 代码括号轨 + 3-Bit 寄存器 + 激光扫描线 + 十字锁敌 + 命令行光标）
 			pi: [
-				'<polyline class="tno-pi-brk" points="4,14 4,4 14,4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" opacity="0.62"/>',
-				'<polyline class="tno-pi-brk" points="34,4 44,4 44,14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" opacity="0.62"/>',
-				'<polyline class="tno-pi-brk" points="44,34 44,44 34,44" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" opacity="0.62"/>',
-				'<polyline class="tno-pi-brk" points="14,44 4,44 4,34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter" opacity="0.62"/>',
-				'<line x1="24" y1="2.5" x2="24" y2="7" stroke="currentColor" stroke-width="1.4" opacity="0.45"/>',
-				'<line x1="24" y1="41" x2="24" y2="45.5" stroke="currentColor" stroke-width="1.4" opacity="0.45"/>',
-				'<polygon points="10,12 38,12 38,16.5 32.5,16.5 32.5,35.5 35.5,35.5 35.5,38 26.5,38 26.5,35.5 28.5,35.5 28.5,16.5 19.5,16.5 19.5,35.5 21.5,35.5 21.5,38 12.5,38 12.5,35.5 15.5,35.5 15.5,16.5 10,16.5" fill="currentColor" stroke="none"/>',
-				'<rect class="tno-pi-core" x="21.5" y="21" width="5" height="2.4" fill="currentColor" stroke="none" opacity="0.7"/>',
+				'<g class="tno-pi-brk">',
+				'<polyline points="3,12 3,3 12,3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"/>',
+				'<polyline points="36,3 45,3 45,12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"/>',
+				'<polyline points="45,36 45,45 36,45" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"/>',
+				'<polyline points="12,45 3,45 3,36" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"/>',
+				'</g>',
+				'<polyline class="tno-pi-code-l" points="8.5,17 5.5,24 8.5,31" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" opacity="0.58"/>',
+				'<polyline class="tno-pi-code-r" points="39.5,17 42.5,24 39.5,31" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" opacity="0.58"/>',
+				'<rect class="tno-pi-bit b1" x="14" y="6.5" width="4.5" height="2.2" fill="currentColor" stroke="none" opacity="0.45"/>',
+				'<rect class="tno-pi-bit b2" x="21.75" y="6.5" width="4.5" height="2.2" fill="currentColor" stroke="none" opacity="0.45"/>',
+				'<rect class="tno-pi-bit b3" x="29.5" y="6.5" width="4.5" height="2.2" fill="currentColor" stroke="none" opacity="0.45"/>',
+				'<polygon class="tno-pi-body" points="11,12 37,12 37,16.2 32,16.2 32,33.5 34.8,33.5 34.8,36 26.2,36 26.2,33.5 28.2,33.5 28.2,16.2 19.8,16.2 19.8,33.5 21.8,33.5 21.8,36 13.2,36 13.2,33.5 16,33.5 16,16.2 11,16.2" fill="currentColor" stroke="none"/>',
+				'<g class="tno-pi-x" opacity="0.5">',
+				'<line x1="24" y1="21" x2="24" y2="29" stroke="currentColor" stroke-width="1.4"/>',
+				'<line x1="20" y1="25" x2="28" y2="25" stroke="currentColor" stroke-width="1.4"/>',
+				'</g>',
+				'<line class="tno-pi-scan" x1="10" y1="12.5" x2="38" y2="12.5" stroke="currentColor" stroke-width="1.6" opacity="0"/>',
+				'<rect class="tno-pi-cur" x="13.5" y="39.5" width="6" height="2.4" fill="currentColor" stroke="none" opacity="0.82"/>',
 			].join(""),
 
 			// 20x20 神经芯片大脑：左半球生物脑回 + 右半球电路发散节点
@@ -494,16 +504,125 @@
 					transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 				}
 			`,
-			// 11. π 悬浮核心点击：战术瞄准框收缩锁敌冲击
+			// 11. π 形态一：冷战待机值守（零飘摇，底栏命令行光标机械步进待命）
+			fabIdle: `
+				#chat-fab.st-idle svg .tno-pi-cur {
+					animation: tno-idle-cursor 1.4s steps(1) infinite;
+				}
+				#chat-fab.st-idle svg .tno-pi-x { opacity: 0.28; }
+				@keyframes tno-idle-cursor {
+					0%, 54% { opacity: 0.9; }
+					55%, 100% { opacity: 0.14; }
+				}
+			`,
+			// 12. π 形态二：大型机破译编译（水平激光鼓扫频 + 3-Bit 移位寄存器 + 代码括号锁紧）
+			fabThinking: `
+				#chat-fab.st-thinking svg .tno-pi-scan {
+					animation: tno-pi-drum-scan 1.45s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+				}
+				#chat-fab.st-thinking svg .tno-pi-bit {
+					animation: tno-pi-reg-shift 0.9s steps(1) infinite;
+				}
+				#chat-fab.st-thinking svg .tno-pi-bit.b2 { animation-delay: 0.3s; }
+				#chat-fab.st-thinking svg .tno-pi-bit.b3 { animation-delay: 0.6s; }
+				#chat-fab.st-thinking svg .tno-pi-code-l {
+					animation: tno-code-clamp-l 1.45s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+				}
+				#chat-fab.st-thinking svg .tno-pi-code-r {
+					animation: tno-code-clamp-r 1.45s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+				}
+				@keyframes tno-pi-drum-scan {
+					0% { transform: translateY(0); opacity: 0.95; }
+					50% { transform: translateY(23px); opacity: 1; }
+					100% { transform: translateY(0); opacity: 0.95; }
+				}
+				@keyframes tno-pi-reg-shift {
+					0%, 40% { opacity: 1; }
+					41%, 100% { opacity: 0.18; }
+				}
+				@keyframes tno-code-clamp-l {
+					0%, 100% { transform: translateX(0); opacity: 0.55; }
+					50% { transform: translateX(2.4px); opacity: 1; }
+				}
+				@keyframes tno-code-clamp-r {
+					0%, 100% { transform: translateX(0); opacity: 0.55; }
+					50% { transform: translateX(-2.4px); opacity: 1; }
+				}
+			`,
+			// 13. π 形态三：战术火控执行（四角准星机械锁紧 + 十字棘轮 90° 步进 + 代码轨脉冲）
+			fabTool: `
+				#chat-fab.st-tool svg .tno-pi-brk {
+					transform-origin: 24px 24px;
+					animation: tno-pi-turret-lock 1.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+				}
+				#chat-fab.st-tool svg .tno-pi-x {
+					transform-origin: 24px 25px;
+					opacity: 1;
+					animation: tno-pi-ratchet 1.2s steps(4) infinite;
+				}
+				#chat-fab.st-tool svg .tno-pi-code-l {
+					animation: tno-pipe-out-l 0.6s steps(2) infinite;
+				}
+				#chat-fab.st-tool svg .tno-pi-code-r {
+					animation: tno-pipe-out-r 0.6s steps(2) infinite;
+				}
+				@keyframes tno-pi-turret-lock {
+					0%, 100% { transform: scale(1.03); }
+					35% { transform: scale(0.90); }
+					65% { transform: scale(0.93); }
+				}
+				@keyframes tno-pi-ratchet {
+					from { transform: rotate(0deg); }
+					to { transform: rotate(360deg); }
+				}
+				@keyframes tno-pipe-out-l {
+					0% { transform: translateX(0); opacity: 0.45; }
+					100% { transform: translateX(-2px); opacity: 1; }
+				}
+				@keyframes tno-pipe-out-r {
+					0% { transform: translateX(0); opacity: 0.45; }
+					100% { transform: translateX(2px); opacity: 1; }
+				}
+			`,
+			// 14. π 形态四：电传打字机发报 / 载波同步（命令行光标 4 步阶跃推进 + 回车复位）
+			fabWaiting: `
+				#chat-fab.st-waiting svg .tno-pi-cur {
+					animation: tno-pi-teletype 1.1s steps(4) infinite;
+				}
+				#chat-fab.st-waiting svg .tno-pi-bit {
+					animation: tno-pi-reg-shift 0.6s steps(1) infinite;
+				}
+				#chat-fab.st-waiting svg .tno-pi-bit.b2 { animation-delay: 0.2s; }
+				#chat-fab.st-waiting svg .tno-pi-bit.b3 { animation-delay: 0.4s; }
+				@keyframes tno-pi-teletype {
+					0% { transform: translateX(0); opacity: 1; }
+					100% { transform: translateX(16px); opacity: 1; }
+				}
+			`,
+			fabGenerating: `
+				#chat-fab.st-generating svg .tno-pi-cur {
+					animation: tno-pi-teletype 0.78s steps(4) infinite;
+				}
+				#chat-fab.st-generating svg .tno-pi-bit {
+					animation: tno-pi-reg-shift 0.48s steps(1) infinite;
+				}
+				#chat-fab.st-generating svg .tno-pi-bit.b2 { animation-delay: 0.16s; }
+				#chat-fab.st-generating svg .tno-pi-bit.b3 { animation-delay: 0.32s; }
+				@keyframes tno-pi-teletype {
+					0% { transform: translateX(0); opacity: 1; }
+					100% { transform: translateX(16px); opacity: 1; }
+				}
+			`,
+			// 15. π 点击反馈：冷战重型微动开关硬锁回弹
 			fabClick: `
 				#chat-fab.pi-tap svg .tno-pi-brk {
 					transform-origin: 24px 24px;
-					animation: tno-pi-lockon 0.44s cubic-bezier(0.16, 1, 0.3, 1) 1;
+					animation: tno-pi-lockon 0.36s cubic-bezier(0.16, 1, 0.3, 1) 1;
 				}
 				@keyframes tno-pi-lockon {
-					0% { transform: scale(1.16); opacity: 1; }
-					45% { transform: scale(0.86); opacity: 1; }
-					100% { transform: scale(1); opacity: 0.62; }
+					0% { transform: scale(1.12); }
+					45% { transform: scale(0.86); }
+					100% { transform: scale(1); }
 				}
 			`,
 		},
@@ -659,38 +778,20 @@
 			}
 		`,
 		piMotion: {
-			damp: 22,
+			// 彻底锁定机身刚性（告别飘摇拉伸），所有冷战编程动效由 4 态 SVG 内部精密硬件机构驱动
+			damp: 34,
 			states: {
-				// 丝滑谐波神经律动（非生硬方波闪烁）
-				thinking: (t) => ({
-					sx: 1 + Math.sin(t * 2.8) * 0.055,
-					sy: 1 - Math.sin(t * 2.8) * 0.055,
-					rot: Math.sin(t * 1.4) * 0.04,
-					lw: 4.6 + Math.sin(t * 2.8) * 0.35,
-					spark: 0.55 + 0.35 * Math.sin(t * 3.2),
-				}),
-				// 精密伺服微步进遥测
-				tool: (t) => ({
-					sx: 1 + Math.cos(t * 4.2) * 0.03,
-					sy: 1 + Math.sin(t * 4.2) * 0.03,
-					rot: Math.sin(t * 2.6) * 0.08,
-					lw: 4.8,
-					spark: 0.65 + 0.25 * Math.cos(t * 5.2),
-				}),
-				// 连续相控波前加载
-				loading: (t) => ({
-					sx: 1,
-					sy: 1,
-					rot: Math.sin(t * 2.0) * 0.05,
-					lw: 4.4 + (0.5 + 0.5 * Math.sin(t * 4.0)) * 1.4,
-					spark: 0.45 + 0.45 * (0.5 + 0.5 * Math.sin(t * 4.0)),
-				}),
+				space: () => ({ sx: 1, sy: 1, rot: 0, lw: 4.6, spark: 0 }),
+				thinking: () => ({ sx: 1, sy: 1, rot: 0, lw: 4.6, spark: 0.85 }),
+				tool: () => ({ sx: 1, sy: 1, rot: 0, lw: 4.6, spark: 1.0 }),
+				loading: () => ({ sx: 1, sy: 1, rot: 0, lw: 4.6, spark: 0.7 }),
 			},
+			// 重型机械按键按压回弹（无歪斜抖动）
 			onClick: () => ({
-				sx: 1.16,
-				sy: 0.86,
-				rot: 0.11,
-				lw: 5.4,
+				sx: 0.92,
+				sy: 0.92,
+				rot: 0,
+				lw: 5.0,
 				spark: 1.0,
 			}),
 		},
