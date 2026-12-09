@@ -238,6 +238,7 @@ DEFAULT_THEME.icons.ui = {
 // 主题制作包的入口有独立槽位，不影响会话菜单里的通用加号。
 DEFAULT_THEME.icons.ui.themeAdd = DEFAULT_THEME.icons.ui.plus;
 DEFAULT_THEME.icons.ui.themeEdit = '<path d="m5 16 10.5-10.5a2.1 2.1 0 0 1 3 3L8 19l-4 1zM13.7 7.3l3 3"/>';
+DEFAULT_THEME.icons.ui.themeDelete = '<path d="M4 7h16"/><path d="M9.5 7V4.6h5V7"/><path d="M6.6 7 7.6 20h8.8L17.4 7"/><path d="M10.4 10.6v5.8M13.6 10.6v5.8"/>';
 
 DEFAULT_THEME.icons.thinking = '<path d="M10 2 Q11.5 8.5 18 10 Q11.5 11.5 10 18 Q8.5 11.5 2 10 Q8.5 8.5 10 2 Z" fill="currentColor" stroke="none"/>';
 
@@ -839,15 +840,104 @@ async function downloadThemePack(plugin, button) {
 		button.disabled = false;
 	}
 }
+// 划出删除: 横向拖动主题卡片, 手指离开的那一侧滑出删除按钮(左右两向都支持)。
+const clampThemeSwipe = (v) => {
+	const a = Math.abs(v);
+	const eased = a <= THEME_SWIPE_REVEAL ? a : THEME_SWIPE_REVEAL + (a - THEME_SWIPE_REVEAL) * 0.25;
+	return Math.sign(v) * Math.min(eased, THEME_SWIPE_REVEAL * 1.4);
+};
+function resetThemeDelete(del) {
+	if (!del) return;
+	del.classList.remove("confirm");
+	const label = del.querySelector(".td-label");
+	if (label) label.textContent = "删除";
+	clearTimeout(del._confirm);
+}
+function openThemeSwipe(row, side) {
+	const del = row.querySelector(".theme-delete");
+	if (!del) return;
+	del.dataset.side = side;
+	del.style.opacity = "1";
+	del.removeAttribute("aria-hidden");
+	del.tabIndex = 0;
+	row.classList.add("open");
+	row.querySelector(".theme-face").style.transform = `translateX(${side === "right" ? -THEME_SWIPE_REVEAL : THEME_SWIPE_REVEAL}px)`;
+}
+function closeThemeSwipe(row) {
+	const del = row.querySelector(".theme-delete");
+	if (del) {
+		resetThemeDelete(del);
+		del.style.opacity = "0";
+		del.setAttribute("aria-hidden", "true");
+		del.tabIndex = -1;
+	}
+	row.classList.remove("open");
+	row.querySelector(".theme-face").style.transform = "";
+}
+function bindThemeSwipe(row, face, del) {
+	let sx = 0, sy = 0, dx = 0, axis = null, pid = null, moved = false;
+	const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };
+	face.addEventListener("pointerdown", (e) => {
+		if (e.pointerType === "mouse" && e.button !== 0) return;
+		sx = e.clientX; sy = e.clientY; dx = 0; axis = null; pid = e.pointerId; moved = false;
+	});
+	face.addEventListener("pointermove", (e) => {
+		if (pid === null || e.pointerId !== pid) return;
+		const ddx = e.clientX - sx, ddy = e.clientY - sy;
+		if (!axis) {
+			if (Math.abs(ddx) < 10) return;
+			axis = Math.abs(ddx) > Math.abs(ddy) ? "x" : "y"; // 纵向手势让给面板滚动
+			if (axis === "x") {
+				row.classList.add("swiping");
+				try { face.setPointerCapture(pid); } catch { /* 指针已释放 */ }
+			}
+		}
+		if (axis !== "x") return;
+		e.preventDefault();
+		dx = clampThemeSwipe(ddx);
+		moved = true;
+		face.style.transform = `translateX(${dx}px)`;
+		del.dataset.side = dx < 0 ? "right" : "left";
+		del.style.opacity = String(Math.min(1, Math.abs(dx) / THEME_SWIPE_REVEAL));
+	});
+	const end = (e) => {
+		if (pid === null || (e && e.pointerId !== pid)) return;
+		if (axis === "x") {
+			row.classList.remove("swiping");
+			if (Math.abs(dx) >= THEME_SWIPE_REVEAL * 0.45) openThemeSwipe(row, dx < 0 ? "right" : "left");
+			else closeThemeSwipe(row);
+		}
+		if (moved) face.addEventListener("click", swallow, { once: true, capture: true }); // 拖动后不触发点按
+		axis = null; pid = null; dx = 0; moved = false;
+	};
+	face.addEventListener("pointerup", end);
+	face.addEventListener("pointercancel", end);
+	// 已划开时点卡片任意处先收回, 不切换主题
+	face.addEventListener("click", (e) => {
+		if (!row.classList.contains("open")) return;
+		swallow(e);
+		closeThemeSwipe(row);
+	}, true);
+	// 键盘等价路径: Delete/Backspace 划出, Esc 收回
+	row.addEventListener("keydown", (e) => {
+		if (e.key === "Delete" || e.key === "Backspace") {
+			e.preventDefault();
+			openThemeSwipe(row, "right");
+			del.focus({ preventScroll: true });
+		} else if (e.key === "Escape" && row.classList.contains("open")) closeThemeSwipe(row);
+	});
+}
 function renderThemePluginMenu() {
 	const box = $("#menu-themes");
 	if (!box) return;
 	box.replaceChildren();
 	const mode = currentTheme() === "light" ? "light" : "dark";
 	for (const plugin of THEME_REGISTRY.values()) {
-		const row = document.createElement("div");
 		const active = plugin.id === THEME.id;
+		const row = document.createElement("div");
 		row.className = "theme-tile" + (active ? " active" : "");
+		const face = document.createElement("div");
+		face.className = "theme-face";
 		const btn = document.createElement("button");
 		btn.type = "button";
 		btn.className = "theme-choice";
@@ -872,14 +962,52 @@ function renderThemePluginMenu() {
 		edit.setAttribute("aria-label", edit.title);
 		edit.innerHTML = I(THEME.icons.ui.themeEdit, 17);
 		edit.onclick = () => downloadThemePack(plugin, edit);
-		row.append(btn, edit);
+		face.append(btn, edit);
+		row.append(face);
+		if (plugin.id !== DEFAULT_THEME.id) {
+			// 默认深蓝是回退底座, 不允许划走
+			const del = document.createElement("button");
+			del.type = "button";
+			del.className = "theme-delete";
+			del.dataset.side = "right";
+			del.innerHTML = `<span class="td-ic">${I(THEME.icons.ui.themeDelete, 17)}</span><span class="td-label">删除</span>`;
+			del.setAttribute("aria-hidden", "true");
+			del.tabIndex = -1;
+			del.style.opacity = "0";
+			row.append(del);
+			bindThemeSwipe(row, face, del);
+			del.addEventListener("click", (e) => {
+				e.stopPropagation();
+				const label = del.querySelector(".td-label");
+				if (!del.classList.contains("confirm")) {
+					del.classList.add("confirm");
+					label.textContent = "确定？";
+					del.title = `再次点击删除「${name.textContent}」`;
+					clearTimeout(del._confirm);
+					del._confirm = setTimeout(() => { resetThemeDelete(del); closeThemeSwipe(row); }, 4000);
+					return;
+				}
+				resetThemeDelete(del);
+				const nm = name.textContent;
+				retireTheme(plugin);
+				toast(`已删除主题「${nm}」`);
+			});
+		}
 		box.append(row);
+	}
+	if (RETIRED_THEMES.size) {
+		const back = document.createElement("button");
+		back.type = "button";
+		back.className = "theme-choice theme-restore";
+		back.innerHTML = I(THEME.icons.ui.arrowLeft, 18) + "<span>恢复已删除的主题</span>";
+		back.onclick = () => restoreThemes();
+		box.append(back);
 	}
 	const add = document.createElement("button");
 	add.type = "button";
 	add.className = "theme-choice theme-add";
 	add.title = "新建主题 · 下载制作包";
-	add.innerHTML = I(THEME.icons.ui.themeAdd, 20) + '<span>新建主题</span>';
+	add.innerHTML = I(THEME.icons.ui.themeAdd, 20) + "<span>新建主题</span>";
 	add.onclick = () => downloadThemePack(null, add);
 	box.append(add);
 }
@@ -932,7 +1060,14 @@ window.PiThemeEngine = {
 			return false;
 		}
 		const id = plugin.id || ("custom-" + THEME_REGISTRY.size);
-		THEME_REGISTRY.set(id, Object.assign({ id, name: id }, plugin));
+		const entry = Object.assign({ id, name: id }, plugin);
+		// 用户划走删除过的主题: 脚本再次加载也不复活, 但保留快照供恢复
+		if (hiddenThemeIds().has(id)) {
+			RETIRED_THEMES.set(id, entry);
+			renderThemePluginMenu(); // 让"恢复已删除的主题"入口在脚本主题被跳过时也出现
+			return false;
+		}
+		THEME_REGISTRY.set(id, entry);
 		// Script plugins load after the engine; restore a saved selection when it becomes available.
 		if (id === savedThemePluginId() && !window.PI_THEME) this.use(id, false);
 		else renderThemePluginMenu();
@@ -969,10 +1104,36 @@ window.PiThemeEngine = {
 	}
 };
 
-for (const p of BUILTIN_THEME_PLUGINS) THEME_REGISTRY.set(p.id, p);
+for (const p of BUILTIN_THEME_PLUGINS) {
+	if (hiddenThemeIds().has(p.id)) RETIRED_THEMES.set(p.id, p);
+	else THEME_REGISTRY.set(p.id, p);
+}
 if (window.PI_THEME && typeof window.PI_THEME === "object") {
 	const customId = window.PI_THEME.id || "custom";
 	THEME_REGISTRY.set(customId, Object.assign({ id: customId, name: window.PI_THEME.name || "自定义主题" }, window.PI_THEME));
+}
+const THEME_SWIPE_REVEAL = 72; // 与 styles.css .theme-delete 宽度保持一致
+const RETIRED_THEMES = new Map(); // 被划走删除的主题: 本次会话内还能一键找回
+function hiddenThemeIds() {
+	try { return new Set(JSON.parse(localStorage.getItem("pi-theme-hidden") || "[]")); } catch { return new Set(); }
+}
+function saveHiddenThemeIds(ids) {
+	try { localStorage.setItem("pi-theme-hidden", JSON.stringify([...ids])); } catch { /* 隐私模式: 只在本次会话生效 */ }
+}
+function retireTheme(plugin) {
+	const ids = hiddenThemeIds();
+	ids.add(plugin.id);
+	saveHiddenThemeIds(ids);
+	RETIRED_THEMES.set(plugin.id, plugin);
+	window.PiThemeEngine.unregister(plugin.id);
+}
+function restoreThemes() {
+	for (const [id, plugin] of RETIRED_THEMES) THEME_REGISTRY.set(id, plugin);
+	RETIRED_THEMES.clear();
+	saveHiddenThemeIds([]);
+	if (!THEME_REGISTRY.has(THEME.id)) window.PiThemeEngine.use(DEFAULT_THEME.id, true);
+	renderThemePluginMenu();
+	toast("已恢复被删除的主题");
 }
 function savedThemePluginId() {
 	try { return localStorage.getItem("pi-theme-plugin"); } catch { return null; }

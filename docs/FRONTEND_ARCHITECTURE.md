@@ -85,3 +85,9 @@
 - **MUST**：结果先渲染进 body，`ok/error` 状态与 ✓/✗ 由 `afterToolCycle()` 在第一轮动画结束时（`animationiteration` 冒泡）再落定 —— 工具秒回也能看见动画，慢工具则一直循环到真正结束。
 - **主题兼容**：等待时长取图标子树里最短的一轮动效（主题自带动效同样算，如 TNO 的 1.5s 激光扫描），上限 `TOOL_CYCLE_MAX_MS = 1600ms` 兜底；无动画（`prefers-reduced-motion` 或主题未定义）时立即落定。
 - **MUST NOT**：历史回放（`done=true` 或 `live=false`）不得武装动画，避免翻旧会话时满屏乱动。
+
+### 4. 主题卡片的划出删除
+- **MUST**：删除入口只存在于 `.theme-tile` 的滑动层（`.theme-face` + `.theme-delete`），左右两向拖动都会在手指离开的那一侧露出按钮；纵向手势必须让给面板滚动（`touch-action: pan-y` + 轴向判定）。
+- **MUST**：两段式确认 —— 第一击文案变「确定？」，第二击才调用 `retireTheme()`；确认态 4 秒无操作自动收回并复位。
+- **MUST**：删除记录写入 `localStorage["pi-theme-hidden"]`，`PiThemeEngine.register()` 与内置主题装载都要尊重它，否则刷新即复活；同时保留 `RETIRED_THEMES` 快照，菜单末尾提供「恢复已删除的主题」。
+- **MUST NOT**：默认深蓝（`DEFAULT_THEME.id`）不提供删除层，它是所有回退路径的底座。
