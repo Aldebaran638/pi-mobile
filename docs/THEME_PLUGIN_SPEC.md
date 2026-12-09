@@ -95,6 +95,8 @@ window.PiThemeEngine.register({
 | **输入区操作** | `icons.refresh` / `compact` / `steer` / `queue` / `send` / `stop` / `terminal` / `perm` / `model` | 输入区上下两排与主行全部操作图标 |
 | **通用 UI** | `icons.ui.{arrowLeft, arrowDown, moreV, attach, image, doc, plus, x, sun, moon}` | 顶栏、附件、菜单与日/夜间切换图标 |
 | **文件类型** | `icons.file.{image, code, data, database, archive, audio, video, word, sheet, slides, pdf, text, font, exec, generic}` | 附件与助手文件卡片的扩展名图标 |
+
+> 扩展名 → 分类键的映射表 `FILE_EXT_CAT`（以及无扩展名文件名的 `FILE_NAME_CAT`，如 `Makefile`、`.gitignore`）内置在 `app.js`；主题只能替换每个分类键的图标造型，不能改判定逻辑。未收录的类型才落到 `generic`（带问号的文档）。`file:` 链接的类型按**路径里的真实文件名**判定，链接文字只作为显示名。
 | **模型厂家** | `icons.models.{openai, anthropic, google, deepseek, kimi, nvidia, perplexity, minimax, qwen, glm}` | 模型列表与当前模型按钮中的矢量厂家图标 |
 
 ### 3. CSS 动效槽位（`animations`）

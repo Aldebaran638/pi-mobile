@@ -1303,25 +1303,35 @@ function toolResultText(content) {
 // AI 发来的文件: 按扩展名选图标(左)。图标本体来自主题 THEME.icons.file(可替换), 分类逻辑内置。
 // 扩展名 → 文件类型分类键(对应 THEME.icons.file 的键)。未收录的类型落到 generic。
 const FILE_EXT_CAT = {
-	image:   ["png","jpg","jpeg","gif","webp","bmp","svg","avif","ico","tiff","heic"],
-	code:    ["js","ts","jsx","tsx","mjs","c","cpp","h","java","go","rs","py","rb","php","swift","kt","scala","html","css"],
-	data:    ["json","yaml","yml","xml","toml","ini","conf","env"],
-	database:["sql","db","sqlite","mdb"],
-	archive: ["zip","tar","gz","tgz","7z","rar","bz2","xz"],
-	audio:   ["mp3","wav","flac","ogg","m4a","aac","wma"],
-	video:   ["mp4","mov","mkv","webm","avi","wmv","flv"],
-	word:    ["doc","docx","rtf","odt"],
-	sheet:   ["xlsx","xls","csv","ods"],
-	slides:  ["ppt","pptx","key","odp"],
+	image:   ["png","jpg","jpeg","jfif","gif","webp","bmp","svg","avif","ico","tiff","tif","heic","heif","apng","raw","psd"],
+	code:    ["js","mjs","cjs","ts","tsx","jsx","vue","svelte","java","kt","kts","scala","go","rs","py","pyw","rb","php","swift","m","mm",
+		"c","cc","cpp","cxx","h","hpp","cs","dart","lua","pl","pm","r","sh","bash","zsh","fish","ps1","psm1","bat","cmd","ex","exs","clj","groovy"],
+	data:    ["json","jsonc","json5","jsonl","ndjson","yaml","yml","xml","toml","ini","cfg","conf","env","properties","plist","edn","proto","graphql"],
+	database:["sql","db","sqlite","sqlite3","mdb","accdb","duckdb"],
+	archive: ["zip","zipx","tar","gz","tgz","bz2","xz","zst","7z","rar","jar","war","iso","img"],
+	audio:   ["mp3","wav","flac","alac","ogg","oga","m4a","aac","wma","opus","aiff","mid","midi"],
+	video:   ["mp4","m4v","mov","mkv","webm","avi","wmv","flv","mpg","mpeg","3gp"],
+	word:    ["doc","docx","docm","rtf","odt","pages","epub","mobi","azw3"],
+	sheet:   ["xlsx","xls","xlsm","csv","tsv","ods","numbers"],
+	slides:  ["ppt","pptx","pps","key","odp"],
 	pdf:     ["pdf"],
-	text:    ["txt","md","log"],
-	font:    ["ttf","otf","woff","woff2","eot"],
-	exec:    ["exe","apk","app","bin","dmg","deb","rpm","msi"]
+	text:    ["txt","md","markdown","mdx","rst","adoc","org","log","tex","srt","vtt","asc"],
+	font:    ["ttf","otc","otf","woff","woff2","eot"],
+	exec:    ["exe","msi","msix","app","apk","bin","dmg","pkg","appimage","run","deb","rpm","so","dylib","dll","wasm"]
+};
+// 没有扩展名但人人皆知的文件名(小写全名匹配)
+const FILE_NAME_CAT = {
+	makefile: "code", dockerfile: "code", containerfile: "code", gemfile: "code", procfile: "code",
+	bashrc: "code", zshrc: "code", profile: "code", vagrantfile: "code", justfile: "code",
+	readme: "text", license: "text", copying: "text", changelog: "text", contributing: "text",
+	notes: "text", todo: "text", agents: "text",
+	".gitignore": "data", ".gitattributes": "data", ".editorconfig": "data", ".npmrc": "data", ".env": "data"
 };
 function fileIcon(name) {
-	const ext = String(name || "").split(".").pop().toLowerCase();
-	let cat = "generic";
-	for (const [c, list] of Object.entries(FILE_EXT_CAT)) if (list.includes(ext)) { cat = c; break; }
+	const base = String(name || "").split(/[?#]/).pop().split("/").pop().toLowerCase();
+	const ext = fileExt(base);
+	let cat = FILE_NAME_CAT[base] || "generic";
+	if (cat === "generic") for (const [c, list] of Object.entries(FILE_EXT_CAT)) if (ext && list.includes(ext)) { cat = c; break; }
 	const inner = (THEME.icons.file && (THEME.icons.file[cat] || THEME.icons.file.generic)) || THEME.icons.file.generic;
 	return `<svg class="file-ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 }
@@ -1362,9 +1372,18 @@ function mergeAdjacent(errors) {
 	return out;
 }
 // 图片扩展名判定: AI 用 file: 链接发来的图片直接内联展示, 不再显示图标+文件名
+function fileExt(name) {
+	const base = String(name || "").split(/[?#]/).pop().split("/").pop();
+	const dot = base.lastIndexOf(".");
+	return dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
+}
 function isImage(name) {
-	const ext = String(name || "").split(".").pop().toLowerCase();
-	return ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif"].includes(ext);
+	return ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif"].includes(fileExt(name));
+}
+// 链接文字经常是中文描述(「思考吸附」「完整日志」), 类型必须按真实文件名判定
+function fileNameFromPath(raw) {
+	const clean = unesc(String(raw || "")).split(/[?#]/)[0].split("/").pop() || "";
+	try { return decodeURIComponent(clean); } catch { return clean; }
 }
 // 逆 esc(): mdToHtml 里 path 已过 esc(), 拼 img src 前先还原实体, 再 encodeURIComponent
 function unesc(s) {
@@ -1393,12 +1412,15 @@ function mdToHtml(src) {
 	// 右: 文件名(科幻等宽字体, 见 .file-dl-name)。data-filepath 里的路径是 esc() 转义后的,
 	// 读 dataset 时浏览器会自动解码实体;点击走 /api/file 下载(见下方事件代理)。
 	text = text.replace(/\[([^\]]+)\]\(file:((?:[^()\s]|\([^)\s]*\))*)\)/g, (m, name, path) => {
+		// 图标按真实文件名选(链接文字常是中文描述, 没有扩展名 → 全部落到问号)
+		// 内联预览仍按链接文字判定: 保持"file: 链接 = 下载按钮"的既有手感不变
+		const file = fileNameFromPath(path) || name;
 		// 图片: 直接内联 <img>(走 /api/file 取图, 点击开 lightbox), 不显示图标+名称
 		if (isImage(name)) {
 			const src = "/api/file?path=" + encodeURIComponent(unesc(path)) + "&token=" + encodeURIComponent(state.token || "");
 			return `<img class="file-img" src="${src}" alt="${name}" data-filepath="${path}" loading="lazy">`;
 		}
-		return `<button class="file-dl" data-filepath="${path}" aria-label="下载 ${name}">${fileIcon(name)}<span class="file-dl-name">${name}</span></button>`;
+		return `<button class="file-dl" data-filepath="${path}" aria-label="下载 ${name}">${fileIcon(file)}<span class="file-dl-name">${name}</span></button>`;
 	});
 	const lines = text.split("\n");
 	let html = "";
