@@ -111,3 +111,10 @@
 - **MUST**：`.expand-btn` 是行内动作按钮 —— 无底色、无边框、颜色走 `var(--muted)`，按压反馈用 `:active`，悬停只写在 `@media (hover: hover)` 内。它曾经零样式，被浏览器画成默认白底凸起块，是设计体系的漏网之鱼。
 - **MUST**：正文重写（`renderToolBody()`）后重新量高并重建按钮，同时保留用户已展开的阅读状态（`wasOpen`）；历史窗口化时正文先落在 `DocumentFragment`（`scrollHeight` 恒 0），由 `scheduleLongToggle()` 在入 DOM 后补挂。
 - **MUST NOT**：不得用内联 `max-height` 之外的方式（如再套一层 wrapper）实现折叠，避免与主题插件的 `.tool-body` 样式打架。
+
+
+### 8. 工具执行情况标记是主题槽位
+- **MUST**：工具行右侧的 ✓ / ✗ / 运行点由 `toolStatusInner(st)` 单点产出，槽位为 `icons.ui.toolOk` / `toolError` / `toolRunning`；渲染统一走 `paintToolStatus(el, st)`，元素带 `data-tool-status`，`applyThemeIcons()` 负责切主题时原地热替换已渲染的行。
+- **MUST**：`toolOk` / `toolError` 是 24 视图盒内层图形（核心包成 15px 描边 `svg.ic`）；`toolRunning` 是**整段标记**，默认 `<span class="pulse"></span>`，主题可换成任意 `<svg>`。两种形态不要混用。
+- **MUST NOT**：不得再直接引用 `ICON.checkSm` / `ICON.xSm` 画工具状态，也不得把状态槽位默认值写进内置插件副本 —— 图标单一归口在 `DEFAULT_THEME.icons.ui`。
+- **不属于主题**：状态标记的**时机**（`afterToolCycle()` 的"至少动完一轮"）与语义（run/ok/error 三态）是核心行为；主题只能换造型、颜色（`--green` / `--red` / `--yellow`）与动效（`animations.toolPulse` 等）。

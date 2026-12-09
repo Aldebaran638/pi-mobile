@@ -232,7 +232,11 @@ DEFAULT_THEME.icons.ui = {
 	plus: '<path d="M12 5.5v13M5.5 12h13"/>',
 	x: '<path d="M6 6l12 12M18 6 6 18"/>',
 	sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4-1.4 1.4"/>',
-	moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/>'
+	moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/>',
+	// 工具行右侧执行情况标记: ok/error 给内层图形, running 给整段标记(默认 .pulse 呼吸点)
+	toolOk: '<path d="m5 13 4 4L19 7"/>',
+	toolError: '<path d="M6 6l12 12M18 6 6 18"/>',
+	toolRunning: '<span class="pulse"></span>'
 };
 
 // 主题制作包的入口有独立槽位，不影响会话菜单里的通用加号。
@@ -794,6 +798,7 @@ function applyThemeIcons() {
 	for (const svg of document.querySelectorAll("details.thinking summary svg.tri")) {
 		svg.innerHTML = thinkInner;
 	}
+	for (const el of document.querySelectorAll("[data-tool-status]")) el.innerHTML = toolStatusInner(el.dataset.toolStatus);
 	for (const wrap of document.querySelectorAll("[data-tool-icon]")) {
 		const tn = wrap.dataset.toolIcon;
 		wrap.innerHTML = TOOL_ICON[tn] || TOOL_ICON.default;
@@ -1153,11 +1158,26 @@ function savedThemePluginId() {
 	window.PiThemeEngine.use(initialId, false);
 })();
 
-function setToolStatus(item, st) {
-	const el = item.statusEl;
+// 工具执行状态标记(✓ / ✗ / 运行点)归入主题槽位: icons.ui.toolOk / toolError / toolRunning。
+// toolOk、toolError 提供 SVG 内层图形(app.js 包成 15px 描边图标);
+// toolRunning 提供整段标记(默认是 .pulse 呼吸点, 也可换成 <svg>…</svg> 扫描线/沙漏等)。
+function toolStatusInner(st) {
+	const ui = (THEME.icons && THEME.icons.ui) || {};
+	const d = DEFAULT_THEME.icons.ui;
+	if (st === "ok") return I(ui.toolOk ?? d.toolOk, 15);
+	if (st === "error") return I(ui.toolError ?? d.toolError, 15);
+	const run = String(ui.toolRunning ?? d.toolRunning).trim();
+	return run.startsWith("<") ? run : I(run, 15);
+}
+// 状态标记统一入口: 带 data-tool-status, 切主题时由 applyThemeIcons() 原地热替换
+function paintToolStatus(el, st) {
 	el.className = "status " + st;
-	el.innerHTML = st === "run" ? '<span class="pulse"></span>' : (st === "ok" ? ICON.checkSm : ICON.xSm);
-	el.setAttribute("aria-label", st === "run" ? "执行中" : st === "ok" ? "成功" : "失败");
+	el.dataset.toolStatus = st;
+	el.innerHTML = toolStatusInner(st);
+}
+function setToolStatus(item, st) {
+	paintToolStatus(item.statusEl, st);
+	item.statusEl.setAttribute("aria-label", st === "run" ? "执行中" : st === "ok" ? "成功" : "失败");
 }
 
 const TOOL_CYCLE_MS = 480; // 与 styles.css --dur-tool-cycle 同步
@@ -2212,7 +2232,7 @@ function bashItem(m, parent) {
 	const head = document.createElement("summary");
 	head.className = "tool-summary";
 	head.innerHTML = `${ICON.terminal}<span class="tool-label">${m.excluded ? "!!" : "!"} bash</span><span class="tool-args"></span><span class="status ${m.cancelled ? "error" : m.exitCode === 0 ? "ok" : "error"}" aria-label="${m.cancelled ? "已取消" : "退出码 " + (m.exitCode ?? "?")}"></span>`;
-	head.querySelector(".status").innerHTML = m.cancelled ? ICON.xSm : ICON.checkSm;
+	paintToolStatus(head.querySelector(".status"), m.cancelled ? "error" : "ok");
 	head.querySelector(".tool-args").textContent = purposeFromCommand(m.command); // 折叠态: 目的描述
 	const body = document.createElement("div");
 	body.className = "tool-body";
@@ -2899,9 +2919,9 @@ function shellOutputCard(p) {
 	head.innerHTML = `${ICON.terminal}<span class="tool-label">terminal</span><span class="tool-args"></span><span class="status" role="status"></span>`;
 	head.querySelector(".tool-args").textContent = p.name || p.command || "";
 	const stEl = head.querySelector(".status");
-	if (st === "running") stEl.innerHTML = '<span class="pulse"></span>';
-	else if (st === "ok") { stEl.innerHTML = ICON.checkSm; stEl.setAttribute("aria-label", "success"); }
-	else if (st === "failed") { stEl.innerHTML = ICON.xSm; stEl.setAttribute("aria-label", "exit " + (p.exitCode != null ? p.exitCode : "failed")); }
+	if (st === "running") paintToolStatus(stEl, "run");
+	else if (st === "ok") { paintToolStatus(stEl, "ok"); stEl.setAttribute("aria-label", "success"); }
+	else if (st === "failed") { paintToolStatus(stEl, "error"); stEl.setAttribute("aria-label", "exit " + (p.exitCode != null ? p.exitCode : "failed")); }
 	const body = document.createElement("div");
 	body.className = "tool-body";
 	body.textContent = p.output || "(无输出)";

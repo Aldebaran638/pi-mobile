@@ -94,10 +94,10 @@ window.PiThemeEngine.register({
 | **指令三态** | `icons.bang.m0` / `m1` / `m2` | 输入区左上角感叹号按钮（普通 `>_` / `!` / `!!`） |
 | **输入区操作** | `icons.refresh` / `compact` / `steer` / `queue` / `send` / `stop` / `terminal` / `perm` / `model` | 输入区上下两排与主行全部操作图标 |
 | **通用 UI** | `icons.ui.{arrowLeft, arrowDown, moreV, attach, image, doc, plus, x, sun, moon}` | 顶栏、附件、菜单与日/夜间切换图标 |
+| **工具执行状态** | `icons.ui.toolOk` / `toolError` / `toolRunning` | 工具行右侧的执行情况标记：成功勾、失败叉、运行点。`toolOk` / `toolError` 给 24 视图盒内层图形（核心包成 15px 描边 `svg.ic`）；`toolRunning` 给**整段标记**，默认 `<span class="pulse"></span>` 呼吸点，可换成 `<svg>…</svg>`（扫描线、沙漏、自转环等）。已渲染的工具行由 `applyThemeIcons()` 按 `data-tool-status` 原地热替换 |
 | **文件类型** | `icons.file.{image, code, data, database, archive, audio, video, word, sheet, slides, pdf, text, font, exec, generic}` | 附件与助手文件卡片的扩展名图标 |
-
-> 扩展名 → 分类键的映射表 `FILE_EXT_CAT`（以及无扩展名文件名的 `FILE_NAME_CAT`，如 `Makefile`、`.gitignore`）内置在 `app.js`；主题只能替换每个分类键的图标造型，不能改判定逻辑。未收录的类型才落到 `generic`（带问号的文档）。`file:` 链接的类型按**路径里的真实文件名**判定，链接文字只作为显示名。
 | **模型厂家** | `icons.models.{openai, anthropic, google, deepseek, kimi, nvidia, perplexity, minimax, qwen, glm}` | 模型列表与当前模型按钮中的矢量厂家图标 |
+
 
 ### 3. CSS 动效槽位（`animations`）
 
@@ -145,3 +145,5 @@ window.PiThemeEngine.register({
 - 卡片静止时只显示 π 徽标与主题名；横向划出才会露出操作轨道（`.theme-actions`），里面是「编辑」与「删除」两个按钮，删除始终落在最外侧（反向划开时轨道镜像排列）。
 - 删除是两段式确认：第一次点击变成「确定？」（4 秒内不再点按则自动收回），第二次点击才真正删除。删除写入 `localStorage["pi-theme-hidden"]`，脚本主题重新加载也不会复活；菜单末尾出现「恢复已删除的主题」可一键找回。
 - 默认深蓝是回退底座，轨道里只有「编辑」，不提供删除。
+
+> 扩展名 → 分类键的映射表 `FILE_EXT_CAT`（以及无扩展名文件名的 `FILE_NAME_CAT`，如 `Makefile`、`.gitignore`）内置在 `app.js`；主题只能替换每个分类键的图标造型，不能改判定逻辑。未收录的类型才落到 `generic`（带问号的文档）。`file:` 链接的类型按**路径里的真实文件名**判定，链接文字只作为显示名。
