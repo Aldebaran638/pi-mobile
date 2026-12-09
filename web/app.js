@@ -2380,6 +2380,7 @@ function renderToolBody(item, text, details) {
 	} else {
 		bodyEl.appendChild(document.createTextNode(text || "(无输出)"));
 	}
+	scheduleLongToggle(bodyEl); // 正文定稿后重新量高: 长输出折叠 + 可用的展开按钮
 }
 function renderDiff(bodyEl, diff) {
 	bodyEl.innerHTML = "";
@@ -2395,22 +2396,45 @@ function renderDiff(bodyEl, diff) {
 	}
 }
 function attachLongToggle(bodyEl) {
+	// 幂等重建: 正文每次重写都会重挂按钮, 并保留用户已经点开阅读的状态
+	const wasOpen = bodyEl.style.maxHeight === "none";
 	const prev = bodyEl.nextElementSibling;
 	if (prev && prev.classList?.contains("expand-btn")) prev.remove();
-	if (!bodyEl.classList.contains("long") && bodyEl.scrollHeight > 240) {
+	bodyEl.classList.remove("long");
+	bodyEl.style.maxHeight = "";
+	bodyEl.style.overflowY = "";
+	if (bodyEl.scrollHeight > 240) {
 		bodyEl.classList.add("long");
 		const btn = document.createElement("button");
 		btn.className = "expand-btn";
 		btn.innerHTML = `${ICON.chevDown}<span>展开完整输出</span>`;
-		btn.onclick = () => {
-			const open = bodyEl.style.maxHeight === "none";
-			bodyEl.style.maxHeight = open ? "" : "none";
-			bodyEl.style.overflowY = open ? "auto" : "visible";
-			btn.classList.toggle("open", !open);
-			btn.querySelector("span").textContent = open ? "展开完整输出" : "收起";
+		const setOpen = (open) => {
+			bodyEl.style.maxHeight = open ? "none" : "";
+			bodyEl.style.overflowY = open ? "auto" : "";
+			btn.classList.toggle("open", open);
+			btn.setAttribute("aria-expanded", open ? "true" : "false");
+			btn.querySelector("span").textContent = open ? "收起" : "展开完整输出";
 		};
+		btn.onclick = () => setOpen(bodyEl.style.maxHeight !== "none");
 		bodyEl.insertAdjacentElement("afterend", btn);
+		setOpen(wasOpen);
 	}
+}
+// 历史窗口化时正文先落在 DocumentFragment 里(没有布局, scrollHeight 恒 0),
+// 量不出高度; 入 DOM 之后再补挂展开按钮。全局一个轮询, 处理完自动停。
+const longPending = new Set();
+let longTimer = 0;
+function scheduleLongToggle(bodyEl) {
+	if (bodyEl.isConnected) { attachLongToggle(bodyEl); return; }
+	longPending.add(bodyEl);
+	if (longTimer) return;
+	longTimer = setInterval(() => {
+		for (const el of [...longPending]) {
+			longPending.delete(el);
+			if (el.isConnected) attachLongToggle(el);
+		}
+		if (!longPending.size) { clearInterval(longTimer); longTimer = 0; }
+	}, 250);
 }
 
 // ---------------------------------------------------------------------------

@@ -568,7 +568,6 @@ details.tool-exec.error .tool-label { color: var(--red); }
 	color: var(--text);
 }
 .tool-body {
-
 	padding: 2px 0 8px 13px;
 	border-left: 2px solid var(--border);
 	font: 12.5px/1.5 ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; color: var(--muted);
@@ -579,6 +578,29 @@ details.tool-exec.error .tool-label { color: var(--red); }
 .tool-body .diff-del { color: var(--red); display: block; }
 .tool-body .diff-ctx { color: var(--muted); display: block; }
 .tool-trunc { color: var(--muted); font-size: 11px; padding: 2px 0 8px 13px; }
+/* 长输出折叠态: 上限与 attachLongToggle() 的 240px 判定一致, 展开时由内联 max-height:none 解除 */
+.tool-body.long { max-height: 240px; overflow: hidden; }
+
+/* 长输出的「展开完整输出」: 此前零样式, 被浏览器画成默认白底凸起按钮, 是设计体系的漏网之鱼。
+   归位成行内动作: 无边框无底色, 图标 + 文字, 靠按压缩放给反馈(移动端不吃 :hover)。 */
+.expand-btn {
+	display: inline-flex; align-items: center; gap: 6px;
+	margin: 0 0 8px 13px; padding: 6px 10px 6px 7px;
+	background: none; border: 0; border-radius: var(--radius-pill);
+	color: var(--muted); font: 500 12px/1 var(--sans); text-align: left;
+	-webkit-tap-highlight-color: transparent; cursor: pointer;
+}
+.expand-btn .ic { width: 15px; height: 15px; flex: none; transition: transform var(--dur-base) var(--ease-std); }
+.expand-btn.open .ic { transform: rotate(180deg); }
+.expand-btn:active { color: var(--text); transform: scale(0.97); }
+@media (hover: hover) {
+	.expand-btn:hover { color: var(--text); }
+}
+@media (prefers-reduced-motion: reduce) {
+	.expand-btn .ic, .expand-btn:active { transition: none; transform: none; }
+}
+/* 工具图标容器: 动画需要块级格式化上下文, 缺省是 inline 会吞掉 transform */
+.tool-ic-wrap { display: inline-flex; flex: none; }
 
 /* system lines */
 .sys {

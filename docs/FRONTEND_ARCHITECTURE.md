@@ -41,6 +41,7 @@
 1. **仓库级 AI 指令文件（事前约束）**
    将本节下方的「AI 协作指令块」粘贴进你主项目根目录的 `AGENTS.md`（或 `.cursorrules` / `CLAUDE.md`），让每个新开会话的 AI 在写第一行代码前先读架构红线。
 2. **自动化静态门禁（事中拦截）**
+   当前实现共 8 项：`CSS-TOKENS`、`MOBILE-HOVER-GUARD`、`NO-INPUT-PLACEHOLDER`、`JS-SYNTAX`、`THEME-ENGINE-CONTRACT`、`ICON-SINGLE-SOURCE`、`NO-TDZ-TYPEOF-STATE`、`CSS-SYNTAX`（括号平衡 + 拒绝游离引号；一个 `'.foo {` 笔误会让浏览器吞掉其后整段规则，表现为"样式写了却不生效"）。
    将 `check_architecture.mjs` 放入项目（如 `scripts/check_architecture.mjs`），并在 `package.json` 的 `scripts` 或 `.git/hooks/pre-commit` 中加入：
    ```bash
    node scripts/check_architecture.mjs web/
@@ -103,3 +104,10 @@
 - **MUST**：`tool-exec.running` 的 bash 卡片，折叠态标题（`.tool-args`）显示**发出去的命令本体**（空白压扁，`show-cmd` 限最多 3 行 + 省略号），而不是「运行 npm 脚本 · xxx」这类目的摘要。理由：执行中的摘要回答不了「到底在跑什么」。
 - **MUST**：卡片完成（`finishToolCard()` 的 `afterToolCycle` 回调内）才收回成一行目的摘要，与状态灯翻转同一帧发生，不做第二次跳动。展开态 body 顶部始终保留完整原始命令（`.tool-cmd`）。
 - **MUST NOT**：历史回放（`done=true` 建卡）不得进入 `show-cmd` 形态 —— 长命令不该把历史列表撑高。
+
+
+### 7. 长工具输出必须可折叠、可展开，且展开控件走设计体系
+- **MUST**：`.tool-body` 超过 240px 时加 `.long`（CSS `max-height: 240px; overflow: hidden`），并在其后挂一个 `.expand-btn`；判定阈值与 CSS 上限必须一致，由 `attachLongToggle()` 单点维护。
+- **MUST**：`.expand-btn` 是行内动作按钮 —— 无底色、无边框、颜色走 `var(--muted)`，按压反馈用 `:active`，悬停只写在 `@media (hover: hover)` 内。它曾经零样式，被浏览器画成默认白底凸起块，是设计体系的漏网之鱼。
+- **MUST**：正文重写（`renderToolBody()`）后重新量高并重建按钮，同时保留用户已展开的阅读状态（`wasOpen`）；历史窗口化时正文先落在 `DocumentFragment`（`scrollHeight` 恒 0），由 `scheduleLongToggle()` 在入 DOM 后补挂。
+- **MUST NOT**：不得用内联 `max-height` 之外的方式（如再套一层 wrapper）实现折叠，避免与主题插件的 `.tool-body` 样式打架。

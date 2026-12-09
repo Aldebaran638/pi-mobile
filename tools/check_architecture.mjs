@@ -133,6 +133,27 @@ if (/typeof\s+state\b/.test(js)) {
 }
 
 // ---------------------------------------------------------------------------
+// Rule 7: styles.css 必须能被解析(括号平衡 + 无游离引号吞规则)
+// 一次 `'.tool-trunc {` 的笔误会让浏览器 CSS 错误恢复吞掉后面整段规则,
+// 表现是"规则明明写了却不生效", 静态检查必须拦住。
+{
+	const stripped = css.replace(/\/\*[\s\S]*?\*\//g, "");
+	let depth = 0;
+	let minDepth = 0;
+	for (const ch of stripped) {
+		if (ch === "{") depth++;
+		else if (ch === "}") { depth--; if (depth < minDepth) minDepth = depth; }
+	}
+	if (depth !== 0 || minDepth < 0) {
+		fail("CSS-SYNTAX", `styles.css 括号不平衡(净深度 ${depth}, 最浅 ${minDepth}), 浏览器会丢弃出错处的后续规则。`);
+	}
+	const strayQuote = stripped.split("\n").findIndex((l) => /^\s*['"]/.test(l));
+	if (strayQuote >= 0) {
+		fail("CSS-SYNTAX", `styles.css 第 ${strayQuote + 1} 行以游离引号开头: ${stripped.split("\n")[strayQuote].slice(0, 60)}`);
+	}
+}
+
+// ---------------------------------------------------------------------------
 // 输出门禁报告
 // ---------------------------------------------------------------------------
 console.log("========================================");
@@ -152,5 +173,7 @@ if (errors.length) {
 	console.log("[PASS] JS-SYNTAX          — app.js 语法校验通过");
 	console.log("[PASS] THEME-ENGINE-CONTRACT — 主题插件引擎与核心契约完整");
 	console.log("[PASS] ICON-SINGLE-SOURCE — 图标单一归口无重复硬编码");
-	console.log("\n全部 6 项架构门禁校验通过！");
+	console.log("[PASS] NO-TDZ-TYPEOF-STATE — 无 typeof state 的 TDZ 隐患");
+	console.log("[PASS] CSS-SYNTAX         — 样式表括号平衡且无游离引号");
+	console.log("\n全部 8 项架构门禁校验通过！");
 }
