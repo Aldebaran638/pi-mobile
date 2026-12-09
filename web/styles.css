@@ -1695,37 +1695,21 @@ details.compaction-card .cc-body {
 }
 .theme-tile.active .theme-face { border-color: var(--accent); }
 .theme-tile.swiping .theme-face { transition: none; }
-.theme-delete {
-	position: absolute;
-	top: 0;
-	bottom: 0;
-	width: 72px;
-	z-index: 0;
-	display: inline-flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: 2px;
-	border: none;
-	border-radius: var(--radius-sm);
+/* 删除键: 轨道里唯一带警示色的按钮, 确认态整块转实心红 */
+.theme-actions > .theme-delete {
+	width: 48px;
 	background: var(--red-bg);
 	color: var(--red);
-	font: inherit;
-	font-size: 11px;
-	cursor: pointer;
-	transition: opacity var(--dur-fast) var(--ease-std), background var(--dur-fast) var(--ease-std), color var(--dur-fast) var(--ease-std);
 }
-.theme-delete[data-side="right"] { right: 0; }
-.theme-delete[data-side="left"] { left: 0; }
-.theme-delete[aria-hidden="true"] { pointer-events: none; }
-.theme-delete.confirm { background: var(--red); color: var(--surface-0); font-weight: 600; }
-.theme-delete:active { opacity: 0.7; }
-.theme-delete:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
+.theme-actions > .theme-delete.confirm { background: var(--red); color: var(--surface-0); font-weight: 600; }
+.theme-actions > .theme-delete:active { opacity: 0.7; }
+.theme-actions > .theme-delete:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
 .theme-restore, .theme-add { gap: var(--sp-2); }
 @media (prefers-reduced-motion: reduce) {
-	.theme-face, .theme-delete { transition: none; }
+	.theme-face, .theme-actions, .theme-actions > button { transition: none; }
 }
-.theme-choice, .theme-edit {
+/* 主题卡片表层里的选择按钮: 无边框无底色, 宽度让给主题名 */
+.theme-choice {
 	display: inline-flex;
 	align-items: center;
 	min-height: 44px;
@@ -1735,7 +1719,7 @@ details.compaction-card .cc-body {
 	border-radius: var(--radius-sm);
 	color: var(--muted);
 	font: inherit;
-	transition: color var(--dur-fast) var(--ease-std), opacity var(--dur-fast) var(--ease-std), width var(--dur-fast) var(--ease-std);
+	transition: color var(--dur-fast) var(--ease-std), opacity var(--dur-fast) var(--ease-std);
 }
 .theme-choice { flex: 1; gap: var(--sp-1); padding: 0 0 0 var(--sp-1); text-align: left; font-size: 13px; }
 .theme-tile.active .theme-choice { color: var(--text); }
@@ -1750,14 +1734,44 @@ details.compaction-card .cc-body {
 	overflow-wrap: anywhere;
 	line-height: 1.2;
 }
-.theme-edit { width: 40px; flex: none; justify-content: center; padding: 0; }
-/* 划开删除时收起铅笔, 把宽度让给主题名 */
-.theme-tile.open .theme-edit { width: 0; opacity: 0; pointer-events: none; }
+/* 划开卡片后露出的操作轨道: 编辑 + 删除, 与卡片表层同高 */
+.theme-actions {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	z-index: 0;
+	display: flex;
+	gap: 2px;
+	transition: opacity var(--dur-fast) var(--ease-std);
+}
+.theme-actions[data-side="right"] { right: 0; }
+/* 反向划开时镜像排列: 删除键始终落在最外侧, 不会更靠近卡片正文 */
+.theme-actions[data-side="left"] { left: 0; flex-direction: row-reverse; }
+.theme-actions[aria-hidden="true"] { pointer-events: none; }
+.theme-actions > button {
+	display: inline-flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 2px;
+	width: 46px;
+	min-height: 44px;
+	flex: none;
+	border: none;
+	border-radius: var(--radius-sm);
+	background: var(--bg3);
+	color: var(--muted);
+	font: inherit;
+	font-size: 11px;
+	cursor: pointer;
+	transition: background var(--dur-fast) var(--ease-std), color var(--dur-fast) var(--ease-std), opacity var(--dur-fast) var(--ease-std);
+}
+.theme-actions > .theme-edit { width: 46px; }
 .theme-add { gap: var(--sp-2); padding-inline: var(--sp-2); color: var(--accent); }
-.theme-choice:active, .theme-edit:active, .theme-choice:disabled, .theme-edit:disabled { opacity: 0.55; }
-.theme-choice:focus-visible, .theme-edit:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.theme-choice:active, .theme-actions > button:active, .theme-choice:disabled { opacity: 0.55; }
+.theme-choice:focus-visible, .theme-actions > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (hover: hover) {
-	.theme-choice:hover, .theme-edit:hover { color: var(--text); }
+	.theme-choice:hover, .theme-actions > button:hover { color: var(--text); }
 }
 
 /* 仅桌面有真实悬停指针时才启用极轻文字提亮，移动端绝不粘滞 */
