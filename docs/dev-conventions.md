@@ -150,6 +150,36 @@
 - `git status`、`git log --oneline`、`git diff`、`git branch --show-current`（只读 git）
 - 4780/4781 重启配方——**实际发生时**钉住，不要为"刷审批"人为跑一遍（重启命令有真实副作用）
 
+
+### 5.7 两道本地 pi 扩展闸门（规范的强制执行层）
+
+权限系统只能拦"危险命令"，拦不住"不守流程"。因此本仓库用 pi 的项目级扩展
+（`.pi/extensions/*.ts`，pi 自动发现，`/reload` 或新会话生效）补两道自动闸门：
+
+| 闸门 | 钩子 | 时机 | 行为 |
+|---|---|---|---|
+| `dev-branch-guard.ts` | `tool_call` | `edit` / `write` **执行前** | 不在开发分支（`feat/`、`fix/`…）就 block，fail-closed |
+| `frontend-gate.ts` | `agent_before_settle` | agent **准备收工、尚未 settle** | 跑 `node tools/check_architecture.mjs web`；失败就注入内部提醒并 `continue: true`，修不好不许停 |
+
+`frontend-gate` 的语义边界（都是刻意的，别"顺手优化"掉）：
+
+- **只用在 SDK 的最终可操作边界**：`agent_end` 不是收工信号（还会自动重试/压缩/排队续跑），
+  `agent_settled` 又只是通知、无法拦停。`agent_before_settle` 是唯一能"追加 entries + 要求再跑一轮"的钩子。
+- **防死循环上限**：连续强制续跑 3 次仍失败 → 放行停止并告警，计数清零。门禁自身坏了不能把会话锁死。
+- **fail-open 的三种情况**：检查器不存在（不是本仓库）、30s 超时被杀、`exec` 抛异常 → 放行 + 告警。
+- **用户打断即复位**：`agent_settled(aborted)` 把计数清零，不把预算留给下一轮。
+- 提醒消息用 `custom_message` + `display: false`：进上下文让模型看到失败详情，但不污染聊天界面；人类侧走 `ctx.ui.notify`。
+
+验证（夹具是仓库里真实已通过门禁的 `web/` + `themes/`，所以"通过"分支是真通过）：
+
+```bash
+node test/frontend-gate-test.mjs                    # 22 项单元断言（mock pi）
+npm run check:frontend-gate:e2e                     # 真实 loader + ExtensionRunner.emitBoundary
+```
+
+`.pi/` 被 `.gitignore` 忽略，所以这两个扩展是**机器本地配置**，不随仓库分发；
+测试脚本入库，作为行为的可执行说明。
+
 ---
 
 ## 6. 规范落地清单
