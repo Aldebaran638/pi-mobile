@@ -88,8 +88,10 @@
 - **MUST NOT**：历史回放（`done=true` 或 `live=false`）不得武装动画，避免翻旧会话时满屏乱动。
 
 ### 4. 主题卡片的划出操作（编辑 + 删除）
-- **MUST**：卡片表层 `.theme-face` 只装主题选择按钮；`编辑` 与 `删除` 一律放进下层的操作轨道 `.theme-actions`，靠横向划出露出（手指离开的那一侧），左右两向都支持；纵向手势必须让给面板滚动（`touch-action: pan-y` + 轴向判定）。
-- **MUST**：轨道用 `flex-direction: row-reverse` 在反向划开时镜像，保证删除键永远在最外侧。
+- **MUST**：卡片表层 `.theme-face` 只装主题选择按钮；`编辑` 与 `删除` 一律放进下层的操作轨道 `.theme-actions`。轨道**只由「右划」揭示**（手指向右拖），固定落在卡片左侧；纵向手势必须让给面板滚动（`touch-action: pan-y` + 轴向判定）。
+- **MUST**：「左划」永远不揭示轨道 —— 已开时它负责收回，未开时只做阻尼回弹（`THEME_SWIPE_BACK_MAX`，最多让位 18px 后弹回原状）。拖动起点必须锚定当前开合态（`base`），否则已开状态下再拖会跳回零点。
+- **MUST**：`pointerdown` 立刻 `setPointerCapture()`。轨道露出后卡片可视区只剩几十像素，等轴向判定完再抓指针的话，第一跳就落到轨道按钮上，左划再也收不回。
+- **MUST**：轨道用 `flex-direction: row-reverse` 排列，保证删除键永远在最外侧（靠近卡片边缘，不贴着正文）。
 - **MUST**：轨道收起时 `aria-hidden="true"` + `pointer-events: none` + 子按钮 `tabIndex = -1`，不得留在 Tab 序列里。
 - **MUST**：两段式确认 —— 第一击文案变「确定？」，第二击才调用 `retireTheme()`；确认态 4 秒无操作自动收回并复位。
 - **MUST**：删除记录写入 `localStorage["pi-theme-hidden"]`，`PiThemeEngine.register()` 与内置主题装载都要尊重它，否则刷新即复活；同时保留 `RETIRED_THEMES` 快照，菜单末尾提供「恢复已删除的主题」。

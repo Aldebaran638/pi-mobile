@@ -845,12 +845,14 @@ async function downloadThemePack(plugin, button) {
 		button.disabled = false;
 	}
 }
-// 划出操作: 横向拖动主题卡片, 手指离开的那一侧滑出「编辑 + 删除」按钮轨道。
+// 划出操作: 只有「右划」(手指向右拖)会揭示「编辑 + 删除」轨道;
+// 「左划」从不揭示 —— 轨道已开时它负责收回, 未开时只是阻尼回弹, 松手弹回原状。
 const themeReveal = (row) => Number(row.dataset.reveal) || THEME_SWIPE_REVEAL;
+const THEME_SWIPE_BACK_MAX = 18; // 空轨道时左划的最大让位距离, 只做手感阻尼
 const clampThemeSwipe = (v, reveal) => {
-	const a = Math.abs(v);
-	const eased = a <= reveal ? a : reveal + (a - reveal) * 0.25;
-	return Math.sign(v) * Math.min(eased, reveal * 1.4);
+	if (v < 0) return Math.max(v * 0.18, -THEME_SWIPE_BACK_MAX);
+	const a = v <= reveal ? v : reveal + (v - reveal) * 0.25;
+	return Math.min(a, reveal * 1.4);
 };
 function resetThemeDelete(del) {
 	if (!del) return;
@@ -859,16 +861,15 @@ function resetThemeDelete(del) {
 	if (label) label.textContent = "删除";
 	clearTimeout(del._confirm);
 }
-function openThemeSwipe(row, side) {
+function openThemeSwipe(row) {
 	const rail = row.querySelector(".theme-actions");
 	if (!rail) return;
-	const shift = side === "right" ? -themeReveal(row) : themeReveal(row);
-	rail.dataset.side = side;
+	rail.dataset.side = "left";
 	rail.style.opacity = "1";
 	rail.removeAttribute("aria-hidden");
 	for (const b of rail.querySelectorAll("button")) b.tabIndex = 0;
 	row.classList.add("open");
-	row.querySelector(".theme-face").style.transform = `translateX(${shift}px)`;
+	row.querySelector(".theme-face").style.transform = `translateX(${themeReveal(row)}px)`;
 }
 function closeThemeSwipe(row) {
 	const rail = row.querySelector(".theme-actions");
@@ -882,12 +883,15 @@ function closeThemeSwipe(row) {
 	row.querySelector(".theme-face").style.transform = "";
 }
 function bindThemeSwipe(row, face, rail) {
-	let sx = 0, sy = 0, dx = 0, axis = null, pid = null, moved = false;
+	let sx = 0, sy = 0, dx = 0, base = 0, axis = null, pid = null, moved = false, draggedAt = 0;
 	const reveal = themeReveal(row);
 	const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };
 	face.addEventListener("pointerdown", (e) => {
 		if (e.pointerType === "mouse" && e.button !== 0) return;
 		sx = e.clientX; sy = e.clientY; dx = 0; axis = null; pid = e.pointerId; moved = false;
+		base = row.classList.contains("open") ? reveal : 0; // 已划开时, 左划从当前位置往回收
+		// 立刻抓住指针: 轨道露出后卡片可视区很窄, 等判轴再抓的话, 第一跳就落到轨道按钮上, 左划收不回
+		try { face.setPointerCapture(e.pointerId); } catch { /* 指针已释放 */ }
 	});
 	face.addEventListener("pointermove", (e) => {
 		if (pid === null || e.pointerId !== pid) return;
@@ -895,33 +899,32 @@ function bindThemeSwipe(row, face, rail) {
 		if (!axis) {
 			if (Math.abs(ddx) < 10) return;
 			axis = Math.abs(ddx) > Math.abs(ddy) ? "x" : "y"; // 纵向手势让给面板滚动
-			if (axis === "x") {
-				row.classList.add("swiping");
-				try { face.setPointerCapture(pid); } catch { /* 指针已释放 */ }
-			}
+			if (axis === "x") row.classList.add("swiping");
 		}
 		if (axis !== "x") return;
 		e.preventDefault();
-		dx = clampThemeSwipe(ddx, reveal);
+		dx = clampThemeSwipe(base + ddx, reveal);
 		moved = true;
 		face.style.transform = `translateX(${dx}px)`;
-		rail.dataset.side = dx < 0 ? "right" : "left";
-		rail.style.opacity = String(Math.min(1, Math.abs(dx) / reveal));
+		rail.dataset.side = "left";
+		rail.style.opacity = String(Math.min(1, dx / reveal));
 	});
 	const end = (e) => {
 		if (pid === null || (e && e.pointerId !== pid)) return;
 		if (axis === "x") {
 			row.classList.remove("swiping");
-			if (Math.abs(dx) >= reveal * 0.45) openThemeSwipe(row, dx < 0 ? "right" : "left");
+			if (dx >= reveal * 0.45) openThemeSwipe(row);
 			else closeThemeSwipe(row);
 		}
 		if (moved) face.addEventListener("click", swallow, { once: true, capture: true }); // 拖动后不触发点按
+		if (moved) draggedAt = Date.now(); // 紧随其后的 click 是拖动副产物, 不能当成点按
 		axis = null; pid = null; dx = 0; moved = false;
 	};
 	face.addEventListener("pointerup", end);
 	face.addEventListener("pointercancel", end);
 	// 已划开时点卡片任意处先收回, 不切换主题
 	face.addEventListener("click", (e) => {
+		if (Date.now() - draggedAt < 300) return;
 		if (!row.classList.contains("open")) return;
 		swallow(e);
 		closeThemeSwipe(row);
@@ -930,7 +933,7 @@ function bindThemeSwipe(row, face, rail) {
 	row.addEventListener("keydown", (e) => {
 		if (e.key === "Delete" || e.key === "Backspace") {
 			e.preventDefault();
-			openThemeSwipe(row, "right");
+			openThemeSwipe(row);
 			(rail.querySelector(".theme-delete") || rail.querySelector(".theme-edit"))?.focus({ preventScroll: true });
 		} else if (e.key === "Escape" && row.classList.contains("open")) closeThemeSwipe(row);
 	});

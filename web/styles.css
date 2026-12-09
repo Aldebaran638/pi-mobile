@@ -1773,8 +1773,7 @@ details.compaction-card .cc-body {
 	gap: 2px;
 	transition: opacity var(--dur-fast) var(--ease-std);
 }
-.theme-actions[data-side="right"] { right: 0; }
-/* 反向划开时镜像排列: 删除键始终落在最外侧, 不会更靠近卡片正文 */
+/* 轨道只落在左侧(右划揭示): 镜像排列让删除键始终在最外侧, 不贴着卡片正文 */
 .theme-actions[data-side="left"] { left: 0; flex-direction: row-reverse; }
 .theme-actions[aria-hidden="true"] { pointer-events: none; }
 .theme-actions > button {
