@@ -120,3 +120,4 @@
 - **MUST**：`toolOk` / `toolError` 是 24 视图盒内层图形（核心包成 15px 描边 `svg.ic`）；`toolRunning` 是**整段标记**，默认 `<span class="pulse"></span>`，主题可换成任意 `<svg>`。两种形态不要混用。
 - **MUST NOT**：不得再直接引用 `ICON.checkSm` / `ICON.xSm` 画工具状态，也不得把状态槽位默认值写进内置插件副本 —— 图标单一归口在 `DEFAULT_THEME.icons.ui`。
 - **不属于主题**：状态标记的**时机**（`afterToolCycle()` 的"至少动完一轮"）与语义（run/ok/error 三态）是核心行为；主题只能换造型、颜色（`--green` / `--red` / `--yellow`）与动效（`animations.toolPulse` 等）。
+- **MUST**：语义色必须落到标记本体 —— `details.tool-exec summary .ic { color: var(--accent) }` 会盖住 `.status` 的继承色，所以核心样式里另有 `.{running|ok|error} .status .ic` 三条把它拉回 `--yellow` / `--green` / `--red`。主题若要改色（例如运行态用主色），用更高特异性的选择器覆写，不要删这三条。

@@ -554,6 +554,10 @@ details.tool-exec .status { display: inline-flex; align-items: center; flex: non
 details.tool-exec.running .status { color: var(--yellow); }
 details.tool-exec.ok .status { color: var(--green); }
 details.tool-exec.error .status { color: var(--red); }
+/* summary .ic 的主色规则会盖住状态标记的语义色, 这里把 ✓/✗ 拉回绿/红(主题仍可用更高特异性覆写) */
+details.tool-exec.running .status .ic { color: var(--yellow); }
+details.tool-exec.ok .status .ic { color: var(--green); }
+details.tool-exec.error .status .ic { color: var(--red); }
 details.tool-exec.error .tool-label { color: var(--red); }
 .status .pulse {
 	width: 9px; height: 9px; border-radius: 50%; background: var(--yellow);

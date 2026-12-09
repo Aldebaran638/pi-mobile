@@ -1,9 +1,9 @@
-const CACHE = "pi-mobile-v175";
+const CACHE = "pi-mobile-v177";
 const SHELL = [
 	"/",
 	"/app.js",
 	"/styles.css",
-	"/themes/tno-neural-1962.js?v=2",
+	"/themes/tno-neural-1962.js?v=3",
 	"/manifest.webmanifest",
 	"/icon-192.png",
 	"/icon-512.png",

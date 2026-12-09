@@ -243,6 +243,10 @@
 				planOn: '<polygon points="12,3 20,7 20,17 12,21 4,17 4,7" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="9" y="11" width="6" height="5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.2 11V9.3a1.8 1.8 0 0 1 3.6 0V11" fill="none" stroke="currentColor" stroke-width="1.5"/>',
 				themeEdit: '<polygon points="14.5,3.5 20.5,9.5 9.5,20.5 3.5,20.5 3.5,14.5" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="12" y1="6" x2="18" y2="12" stroke="currentColor" stroke-width="1.4"/>',
 				themeAdd: '<rect x="3.5" y="3.5" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="12" y1="7.5" x2="12" y2="16.5" stroke="currentColor" stroke-width="1.8"/><line x1="7.5" y1="12" x2="16.5" y2="12" stroke="currentColor" stroke-width="1.8"/>',
+				// 工具执行情况三态: 默认 ✓ / ✗ / 呼吸点 全部换成核控硬件机构
+				toolOk: '<g class="tno-ok-fr" opacity="0.55"><polyline points="2.6,7.4 2.6,2.6 7.4,2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"/><polyline points="16.6,2.6 21.4,2.6 21.4,7.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"/><polyline points="21.4,16.6 21.4,21.4 16.6,21.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"/><polyline points="7.4,21.4 2.6,21.4 2.6,16.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"/></g><polyline class="tno-ok-mark" points="6.8,12.6 10.4,16 17.2,8.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"/>',
+				toolError: '<polygon class="tno-er-gate" points="8.2,2.8 15.8,2.8 21.2,8.2 21.2,15.8 15.8,21.2 8.2,21.2 2.8,15.8 2.8,8.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter"/><g class="tno-er-x"><line x1="9.2" y1="9.2" x2="14.8" y2="14.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="square"/><line x1="14.8" y1="9.2" x2="9.2" y2="14.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="square"/></g>',
+				toolRunning: '<svg class="ic tno-st-run" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" aria-hidden="true" focusable="false"><circle class="tno-run-ring" cx="12" cy="12" r="8" stroke-dasharray="7 5.5"/><line class="tno-run-needle" x1="12" y1="12" x2="12" y2="5.4"/><rect class="tno-run-core" x="10.4" y="10.4" width="3.2" height="3.2" fill="currentColor" stroke="none"/></svg>',
 			},
 		},
 		animations: {
@@ -410,6 +414,48 @@
 					55% { transform: translateX(2.5px); }
 					80% { transform: translateX(-1px); }
 				}
+				/* 右侧执行情况标记: 语义色必须压过上面的 .ic 主色规则 */
+				details.tool-exec.ok summary .status .ic { color: var(--green); }
+				details.tool-exec.error summary .status .ic { color: var(--red); }
+				details.tool-exec.ok summary .status .tno-ok-mark {
+					stroke-dasharray: 15;
+					animation: tno-status-strike 0.34s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+				}
+				details.tool-exec.ok summary .status .tno-ok-fr {
+					transform-box: fill-box;
+					transform-origin: center;
+					animation: tno-status-frame 0.44s cubic-bezier(0.16, 1, 0.3, 1) 1 both;
+				}
+				details.tool-exec.error summary .status .tno-er-gate {
+					transform-box: fill-box;
+					transform-origin: center;
+					animation: tno-status-alarm 0.5s steps(3) 1 both;
+				}
+				details.tool-exec.error summary .status .tno-er-x {
+					transform-box: fill-box;
+					transform-origin: center;
+					animation: tno-status-x-slam 0.3s cubic-bezier(0.36, 0.07, 0.19, 0.97) 1 both;
+				}
+				@keyframes tno-status-strike {
+					0% { stroke-dashoffset: 15; opacity: 0.25; }
+					55% { opacity: 1; }
+					100% { stroke-dashoffset: 0; opacity: 1; }
+				}
+				@keyframes tno-status-frame {
+					0% { transform: scale(1.24); opacity: 0.15; }
+					100% { transform: scale(1); opacity: 0.55; }
+				}
+				@keyframes tno-status-alarm {
+					0% { opacity: 0.2; }
+					33% { opacity: 1; }
+					66% { opacity: 0.45; }
+					100% { opacity: 0.9; }
+				}
+				@keyframes tno-status-x-slam {
+					0% { transform: scale(1.5); opacity: 0; }
+					60% { transform: scale(0.92); opacity: 1; }
+					100% { transform: scale(1); opacity: 1; }
+				}
 			`,
 			// 6. 工具运行点：同心声呐波扩散环
 			toolPulse: `
@@ -424,6 +470,36 @@
 					0% { box-shadow: 0 0 0 0 var(--accent-soft); transform: scale(0.95); }
 					65% { box-shadow: 0 0 0 6px rgba(52, 245, 230, 0); transform: scale(1.05); }
 					100% { box-shadow: 0 0 0 0 rgba(52, 245, 230, 0); transform: scale(0.95); }
+				}
+				/* 工具行右侧运行标记: 用 icons.ui.toolRunning 的声呐机构替换呼吸点 */
+				details.tool-exec.running summary .status .ic { color: var(--accent); }
+				.status .tno-st-run { overflow: visible; }
+				.status .tno-run-ring {
+					transform-box: view-box;
+					transform-origin: 12px 12px;
+					animation: tno-run-ring-rot 1.9s linear infinite;
+				}
+				.status .tno-run-needle {
+					transform-box: view-box;
+					transform-origin: 12px 12px;
+					animation: tno-run-needle-sweep 1.15s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+				}
+				.status .tno-run-core {
+					transform-box: fill-box;
+					transform-origin: center;
+					animation: tno-run-core-step 0.76s steps(2) infinite;
+				}
+				@keyframes tno-run-ring-rot {
+					from { transform: rotate(0deg); }
+					to { transform: rotate(360deg); }
+				}
+				@keyframes tno-run-needle-sweep {
+					0%, 100% { transform: rotate(-38deg); opacity: 0.55; }
+					50% { transform: rotate(38deg); opacity: 1; }
+				}
+				@keyframes tno-run-core-step {
+					0%, 100% { transform: scale(0.72); opacity: 0.45; }
+					50% { transform: scale(1.18); opacity: 1; }
 				}
 			`,
 			// 7. 思考强度切换：机械闸门滑入锁止
