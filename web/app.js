@@ -845,6 +845,12 @@ async function downloadThemePack(plugin, button) {
 		button.disabled = false;
 	}
 }
+// 主题卡片划出轨道的几何常量与退役快照: 必须声明在 renderThemePluginMenu()/bindThemeSwipe() 之前 ——
+// 这两个函数会被 bootThemePlugin() 在脚本求值阶段调用, 常量放后面就是 TDZ 崩溃面。
+const THEME_SWIPE_REVEAL = 96; // 编辑 + 删除两个按钮的轨道宽度, 与 styles.css .theme-actions 一致
+const THEME_SWIPE_REVEAL_SOLO = 46; // 只有编辑按钮(默认主题不给删除)
+const RETIRED_THEMES = new Map(); // 被划走删除的主题: 本次会话内还能一键找回
+
 // 划出操作: 只有「右划」(手指向右拖)会揭示「编辑 + 删除」轨道;
 // 「左划」从不揭示 —— 轨道已开时它负责收回, 未开时只是阻尼回弹, 松手弹回原状。
 const themeReveal = (row) => Number(row.dataset.reveal) || THEME_SWIPE_REVEAL;
@@ -1128,9 +1134,6 @@ if (window.PI_THEME && typeof window.PI_THEME === "object") {
 	const customId = window.PI_THEME.id || "custom";
 	THEME_REGISTRY.set(customId, Object.assign({ id: customId, name: window.PI_THEME.name || "自定义主题" }, window.PI_THEME));
 }
-const THEME_SWIPE_REVEAL = 96; // 编辑 + 删除两个按钮的轨道宽度, 与 styles.css .theme-actions 一致
-const THEME_SWIPE_REVEAL_SOLO = 46; // 只有编辑按钮(默认主题不给删除)
-const RETIRED_THEMES = new Map(); // 被划走删除的主题: 本次会话内还能一键找回
 function hiddenThemeIds() {
 	try { return new Set(JSON.parse(localStorage.getItem("pi-theme-hidden") || "[]")); } catch { return new Set(); }
 }
