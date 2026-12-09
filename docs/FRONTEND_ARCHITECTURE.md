@@ -93,3 +93,8 @@
 - **MUST**：两段式确认 —— 第一击文案变「确定？」，第二击才调用 `retireTheme()`；确认态 4 秒无操作自动收回并复位。
 - **MUST**：删除记录写入 `localStorage["pi-theme-hidden"]`，`PiThemeEngine.register()` 与内置主题装载都要尊重它，否则刷新即复活；同时保留 `RETIRED_THEMES` 快照，菜单末尾提供「恢复已删除的主题」。
 - **MUST NOT**：默认深蓝（`DEFAULT_THEME.id`）不提供删除按钮，它是所有回退路径的底座；它的划出宽度也随之收窄（`THEME_SWIPE_REVEAL_SOLO`）。
+
+### 5. 用户展开的思考块不许被自动关掉
+- **MUST**：`finishAssistant()` 重建气泡前先记录该消息里各思考块的展开状态，重建后原样恢复；历史回放（`applyHistoryItem()`）同样恢复。
+- **MUST**：展开状态以 `消息时间戳:块序号` 记入 `OPENED_THINKING`（上限 300 条），由 `#chat-messages` 上的 `toggle` 捕获监听维护；`toggle` 是异步派发的，元素已脱离聊天流的事件必须忽略，否则会误记账。
+- **理由**：流式思考块正在被阅读时，紧接着的 `message_end`（工具调用/新消息）会重建整条气泡；不保留就会把用户正在读的内容突然折叠。

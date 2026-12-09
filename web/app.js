@@ -1939,7 +1939,12 @@ stickyHead().addEventListener("click", (e) => {
 	scheduleStickyHead();
 });
 chatEl().addEventListener("scroll", scheduleStickyHead, { passive: true });
-chatEl().addEventListener("toggle", scheduleStickyHead, true);
+chatEl().addEventListener("toggle", (e) => {
+	const det = e.target;
+	// toggle 是异步派发的: 元素已被重建(脱离聊天流)时这条事件已无意义, 忽略以免误记账
+	if (det?.classList?.contains("thinking") && det.isConnected && det.dataset.thinkKey) rememberThinking(det, det.open);
+	scheduleStickyHead();
+}, true);
 new MutationObserver(scheduleStickyHead).observe(chatEl(), {
 	childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["open", "class"],
 });
@@ -2476,13 +2481,32 @@ function assistantAppend(contentIndex, type, delta) {
 	}
 	scrollBottom();
 }
+// 用户手动展开过的思考块: 以「消息时间戳:块序号」为键记住, 重建/回放都不许把它关掉
+const OPENED_THINKING = new Set();
+const OPENED_THINKING_MAX = 300;
+function rememberThinking(det, open) {
+	const key = det.dataset.thinkKey;
+	if (!key) return;
+	if (open) {
+		OPENED_THINKING.add(key);
+		while (OPENED_THINKING.size > OPENED_THINKING_MAX) OPENED_THINKING.delete(OPENED_THINKING.values().next().value);
+	} else OPENED_THINKING.delete(key);
+}
+function thinkingKey(stamp, index) {
+	return (stamp ?? "turn") + ":" + index;
+}
 function finishAssistant(m) {
 	const ia = state.currentAssistant;
 	if (!ia) return;
+	// 流式期间用户可能已经展开在读: 先记下现状, 重建后原样恢复
+	const liveOpen = new Map();
+	ia.thinking.forEach((det, idx) => liveOpen.set(idx, det.open));
 	ia.md.innerHTML = "";
 	// rebuild from final content
 	let hasText = false, hasToolCall = false;
-	for (const b of m.content ?? []) {
+	const blocks = m.content ?? [];
+	for (let bi = 0; bi < blocks.length; bi++) {
+		const b = blocks[bi];
 		if (b.type === "text") {
 			hasText = true;
 			const d = document.createElement("div");
@@ -2493,8 +2517,13 @@ function finishAssistant(m) {
 		} else if (b.type === "thinking") {
 			const det = document.createElement("details");
 			det.className = "thinking";
+			det.dataset.thinkKey = thinkingKey(m.timestamp, bi);
 			det.innerHTML = `<summary>${thinkingIconSvg()}<span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
 			det.querySelector(".thinking-body").textContent = b.thinking;
+			if (liveOpen.get(bi) || OPENED_THINKING.has(det.dataset.thinkKey)) {
+				det.open = true;
+				rememberThinking(det, true); // 元素还没挂进聊天流, toggle 监听收不到, 手动记账
+			}
 			ia.md.prepend(det);
 		}
 	}
@@ -4403,13 +4432,17 @@ function applyHistoryItem(item, parent) {
 			const ia = state.currentAssistant;
 			ia.md.innerHTML = "";
 			let hasText = false, hasToolCall = false;
-			for (const b of item.parts ?? []) {
+			const parts = item.parts ?? [];
+			for (let bi = 0; bi < parts.length; bi++) {
+				const b = parts[bi];
 				if (b.type === "text") { hasText = true; const d = document.createElement("div"); d.innerHTML = mdToHtml(b.text); ia.md.appendChild(d); }
 				else if (b.type === "thinking") {
 					const det = document.createElement("details");
 					det.className = "thinking";
+					det.dataset.thinkKey = thinkingKey(item.timestamp, bi);
 					det.innerHTML = `<summary>${thinkingIconSvg()}<span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
 					det.querySelector(".thinking-body").textContent = b.text;
+					det.open = OPENED_THINKING.has(det.dataset.thinkKey);
 					ia.md.prepend(det);
 				} else if (b.type === "toolCall") {
 					hasToolCall = true;
