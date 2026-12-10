@@ -224,6 +224,8 @@ DEFAULT_THEME.icons.ui = {
 	arrowLeft: '<path d="M19 12H5"/><path d="m11 18-6-6 6-6"/>',
 	arrowDown: '<path d="M12 5v14"/><path d="m18 13-6 6-6-6"/>',
 	moreV: '<circle cx="12" cy="5.2" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="18.8" r="1.7" fill="currentColor" stroke="none"/>',
+	// 过程块图标: 层叠面(表示一条用户消息下逐层堆叠的过程节点)
+	process: '<path d="M12 4.2 3.6 8.6 12 13l8.4-4.4L12 4.2Z"/><path d="m3.6 12.6 8.4 4.4 8.4-4.4"/><path d="m3.6 16.6 8.4 4.4 8.4-4.4"/>',
 	attach: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
 	image: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.7"/><path d="m5 17.5 4.5-4.5 3.5 3.5 2.5-2.5 3.5 3.5"/>',
 	doc: '<path d="M14 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z"/><path d="M14 4.5V9h4.5"/><path d="M9 13h6M9 16.5h4"/>',
@@ -273,431 +275,10 @@ const THEME_PLUGIN_SCHEMA = {
 // Theme Plugin Engine (运行时主题插件引擎)
 // 插件规范：{ id, name, swatch?, tokens?: { dark?, light? }, icons?: {...}, animations?: {...}, css?: string }
 // ---------------------------------------------------------------------------
-const BUILTIN_THEME_PLUGINS = [
-	DEFAULT_THEME,
-	{
-		id: "emerald",
-		name: "森翠",
-		swatch: "#34d399",
-		tokens: {
-			dark: {
-				"--accent": "#34d399",
-				"--accent-strong": "#10b981",
-				"--pi-spark": "#6ee7b7",
-				"--accent-bg": "#0f2922",
-				"--accent-ink": "#041a13",
-				"--accent-soft": "rgba(52, 211, 153, 0.16)"
-			},
-			light: {
-				"--accent": "#0f766e",
-				"--accent-strong": "#0d9488",
-				"--pi-spark": "#14b8a6",
-				"--accent-bg": "#e4f5f2",
-				"--accent-ink": "#ffffff",
-				"--accent-soft": "rgba(15, 118, 110, 0.12)"
-			}
-		},
-		animations: {
-			fabIdle: "#chat-fab.st-idle svg { animation: pi-emerald-float 3.6s ease-in-out infinite; } @keyframes pi-emerald-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }"
-		}
-	},
-	{
-		id: "amber",
-		name: "琥珀",
-		swatch: "#f59e0b",
-		tokens: {
-			dark: {
-				"--accent": "#f59e0b",
-				"--accent-strong": "#d97706",
-				"--pi-spark": "#fde68a",
-				"--accent-bg": "#2b1f0b",
-				"--accent-ink": "#1a1002",
-				"--accent-soft": "rgba(245, 158, 11, 0.16)"
-			},
-			light: {
-				"--accent": "#b45309",
-				"--accent-strong": "#d97706",
-				"--pi-spark": "#f59e0b",
-				"--accent-bg": "#fef3dc",
-				"--accent-ink": "#ffffff",
-				"--accent-soft": "rgba(180, 83, 9, 0.12)"
-			}
-		}
-	},
-	{
-		id: "violet",
-		name: "暮紫",
-		swatch: "#a78bfa",
-		tokens: {
-			dark: {
-				"--accent": "#a78bfa",
-				"--accent-strong": "#8b5cf6",
-				"--pi-spark": "#e879f9",
-				"--accent-bg": "#21183b",
-				"--accent-ink": "#ffffff",
-				"--accent-soft": "rgba(167, 139, 250, 0.16)"
-			},
-			light: {
-				"--accent": "#6d28d9",
-				"--accent-strong": "#7c3aed",
-				"--pi-spark": "#a855f7",
-				"--accent-bg": "#f1ebfe",
-				"--accent-ink": "#ffffff",
-				"--accent-soft": "rgba(109, 40, 217, 0.11)"
-			}
-		}
-	},
-	{
-		id: "tno-1962",
-		name: "TNO · 新秩序 1962",
-		swatch: "#34f5e6",
-		tokens: {
-			common: {
-				"--radius-sm": "0px",
-				"--radius": "0px",
-				"--radius-md": "0px",
-				"--radius-lg": "0px",
-				"--radius-pill": "0px"
-			},
-			dark: {
-				/* TNO 经典 EGA/CRT 荧光青 + 深冷青墨黑 */
-				"--accent": "#34f5e6",
-				"--accent-strong": "#12b8aa",
-				"--pi-spark": "#8afff5",
-				"--accent-bg": "#0b2a2d",
-				"--accent-ink": "#041315",
-				"--accent-soft": "rgba(52, 245, 230, 0.18)",
-				/* 4 档 CRT 深冷青黑表面层级 */
-				"--surface-0": "#071012",
-				"--surface-1": "#0c1a1e",
-				"--surface-2": "#102328",
-				"--surface-3": "#173238",
-				"--user-bg": "#0d1f24",
-				"--code-bg": "#050c0e",
-				"--border": "#1d5459",
-				"--border-hover": "#34f5e6",
-				"--text": "#d8f6f4",
-				"--muted": "#6ca4a4",
-				/* TNO 标志性 EGA 告警与读数语义色 */
-				"--green": "#4be38a",
-				"--red": "#ef4758",
-				"--yellow": "#f2be4c",
-				"--green-bg": "#0b2419",
-				"--red-bg": "#2b0f14",
-				"--yellow-bg": "#261d0b",
-				"--red-ink": "#ff9ea8"
-			},
-			light: {
-				/* 日间模式：TNO 事件窗口「冷战机密档案纸（Classified Dossier）」风格 */
-				"--accent": "#0b6e6a",
-				"--accent-strong": "#074f4c",
-				"--pi-spark": "#14b8a6",
-				"--accent-bg": "#dcebe8",
-				"--accent-ink": "#f7f4eb",
-				"--accent-soft": "rgba(11, 110, 106, 0.14)",
-				"--surface-0": "#ebe5d5",
-				"--surface-1": "#e1dac7",
-				"--surface-2": "#f2ede0",
-				"--surface-3": "#d5ccb6",
-				"--user-bg": "#dfd7c3",
-				"--code-bg": "#e4ddcb",
-				"--border": "#9a917c",
-				"--border-hover": "#0b6e6a",
-				"--text": "#191815",
-				"--muted": "#5b574c",
-				"--green": "#1b7a43",
-				"--red": "#b4232c",
-				"--yellow": "#9c6b08",
-				"--green-bg": "#dcece1",
-				"--red-bg": "#f3dddd",
-				"--yellow-bg": "#efe5c9",
-				"--red-ink": "#9e1c24"
-			}
-		},
-		icons: {
-			/* TNO 冷战战略终端徽标：四角战术瞄准框 + 锋利切角军工 Π（无任何圆头） */
-			pi: '<polyline points="4,13 4,4 13,4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" opacity="0.55"/><polyline points="35,4 44,4 44,13" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" opacity="0.55"/><polyline points="44,35 44,44 35,44" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" opacity="0.55"/><polyline points="13,44 4,44 4,35" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" opacity="0.55"/><polygon points="10,12 38,12 38,16.5 32.5,16.5 32.5,35.5 35.5,35.5 35.5,38 26.5,38 26.5,35.5 28.5,35.5 28.5,16.5 19.5,16.5 19.5,35.5 21.5,35.5 21.5,38 12.5,38 12.5,35.5 15.5,35.5 15.5,16.5 10,16.5" fill="currentColor" stroke="none"/><rect x="22.8" y="21" width="2.4" height="2.4" fill="currentColor" opacity="0.45"/>',
-			/* TNO 雷达准星菱形思考图标（20x20，与“思考中…”文字完全独立） */
-			thinking: '<polygon points="10,1.5 18.5,10 10,18.5 1.5,10" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="8.2" y="8.2" width="3.6" height="3.6" fill="currentColor" stroke="none"/>',
-			/* 硬核直角战术输入区图标（24x24） */
-			bang: {
-				m0: '<polyline points="4,7 10,12 4,17"/><line x1="12" y1="17" x2="20" y2="17"/>',
-				m1: '<rect x="10.8" y="4" width="2.4" height="11" fill="currentColor" stroke="none"/><rect x="10.8" y="17.5" width="2.4" height="2.4" fill="currentColor" stroke="none"/>',
-				m2: '<rect x="7.5" y="4.5" width="2.2" height="10.5" fill="currentColor" stroke="none"/><rect x="7.5" y="17.5" width="2.2" height="2.2" fill="currentColor" stroke="none"/><rect x="14.3" y="4.5" width="2.2" height="10.5" fill="currentColor" stroke="none"/><rect x="14.3" y="17.5" width="2.2" height="2.2" fill="currentColor" stroke="none"/>'
-			},
-			refresh: '<polyline points="20,4 20,10 14,10"/><polyline points="4,20 4,14 10,14"/><polyline points="4,10 4,5 19.5,5"/><polyline points="20,14 20,19 4.5,19"/>',
-			compact: '<polyline class="c-tl" points="9,4 9,9 4,9"/><polyline class="c-tr" points="15,4 15,9 20,9"/><polyline class="c-br" points="20,15 15,15 15,20"/><polyline class="c-bl" points="4,15 9,15 9,20"/>',
-			steer: '<polygon points="13,2 5,13 11,13 10,22 19,10 13,10" fill="none" stroke="currentColor" stroke-width="1.8"/>',
-			queue: '<line x1="3" y1="6" x2="14" y2="6"/><line x1="3" y1="12" x2="14" y2="12"/><line x1="3" y1="18" x2="11" y2="18"/><line x1="17" y1="13" x2="17" y2="21"/><line x1="13" y1="17" x2="21" y2="17"/>',
-			send: '<polygon points="4,5 20,12 4,19 7.5,12" fill="none" stroke="currentColor" stroke-width="1.9"/>',
-			stop: '<rect x="5.5" y="5.5" width="13" height="13" fill="currentColor" stroke="none"/>',
-			terminal: '<rect x="3" y="4" width="18" height="16"/><polyline points="7,9 11,12 7,15"/><line x1="13" y1="15" x2="17" y2="15"/>',
-			perm: '<polygon points="12,2.5 20,6 20,13 12,21 4,13 4,6"/>',
-			permModes: {
-				strict: '<polygon points="12,2.5 20,6 20,13 12,21 4,13 4,6"/><rect x="9" y="10.5" width="6" height="4.5"/><polyline points="10.3,10.5 10.3,8.5 13.7,8.5 13.7,10.5"/>',
-				ask: '<polygon points="12,2.5 20,6 20,13 12,21 4,13 4,6"/><polyline points="10,9.5 10,8 14,8 14,11 12,11 12,12.8"/><rect x="11.1" y="14.5" width="1.8" height="1.8" fill="currentColor" stroke="none"/>',
-				allow: '<polygon points="12,2.5 20,6 20,13 12,21 4,13 4,6" opacity="0.45"/><polygon points="13.2,7 8.8,12.8 11.8,12.8 10.8,17.2 15.2,11.4 12.2,11.4" fill="currentColor" stroke="none"/>'
-			},
-			model: '<rect x="6" y="6" width="12" height="12"/><rect x="10" y="10" width="4" height="4" fill="currentColor" stroke="none"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
-			/* TNO 直角能源格思考强度指示器（0px 直角分段能量条） */
-			effort: [
-				'<rect x="2" y="6" width="18" height="12" stroke-width="1.6"/><rect x="20.5" y="9.5" width="2" height="5" fill="currentColor" stroke="none"/><rect x="4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="6.8" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="9.6" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="12.4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="15.2" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/>',
-				'<rect x="2" y="6" width="18" height="12" stroke-width="1.6"/><rect x="20.5" y="9.5" width="2" height="5" fill="currentColor" stroke="none"/><rect x="4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="6.8" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="9.6" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="12.4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="15.2" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/>',
-				'<rect x="2" y="6" width="18" height="12" stroke-width="1.6"/><rect x="20.5" y="9.5" width="2" height="5" fill="currentColor" stroke="none"/><rect x="4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="6.8" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="9.6" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="12.4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="15.2" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/>',
-				'<rect x="2" y="6" width="18" height="12" stroke-width="1.6"/><rect x="20.5" y="9.5" width="2" height="5" fill="currentColor" stroke="none"/><rect x="4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="6.8" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="9.6" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="12.4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/><rect x="15.2" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/>',
-				'<rect x="2" y="6" width="18" height="12" stroke-width="1.6"/><rect x="20.5" y="9.5" width="2" height="5" fill="currentColor" stroke="none"/><rect x="4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="6.8" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="9.6" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="12.4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="15.2" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="0.16"/>',
-				'<rect x="2" y="6" width="18" height="12" stroke-width="1.6"/><rect x="20.5" y="9.5" width="2" height="5" fill="currentColor" stroke="none"/><rect x="4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="6.8" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="9.6" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="12.4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="15.2" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/>',
-				'<rect x="0.8" y="4.5" width="20.4" height="15" stroke-width="1" opacity="0.55"/><rect x="2" y="6" width="18" height="12" stroke-width="1.6"/><rect x="20.5" y="9.5" width="2" height="5" fill="currentColor" stroke="none"/><rect x="4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="6.8" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="9.6" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="12.4" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/><rect x="15.2" y="8" width="2" height="8" fill="currentColor" stroke="none" opacity="1"/>'
-			],
-			ui: {
-				arrowLeft: '<polyline points="12,5 5,12 12,19"/><line x1="6" y1="12" x2="20" y2="12"/>',
-				arrowDown: '<polyline points="5,12 12,19 19,12"/><line x1="12" y1="4" x2="12" y2="18"/>',
-				moreV: '<rect x="10.4" y="4" width="3.2" height="3.2" fill="currentColor" stroke="none"/><rect x="10.4" y="10.4" width="3.2" height="3.2" fill="currentColor" stroke="none"/><rect x="10.4" y="16.8" width="3.2" height="3.2" fill="currentColor" stroke="none"/>',
-				attach: '<polyline points="18,10 10,18 6,14 15,5 20,10 11,19"/>',
-				planOff: '<rect x="3.5" y="4.5" width="3" height="3" fill="currentColor" stroke="none"/><line x1="9" y1="6" x2="20" y2="6"/><rect x="3.5" y="10.5" width="3" height="3" fill="currentColor" stroke="none"/><line x1="9" y1="12" x2="20" y2="12"/><rect x="3.5" y="16.5" width="3" height="3" fill="currentColor" stroke="none"/><line x1="9" y1="18" x2="20" y2="18"/>',
-				planOn: '<rect x="5" y="10" width="14" height="10"/><polyline points="8,10 8,6 16,6 16,10"/><rect x="10.8" y="13.5" width="2.4" height="3" fill="currentColor" stroke="none"/>',
-				plus: '<line x1="12" y1="4" x2="12" y2="20"/><line x1="4" y1="12" x2="20" y2="12"/>',
-				x: '<line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/>'
-			},
-			tool: {
-				bash: '<rect x="3" y="4" width="18" height="16"/><polyline points="7,9 11,12 7,15"/><line x1="13" y1="15" x2="17" y2="15"/>',
-				read: '<rect x="4" y="3.5" width="16" height="17"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="13" y2="16"/>',
-				write: '<polygon points="4,4 15,4 20,9 20,20 4,20"/><polyline points="15,4 15,9 20,9"/><line x1="12" y1="12" x2="12" y2="17"/><line x1="9.5" y1="14.5" x2="14.5" y2="14.5"/>',
-				edit: '<polygon points="15,3 21,9 9,21 3,21 3,15"/>',
-				grep: '<polygon points="10,3 17,10 10,17 3,10"/><line x1="15" y1="15" x2="21" y2="21"/>',
-				find: '<rect x="4" y="4" width="16" height="16"/><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/>',
-				ls: '<rect x="3.5" y="5" width="3" height="3" fill="currentColor" stroke="none"/><line x1="9" y1="6.5" x2="20" y2="6.5"/><rect x="3.5" y="10.5" width="3" height="3" fill="currentColor" stroke="none"/><line x1="9" y1="12" x2="20" y2="12"/><rect x="3.5" y="16" width="3" height="3" fill="currentColor" stroke="none"/><line x1="9" y1="17.5" x2="20" y2="17.5"/>',
-				default: '<polygon points="12,3 21,8 21,16 12,21 3,16 3,8"/><rect x="10" y="10" width="4" height="4" fill="currentColor" stroke="none"/>'
-			}
-		},
-		animations: {
-			thinkingIcon: `
-				details.thinking.streaming summary .tri {
-					color: var(--accent);
-					filter: drop-shadow(0 0 6px var(--accent-soft));
-					animation: tno-reticle-spin 2s steps(8) infinite;
-				}
-				@keyframes tno-reticle-spin { to { transform: rotate(360deg); } }
-			`,
-			thinkingLabel: `
-				details.thinking.streaming summary .tlabel {
-					color: var(--accent);
-					letter-spacing: 0.08em;
-					text-shadow: 0 0 8px var(--accent-soft);
-					animation: tno-crt-flicker 1.2s steps(2) infinite;
-				}
-				@keyframes tno-crt-flicker { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
-			`,
-			toolIconRunning: `
-				details.tool-exec.running summary .ic {
-					filter: drop-shadow(0 0 5px var(--accent-soft));
-					animation: tno-tool-pulse 0.8s steps(2) infinite;
-				}
-				@keyframes tno-tool-pulse { 50% { opacity: 0.35; } }
-			`,
-			toolIconDone: `
-				details.tool-exec.ok summary .ic { color: var(--accent); }
-				details.tool-exec.error summary .ic { color: var(--red); filter: drop-shadow(0 0 5px var(--red-bg)); }
-			`,
-			effortTransition: `
-				.effort > svg {
-					transition: opacity 0.14s linear, transform 0.16s steps(4);
-					transform: translateY(4px) scale(0.92);
-				}
-				.effort > svg.on {
-					transform: translateY(0) scale(1);
-					filter: drop-shadow(0 0 5px var(--accent-soft));
-				}
-			`,
-			permTransition: `
-				.perm-ic > svg {
-					transition: opacity 0.14s linear, transform 0.16s steps(4);
-					transform: translateY(4px) scale(0.88);
-				}
-				.perm-ic > svg.on {
-					transform: translateY(0) scale(1);
-					filter: drop-shadow(0 0 5px var(--accent-soft));
-				}
-			`,
-			fabIdle: `
-				#chat-fab svg {
-					filter: drop-shadow(0 0 7px var(--accent-soft));
-				}
-			`,
-			sendReady: `
-				#btn-send.ready svg {
-					filter: drop-shadow(0 0 6px var(--accent-soft));
-				}
-			`,
-			fabClick: `
-				#chat-fab.pi-tap svg {
-					animation: tno-pi-lockon 0.42s steps(4) 1;
-				}
-				@keyframes tno-pi-lockon {
-					0%   { filter: drop-shadow(0 0 14px var(--accent)); opacity: 1; }
-					25%  { filter: drop-shadow(0 0 2px var(--accent)); opacity: 0.45; }
-					50%  { filter: drop-shadow(0 0 18px var(--pi-spark)); opacity: 1; }
-					100% { filter: drop-shadow(0 0 7px var(--accent-soft)); opacity: 1; }
-				}
-			`
-		},
-		piMotion: {
-			damp: 26,
-			states: {
-				thinking: (t) => ({ sx: 1 + Math.sign(Math.sin(t * 4.5)) * 0.09, sy: 1 - Math.sign(Math.sin(t * 4.5)) * 0.09, rot: 0, lw: 4.8, spark: 0.55 + 0.35 * Math.sin(t * 8) }),
-				tool: (t) => ({ sx: 1, sy: 1, rot: Math.round(Math.sin(t * 6.5) * 2) * 0.06, lw: 4.8, spark: (Math.floor(t * 6) % 2) ? 0.95 : 0.25 }),
-				loading: (t) => ({ sx: 1, sy: 1, rot: 0, lw: 4.0 + (Math.floor(t * 5) % 2) * 2.0, spark: 0.5 }),
-				onClick: () => ({ sx: 1.18, sy: 0.84, rot: 0.14, lw: 5.4, spark: 1.0 })
-			}
-		},
-		/* TNO 完整视觉外壳：CRT 极细扫描线 + 顶栏深青渐变高亮底线 + 分段式上下文刻度条 + 四角战术角标 */
-		css: `
-			[data-theme-plugin="tno-1962"] body {
-				font-variant-numeric: tabular-nums;
-				letter-spacing: 0.015em;
-			}
-			/* CRT 极克制扫描线与暗角（仅暗色模式启用，完全不遮挡交互） */
-			[data-theme-plugin="tno-1962"]:not([data-theme="light"]) #screen-chat::after {
-				content: "";
-				position: fixed;
-				inset: 0;
-				pointer-events: none;
-				z-index: 90;
-				background:
-					repeating-linear-gradient(
-						0deg,
-						rgba(0, 0, 0, 0) 0px,
-						rgba(0, 0, 0, 0) 2px,
-						rgba(0, 0, 0, 0.14) 2px,
-						rgba(0, 0, 0, 0.14) 3px
-					),
-					radial-gradient(circle at 50% 45%, transparent 62%, rgba(0, 0, 0, 0.32) 100%);
-			}
-			/* 顶栏：TNO 战略面板标题栏（深青渐变 + 荧光青底边线 + 微光文字） */
-			[data-theme-plugin="tno-1962"] .topbar.chat-top {
-				background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface-0) 100%);
-				border-bottom: 1px solid var(--accent);
-				box-shadow: 0 1px 12px var(--accent-soft);
-			}
-			[data-theme-plugin="tno-1962"] .chat-title {
-				font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, "PingFang SC", monospace;
-				letter-spacing: 0.05em;
-				text-transform: uppercase;
-				text-shadow: 0 0 8px var(--accent-soft);
-			}
-			/* 上下文占用条：TNO 标志性分段刻度进度条 */
-			[data-theme-plugin="tno-1962"] .ctx-bar {
-				height: 6px;
-				border: 1px solid var(--border);
-				background: var(--surface-0);
-				padding: 1px;
-			}
-			[data-theme-plugin="tno-1962"] .ctx-fill {
-				background: repeating-linear-gradient(
-					90deg,
-					var(--accent) 0px,
-					var(--accent) 6px,
-					var(--surface-0) 6px,
-					var(--surface-0) 8px
-				);
-				box-shadow: 0 0 8px var(--accent-soft);
-			}
-			[data-theme-plugin="tno-1962"] .ctx-chip.warn .ctx-fill {
-				background: repeating-linear-gradient(90deg, var(--yellow) 0px, var(--yellow) 6px, var(--surface-0) 6px, var(--surface-0) 8px);
-			}
-			[data-theme-plugin="tno-1962"] .ctx-chip.danger .ctx-fill {
-				background: repeating-linear-gradient(90deg, var(--red) 0px, var(--red) 6px, var(--surface-0) 6px, var(--surface-0) 8px);
-			}
-			[data-theme-plugin="tno-1962"] .ctx-label {
-				color: var(--accent);
-				font-weight: 700;
-				letter-spacing: 0.04em;
-			}
-			/* 用户消息：TNO 情报指令条，纯色底保留战术边框。 */
-			[data-theme-plugin="tno-1962"] .msg-user {
-				background: var(--user-bg);
-				border-left: 2px solid var(--accent);
-				border-top: 1px solid var(--border);
-				border-right: 1px solid var(--border);
-				border-bottom: 1px solid var(--border);
-				box-shadow: none;
-			}
-			/* 助手引用块与代码块：CRT 仪器读数盒 + 顶部双线压边 */
-			[data-theme-plugin="tno-1962"] .md blockquote {
-				border-left: 2px solid var(--yellow);
-				border-top: 1px solid var(--border);
-				border-right: 1px solid var(--border);
-				border-bottom: 1px solid var(--border);
-				background: var(--surface-1);
-			}
-			[data-theme-plugin="tno-1962"] .md code {
-				border-color: var(--border);
-				color: var(--accent);
-				background: var(--surface-1);
-			}
-			[data-theme-plugin="tno-1962"] .codeblock {
-				border: 1px solid var(--border);
-				box-shadow: inset 0 0 16px rgba(0, 0, 0, 0.35), 0 0 10px var(--accent-soft);
-			}
-			[data-theme-plugin="tno-1962"] .codeblock-head {
-				background: linear-gradient(90deg, var(--surface-2), var(--surface-1));
-				border-bottom: 1px solid var(--border);
-				color: var(--accent);
-				font-family: ui-monospace, Menlo, monospace;
-				letter-spacing: 0.06em;
-				text-transform: uppercase;
-			}
-			/* 思考块 & 工具行：等宽终端情报日志风 */
-			[data-theme-plugin="tno-1962"] details.thinking summary .tlabel,
-			[data-theme-plugin="tno-1962"] .tool-label {
-				letter-spacing: 0.06em;
-				color: var(--accent);
-			}
-			[data-theme-plugin="tno-1962"] details.thinking .thinking-body,
-			[data-theme-plugin="tno-1962"] .tool-body {
-				border-left: 1px solid var(--accent);
-			}
-			/* 底部输入区：冷战控制台底栏（顶亮青分割线 + 锐角终端输入框） */
-			[data-theme-plugin="tno-1962"] .composer {
-				background: linear-gradient(180deg, var(--surface-1) 0%, var(--surface-0) 100%);
-				border-top: 1px solid var(--accent);
-				box-shadow: 0 -2px 14px var(--accent-soft);
-			}
-			[data-theme-plugin="tno-1962"] .composer-main textarea {
-				border: 1px solid var(--border);
-				background: var(--surface-0);
-				box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.45);
-			}
-			[data-theme-plugin="tno-1962"] .composer-main textarea:focus {
-				border-color: var(--accent);
-				box-shadow: inset 0 0 12px var(--accent-soft), 0 0 8px var(--accent-soft);
-			}
-			/* 弹层与底部抽屉：TNO 机密面板双层框线 */
-			[data-theme-plugin="tno-1962"] .ct-pop,
-			[data-theme-plugin="tno-1962"] .pending-dialog,
-			[data-theme-plugin="tno-1962"] .menu-panel {
-				border: 1px solid var(--accent);
-				box-shadow: var(--shadow-lg), inset 0 0 18px var(--accent-soft);
-			}
-			[data-theme-plugin="tno-1962"] .menu-handle {
-				width: 48px;
-				height: 2px;
-				background: var(--accent);
-			}
-			[data-theme-plugin="tno-1962"] .tsl-track {
-				border: 1px solid var(--border);
-				background: var(--surface-0);
-			}
-			[data-theme-plugin="tno-1962"] .tsl-thumb {
-				border-radius: 0;
-				width: 12px;
-				height: 18px;
-				background: var(--accent);
-				border: 1px solid var(--text);
-			}
-		`
-	}
-];
+// 内置主题插件: 深蓝底座留在 app.js(引擎回退底座); 其余内置主题按「一主题一文件」
+// 外置到 themes/*.js —— 它们在 app.js 之前加载, 经 PI_THEME_PLUGINS_QUEUE 入队,
+// 下面一行统一出队注册, 划走隐藏(pi-theme-hidden)与会话内找回(RETIRED_THEMES)语义不变。
+const BUILTIN_THEME_PLUGINS = [DEFAULT_THEME, ...(window.PI_THEME_PLUGINS_QUEUE || [])];
 
 const THEME_REGISTRY = new Map();
 let themeStateReady = false;
@@ -808,6 +389,8 @@ function applyThemeIcons() {
 		if (typeof setPlanUI === "function") setPlanUI(state.planActive);
 		if (typeof syncSendButton === "function") syncSendButton();
 		if (typeof syncEffort === "function") syncEffort(true);
+		// 排队 dock 的徽标图标也走主题槽位: 换主题时就地重绘
+		if (typeof queueBanner === "function" && state.queue) queueBanner(state.queue.steering, state.queue.followUp);
 	}
 }
 
@@ -896,8 +479,9 @@ function bindThemeSwipe(row, face, rail) {
 		if (e.pointerType === "mouse" && e.button !== 0) return;
 		sx = e.clientX; sy = e.clientY; dx = 0; axis = null; pid = e.pointerId; moved = false;
 		base = row.classList.contains("open") ? reveal : 0; // 已划开时, 左划从当前位置往回收
-		// 立刻抓住指针: 轨道露出后卡片可视区很窄, 等判轴再抓的话, 第一跳就落到轨道按钮上, 左划收不回
-		try { face.setPointerCapture(e.pointerId); } catch { /* 指针已释放 */ }
+		// 注意: 这里**不能** setPointerCapture。捕获会把随后的 click 重定向到卡片外壳,
+		// 卡片按钮自己的 onclick(切换主题)就永远不触发 —— 桌面鼠标点击"点了没反应"正是这个原因。
+		// 捕获推迟到判定为横向滑动之后(见 pointermove)。
 	});
 	face.addEventListener("pointermove", (e) => {
 		if (pid === null || e.pointerId !== pid) return;
@@ -905,7 +489,11 @@ function bindThemeSwipe(row, face, rail) {
 		if (!axis) {
 			if (Math.abs(ddx) < 10) return;
 			axis = Math.abs(ddx) > Math.abs(ddy) ? "x" : "y"; // 纵向手势让给面板滚动
-			if (axis === "x") row.classList.add("swiping");
+			if (axis === "x") {
+				row.classList.add("swiping");
+				// 确认是横向滑动才抓指针: 轨道露出后卡片可视区很窄, 不抓的话后续 move 会丢
+				try { face.setPointerCapture(e.pointerId); } catch { /* 指针已释放 */ }
+			}
 		}
 		if (axis !== "x") return;
 		e.preventDefault();
@@ -1064,6 +652,24 @@ function validateThemePlugin(plugin) {
 			if (!allowedSlots.has(slot)) warnings.push(`animations 包含非标准动效槽位: ${slot}`);
 		}
 	}
+	if (plugin.widgets !== undefined) {
+		if (!plugin.widgets || typeof plugin.widgets !== "object") {
+			errors.push("widgets 必须是一个对象");
+		} else if (plugin.widgets.thinkSelector !== undefined) {
+			const ts = plugin.widgets.thinkSelector;
+			if (typeof ts === "string") {
+				if (!THEME_PLUGIN_SCHEMA.thinkSelectorPresets.includes(ts)) {
+					errors.push(`未知内置 thinkSelector 预设 "${ts}"，可选值: ${THEME_PLUGIN_SCHEMA.thinkSelectorPresets.join(", ")}`);
+				}
+			} else if (ts && typeof ts === "object") {
+				if (ts.type !== "custom" || typeof ts.render !== "function") {
+					errors.push("自定义 widgets.thinkSelector 必须为 { type: 'custom', render(ctx) { ... } }");
+				}
+			} else {
+				errors.push("widgets.thinkSelector 必须是预设名称字符串或自定义渲染器对象");
+			}
+		}
+	}
 	return { valid: errors.length === 0, errors, warnings };
 }
 
@@ -1210,8 +816,9 @@ const state = {
 	},
 	activeTools: new Set(),
 	toolItems: new Map(), // toolCallId -> {el, bodyEl, statusEl, done, isError}
-	currentAssistant: null,
-	assistantParts: new Map(), // "text:0" -> element
+	currentTurn: null,      // 活动回合: 跨工具循环存活, 过程框+正文合并挂载
+	reopen: null,           // 刚收尾的回合(可被同一用户消息的后续内容续接)
+	assistantParts: new Map(), // "text:<全局块索引>" -> element
 	stick: true,
 	bangMode: 0,        // 0=普通 1=!（喂模型） 2=!!（只记日志）
 	bashRunning: false,
@@ -1220,9 +827,14 @@ const state = {
 	contextUsage: null,
 	queue: { steering: [], followUp: [] },
 	suppressUserEcho: false, // 乐观添加的用户气泡待去重: 置真后, 下一次 message_start(user) 回显跳过
+	suppressUserEchoText: null, // 待去重那条消息的文本指纹(排队消息投递不匹配, 必须照常渲染)
 	planActive: false,      // 计划模式(只读): 头部徽标显示。由 plan-state 消息驱动。
 	permissionMode: "ask",  // 工具权限模式 strict/ask/allow: 由 permission-mode 消息驱动。
 	terminals: [],         // 当前会话的持久终端列表: 由 terminals 消息驱动, 工具排终端按钮角标/菜单的数据源。
+	termBuffers: new Map(), // terminalId -> 已渲染行(实时流增量)
+	activeTermId: null,     // 弹层详情页当前终端
+	termAutoScroll: true,   // 详情页是否跟随最新输出
+	termUnread: 0,          // 未跟随时累计的新行数
 	browsePath: null,
 	sessionsCwd: null,    // cwd of the session list screen (null = global)
 	remoteHistory: null,
@@ -1383,6 +995,44 @@ function collapseTrouble(type, el) {
 	if (prev) prev.remove();
 	el.classList.add("trouble", "trouble-" + type);
 	return el;
+}
+// 明细渲染: 按时间顺序合并相邻同因 (1,2,1,1 → 1 / 2 / 1×2)
+function fillRetryBreakdown(wrap, list = troubleErrors) {
+	const bd = wrap.querySelector(".retry-breakdown");
+	if (!bd) return;
+	const merged = mergeAdjacent(list);
+	bd.innerHTML = merged.length
+		? merged.map((x, i) => `<div class="bd-row"><span class="bd-idx">${i + 1}</span><span class="bd-msg">${esc(x.msg)}</span>${x.count > 1 ? `<span class="bd-count">×${x.count}</span>` : ""}</div>`).join("")
+		: '<div class="bd-row"><span class="bd-msg">(暂无错误明细)</span></div>';
+}
+// 回放用: 从历史里的连续 error 条目重建重试块(实时事件不落盘, 刷新后只能靠历史重建)
+function ensureRetryBlock(ia, errors, label) {
+	let wrap = ia.turn.querySelector(".retry-wrap");
+	if (!wrap) {
+		wrap = document.createElement("div");
+		wrap.className = "retry-wrap";
+		const summary = document.createElement("div");
+		summary.className = "sys warn retry-summary open";
+		summary.setAttribute("aria-expanded", "true");
+		summary.innerHTML = ICON["refresh"] + "<span></span>";
+		const bd = document.createElement("div");
+		bd.className = "retry-breakdown";
+		summary.addEventListener("click", () => {
+			bd.hidden = !bd.hidden;
+			summary.classList.toggle("open", !bd.hidden);
+			summary.setAttribute("aria-expanded", String(!bd.hidden));
+		});
+		wrap.append(summary, bd);
+		ia.turn.appendChild(wrap);
+	}
+	wrap.querySelector(".retry-summary span").textContent = label;
+	fillRetryBreakdown(wrap, errors);
+	return wrap;
+}
+// 新的错误入库后就地刷新(重试块是 auto_retry_start 时建的, 最后一次错误可能晚于它)
+function refreshRetryBreakdown(ia) {
+	const wrap = (ia?.turn || chatEl()).querySelector(".retry-wrap");
+	if (wrap) fillRetryBreakdown(wrap);
 }
 // 连接故障错误日志: 记录本次故障期间出现的每个错误消息(按顺序),
 // 供重试行展开"错误明细"用——能看到出现过哪几种错误、各重复几次
@@ -1857,7 +1507,7 @@ function enterChat(opened, cachedHistory = null, cachedVersion = null, historyPa
 	$("#chat-messages").innerHTML = "";
 	state.items = [];
 	state.toolItems.clear();
-	state.currentAssistant = null;
+	state.currentTurn = null;
 	state.assistantParts.clear();
 	if (cachedHistory) hReset(cachedHistory);
 	show("chat");
@@ -2069,6 +1719,16 @@ chatEl().addEventListener("touchcancel", () => { touchY = null; }, { passive: tr
 jumpBtn().addEventListener("click", () => scrollBottom(true));
 
 function addUserItem(text, parent, images, files) {
+	// 运行中插话(转向 steering / 跟进 follow-up): 这条用户消息属于当前 run,
+	// 气泡就地并入当前回合, **不许**把回合切开 —— 切开会让同一个 run 渲染成两个回合,
+	// 出现「过程块 ×1 紧跟 过程块 ×6」这种看着像 bug 的相邻块。
+	const ia = state.currentTurn;
+	if (ia && !parent) { /* 就地并入, 下面统一按 ia 挂载 */ }
+	else if (!parent) {
+		// 回合已收尾: 这是新的一条用户消息 → 作废可续接回合, 开新纪元
+		state.reopen = null;
+		turnEpoch++;
+	}
 	const d = document.createElement("div");
 	d.className = "msg-user";
 	// 上传文件附注 → 附件芯片。files 显式传入(实时发送)优先; 否则从 text 里解析附注(回放/恢复)。
@@ -2108,7 +1768,23 @@ function addUserItem(text, parent, images, files) {
 	}
 	state.items.push({ kind: "user", text: parsed.text });
 	if (parent) { parent.appendChild(d); return; }
+	if (ia) {
+		// 运行中插话: 气泡落在回合内的时序位置; 之前的过程块就地收口,
+		// 插话之后的节点另开新块 —— 时序与用户看到的一致, 也不会出现无理由的相邻块
+		ia.turn.appendChild(d);
+		closeBox(ia);
+		scrollBottom();
+		return;
+	}
 	hAppendNode(d);
+	scrollBottom();
+}
+// 时序提示(重试/压缩/错误说明)的落点: 有活动回合就留在回合内,
+// 否则 hAppendNode 会把提示排到回合之后, 后续节点再插进回合 → 顺序错乱
+function appendFlowEl(el) {
+	const ia = state.currentTurn;
+	if (ia) { ia.turn.appendChild(el); scrollBottom(); return; }
+	hAppendNode(el);
 	scrollBottom();
 }
 function sysItem(iconName, text, tone, parent) {
@@ -2119,12 +1795,19 @@ function sysItem(iconName, text, tone, parent) {
 		d.querySelector("span").textContent = text;
 	} else d.textContent = text;
 	if (parent) { parent.appendChild(d); return; }
-	hAppendNode(d);
-	scrollBottom();
+	appendFlowEl(d);
 }
 // 压缩卡片: 可折叠的 markdown 摘要(对齐 pi TUI 的 CompactionSummaryMessage:
 // 默认收起, 展开后格式化全文)。几何同思考块: 无气泡、三角形旋转、左边竖线。
+// 实时路径可能同时收到 compaction_end 事件与 entry_appended 兜底 → 同一张卡片会画两遍。
+// 会话级卡片(parent=null)按"标签+meta+摘要前缀"去重; 回放批次卡片不去重(历史里允许重复)。
+let lastSessionCardSig = "";
 function compactionCard(summary, metaText, label, parent, deferredItem) {
+	if (!parent) {
+		const sig = label + "|" + (metaText || "") + "|" + String(summary || "").slice(0, 96);
+		if (sig === lastSessionCardSig) return null;
+		lastSessionCardSig = sig;
+	}
 	const det = document.createElement("details");
 	det.className = "compaction-card";
 	det.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M7.5 5.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg><span class="cc-label"></span><span class="cc-meta"></span></summary><div class="cc-body md"></div>`;
@@ -2188,21 +1871,39 @@ function afterToolCycle(icon, fn) {
 	if (running.length) icon.addEventListener("animationiteration", finish);
 }
 // 实时 bash 卡片（! / !! 指令模式，流式回显）
+// 注意: bang 指令是**用户自己下发的**指令, 输出就是他要看的结果 → 按正文级内容处理
+// (flowNode, 与终端输出卡/计划卡同类), 不进会自动折叠的过程框, 否则命令一跑完结果就看不见了。
+// 卡片默认展开: 命令执行与输出实时可见。
+function bangNeedsCmdBlock(cmd) {
+	return /[\n\r]/.test(cmd) || cmd.length > 80; // 标题装不下的长命令: 正文顶部给完整可复制的一版
+}
+function bangOneLine(cmd) {
+	return String(cmd || "").replace(/\s+/g, " ").trim();
+}
 function liveBashItem(command, excluded) {
 	const card = document.createElement("details");
 	card.className = "tool-exec bash running";
+	card.open = true; // 用户要看的输出: 默认展开
 	const head = document.createElement("summary");
 	head.className = "tool-summary";
 	head.innerHTML = `${ICON.terminal}<span class="tool-label">${excluded ? "!!" : "!"} bash</span><span class="tool-args"></span><span class="status" role="status"></span>`;
-	head.querySelector(".tool-args").textContent = command;
+	head.querySelector(".tool-args").textContent = bangOneLine(command); // 标题: 单行回显(超出省略号)
 	const body = document.createElement("div");
 	body.className = "tool-body";
-	const item = { card, head, bodyEl: body, statusEl: head.querySelector(".status"), iconEl: head.querySelector(".ic") };
+	const outEl = document.createElement("div");
+	outEl.className = "tool-out"; // 输出容器: 与标题分开, 长命令块不会把输出挤掉
+	const item = { card, head, bodyEl: body, outEl, statusEl: head.querySelector(".status"), iconEl: head.querySelector(".ic") };
+	if (bangNeedsCmdBlock(command)) {
+		const cmdEl = document.createElement("div");
+		cmdEl.className = "tool-cmd";
+		cmdEl.textContent = command; // 完整命令(可复制), 与执行 AI bash 工具卡同一形态
+		body.appendChild(cmdEl);
+	}
+	body.appendChild(outEl);
 	armToolMotion(item.iconEl);
 	setToolStatus(item, "run");
 	card.append(head, body);
-	hAppendNode(card);
-	scrollBottom();
+	flowNode(card); // 体级: 不进过程框, 结果永远可见
 	return item;
 }
 function finishLiveBash(item, exitCode, cancelled, truncated) {
@@ -2218,11 +1919,21 @@ function finishLiveBash(item, exitCode, cancelled, truncated) {
 		item.bodyEl.insertAdjacentElement("afterend", note);
 	}
 }
-function customItem(customType, text, parent) {
-	// 协作类自定义条目用专门的卡片渲染; 其他仍用通用自定义消息。
-	if (customType === "proposed-plan") return planCard(text, parent, "提出的计划");
-	if (customType === "approved-plan") return planCard(text, parent, "已批准执行");
-	if (customType === "collaboration-question") return collabQuestionCard(text, parent);
+function customItem(customType, text, parent, instant) {
+	// 协作类自定义条目用专门的卡片渲染进过程框(计划/协作问答是过程节点)。
+	// 注意: 此处忽略 parent —— 过程节点一律进过程框, 否则回放时会被挂到主聊天流的 batch 容器里。
+	// 计划 / 协作问答是正文级内容(用户要看、要批), 不进会折叠的过程框
+	if (customType === "proposed-plan") {
+		setPlanUI(true); // 提交计划 = 仍处在计划模式(历史回放也按此恢复按钮形态)
+		return planCard(text, null, "提出的计划", instant);
+	}
+	if (customType === "approved-plan") {
+		// pi 的 approved-plan 正文是「The user approved this plan…」+ 计划全文 —— 计划刚才
+		// 已经在上一张卡里展示过, 再整段渲染就是重复。这里只留一行状态标记。
+		setPlanUI(false); // 批准即退出计划模式(不等服务器回包)
+		return planApprovedItem(null, "已批准执行");
+	}
+	if (customType === "collaboration-question") return collabQuestionCard(text, null);
 	const d = document.createElement("div");
 	d.className = "custom-msg";
 	d.innerHTML = `<span class="custom-type"></span>`;
@@ -2239,18 +1950,21 @@ function bashItem(m, parent) {
 	head.className = "tool-summary";
 	head.innerHTML = `${ICON.terminal}<span class="tool-label">${m.excluded ? "!!" : "!"} bash</span><span class="tool-args"></span><span class="status ${m.cancelled ? "error" : m.exitCode === 0 ? "ok" : "error"}" aria-label="${m.cancelled ? "已取消" : "退出码 " + (m.exitCode ?? "?")}"></span>`;
 	paintToolStatus(head.querySelector(".status"), m.cancelled ? "error" : "ok");
-	head.querySelector(".tool-args").textContent = purposeFromCommand(m.command); // 折叠态: 目的描述
+	head.querySelector(".tool-args").textContent = bangOneLine(m.command); // 标题: 单行回显, 与实时一致
 	const body = document.createElement("div");
 	body.className = "tool-body";
-	const cmdEl = document.createElement("div");
-	cmdEl.className = "tool-cmd";
-	cmdEl.textContent = m.command; // 展开才可见的原始命令
-	body.appendChild(cmdEl);
+	if (bangNeedsCmdBlock(m.command)) {
+		const cmdEl = document.createElement("div");
+		cmdEl.className = "tool-cmd";
+		cmdEl.textContent = m.command; // 完整命令(可复制)
+		body.appendChild(cmdEl);
+	}
 	body.appendChild(document.createTextNode(m.output || "(无输出)"));
+	card.open = true; // 用户下发的指令: 输出默认可见
 	card.append(head, body);
-	if (parent) { parent.appendChild(card); return; }
-	hAppendNode(card);
-	scrollBottom();
+	if (parent && parent.nodeType === Node.ELEMENT_NODE) { parent.appendChild(card); scheduleLongToggle(body); return; }
+	flowNode(card); // 体级: 不进过程框(过程框会折叠, 把结果藏起来)
+	scheduleLongToggle(body);
 }
 function makeToolCard(toolCallId, name, args, done, isError, text, details, parent, live = false) {
 	if (state.toolItems.has(toolCallId)) return state.toolItems.get(toolCallId);
@@ -2260,12 +1974,23 @@ function makeToolCard(toolCallId, name, args, done, isError, text, details, pare
 	head.className = "tool-summary";
 	head.innerHTML = `<span class="tool-ic-wrap" data-tool-icon="${esc(name)}">${TOOL_ICON[name] || TOOL_ICON.default}</span><span class="tool-label">${esc(name)}</span><span class="tool-args"></span><span class="status" role="status"></span>`;
 	const argsEl = head.querySelector(".tool-args");
-	const headCmd = toolHeadCommand(name, args, !done); // 发出去的瞬间就能看到真实命令
-	argsEl.textContent = headCmd || describePurpose(name, args);
-	card.classList.toggle("show-cmd", !!headCmd);
+	// 折叠态统一用目的摘要(执行中与执行完毕同一套样式)。原始命令不进标题 —— 压成一行
+	// 再截断既看不全也不好看; 它放在展开后的正文顶部(执行中就能看到)。
+	argsEl.textContent = describePurpose(name, args);
 	const body = document.createElement("div");
 	body.className = "tool-body";
-	const item = { el: card, bodyEl: body, statusEl: head.querySelector(".status"), iconEl: head.querySelector(".tool-ic-wrap"), done: false, isError: false, name, args, toolCallId, command: name === "bash" ? (args?.command || "") : null, headCmd: !!headCmd };
+	const item = { el: card, bodyEl: body, statusEl: head.querySelector(".status"), iconEl: head.querySelector(".tool-ic-wrap"), done: false, isError: false, name, args, toolCallId, command: name === "bash" ? (args?.command || "") : null, headCmd: false, outEl: null };
+	// 执行中的 bash: 正文顶部先挂上完整命令 + 一块输出容器, 这样随时展开都能看到完整指令
+	if (!done && name === "bash" && item.command) {
+		const cmdEl = document.createElement("div");
+		cmdEl.className = "tool-cmd";
+		cmdEl.textContent = item.command;
+		const outEl = document.createElement("div");
+		outEl.className = "tool-out";
+		outEl.textContent = "(等待输出…)";
+		body.append(cmdEl, outEl);
+		item.outEl = outEl;
+	}
 	state.toolItems.set(toolCallId, item);
 	setToolStatus(item, "run");
 	if (live) armToolMotion(item.iconEl); // 卡片尚未入 DOM, 只能直接从 head 取图标
@@ -2391,6 +2116,7 @@ function finishToolCard(item, text, details, isError) {
 function renderToolBody(item, text, details) {
 	const { bodyEl, name } = item;
 	bodyEl.innerHTML = "";
+	item.outEl = null; // 定稿输出直接铺在 body 里(命令块仍在最上方), 不再需要临时容器
 	bodyEl.classList.remove("long");
 	// bash: 顶部先放原始命令(仅展开可见, 折叠时只显示目的描述)
 	if (name === "bash" && item.command) {
@@ -2464,12 +2190,159 @@ function scheduleLongToggle(bodyEl) {
 }
 
 // ---------------------------------------------------------------------------
+// 过程展示框: 当前回合的过程节点(思考/工具/压缩/计划/协作问答)。
+// 懒创建; 流式期间只露最近 3 个节点, 旧节点上移淡出(DOM 保留, 展开时回来);
+// 回合结束(agent_settled → settleTurn)自动收成一行展开按钮。
+// 框的展开/收起与框内各 details 节点的展开/收起互不联动:
+// 节点槽用 grid 0fr/1fr 行高动画, 1fr 态下节点内部展开即时伸展, 互不干扰。
+// ---------------------------------------------------------------------------
+const PROCESS_WINDOW = 3;
+let processBoxSeq = 0;
+function makeProcessBox(instant, done) {
+	processBoxSeq++;
+	const box = document.createElement("div");
+	box.className = "process-box" + (instant ? " instant" : "") + (done ? " done" : "");
+	// 图标走主题槽位 ui.process, data-icon 声明式热替换(切主题不重建)
+	const ui = (THEME.icons && THEME.icons.ui) || {};
+	const d = DEFAULT_THEME.icons.ui;
+	// 无文字标签、无右侧箭头: 只用一枚主题图标 + 节点计数(aria-label 供读屏)
+	box.innerHTML =
+		`<button class="process-toggle" type="button" aria-expanded="false" aria-controls="pw-${processBoxSeq}" aria-label="过程">` +
+		`<span class="pt-ic" data-icon="ui.process">${I(ui.process ?? d.process, 16)}</span>` +
+		`<span class="pt-count"></span></button>` +
+		`<div class="process-window" id="pw-${processBoxSeq}"></div>`;
+	const win = box.querySelector(".process-window");
+	const toggle = box.querySelector(".process-toggle");
+	toggle.addEventListener("click", () => {
+		// 展开/收起都保持"按钮那一行"在屏幕上的位置不变: 用户视角停在原处,
+		// 不会被拽到最底部(这是原来 scrollBottom() 造成的突兀跳动)。
+		const anchor = toggle;
+		const expanded = box.classList.toggle("expanded");
+		toggle.setAttribute("aria-expanded", String(expanded));
+		const slots = [...win.children];
+		if (expanded) slots.forEach((s) => s.classList.remove("evicted"));
+		else if (box.classList.contains("done")) slots.forEach((s) => s.classList.add("evicted")); // 已收起回合: 全部收回
+		else slots.slice(0, -PROCESS_WINDOW).forEach((s) => s.classList.add("evicted"));
+		anchorScrollOf(anchor);
+		// 用户主动改变了视图 → 解除"贴底跟随", 否则下一个流式事件又把他拽回底部
+		if (!atBottom()) state.stick = false;
+	});
+	return { box, win };
+}
+// 滚动锚定: 在随后的一小段布局变化里(过程块展开/收起的高度过渡), 逐帧补偿 scrollTop,
+// 让 el 在视口里的位置保持不动。否则"已在底部 → 展开 → 收起"会被 scrollBottom 猛地拽回底部。
+function anchorScrollOf(el, ms = 420) {
+	const chat = chatEl();
+	if (!chat || !el || !el.isConnected) return;
+	const startTop = el.getBoundingClientRect().top;
+	const t0 = (window.performance || Date).now();
+	const raf = window.requestAnimationFrame || ((f) => setTimeout(() => f((window.performance || Date).now()), 16));
+	const tick = () => {
+		if (!el.isConnected) return;
+		const d = el.getBoundingClientRect().top - startTop;
+		if (Math.abs(d) > 0.5) chat.scrollTop += d; // 元素往下跑了 d, 就把视口也往下推 d
+		if ((window.performance || Date).now() - t0 < ms) raf(tick);
+	};
+	raf(tick);
+}
+function sessionSlot() {
+	if (state.currentTurn) settleTurn(true);
+	state.reopen = null;
+	return null;
+}
+function ensureProcessBox(ia, instant) {
+	if (ia.box) return ia.box;
+	closeBody(ia); // 过程节点出现 → 当前正文段收口(去掉光标), 后续正文另开新段
+	const { box, win } = makeProcessBox(!!instant, false);
+	ia.turn.appendChild(box); // 按时序追加: 一条用户消息下的内容是「过程块/正文/过程块/正文…」
+	ia.box = box;
+	ia.boxes.push(box);
+	return box;
+}
+// 过程节点的挂载点: 当前回合开口的过程框; 无活动回合时建独立收起框(孤儿节点, 如
+// 空闲期触发的上下文压缩)。返回 .node-inner; instant=true 跳过入场动画(历史回放)。
+function processSlot(instant) {
+	const ia = state.currentTurn;
+	const box = ia ? ensureProcessBox(ia, instant) : (() => { const m = makeProcessBox(true, true); hAppendNode(m.box); return m.box; })();
+	const win = box.querySelector(".process-window");
+	const slot = document.createElement("div");
+	slot.className = "node-slot" + (instant ? " instant" : "");
+	const inner = document.createElement("div");
+	inner.className = "node-inner";
+	slot.appendChild(inner);
+	win.appendChild(slot);
+	if (!instant) {
+		// 入场: 0fr+透明+下方偏移 → 双 rAF 后移除 .enter → 丝滑滑入
+		slot.classList.add("enter");
+		const raf = window.requestAnimationFrame || ((f) => setTimeout(f, 30));
+		raf(() => raf(() => slot.classList.remove("enter")));
+	}
+	if (box.classList.contains("done")) slot.classList.add("evicted"); // 孤儿收起框: 新节点默认收着
+	box.querySelector(".pt-count").textContent = win.children.length ? "×" + win.children.length : "";
+	// 滑动窗口: 非展开且非已完成时, 只保留最近 3 个可见, 更旧的向上移走
+	if (!box.classList.contains("expanded") && !box.classList.contains("done")) {
+		const visible = [...win.children].filter((s) => !s.classList.contains("evicted"));
+		visible.slice(0, Math.max(0, visible.length - PROCESS_WINDOW)).forEach((s) => s.classList.add("evicted"));
+	}
+	return inner;
+}
+function addProcessNode(node, instant) {
+	processSlot(instant).appendChild(node);
+	scrollBottom();
+}
+// ---------------------------------------------------------------------------
 // assistant streaming
 // ---------------------------------------------------------------------------
+// 一条用户消息 = 一个回合。重试 / 断线重连 / 漂移刷新之后, 内容还属于同一条用户消息,
+// 必须续接回上一个回合, 否则会出现「过程块 ×7 紧跟过程块 ×2」这种被切断的假分段。
+let turnEpoch = 0;
 function startAssistantTurn(parent) {
-	if (state.currentAssistant) return state.currentAssistant;
+	if (state.currentTurn) return state.currentTurn;
+	// 续接上一个回合: 仅在实时路径、且期间没有新的用户消息、且那个回合还挂在文档里
+	if (!parent && state.reopen && state.reopen.epoch === turnEpoch && state.reopen.ia.turn.isConnected) {
+		const ia = state.reopen.ia;
+		state.reopen = null;
+		advancePartOffset(ia); // 续接进来的新消息 contentIndex 又从 0 起, 必须换一块键位
+		reopenTurn(ia);
+		state.currentTurn = ia;
+		return ia;
+	}
 	const turn = document.createElement("div");
 	turn.className = "turn";
+	if (parent) { parent.appendChild(turn); }
+	else { hAppendNode(turn); scrollBottom(); }
+	// 回合内容按时序交替: 过程块(思考/工具/…) 与 正文段。两者都懒创建:
+	// 纯正文回合不会出现过程框; 纯工具回合不会出现空气泡。
+	pendingText.clear();
+	state.currentTurn = { turn, thinking: new Map(), partOffset: 0, box: null, body: null, boxes: [], bodies: [], placeholder: null };
+	state.assistantParts.clear();
+	return state.currentTurn;
+}
+// 收口当前开口的过程框: 中道收起为一行展开按钮(节点上移淡出, DOM 保留)。
+function closeBox(ia, instant) {
+	const box = ia.box;
+	if (!box) return;
+	ia.box = null;
+	if (box.classList.contains("done")) return;
+	if (instant) box.classList.add("instant");
+	box.classList.add("done");
+	box.querySelectorAll(".node-slot").forEach((s, i) => {
+		// 级联延迟封顶(否则几十个节点的回合要等一两秒才收完)
+		if (!instant) s.style.transitionDelay = (Math.min(i, 8) * 45) + "ms";
+		s.classList.add("evicted");
+	});
+}
+// 收口当前正文段: 去掉流式光标(内容保留)。
+function closeBody(ia) {
+	const body = ia.body;
+	if (!body) return;
+	ia.body = null;
+	if (body.cursor && body.cursor.parentNode) body.cursor.remove();
+}
+// 开/复用正文段: 正文出现时先把开口过程框收口, 再把新段追加到回合末尾。
+function openBody(ia, instant) {
+	if (ia.body) return ia.body;
+	closeBox(ia, instant); // 正文打断过程节点序列: 当前过程框收口, 后续节点另开新框
 	const bubble = document.createElement("div");
 	bubble.className = "assistant-bubble";
 	const md = document.createElement("div");
@@ -2478,16 +2351,30 @@ function startAssistantTurn(parent) {
 	cursor.className = "cursor";
 	md.append(cursor);
 	bubble.appendChild(md);
-	turn.appendChild(bubble);
-	if (parent) { parent.appendChild(turn); }
-	else { hAppendNode(turn); scrollBottom(); }
-	state.currentAssistant = { turn, bubble, md, cursor, thinking: new Map() };
-	state.assistantParts.clear();
-	return state.currentAssistant;
+	ia.turn.appendChild(bubble);
+	const body = { bubble, md, cursor };
+	ia.body = body;
+	ia.bodies.push(body);
+	return body;
+}
+// 同一回合内后续 assistant 消息的 contentIndex 重新从 0 起跳 —— 抬高索引基准,
+// 让新消息的 text/thinking 块不覆盖前一块消息的块键(否则第二段正文会拼进第一段)。
+function advancePartOffset(ia) {
+	let max = -1;
+	// assistantParts 是 Map: 必须用 keys() 遍历, Object.keys(Map) 永远返回空数组
+	for (const k of state.assistantParts.keys()) max = Math.max(max, +k.split(":")[1]);
+	for (const k of ia.thinking.keys()) max = Math.max(max, k);
+	ia.partOffset = max + 1;
 }
 function assistantTextEl(contentIndex) {
-	const key = "text:" + contentIndex;
+	const ia = state.currentTurn;
+	const gi = ia.partOffset + contentIndex;
+	const key = "text:" + gi;
 	if (state.assistantParts.has(key)) return state.assistantParts.get(key);
+	const body = openBody(ia); // 正文出现 → 当前过程框收口, 正文开新段
+	// 光标既可能被 closeBody 摘掉, 也可能被"光标跟随"挪进 <p>/<code> 里 —— 两种情况下它都
+	// 不是 body.md 的直接子节点, 不能拿来当 insertBefore 的参照(会抛 DOMException)
+	if (body.cursor.parentNode !== body.md) body.md.appendChild(body.cursor);
 	const el = document.createElement("div");
 	el.className = "md-part";
 	// text part: .raw accumulates raw text (data, hidden); .rendered shows live markdown
@@ -2497,16 +2384,16 @@ function assistantTextEl(contentIndex) {
 	rendered.className = "md rendered";
 	el.append(raw, rendered);
 	state.assistantParts.set(key, el);
-	// insert before cursor, keeping order by contentIndex
-	const ia = state.currentAssistant;
+	// 同一段正文内按全局块索引保序; 别的段里的块不参与(它们早就落在各自位置上)
+	const idx = (k) => +k.split(":")[1];
 	const prevKeys = [...state.assistantParts.keys()].filter((k) => k !== key).sort((a, b) => idx(a) - idx(b));
-	function idx(k) { return +k.split(":")[1]; }
 	let inserted = false;
 	for (const k of prevKeys) {
 		const e2 = state.assistantParts.get(k);
-		if (idx(k) > contentIndex) { ia.md.insertBefore(el, e2); inserted = true; break; }
+		if (e2.parentNode !== body.md) continue;
+		if (idx(k) > gi) { body.md.insertBefore(el, e2); inserted = true; break; }
 	}
-	if (!inserted) ia.md.insertBefore(el, ia.cursor);
+	if (!inserted) body.md.insertBefore(el, body.cursor);
 	return el;
 }
 // --- live markdown rendering during streaming -------------------------------
@@ -2532,9 +2419,9 @@ function scheduleLiveRender(el) {
 		// 光标跟随: innerHTML 重建会毁掉旧位置, 每次渲染后把光标移到
 		// 最新文本的末尾(最后一个 .rendered 的最后一个块内)——光标永远
 		// 贴在最新生成的文字背后, 而不是掉到下一行
-		const ia = state.currentAssistant;
-		if (ia) {
-			const rendered = ia.md.querySelectorAll(".md-part .rendered");
+		const ia = state.currentTurn;
+		if (ia && ia.body) {
+			const rendered = ia.body.md.querySelectorAll(".md-part .rendered");
 			const last = rendered[rendered.length - 1];
 			if (last) {
 				const block = last.lastElementChild;
@@ -2543,7 +2430,7 @@ function scheduleLiveRender(el) {
 					if (block.classList.contains("codeblock")) target = block.querySelector("code") || block.querySelector("pre") || block;
 					else if (block.tagName === "UL" || block.tagName === "OL") target = block.lastElementChild || block; // 进最后一个 <li>
 				}
-				target.appendChild(ia.cursor);
+				target.appendChild(ia.body.cursor);
 			}
 		}
 		if (dirtyParts.size) liveRenderCount += dirtyParts.size;
@@ -2551,22 +2438,33 @@ function scheduleLiveRender(el) {
 	};
 	liveRaf = (window.requestAnimationFrame || ((f) => setTimeout(f, 60)))(run);
 }
+const pendingText = new Map(); // "text:<全局块索引>" -> 还没见到可见字符的累积文本
 function assistantAppend(contentIndex, type, delta) {
-	const ia = state.currentAssistant;
+	const ia = state.currentTurn;
 	if (type === "thinking") {
-		let det = ia.thinking.get(contentIndex);
+		const gi = ia.partOffset + contentIndex;
+		let det = ia.thinking.get(gi);
 		if (!det) {
 			det = document.createElement("details");
 			det.className = "thinking streaming";
 			det.innerHTML = `<summary>${thinkingIconSvg()}<span class="tlabel">思考中…</span></summary><div class='thinking-body'></div>`;
-			const prev = ia.md.querySelector(".md-part");
-			ia.md.insertBefore(det, prev || ia.cursor);
-			ia.thinking.set(contentIndex, det);
+			addProcessNode(det); // 思考是过程节点: 进过程框(首个节点懒创建框 + 入场动画)
+			ia.thinking.set(gi, det);
 		}
 		det.querySelector(".thinking-body").textContent += delta;
 	} else {
+		const key = "text:" + (ia.partOffset + contentIndex);
+		if (!state.assistantParts.has(key) && !delta.trim()) {
+			// 纯空白开头的正文块先攒着: 不为它新建正文段, 否则会把过程块白白切断
+			pendingText.set(key, (pendingText.get(key) || "") + delta);
+			return;
+		}
 		const el = assistantTextEl(contentIndex);
-		el.querySelector(".raw").textContent += delta;
+		// 必须是"累加": 之前为了带上空白前缀错写成赋值, 结果每个 delta 都把前文覆盖掉,
+		// 流式过程里正文只剩最新一小段(看着像"开头那段反复替换"), 直到 message_end 才补全。
+		const prefix = pendingText.get(key) || "";
+		pendingText.delete(key);
+		el.querySelector(".raw").textContent += prefix + delta;
 		scheduleLiveRender(el);
 	}
 	scrollBottom();
@@ -2586,69 +2484,131 @@ function thinkingKey(stamp, index) {
 	return (stamp ?? "turn") + ":" + index;
 }
 function finishAssistant(m) {
-	const ia = state.currentAssistant;
-	if (!ia) return;
-	// 流式期间用户可能已经展开在读: 先记下现状, 重建后原样恢复
-	const liveOpen = new Map();
-	ia.thinking.forEach((det, idx) => liveOpen.set(idx, det.open));
-	ia.md.innerHTML = "";
-	// rebuild from final content
-	let hasText = false, hasToolCall = false;
-	const blocks = m.content ?? [];
-	for (let bi = 0; bi < blocks.length; bi++) {
-		const b = blocks[bi];
+	let ia = state.currentTurn;
+	if (!ia) {
+		// 断线重连后可能只收到 message_end(没有前置 message_start): 错误消息必须能落地,
+		// 否则红色报错会凭空消失、只剩一句(空回复)。startAssistantTurn 会优先续接原回合。
+		if (m.stopReason === "error" || m.stopReason === "aborted") ia = startAssistantTurn();
+		else return;
+	}
+	// 并入当前回合(不再整气泡重建、不再清回合): 工具循环里的后续消息继续挂同一 .turn。
+	// text 块流式期间已增量渲染进各自的正文段, 这里只按最终全文重渲一次;
+	// 思考块住在过程框里: 同步最终文本、退流式态, 保留用户展开状态; 工具卡无需动作。
+	for (let bi = 0; bi < (m.content ?? []).length; bi++) {
+		const b = m.content[bi];
+		const gi = ia.partOffset + bi;
 		if (b.type === "text") {
-			hasText = true;
-			const d = document.createElement("div");
-			d.innerHTML = mdToHtml(b.text);
-			ia.md.appendChild(d);
-		} else if (b.type === "toolCall") {
-			hasToolCall = true; // 工具卡渲染在聊天流里, 本 turn 只剩空白壳 → 整条隐藏, 不报"空回复"
-		} else if (b.type === "thinking") {
-			const det = document.createElement("details");
-			det.className = "thinking";
-			det.dataset.thinkKey = thinkingKey(m.timestamp, bi);
-			det.innerHTML = `<summary>${thinkingIconSvg()}<span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
-			det.querySelector(".thinking-body").textContent = b.thinking;
-			if (liveOpen.get(bi) || OPENED_THINKING.has(det.dataset.thinkKey)) {
-				det.open = true;
-				rememberThinking(det, true); // 元素还没挂进聊天流, toggle 监听收不到, 手动记账
+			// 注意: 不得为空白正文新建正文段 —— 那会把开口的过程框提前收口
+			const key = "text:" + gi;
+			const el = state.assistantParts.get(key);
+			if (el) {
+				const raw = el.querySelector(".raw");
+				if (raw.textContent !== b.text) { raw.textContent = b.text; scheduleLiveRender(el); }
+			} else if (b.text && b.text.trim()) {
+				const fresh = assistantTextEl(bi);
+				fresh.querySelector(".raw").textContent = b.text;
+				scheduleLiveRender(fresh);
 			}
-			ia.md.prepend(det);
+		} else if (b.type === "thinking") {
+			const det = ia.thinking.get(gi);
+			if (det) {
+				det.querySelector(".thinking-body").textContent = b.thinking || "";
+				det.classList.remove("streaming");
+				const tlabel = det.querySelector(".tlabel");
+				if (tlabel) tlabel.textContent = "思考";
+			}
 		}
+		// toolCall: 卡片已由 toolcall_end / tool_execution_start 建好, 无动作
 	}
-	if (!hasText && !ia.md.children.length) {
-		// 工具调用回合(还要继续跑)只留空气泡没意义; 真正空手而归(error/截断/中止)必须留痕。
-		if (hasToolCall && m.stopReason === "toolUse") ia.bubble.classList.add("is-blank");
-		else ia.md.textContent = "(空回复)";
-	}
-	const meta = document.createElement("div");
-	meta.className = "msg-meta";
-	const bits = [];
-	if (m.model) bits.push(m.model);
-	if (m.usage?.totalTokens) bits.push(fmtTokens(m.usage.totalTokens) + " tokens" + (m.usage.cost?.total > 0 ? " · " + fmtCost(m.usage.cost.total) : ""));
-	if (bits.length) meta.textContent = bits.join(" · ");
+	closeBody(ia); // 本条消息写完: 正文段收光标; 过程框保持开口(下一条消息的思考可并入同一框)
+	// 模型名 + token 数 + 花费(msg-meta)不再渲染 —— 回合元信息全部交给过程框与底部状态。
 	if (m.stopReason === "error" || m.stopReason === "aborted") {
-		// 空回复+出错 = 连接故障: 记录错误(供明细统计), 折叠整条旧故障 turn, 只留最新
-		if (!hasText && !hasToolCall && !ia.md.children.length) {
-			troubleErrors.push(m.errorMessage || m.stopReason);
-			const prev = (ia.turn.parentNode || chatEl()).querySelector(".trouble-turn");
+		// 错误明细永远记账(供重试块展开看"报过哪些错、各几次")——不再只在
+		// "整回合空手而归"时才记, 否则跑过工具的回合就永远看不到明细
+		troubleErrors.push(m.errorMessage || m.stopReason);
+		refreshRetryBreakdown(ia);
+		const turnText = ia.bodies.some((b) => b.md.textContent.trim());
+		if (!turnText && !ia.boxes.length) {
+			// 整回合空手而归 = 连接故障: 折叠旧故障回合, 只留最新
+			const prev = chatEl().querySelector(".trouble-turn");
 			if (prev) prev.remove();
 			ia.turn.classList.add("trouble-turn");
+			dropPlaceholder(ia); // 故障回合不留"(空回复)"占位
 		}
+		// 同一回合只保留最新一条错误条(逐次重试不刷屏), 明细在重试块里展开看
+		const prevErr = ia.turn.querySelector(".msg-error");
+		if (prevErr) prevErr.remove();
 		ia.turn.appendChild(makeErrorEl(m.stopReason, m.errorMessage));
 	} else {
 		// 正常消息(有内容或非错误) → 连接恢复, 清空故障日志
 		troubleErrors = [];
 	}
-	ia.bubble.appendChild(meta);
-	state.currentAssistant = null;
-	state.assistantParts.clear();
+	// 空回复/is-blank 判定推迟到 settleTurn(需要整回合视角)。
 	scrollBottom();
 }
+// 回合真结束: agent_settled(pi 的 run-active 标志清零)才收; 自动重试(willRetry)
+// 是同回合延续, agent_end 不收。兑底: 新 user 消息 / 会话关闭时也强制收。
+// 重新打开一个已被 settle 的回合: 撤掉占位正文, 把最后一个过程块重新开口并恢复窗口态。
+function dropPlaceholder(ia) {
+	if (!ia.placeholder) return;
+	if (ia.placeholder.bubble && ia.placeholder.bubble.parentNode) ia.placeholder.bubble.remove();
+	ia.bodies = ia.bodies.filter((b) => b !== ia.placeholder);
+	if (ia.body === ia.placeholder) ia.body = null;
+	ia.placeholder = null;
+}
+function reopenTurn(ia) {
+	dropPlaceholder(ia);
+	const lastBox = ia.boxes[ia.boxes.length - 1] || null;
+	if (lastBox) {
+		lastBox.classList.remove("done");
+		lastBox.classList.remove("instant"); // 续接的是实时内容, 恢复过渡动画
+		lastBox.querySelectorAll(".node-slot").forEach((sl) => { sl.style.transitionDelay = ""; });
+		ia.box = lastBox;
+		applyWindow(lastBox);
+	}
+	// 末尾正好有一段正文(被切断的回答): 让它继续接下去, 而不是另起一段
+	const lastBody = ia.bodies[ia.bodies.length - 1];
+	if (lastBody && ia.turn.lastElementChild === lastBody.bubble) {
+		lastBody.md.appendChild(lastBody.cursor);
+		ia.body = lastBody;
+	}
+}
+// 窗口态: 非展开时只露最近 PROCESS_WINDOW 个节点
+function applyWindow(box) {
+	const win = box.querySelector(".process-window");
+	const slots = [...win.children];
+	if (box.classList.contains("expanded")) slots.forEach((sl) => sl.classList.remove("evicted"));
+	else slots.slice(0, Math.max(0, slots.length - PROCESS_WINDOW)).forEach((sl) => sl.classList.add("evicted"));
+}
+function settleTurn(instant) {
+	const ia = state.currentTurn;
+	if (!ia) return;
+	closeBody(ia);
+	const anyText = ia.bodies.some((b) => b.md.textContent.trim());
+	const anyNodes = ia.boxes.some((b) => b.querySelector(".node-slot"));
+	if (!anyText && !anyNodes) {
+		// 整回合既无正文也无过程节点: 占位说明(除非已标为连接故障, 那里有错误条)
+		if (!ia.turn.classList.contains("trouble-turn")) {
+			const body = openBody(ia);
+			body.cursor.remove();
+			body.md.textContent = "(空回复)";
+			ia.placeholder = body;
+			ia.body = null; // 占位正文不算"开口的正文段", 否则后续正文会往已移除的光标位置插
+		}
+	}
+	// 所有开口/中道过程框一并收口为一行展开按钮
+	closeBox(ia, instant);
+	// 实时收尾的回合记下来: 若随后还有同一条用户消息的内容(重试/重连/刷新后继续),
+	// startAssistantTurn 会续接回这个回合, 而不是另起一个
+	if (!instant) state.reopen = { ia, epoch: turnEpoch };
+	state.currentTurn = null;
+}
 function addToolFromToolCall(toolCallId, name, args, parentToolCallId) {
-	// 嵌套工具调用(parentToolCallId 存在) → 渲染进父卡的 .tool-nested 容器; 否则进主聊天流。
-	const container = parentToolCallId ? nestedContainer(parentToolCallId) : undefined;
+	// 卡片已存在(如 toolcall_end 时提前创建) → 直接返回, 不得再占槽, 否则过程框里留空槽
+	if (state.toolItems.has(toolCallId)) return state.toolItems.get(toolCallId);
+	// 嵌套工具调用(parentToolCallId 存在) → 渲染进父卡的 .tool-nested 容器;
+	// 否则进当前回合的过程框(过程节点)。
+	const container = parentToolCallId ? nestedContainer(parentToolCallId) : processSlot();
 	makeToolCard(toolCallId, name, args, false, false, null, null, container, true);
 }
 function attachToolResult(m) {
@@ -2657,15 +2617,95 @@ function attachToolResult(m) {
 	finishToolCard(item, toolResultText(m.content), m.details, m.isError);
 	scrollBottom();
 }
+// 排队 dock: 输入区上沿的胶囊(⚡ 转向 / 📑 跟进 各一枚徽标 + 首条预览),
+// 点胶囊展开浮层列出全部待执行消息。空队列整体折叠, 不占布局。
 function queueBanner(steering, followUp) {
-	state.queue = { steering, followUp };
-	const el = $("#queue-banner");
-	const parts = [];
-	if (steering?.length) parts.push(`${ICON.zapSm}<span>转向排队 ×${steering.length}：` + esc(steering.map((s) => "“" + s.slice(0, 24) + (s.length > 24 ? "…" : "") + "”").join(" ")) + `</span>`);
-	if (followUp?.length) parts.push(`${ICON.queueSm}<span>跟进排队 ×${followUp.length}：` + esc(followUp.map((s) => "“" + s.slice(0, 24) + (s.length > 24 ? "…" : "") + "”").join(" ")) + `</span>`);
-	if (!parts.length) { el.classList.add("hidden"); return; }
-	el.innerHTML = parts.join(`<span class="qsep">·</span>`);
-	el.classList.remove("hidden");
+	const sArr = Array.isArray(steering) ? steering : [];
+	const fArr = Array.isArray(followUp) ? followUp : [];
+	state.queue = { steering: sArr, followUp: fArr };
+	const dock = $("#queue-dock");
+	const sum = $("#queue-pill-summary");
+	const list = $("#queue-list");
+	const pop = $("#queue-pop");
+	const pill = $("#queue-pill");
+	if (!dock || !sum || !list) return;
+	if (!sArr.length && !fArr.length) {
+		dock.classList.add("hidden");
+		if (pop) pop.classList.remove("open");
+		if (pill) pill.setAttribute("aria-expanded", "false");
+		return;
+	}
+	dock.classList.remove("hidden");
+	if (pop) pop.classList.remove("hidden"); // 老版本标记里带 hidden, 兜底去掉(否则 display:none 吞掉过渡)
+	const steerSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(THEME.icons && THEME.icons.steer) || DEFAULT_THEME.icons.steer}</svg>`;
+	const queueSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(THEME.icons && THEME.icons.queue) || DEFAULT_THEME.icons.queue}</svg>`;
+	const chips = [];
+	if (sArr.length) chips.push(`<span class="qp-badge is-steer">${steerSvg}<span>${sArr.length}</span></span>`);
+	if (fArr.length) chips.push(`<span class="qp-badge is-queue">${queueSvg}<span>${fArr.length}</span></span>`);
+	const headText = sArr[0] || fArr[0] || "";
+	sum.innerHTML = chips.join(`<span class="qp-sep">·</span>`) + (headText ? `<span class="qp-preview">${esc(headText)}</span>` : "");
+	// 浮层列表: 转向在前(会插进当前回合), 跟进在后(本轮结束后执行)
+	list.innerHTML = "";
+	const appendRows = (arr, kind) => {
+		for (const txt of arr) {
+			const row = document.createElement("div");
+			row.className = "qp-item " + (kind === "steering" ? "is-steer" : "is-queue");
+			row.setAttribute("role", "listitem");
+			const textEl = document.createElement("span");
+			textEl.className = "qp-item-text";
+			textEl.textContent = txt;
+			const right = document.createElement("span");
+			right.className = "qp-item-right";
+			const iconWrap = document.createElement("span");
+			iconWrap.className = "qp-kind-icon";
+			iconWrap.title = kind === "steering" ? "转向插话（优先插入当前回合）" : "跟进排队（本轮结束后执行）";
+			iconWrap.innerHTML = kind === "steering" ? steerSvg : queueSvg;
+			right.append(iconWrap);
+			row.append(textEl, right);
+			list.appendChild(row);
+		}
+	};
+	appendRows(sArr, "steering");
+	appendRows(fArr, "followUp");
+}
+// 胶囊点击: 展开/收起浮层(点空白处收起)
+// ⚡ 转向发射反馈: 闪电图标放电 + 排队胶囊闪光
+function triggerSteerLightningFx() {
+	const btn = $("#btn-steer");
+	if (btn) {
+		btn.classList.remove("is-firing");
+		void btn.offsetWidth;
+		btn.classList.add("is-firing");
+	}
+	const pill = $("#queue-pill");
+	if (pill) {
+		pill.classList.remove("steer-flash");
+		void pill.offsetWidth;
+		pill.classList.add("steer-flash");
+	}
+}
+function bindQueueDock() {
+	const pill = $("#queue-pill");
+	const pop = $("#queue-pop");
+	if (!pill || !pop || pill.dataset.bound) return;
+	pill.dataset.bound = "1";
+	const closePop = () => {
+		if (!pop.classList.contains("open")) return;
+		pop.classList.remove("open");
+		pill.setAttribute("aria-expanded", "false");
+	};
+	pill.addEventListener("click", (e) => {
+		e.stopPropagation();
+		const open = !pop.classList.contains("open");
+		pop.classList.toggle("open", open);
+		pill.setAttribute("aria-expanded", String(open));
+	});
+	document.addEventListener("click", (e) => {
+		if (!pop.classList.contains("open")) return;
+		if (e.target.closest("#queue-dock")) return;
+		closePop();
+	});
+	chatEl().addEventListener("scroll", closePop, { passive: true });
 }
 
 // ---------------------------------------------------------------------------
@@ -2881,6 +2921,23 @@ function renderShellBar(terminals) {
 		tasksEl.appendChild(el);
 	}
 }
+// 正文级板块(计划卡 / 批准标记 / 协作问答)的落点: 属于用户必须看见并审阅的内容,
+// 不能塞进会收口折叠的过程框。有活动回合就落在回合内的时序位置(并收口前面的过程块),
+// 回放时落在当前批次的 fragment 里, 都没有才追加到聊天流末尾。
+let flowHost = null; // 回放批次容器, 仅 hRenderRange 期间非空
+function flowNode(el, instant) {
+	const ia = state.currentTurn;
+	if (ia) {
+		closeBox(ia, instant);
+		ia.turn.appendChild(el);
+		scrollBottom();
+		return el;
+	}
+	if (flowHost) { flowHost.appendChild(el); return el; }
+	hAppendNode(el);
+	scrollBottom();
+	return el;
+}
 // 计划卡(提出的计划/已批准的, markdown 可折叠)。计划模式状态由 #btn-plan 高亮体现, 不再在头部挂徽标
 function planCard(markdown, parent, label) {
 	const det = document.createElement("details");
@@ -2889,8 +2946,20 @@ function planCard(markdown, parent, label) {
 	det.querySelector(".pc-label").textContent = label || "提出的计划";
 	det.querySelector(".pc-body").innerHTML = mdToHtml(markdown || "");
 	if (parent) { parent.appendChild(det); return det; }
-	hAppendNode(det); scrollBottom();
+	flowNode(det);
 	return det;
+}
+// 计划批准标记: 单行、无正文(批准后计划内容不再重复展示)
+function planApprovedItem(parent, label) {
+	const row = document.createElement("div");
+	row.className = "plan-approved";
+	const ui = (THEME.icons && THEME.icons.ui) || {};
+	const d = DEFAULT_THEME.icons.ui;
+	row.innerHTML = `<span class="pa-ic" data-icon="ui.toolOk">${I(ui.toolOk ?? d.toolOk, 15)}</span><span class="pa-label"></span>`;
+	row.querySelector(".pa-label").textContent = label || "已批准执行";
+	if (parent) parent.appendChild(row);
+	else flowNode(row);
+	return row;
 }
 // 协作问题卡: 回放 collaboration-question 自定义条目(问题 + 回答)。
 function collabQuestionCard(text, parent) {
@@ -2899,7 +2968,7 @@ function collabQuestionCard(text, parent) {
 	d.innerHTML = `<summary><svg class="ic tri" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M7.5 5.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg><span class="cc-label">协作问答</span></summary><div class="cc-body md"></div>`;
 	d.querySelector(".cc-body").innerHTML = mdToHtml(text || "");
 	if (parent) { parent.appendChild(d); return d; }
-	hAppendNode(d); scrollBottom();
+	flowNode(d);
 	return d;
 }
 // 嵌套工具卡: 在父工具卡内找一个 .tool-nested 容器(没有就建), 返回它。子调用渲染进这里。
@@ -2952,17 +3021,31 @@ function onEvent(ev) {
 			if (!ev.willRetry) { setStreaming(false); setStarState("idle"); }
 			else setStarState("waiting");
 			state.suppressUserEcho = false; // 兜底: 本轮结束仍未消费的抑制位清零
+			state.suppressUserEchoText = null;
 			break;
 		}
-		case "agent_settled": state.activeTools.clear(); setStreaming(false); setStarState("idle"); break; // pi's true end-of-turn signal (run-active flag cleared)
+		case "agent_settled": settleTurn(); state.activeTools.clear(); setStreaming(false); setStarState("idle"); break; // pi's true end-of-turn signal (run-active flag cleared)
 		case "message_start": {
 			const m = ev.message;
 			if (m.role === "user") {
 				// 去重: 若这是 sendText 已乐观渲染的那条(回显), 跳过, 避免同一条出现两次。
-				if (state.suppressUserEcho) { state.suppressUserEcho = false; }
-				else addUserItem(userText(m.content), undefined, userImages(m.content));
+				// 必须按文本指纹判定: 排队消息(转向/跟进)真实投递时也会走到这里, 若无脑吞掉,
+				// 用户卡片就永远不出现 —— 那正是"只有真发给 AI 才出卡片"要保证的事。
+				const incoming = userText(m.content);
+				if (state.suppressUserEcho) {
+					const pending = state.suppressUserEchoText || "";
+					const parsed = splitUploadNotes(incoming).text;
+					const same = !pending || parsed === pending || incoming.startsWith(pending);
+					state.suppressUserEcho = false;
+					state.suppressUserEchoText = null;
+					if (same) break; // 自己那条的回显 → 跳过
+				}
+				addUserItem(incoming, undefined, userImages(m.content));
 			}
-			else if (m.role === "assistant") startAssistantTurn();
+			else if (m.role === "assistant") {
+			if (state.currentTurn) advancePartOffset(state.currentTurn); // 工具循环内的下一条消息: 索引基准抬升
+			startAssistantTurn();
+		}
 			else if (m.role === "toolResult") attachToolResult(m);
 			else if (m.role === "bashExecution") bashItem(m);
 			else if (m.role === "custom") customItem(m.customType, userText(m.content));
@@ -2971,7 +3054,7 @@ function onEvent(ev) {
 		case "message_update": {
 			const ae = ev.assistantMessageEvent;
 			if (!ae) break;
-			if ((ae.type === "text_delta" || ae.type === "thinking_delta" || ae.type === "toolcall_end") && !state.currentAssistant) startAssistantTurn();
+			if ((ae.type === "text_delta" || ae.type === "thinking_delta" || ae.type === "toolcall_end") && !state.currentTurn) startAssistantTurn();
 			if (ae.type === "text_delta") { assistantAppend(ae.contentIndex, "text", ae.delta); setStarState("generating"); }
 			else if (ae.type === "thinking_start") setStarState("thinking");
 			else if (ae.type === "thinking_delta") { assistantAppend(ae.contentIndex, "thinking", ae.delta); setStarState("thinking"); }
@@ -2987,11 +3070,16 @@ function onEvent(ev) {
 		case "tool_execution_start": state.activeTools.add(ev.toolCallId); addToolFromToolCall(ev.toolCallId, ev.toolName, ev.args, ev.parentToolCallId); setStarState("tool"); break;
 		case "tool_execution_update": {
 			let item = state.toolItems.get(ev.toolCallId);
-			if (!item) item = makeToolCard(ev.toolCallId, ev.toolName, ev.args, false, false, null, null, undefined, true);
+			if (!item) item = makeToolCard(ev.toolCallId, ev.toolName, ev.args, false, false, null, null, processSlot(), true);
 			const pr = ev.partialResult;
 			if (pr) {
 				const t = typeof pr === "string" ? pr : Array.isArray(pr?.content) ? toolResultText(pr.content) : "";
-				if (t) { item.bodyEl.textContent = t; attachLongToggle(item.bodyEl); scrollBottom(); }
+				if (t) {
+					const target = item.outEl || item.bodyEl;
+					target.textContent = t;
+					attachLongToggle(item.bodyEl);
+					scrollBottom();
+				}
 			}
 			break;
 		}
@@ -3014,7 +3102,7 @@ function onEvent(ev) {
 		// 摘要直接在事件里(result.summary)——pi 不会为压缩条目发 entry_appended,
 		// 所以卡片必须在这里出, 这才是"压缩完立即显示"的实时路径
 		if (!ev.aborted && !ev.errorMessage) {
-			if (ev.result?.summary) compactionCard(ev.result.summary, ev.result.tokensBefore ? fmtTokens(ev.result.tokensBefore) + " tokens" : "", "上下文压缩");
+			if (ev.result?.summary) compactionCard(ev.result.summary, ev.result.tokensBefore ? fmtTokens(ev.result.tokensBefore) + " tokens" : "", "上下文压缩", sessionSlot());
 			else sysItem("check", "上下文已压缩", "compaction");
 		}
 		break;
@@ -3028,20 +3116,26 @@ function onEvent(ev) {
 			summary.innerHTML = ICON["refresh"] + "<span></span>";
 			summary.querySelector("span").textContent = `自动重试 ${ev.attempt}/${ev.maxAttempts}` + (seq.length > 1 ? " ▾" : "");
 			d.appendChild(summary);
-			if (seq.length > 1) {
+			if (seq.length) {
+				// 明细默认展开: 报错列表必须一眼可见, 点一下才收起(不是点开才出现)
 				const bd = document.createElement("div");
 				bd.className = "retry-breakdown";
-				bd.hidden = true;
-				const merged = mergeAdjacent(seq); // 相邻相同错误合并: 1,2,1,1 → 1 / 2 / 1×2
-				bd.innerHTML = merged.map((x, i) => `<div class="bd-row"><span class="bd-idx">${i+1}</span><span class="bd-msg">${esc(x.msg)}</span>${x.count > 1 ? `<span class="bd-count">×${x.count}</span>` : ""}</div>`).join("");
+				summary.classList.add("open");
+				summary.setAttribute("aria-expanded", "true");
+				summary.addEventListener("click", () => {
+					bd.hidden = !bd.hidden;
+					summary.classList.toggle("open", !bd.hidden);
+					summary.setAttribute("aria-expanded", String(!bd.hidden));
+				});
 				d.appendChild(bd);
-				summary.addEventListener("click", () => { bd.hidden = !bd.hidden; summary.classList.toggle("open", !bd.hidden); });
+				fillRetryBreakdown(d);
 			}
 			collapseTrouble("retry", d);
-			hAppendNode(d); scrollBottom();
+			appendFlowEl(d);
 			break;
 		}
-		case "auto_retry_end": sysItem(ev.success ? "check" : "x", ev.success ? "重试成功" : "重试失败：" + (ev.finalError || ""), ev.success ? "" : "warn"); break;
+		// 重试成功不再插一条"✓ 重试成功"系统提示(用户明确不要); 只有失败才需要报出来
+		case "auto_retry_end": if (!ev.success) sysItem("x", "重试失败：" + (ev.finalError || ""), "warn"); break;
 		case "summarization_retry_scheduled": sysItem("refresh", `摘要重试 ${ev.attempt}/${ev.maxAttempts}…`, "warn"); break;
 		case "summarization_retry_attempt_start": sysItem("refresh", "正在重试摘要生成…", "warn"); break;
 		case "summarization_retry_finished": break; // 重试序列结束(成败由 branch_summary/compaction_end 事件承载), 仅清等待态
@@ -3051,8 +3145,8 @@ function onEvent(ev) {
 			else if (e.type === "label" && e.label) sysItem("pin", e.label, "label-pin");
 			else if (e.type === "model_change") sysItem(null, "模型 → " + e.provider + "/" + e.modelId);
 			else if (e.type === "thinking_level_change") { /* 思考级别切换不进聊天流, effort 图标已表达 */ }
-			else if (e.type === "compaction") compactionCard(e.summary, e.tokensBefore ? fmtTokens(e.tokensBefore) + " tokens" : "", "上下文压缩"); // 兜底: 若未来 pi 为压缩条目发 entry_appended, 也走卡片
-			else if (e.type === "branch_summary") compactionCard(e.summary, "", "分支摘要");
+			else if (e.type === "compaction") compactionCard(e.summary, e.tokensBefore ? fmtTokens(e.tokensBefore) + " tokens" : "", "上下文压缩", sessionSlot()); // 兜底: 若未来 pi 为压缩条目发 entry_appended, 也走卡片
+			else if (e.type === "branch_summary") compactionCard(e.summary, "", "分支摘要", sessionSlot());
 			break;
 		}
 		case "session_info_changed": state.sessionName = ev.name; if (ev.name) state.sessionTitle = ev.name;
@@ -3099,6 +3193,8 @@ function syncSendButton() {
 // 从 WS 处理器抽出, 让确定性测试走同一条 bash_start 路径(置位 bashRunning + 建 live item)。
 function onBashStart(p) {
 	state.bashRunning = true;
+	// bang 指令先于模型消息到达: 没有活动回合就先建, bash 卡才能进本回合的过程框
+	if (!state.currentTurn) startAssistantTurn();
 	state.bashItem = liveBashItem(p.command, p.excluded);
 	setStarState("tool");
 	syncSendButton();
@@ -3314,16 +3410,22 @@ function sendText(queue) {
 	if ((!text && files.length === 0) || !state.ws || state.ws.readyState !== WebSocket.OPEN) return;
 	const bang = state.bangMode || undefined;
 	const msg = { type: "prompt", text, queue, bang };
+	const isQueued = !!state.streaming; // 运行中发送 = 排队(转向或跟进), 此时不进聊天流
+	const isSteer = queue !== "followUp" && isQueued; // 转向插话(⚡)
 	if (files.length) msg.files = files.map((f) => ({ name: f.name, data: f.data, mime: f.mime, isImage: f.isImage }));
 	state.ws.send(JSON.stringify(msg));
-	// 实时渲染用户气泡(之前只在重载回放时才出, 发送当下看不到)。bang(!/!!)走 bash 卡, 不出气泡。
-	// 服务端随后会回显同一条 user message_start → 会再加一次, 故置 suppressUserEcho 让那次跳过, 避免渲染两条。
-	if (!bang) {
+	// 排队中(运行中发起的转向/跟进)不渲染气泡: 它还没被 pi 消费, 先在 queue dock 里等着;
+	// 等 pi 真正把它作为 user 消息发回来(message_start)时再落到聊天流, 位置才是真实的。
+	// bang(!/!!)走 bash 卡, 不出气泡。非排队时乐观渲染, 并用 suppressUserEcho 抵消回显。
+	if (isQueued) { /* 只进 dock, 不渲染 */ }
+	else if (!bang) {
 		const imgs = files.filter((f) => f.isImage).map((f) => ({ data: f.data, mimeType: f.mime }));
 		const fls = files.filter((f) => !f.isImage).map((f) => f.name);
 		addUserItem(text, null, imgs.length ? imgs : undefined, fls.length ? fls : undefined);
 		state.suppressUserEcho = true;
+		state.suppressUserEchoText = text; // 指纹: 只有匹配这条的回显才跳过
 	}
+	if (isSteer) triggerSteerLightningFx(); // ⚡ 给出"已经插进去了"的即时反馈
 	if (!bang) setStarState("waiting"); // 普通模型提示: 按下即等待(脉冲), 覆盖发送→agent_start 的间隙; !/!! 指令走 bash_start→tool
 	state.bangMode = 0;
 	syncBangUI();
@@ -3701,11 +3803,10 @@ function bindComposerTools() {
 		closeCtPops(willOpen ? "#think-pop" : null);
 		if (willOpen) { renderThinkPop(); $("#think-pop").classList.remove("hidden"); }
 	};
-	// 终端按钮: 弹/收终端列表, 点某项拉它的输出
+	// 终端按钮: 打开后台终端弹层(列表页); 老的首层菜单不再使用
 	$("#btn-terminals").onclick = () => {
-		const willOpen = $("#term-menu").classList.contains("hidden");
-		closeCtPops(willOpen ? "#term-menu" : null);
-		if (willOpen) { renderTermMenu(); $("#term-menu").classList.remove("hidden"); }
+		closeCtPops(null);
+		openTerminalModal();
 	};
 	// 权限按钮: 点开展开菜单选择权限模式
 	$("#btn-perm").onclick = () => {
@@ -3946,136 +4047,757 @@ function effortTier(lv) {
 	const i = THINKING_LEVELS.indexOf(lv);
 	return i < 0 ? 0 : i;
 }
+function activeEffortIcons() {
+	const base = (DEFAULT_THEME.icons && DEFAULT_THEME.icons.effort) || [];
+	const custom = THEME.icons && Array.isArray(THEME.icons.effort) ? THEME.icons.effort : null;
+	if (!custom || !custom.length) return base.length ? base : EFFORT_ICONS;
+	return Array.from({ length: Math.max(7, custom.length) }, (_, i) => custom[i] != null ? custom[i] : (base[i] || ""));
+}
+function activeEffortColors() {
+	const custom = THEME.icons && Array.isArray(THEME.icons.effortColors) ? THEME.icons.effortColors : null;
+	if (!custom || !custom.length) return EFFORT_COLORS;
+	return Array.from({ length: 7 }, (_, i) => custom[i] || EFFORT_COLORS[i]);
+}
+function activeEffortWidths() {
+	const custom = THEME.icons && Array.isArray(THEME.icons.effortWidths) ? THEME.icons.effortWidths : null;
+	if (!custom || !custom.length) return EFFORT_W;
+	return Array.from({ length: 7 }, (_, i) => typeof custom[i] === "number" ? custom[i] : (EFFORT_W[i] || 1.8));
+}
 function setEffortEl(box, lv, rebuild = false) {
 	if (!box) return;
-	const icons = (THEME.icons && Array.isArray(THEME.icons.effort) && THEME.icons.effort.length) ? THEME.icons.effort : EFFORT_ICONS;
+	const icons = activeEffortIcons();
+	const widths = activeEffortWidths();
 	const tier = effortTier(lv || "off");
 	box.classList.toggle("max", tier === icons.length - 1);
 	if (rebuild || box.childElementCount !== icons.length) {
 		box.innerHTML = "";
 		icons.forEach((inner, idx) => {
 			const d = document.createElement("span");
-			d.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${EFFORT_W[idx] || 1.8}" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+			d.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${widths[idx] || 1.8}" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
 			if (d.firstChild) box.appendChild(d.firstChild);
 		});
 	}
 	[...box.children].forEach((c, i) => c.classList.toggle("on", i === tier));
 }
+// 把当前思考档位刷到所有 .effort 图标组(底栏按钮、弹窗预览等)
 function syncEffort(rebuild = false) {
 	const lv = state.thinkingLevel || "off";
 	document.querySelectorAll(".effort").forEach((box) => setEffortEl(box, lv, rebuild));
 }
-function commitThink(lv) {
-	if (!lv) return;
-	state.thinkingLevel = lv;
-	state.ws?.send(JSON.stringify({ type: "thinking", level: lv }));
-	$("#think-btn-label").textContent = lv;
-	syncEffort();
-	// 松手不关弹窗: 保留面板方便继续微调/查看; 关闭走点外部或再点按钮
-}
-// 思考强度: 滑块式 popover —— 拖拽时弹窗内图标实时联动，松手确认后再同步到底栏按钮
-let renderedThinkSlider;
-function renderThinkPop() {
-	const box = $("#think-pop");
-	const lvs = supportedThinkingLevels(curModelFull() || {});
-	const signature = lvs.join(",");
-	if (renderedThinkSlider?.signature === signature) {
-		renderedThinkSlider.sync();
-		return;
+// 思考强度插件化渲染器集合: 支持 6 种内置预设 + 第三方主题自定义 render(ctx)
+let thinkPopCleanup = null;
+const THINK_WIDGET_RENDERERS = {
+	chip(ctx) {
+		const { container, levels, initialIndex, colors, onPreview, onCommit } = ctx;
+		container.className = "tw-stage tw-chip";
+		const NS = "http://www.w3.org/2000/svg";
+		const svg = document.createElementNS(NS, "svg");
+		svg.setAttribute("class", "tw-chip-svg");
+		svg.setAttribute("viewBox", "0 0 212 156");
+		const cx = 106, cy = 78;
+		const halo = document.createElementNS(NS, "circle");
+		halo.setAttribute("class", "tw-chip-halo");
+		halo.setAttribute("cx", cx); halo.setAttribute("cy", cy);
+		halo.setAttribute("r", "22"); halo.setAttribute("fill", "none");
+		halo.setAttribute("stroke-dasharray", "3 4"); halo.setAttribute("stroke-width", "1.2");
+		svg.appendChild(halo);
+
+		const BRANCHES = [
+			{ tier: 1, d: "M 88 78 L 72 78", nx: 69, ny: 78, nr: 3.3 },
+			{ tier: 1, d: "M 124 78 L 140 78", nx: 143, ny: 78, nr: 3.3 },
+			{ tier: 2, d: "M 106 60 L 106 42", nx: 106, ny: 39, nr: 3.6 },
+			{ tier: 2, d: "M 106 96 L 106 114", nx: 106, ny: 117, nr: 3.6 },
+			{ tier: 3, d: "M 120 64 L 134 50 L 149 50", nx: 152, ny: 50, nr: 3.8 },
+			{ tier: 3, d: "M 92 92 L 78 106 L 63 106", nx: 60, ny: 106, nr: 3.8 },
+			{ tier: 4, d: "M 92 64 L 78 50 L 59 50", nx: 56, ny: 50, nr: 4.0 },
+			{ tier: 4, d: "M 120 92 L 134 106 L 153 106", nx: 156, ny: 106, nr: 4.0 },
+			{ tier: 5, d: "M 124 71 L 146 71 L 160 57 L 175 57", nx: 178, ny: 57, nr: 4.2 },
+			{ tier: 5, d: "M 88 85 L 66 85 L 52 99 L 37 99", nx: 34, ny: 99, nr: 4.2 },
+			{ tier: 6, d: "M 114 60 L 114 40 L 130 24 L 158 24", nx: 162, ny: 24, nr: 4.6 },
+			{ tier: 6, d: "M 98 96 L 98 116 L 82 132 L 54 132", nx: 50, ny: 132, nr: 4.6 },
+			{ tier: 6, d: "M 124 85 L 148 85 L 164 101 L 182 101", nx: 186, ny: 101, nr: 4.4 },
+			{ tier: 6, d: "M 88 71 L 64 71 L 48 55 L 30 55", nx: 26, ny: 55, nr: 4.4 }
+		];
+		const branchEls = BRANCHES.map((b) => {
+			const path = document.createElementNS(NS, "path");
+			path.setAttribute("class", "tw-chip-trace");
+			path.setAttribute("d", b.d);
+			path.setAttribute("stroke-width", "2.1");
+			path.setAttribute("stroke-dasharray", "130");
+			svg.appendChild(path);
+			const node = document.createElementNS(NS, "circle");
+			node.setAttribute("class", "tw-chip-node");
+			node.setAttribute("cx", b.nx); node.setAttribute("cy", b.ny);
+			node.setAttribute("r", String(b.nr)); node.setAttribute("stroke-width", "1.8");
+			svg.appendChild(node);
+			return { ...b, path, node };
+		});
+
+		const chip = document.createElementNS(NS, "g");
+		chip.setAttribute("class", "tw-chip-core");
+		const outer = document.createElementNS(NS, "rect");
+		outer.setAttribute("x", cx - 17); outer.setAttribute("y", cy - 17);
+		outer.setAttribute("width", "34"); outer.setAttribute("height", "34"); outer.setAttribute("rx", "6");
+		outer.setAttribute("fill", "var(--surface-1)"); outer.setAttribute("stroke-width", "2.2");
+		const inner = document.createElementNS(NS, "rect");
+		inner.setAttribute("x", cx - 8.5); inner.setAttribute("y", cy - 8.5);
+		inner.setAttribute("width", "17"); inner.setAttribute("height", "17"); inner.setAttribute("rx", "3");
+		inner.setAttribute("stroke-width", "1.8");
+		const dot = document.createElementNS(NS, "circle");
+		dot.setAttribute("cx", cx); dot.setAttribute("cy", cy); dot.setAttribute("r", "2.8");
+		chip.append(outer, inner, dot);
+		svg.appendChild(chip);
+		container.appendChild(svg);
+
+		const maxIdx = Math.max(1, levels.length - 1);
+		const draw = (idx) => {
+			const tier = effortTier(levels[idx] || "off");
+			const col = colors[Math.min(colors.length - 1, tier)] || "var(--accent)";
+			halo.setAttribute("r", String(22 + tier * 10));
+			halo.setAttribute("stroke", tier === 0 ? "var(--border)" : col);
+			halo.setAttribute("opacity", tier === 0 ? "0.4" : "0.35");
+			outer.setAttribute("stroke", tier === 0 ? "var(--muted)" : col);
+			inner.setAttribute("stroke", tier === 0 ? "var(--muted)" : col);
+			inner.setAttribute("fill", tier === 0 ? "transparent" : col + "33");
+			dot.setAttribute("fill", tier === 0 ? "var(--muted)" : col);
+			chip.style.transform = `scale(${1 + tier * 0.024})`;
+			branchEls.forEach((b) => {
+				const on = b.tier <= tier;
+				b.path.setAttribute("stroke", on ? col : "var(--border)");
+				b.path.setAttribute("stroke-dashoffset", on ? "0" : "130");
+				b.path.setAttribute("opacity", on ? (b.tier === tier ? "1" : "0.72") : "0.28");
+				b.node.setAttribute("r", on ? String(b.nr) : "2");
+				b.node.setAttribute("fill", on ? "var(--surface-1)" : "var(--surface-3)");
+				b.node.setAttribute("stroke", on ? col : "var(--border)");
+				b.node.setAttribute("opacity", on ? "1" : "0.35");
+			});
+		};
+		draw(initialIndex);
+
+		let dragging = false, last = initialIndex;
+		const pick = (clientX, clientY) => {
+			const r = svg.getBoundingClientRect();
+			const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+			const dist = Math.hypot(clientX - ox, clientY - oy);
+			const maxD = Math.min(r.width, r.height) * 0.48;
+			const t = Math.min(1, Math.max(0, (dist - 14) / Math.max(18, maxD - 14)));
+			return Math.round(t * maxIdx);
+		};
+		container.addEventListener("pointerdown", (e) => { dragging = true; try { container.setPointerCapture(e.pointerId); } catch {} last = pick(e.clientX, e.clientY); draw(last); onPreview(levels[last]); });
+		container.addEventListener("pointermove", (e) => { if (!dragging) return; const idx = pick(e.clientX, e.clientY); if (idx !== last) { last = idx; draw(idx); onPreview(levels[idx]); } });
+		container.addEventListener("pointerup", (e) => { if (!dragging) return; dragging = false; last = pick(e.clientX, e.clientY); draw(last); onCommit(levels[last]); });
+		container.addEventListener("pointercancel", () => { dragging = false; ctx.onCancel(); });
+	},
+	vernier(ctx) {
+		const { container, levels, initialIndex, colors, onPreview, onCommit } = ctx;
+		container.className = "tw-stage tw-vernier";
+		const SLOT_W = 56;
+		container.innerHTML = `<div class="tw-vernier-reticle"></div><div class="tw-vernier-rail"></div>`;
+		const rail = container.querySelector(".tw-vernier-rail");
+		const slots = levels.map((lv) => {
+			const el = document.createElement("div");
+			el.className = "tw-v-slot";
+			el.innerHTML = `<span class="tw-v-label">${esc(lv)}</span><div class="tw-v-ticks"><i></i><i></i><i class="maj"></i><i></i><i></i></div>`;
+			rail.appendChild(el);
+			return el;
+		});
+		let curIdx = initialIndex;
+		const maxIdx = Math.max(0, levels.length - 1);
+		const offsetFor = (i) => -(i * SLOT_W + SLOT_W / 2);
+		const draw = (idx, customX) => {
+			rail.style.transform = `translateX(${customX != null ? customX : offsetFor(idx)}px)`;
+			const c = colors[Math.min(colors.length - 1, effortTier(levels[idx] || "off"))] || "var(--accent)";
+			slots.forEach((s, i) => {
+				s.classList.toggle("active", i === idx);
+				s.querySelector(".tw-v-label").style.color = i === idx ? c : "";
+			});
+		};
+		draw(curIdx);
+		let dragging = false, startX = 0, baseOffset = offsetFor(curIdx), lastIdx = curIdx;
+		const clampX = (x) => Math.max(offsetFor(maxIdx) - 16, Math.min(offsetFor(0) + 16, x));
+		const idxFromX = (x) => Math.min(maxIdx, Math.max(0, Math.round((-x - SLOT_W / 2) / SLOT_W)));
+		container.addEventListener("pointerdown", (e) => { dragging = true; try { container.setPointerCapture(e.pointerId); } catch {} rail.classList.add("dragging"); startX = e.clientX; baseOffset = offsetFor(curIdx); });
+		container.addEventListener("pointermove", (e) => {
+			if (!dragging) return;
+			const nx = clampX(baseOffset + (e.clientX - startX));
+			const idx = idxFromX(nx);
+			draw(idx, nx);
+			if (idx !== lastIdx) { lastIdx = idx; onPreview(levels[idx]); }
+		});
+		container.addEventListener("pointerup", (e) => {
+			if (!dragging) return;
+			dragging = false; rail.classList.remove("dragging");
+			if (Math.abs(e.clientX - startX) < 5) {
+				const r = container.getBoundingClientRect();
+				curIdx = Math.min(maxIdx, Math.max(0, curIdx + Math.round((e.clientX - (r.left + r.width / 2)) / SLOT_W)));
+			} else {
+				curIdx = idxFromX(clampX(baseOffset + (e.clientX - startX)));
+			}
+			lastIdx = curIdx; draw(curIdx); onCommit(levels[curIdx]);
+		});
+		container.addEventListener("pointercancel", () => { dragging = false; rail.classList.remove("dragging"); draw(curIdx); ctx.onCancel(); });
+	},
+	bars(ctx) {
+		const { container, levels, initialIndex, colors, onPreview, onCommit } = ctx;
+		container.className = "tw-stage tw-bars";
+		const n = levels.length;
+		const cols = levels.map((_, i) => {
+			const h = n <= 1 ? 65 : Math.round(22 + (i / (n - 1)) * 56);
+			const col = document.createElement("div");
+			col.className = "tw-bar-col";
+			col.innerHTML = `<div class="tw-bar-pillar" style="height:${h}%"></div><span class="tw-bar-tick"></span>`;
+			container.appendChild(col);
+			return col;
+		});
+		const draw = (idx) => {
+			const tier = effortTier(levels[idx] || "off");
+			const c = colors[Math.min(colors.length - 1, tier)] || "var(--accent)";
+			cols.forEach((col, i) => {
+				const lit = (i <= idx && idx > 0) || (idx === 0 && i === 0);
+				col.classList.toggle("lit", lit);
+				col.classList.toggle("cur", i === idx);
+				const p = col.querySelector(".tw-bar-pillar");
+				p.style.background = lit ? c : "";
+				col.querySelector(".tw-bar-tick").style.background = i === idx ? c : "";
+			});
+		};
+		draw(initialIndex);
+		let dragging = false, last = initialIndex;
+		const pick = (cx) => {
+			const r = container.getBoundingClientRect();
+			return Math.min(n - 1, Math.max(0, Math.floor(((cx - r.left) / (r.width || 1)) * n)));
+		};
+		container.addEventListener("pointerdown", (e) => { dragging = true; try { container.setPointerCapture(e.pointerId); } catch {} last = pick(e.clientX); draw(last); onPreview(levels[last]); });
+		container.addEventListener("pointermove", (e) => { if (!dragging) return; const idx = pick(e.clientX); if (idx !== last) { last = idx; draw(idx); onPreview(levels[idx]); } });
+		container.addEventListener("pointerup", (e) => { if (!dragging) return; dragging = false; last = pick(e.clientX); draw(last); onCommit(levels[last]); });
+		container.addEventListener("pointercancel", () => { dragging = false; ctx.onCancel(); });
+	},
+	arc(ctx) {
+		const { container, levels, initialIndex, colors, onPreview, onCommit } = ctx;
+		container.className = "tw-stage tw-arc";
+		const NS = "http://www.w3.org/2000/svg";
+		const svg = document.createElementNS(NS, "svg");
+		svg.setAttribute("class", "tw-arc-svg"); svg.setAttribute("viewBox", "0 0 224 124");
+		const cx = 112, cy = 106, R = 84, n = levels.length, maxIdx = Math.max(1, n - 1);
+		const pt = (i) => { const a = Math.PI - (i / maxIdx) * Math.PI; return [cx + R * Math.cos(a), cy - R * Math.sin(a)]; };
+		const bg = document.createElementNS(NS, "path");
+		bg.setAttribute("d", `M ${cx - R} ${cy} A ${R} ${R} 0 0 1 ${cx + R} ${cy}`);
+		bg.setAttribute("fill", "none"); bg.setAttribute("stroke", "var(--border-hover)"); bg.setAttribute("stroke-width", "4"); bg.setAttribute("stroke-linecap", "round");
+		svg.appendChild(bg);
+		const act = document.createElementNS(NS, "path");
+		act.setAttribute("fill", "none"); act.setAttribute("stroke-width", "4.5"); act.setAttribute("stroke-linecap", "round");
+		svg.appendChild(act);
+		const nodes = levels.map((_, i) => {
+			const [x, y] = pt(i);
+			const c = document.createElementNS(NS, "circle");
+			c.setAttribute("cx", x); c.setAttribute("cy", y);
+			svg.appendChild(c);
+			return c;
+		});
+		const center = document.createElement("div");
+		center.className = "tw-arc-center";
+		const cLv = document.createElement("span");
+		cLv.className = "tw-arc-lv";
+		center.appendChild(cLv);
+		container.append(svg, center);
+		const draw = (idx) => {
+			const c = colors[Math.min(colors.length - 1, effortTier(levels[idx] || "off"))] || "var(--accent)";
+			const [ex, ey] = pt(idx);
+			act.setAttribute("d", idx === 0 ? "" : `M ${cx - R} ${cy} A ${R} ${R} 0 0 1 ${ex.toFixed(1)} ${ey.toFixed(1)}`);
+			act.setAttribute("stroke", c);
+			nodes.forEach((nd, i) => {
+				nd.setAttribute("r", i === idx ? "7" : "4");
+				nd.setAttribute("fill", i <= idx ? c : "var(--surface-3)");
+				nd.setAttribute("stroke", i === idx ? "var(--text)" : "var(--border)");
+				nd.setAttribute("stroke-width", i === idx ? "1.8" : "1.2");
+			});
+			cLv.textContent = (levels[idx] || "off").toUpperCase();
+			cLv.style.color = c;
+		};
+		draw(initialIndex);
+		let dragging = false, last = initialIndex;
+		const pick = (x, y) => {
+			const r = svg.getBoundingClientRect();
+			const ox = r.left + r.width / 2, oy = r.top + (106 / 124) * r.height;
+			let ang = Math.atan2(Math.max(0, oy - y), x - ox);
+			if (ang < 0) ang = x >= ox ? 0 : Math.PI;
+			return Math.round(Math.min(1, Math.max(0, (Math.PI - ang) / Math.PI)) * maxIdx);
+		};
+		container.addEventListener("pointerdown", (e) => { dragging = true; try { container.setPointerCapture(e.pointerId); } catch {} last = pick(e.clientX, e.clientY); draw(last); onPreview(levels[last]); });
+		container.addEventListener("pointermove", (e) => { if (!dragging) return; const idx = pick(e.clientX, e.clientY); if (idx !== last) { last = idx; draw(idx); onPreview(levels[idx]); } });
+		container.addEventListener("pointerup", (e) => { if (!dragging) return; dragging = false; last = pick(e.clientX, e.clientY); draw(last); onCommit(levels[last]); });
+		container.addEventListener("pointercancel", () => { dragging = false; ctx.onCancel(); });
+	},
+	hex(ctx) {
+		const { container, levels, initialIndex, colors, onPreview, onCommit } = ctx;
+		container.className = "tw-stage tw-hex";
+		const n = levels.length;
+		const cells = levels.map((lv) => {
+			const d = document.createElement("div");
+			d.className = "tw-hex-cell";
+			const code = lv === "off" ? "0" : lv.slice(0, 2).toUpperCase();
+			d.innerHTML = `<svg viewBox="0 0 36 42"><polygon points="18,2 34,11 34,31 18,40 2,31 2,11" fill="var(--surface-3)" stroke="var(--border-hover)" stroke-width="1.6"/></svg><span class="tw-hex-code">${esc(code)}</span>`;
+			container.appendChild(d);
+			return d;
+		});
+		const draw = (idx) => {
+			const c = colors[Math.min(colors.length - 1, effortTier(levels[idx] || "off"))] || "var(--accent)";
+			cells.forEach((cell, i) => {
+				const lit = i <= idx && (idx > 0 || i === 0);
+				cell.classList.toggle("lit", lit);
+				cell.classList.toggle("cur", i === idx);
+				const poly = cell.querySelector("polygon");
+				poly.setAttribute("fill", lit ? (i === idx ? c : c + "44") : "var(--surface-3)");
+				poly.setAttribute("stroke", lit ? c : "var(--border-hover)");
+			});
+		};
+		draw(initialIndex);
+		let dragging = false, last = initialIndex;
+		const pick = (cx) => {
+			const r = container.getBoundingClientRect();
+			return Math.min(n - 1, Math.max(0, Math.floor(((cx - r.left) / (r.width || 1)) * n)));
+		};
+		container.addEventListener("pointerdown", (e) => { dragging = true; try { container.setPointerCapture(e.pointerId); } catch {} last = pick(e.clientX); draw(last); onPreview(levels[last]); });
+		container.addEventListener("pointermove", (e) => { if (!dragging) return; const idx = pick(e.clientX); if (idx !== last) { last = idx; draw(idx); onPreview(levels[idx]); } });
+		container.addEventListener("pointerup", (e) => { if (!dragging) return; dragging = false; last = pick(e.clientX); draw(last); onCommit(levels[last]); });
+		container.addEventListener("pointercancel", () => { dragging = false; ctx.onCancel(); });
+	},
+	slider(ctx) {
+		const { container, levels, initialIndex, colors, onPreview, onCommit } = ctx;
+		const n = levels.length;
+		const pct = (i) => (n <= 1 ? 0 : (i / (n - 1)) * 100);
+		container.innerHTML = `<div class="tsl-track"><div class="tsl-fill"></div><div class="tsl-thumb"></div></div>`;
+		const track = container.querySelector(".tsl-track");
+		const fill = container.querySelector(".tsl-fill");
+		const thumb = container.querySelector(".tsl-thumb");
+		for (let i = 0; i < n; i++) {
+			const d = document.createElement("i");
+			d.className = "tsl-stop";
+			d.style.left = pct(i) + "%";
+			track.insertBefore(d, thumb);
+		}
+		const place = (i) => {
+			fill.style.width = pct(i) + "%";
+			thumb.style.left = pct(i) + "%";
+			const c = colors[Math.max(0, Math.min(colors.length - 1, i))] || "var(--accent)";
+			fill.style.background = `linear-gradient(90deg, ${c}55, ${c})`;
+			thumb.style.borderColor = c;
+		};
+		place(initialIndex);
+		let dragging = false;
+		const setFromX = (cx) => {
+			const r = track.getBoundingClientRect();
+			const t = Math.min(1, Math.max(0, (cx - r.left) / (r.width || 1)));
+			const i = Math.round(t * (n - 1));
+			place(i);
+			return levels[i] || "off";
+		};
+		track.addEventListener("pointerdown", (e) => { dragging = true; try { track.setPointerCapture(e.pointerId); } catch {} onPreview(setFromX(e.clientX)); });
+		track.addEventListener("pointermove", (e) => { if (dragging) onPreview(setFromX(e.clientX)); });
+		track.addEventListener("pointerup", (e) => { if (!dragging) return; dragging = false; onCommit(setFromX(e.clientX)); });
+		track.addEventListener("pointercancel", () => { dragging = false; place(initialIndex); ctx.onCancel(); });
 	}
-	const n = lvs.length;
+};
+
+// 思考强度: 插件化 popover —— 由 THEME.widgets.thinkSelector 决定控件形态；拖动实时预览弹窗图标，松手再同步底栏
+function renderThinkPop() {
+	if (typeof thinkPopCleanup === "function") {
+		try { thinkPopCleanup(); } catch {}
+		thinkPopCleanup = null;
+	}
+	const box = $("#think-pop");
+	box.innerHTML = `<div class="tsl-head"><span class="effort tsl-effort" aria-hidden="true"></span><span class="tsl-cur"></span></div><div class="tw-mount"></div>`;
+	const lvs = supportedThinkingLevels(curModelFull() || {});
 	let cur = Math.max(0, lvs.indexOf(state.thinkingLevel));
-	const pct = (i) => (n <= 1 ? 0 : (i / (n - 1)) * 100);
-	box.innerHTML = `
-		<div class="tsl-head"><span class="effort tsl-effort" aria-hidden="true"></span><span class="tsl-cur"></span></div>
-		<div class="tsl-track"><div class="tsl-fill"></div><div class="tsl-thumb"></div></div>`;
-	const track = box.querySelector(".tsl-track");
-	const fill = box.querySelector(".tsl-fill");
-	const thumb = box.querySelector(".tsl-thumb");
 	const curEl = box.querySelector(".tsl-cur");
 	const popEffort = box.querySelector(".tsl-effort");
-	for (let i = 0; i < n; i++) {
-		const d = document.createElement("i");
-		d.className = "tsl-stop";
-		d.style.left = pct(i) + "%";
-		track.insertBefore(d, thumb);
+	const mount = box.querySelector(".tw-mount");
+	const syncPreview = (lv) => {
+		const val = lv || "off";
+		curEl.textContent = val;
+		setEffortEl(popEffort, val);
+	};
+	syncPreview(lvs[cur] || "off");
+
+	const spec = (THEME.widgets && THEME.widgets.thinkSelector) || "slider";
+	const ctx = {
+		container: mount,
+		levels: lvs,
+		initialIndex: cur,
+		colors: activeEffortColors(),
+		icons: activeEffortIcons(),
+		onPreview: (lv) => syncPreview(lv),
+		onCommit: (lv) => {
+			cur = Math.max(0, lvs.indexOf(lv));
+			syncPreview(lv);
+			commitThink(lv);
+		},
+		onCancel: () => syncPreview(lvs[cur] || "off")
+	};
+	if (spec && typeof spec === "object" && spec.type === "custom" && typeof spec.render === "function") {
+		const cleanup = spec.render(ctx);
+		if (typeof cleanup === "function") thinkPopCleanup = cleanup;
+	} else {
+		const key = typeof spec === "string" && THINK_WIDGET_RENDERERS[spec] ? spec : "slider";
+		const cleanup = THINK_WIDGET_RENDERERS[key](ctx);
+		if (typeof cleanup === "function") thinkPopCleanup = cleanup;
 	}
-	const showLevel = (i) => {
-		const position = pct(i) + "%";
-		const color = EFFORT_COLORS[effortTier(lvs[i] || "off")];
-		fill.style.width = position;
-		fill.style.color = color;
-		thumb.style.left = position;
-		thumb.style.borderColor = color;
-		curEl.textContent = lvs[i] || "off";
-		setEffortEl(popEffort, lvs[i] || "off");
-	};
-	showLevel(cur);
-	let pointerId = null;
-	renderedThinkSlider = {
-		signature,
-		sync() {
-			cur = Math.max(0, lvs.indexOf(state.thinkingLevel));
-			if (pointerId === null) showLevel(cur);
-		}
-	};
-	const setFromX = (cx) => {
-		const r = track.getBoundingClientRect();
-		const t = Math.min(1, Math.max(0, (cx - r.left) / (r.width || 1)));
-		const i = Math.round(t * (n - 1));
-		showLevel(i);
-		return i;
-	};
-	track.addEventListener("pointerdown", (e) => {
-		if (pointerId !== null || e.button !== 0) return;
-		pointerId = e.pointerId;
-		try { track.setPointerCapture(pointerId); } catch {}
-		setFromX(e.clientX);
-	});
-	track.addEventListener("pointermove", (e) => { if (e.pointerId === pointerId) setFromX(e.clientX); });
-	track.addEventListener("pointerup", (e) => {
-		if (e.pointerId !== pointerId) return;
-		pointerId = null;
-		cur = setFromX(e.clientX);
-		commitThink(lvs[cur]);
-	});
-	track.addEventListener("pointercancel", (e) => {
-		if (e.pointerId !== pointerId) return;
-		pointerId = null;
-		showLevel(cur);
-	});
 	syncEffort();
 }
-function updateTermBadge() {
-	const n = (state.terminals || []).length;
-	const badge = $("#term-badge");
-	badge.textContent = n;
-	badge.classList.toggle("hidden", n === 0);
-	$("#btn-terminals").classList.toggle("has", n > 0);
+function isTerminalRunning(t) {
+	if (!t) return false;
+	return t.state === "running" || (t.state === "open" && t.commandState === "running");
 }
-function renderTermMenu() {
-	const menu = $("#term-menu");
-	menu.innerHTML = "";
+function isTerminalExited(t) {
+	if (!t) return true;
+	return t.state === "exited" || t.state === "success" || t.state === "failed" || t.state === "stopped";
+}
+function updateTermBadge() {
 	const terms = state.terminals || [];
+	const n = terms.length;
+	const anyRunning = terms.some(isTerminalRunning);
+	const badge = $("#term-badge");
+	if (badge) {
+		badge.textContent = n;
+		badge.classList.toggle("hidden", n === 0);
+	}
+	const btn = $("#btn-terminals");
+	if (btn) {
+		btn.classList.toggle("has", n > 0);
+		btn.classList.toggle("has-running", anyRunning);
+	}
+	const modal = $("#term-modal");
+	if (modal && !modal.classList.contains("hidden")) {
+		renderTermList();
+		if (state.activeTermId) {
+			renderTermDetailHeader();
+			renderTermInfoDrawer();
+			syncTermInputState();
+		}
+	}
+}
+function termStatusMeta(t) {
+	if (!t) return { cls: "st-idle", label: "IDLE", zh: "空闲", dot: "idle" };
+	const { cls } = terminalChip(t);
+	if (cls === "running") return { cls: "st-running", label: "RUNNING", zh: "运行中", dot: "running" };
+	if (cls === "idle") return { cls: "st-idle", label: "IDLE", zh: "空闲", dot: "idle" };
+	if (cls === "closing") return { cls: "st-idle", label: "CLOSING", zh: "关闭中", dot: "closing" };
+	if (cls === "success") {
+		const code = t.exitCode != null ? t.exitCode : 0;
+		return { cls: "st-success", label: "EXIT " + code, zh: "退出 " + code, dot: "success" };
+	}
+	const code = t.signal != null ? t.signal : (t.exitCode != null ? t.exitCode : 1);
+	return { cls: "st-failed", label: "EXIT " + code, zh: "退出 " + code, dot: "failed" };
+}
+function normalizeTermEntries(p) {
+	if (Array.isArray(p.entries)) return p.entries.map((e) => ({ kind: e.kind || "out", text: String(e.text ?? "") }));
+	const raw = String(p.output || "");
+	if (!raw) return [];
+	return raw.replace(/\r\n/g, "\n").split("\n").map((line) => ({ kind: "out", text: line }));
+}
+function buildTermLineEl(entry) {
+	const row = document.createElement("div");
+	const kind = entry.kind || "out";
+	if (kind === "ai-in" || kind === "user-in") {
+		row.className = "tm-line " + (kind === "ai-in" ? "tm-in-ai" : "tm-in-user");
+		const tag = document.createElement("span");
+		tag.className = "tm-tag";
+		tag.textContent = kind === "ai-in" ? "AI" : "YOU";
+		const txt = document.createElement("span");
+		txt.className = "tm-line-text";
+		const pr = document.createElement("span");
+		pr.className = "tm-in-prompt";
+		pr.textContent = "$";
+		txt.appendChild(pr);
+		txt.appendChild(document.createTextNode(entry.text || ""));
+		row.appendChild(tag);
+		row.appendChild(txt);
+		return row;
+	}
+	row.className = "tm-line " + (kind === "err" ? "tm-err" : kind === "sys" ? "tm-sys" : "tm-out");
+	const txt = document.createElement("span");
+	txt.className = "tm-line-text";
+	txt.textContent = entry.text || "";
+	row.appendChild(txt);
+	return row;
+}
+function getActiveTerminal() {
+	if (!state.activeTermId) return null;
+	return (state.terminals || []).find((t) => t.id === state.activeTermId) || null;
+}
+function setTermInfoOpen(open) {
+	const drawer = $("#tm-info-drawer");
+	const btn = $("#tm-info-btn");
+	if (!drawer || !btn) return;
+	drawer.classList.toggle("hidden", !open);
+	btn.classList.toggle("active", !!open);
+	btn.setAttribute("aria-expanded", open ? "true" : "false");
+}
+function updateTermJumpPill() {
+	const pill = $("#tm-jump-bottom");
+	if (!pill) return;
+	if (state.termAutoScroll) {
+		pill.classList.add("hidden");
+		state.termUnread = 0;
+	} else {
+		pill.textContent = state.termUnread > 0 ? `↓ ${state.termUnread} 条新输出` : "↓ 回到底部";
+		pill.classList.remove("hidden");
+	}
+}
+function scrollTermToBottom() {
+	const body = $("#tm-body");
+	if (!body) return;
+	body.scrollTop = body.scrollHeight;
+	state.termAutoScroll = true;
+	state.termUnread = 0;
+	updateTermJumpPill();
+}
+function renderTermList() {
+	const listEl = $("#tm-list");
+	const cntEl = $("#tm-list-count");
+	if (!listEl) return;
+	const terms = state.terminals || [];
+	if (cntEl) cntEl.textContent = String(terms.length);
+	listEl.innerHTML = "";
 	if (!terms.length) {
 		const d = document.createElement("div");
-		d.className = "tm-empty";
-		d.textContent = "没有持久终端";
-		menu.appendChild(d);
+		d.className = "tm-empty-state";
+		d.textContent = "当前会话暂无后台终端";
+		listEl.appendChild(d);
 		return;
 	}
 	for (const t of terms) {
-		const { cls, suffix } = terminalChip(t);
-		const el = document.createElement("button");
-		el.className = "tm-item " + cls;
-		el.innerHTML = `<span class="st"></span><span class="tm-name"></span><span class="tm-suffix"></span>`;
-		el.querySelector(".tm-name").textContent = t.name;
-		el.querySelector(".tm-suffix").textContent = suffix;
-		el.title = (t.description || "") + (t.command ? "\n$ " + t.command : "");
-		el.onclick = () => { state.ws?.send(JSON.stringify({ type: "terminal-view", id: t.id })); menu.classList.add("hidden"); };
-		menu.appendChild(el);
+		const meta = termStatusMeta(t);
+		const row = document.createElement("button");
+		row.type = "button";
+		row.className = "tm-list-item";
+		row.setAttribute("role", "listitem");
+		row.innerHTML = `<span class="tm-list-left"><span class="tm-dot ${meta.dot}"></span><span class="tm-list-name"></span></span><span class="tm-list-right"><span class="tm-list-state ${meta.cls}"></span><svg class="tm-list-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>`;
+		row.querySelector(".tm-list-name").textContent = t.name;
+		row.querySelector(".tm-list-state").textContent = meta.zh;
+		row.onclick = () => enterTerminalDetail(t.id);
+		listEl.appendChild(row);
 	}
 }
+function renderTermDetailHeader() {
+	const t = getActiveTerminal();
+	const dotEl = $("#tm-detail-dot");
+	const nameEl = $("#tm-detail-name");
+	if (!dotEl || !nameEl) return;
+	if (!t) {
+		dotEl.className = "tm-dot idle";
+		nameEl.textContent = "终端";
+		return;
+	}
+	const meta = termStatusMeta(t);
+	dotEl.className = "tm-dot " + meta.dot;
+	nameEl.textContent = t.name;
+}
+function renderTermInfoDrawer() {
+	const t = getActiveTerminal();
+	const stEl = $("#tm-info-status");
+	const pidEl = $("#tm-info-pid");
+	const cwdEl = $("#tm-info-cwd");
+	const cmdEl = $("#tm-info-cmd");
+	const liveEl = $("#tm-live");
+	if (!stEl || !pidEl || !cwdEl || !cmdEl || !liveEl) return;
+	if (!t) return;
+	const meta = termStatusMeta(t);
+	stEl.className = "tm-info-v " + meta.cls;
+	stEl.textContent = `${meta.zh} (${meta.label})`;
+	pidEl.textContent = t.pid != null ? String(t.pid) : "—";
+	cwdEl.textContent = t.cwd || "—";
+	cmdEl.textContent = t.command || t.description || "—";
+	liveEl.classList.toggle("hidden", isTerminalExited(t));
+}
+function syncTermInputState() {
+	const t = getActiveTerminal();
+	const bar = $("#tm-input-bar");
+	const inp = $("#tm-input");
+	const sig = $("#tm-sigint");
+	const send = $("#tm-send");
+	if (!bar || !inp || !sig || !send) return;
+	const readonly = !t || isTerminalExited(t);
+	const running = isTerminalRunning(t);
+	bar.classList.toggle("readonly", readonly);
+	inp.disabled = readonly;
+	inp.placeholder = readonly
+		? (t ? "终端已退出 · 仅可读" : "暂无活跃终端")
+		: (running ? "运行中 · 输入指令或点 ^C 中断" : "输入指令并回车…");
+	sig.disabled = readonly;
+	sig.classList.toggle("is-active", running);
+	const hasVal = !!inp.value.trim();
+	send.disabled = readonly || !hasVal;
+	send.classList.toggle("ready", !readonly && hasVal);
+}
+function renderTermModalBody() {
+	const body = $("#tm-body");
+	if (!body) return;
+	body.innerHTML = "";
+	const t = getActiveTerminal();
+	if (!t) return;
+	const entries = state.termBuffers.get(t.id) || [];
+	const frag = document.createDocumentFragment();
+	for (const e of entries) frag.appendChild(buildTermLineEl(e));
+	if (!isTerminalExited(t)) {
+		const cur = document.createElement("span");
+		cur.className = "tm-cursor";
+		cur.setAttribute("aria-hidden", "true");
+		frag.appendChild(cur);
+	}
+	body.appendChild(frag);
+	if (state.termAutoScroll) scrollTermToBottom();
+}
+function appendTermStreamEntry(id, entry) {
+	if (!state.termBuffers.has(id)) state.termBuffers.set(id, []);
+	const buf = state.termBuffers.get(id);
+	if (entry.clientId && buf.some((e) => e.clientId === entry.clientId)) return;
+	buf.push(entry);
+	if (buf.length > 600) buf.splice(0, buf.length - 600);
+	const modal = $("#term-modal");
+	if (!modal || modal.classList.contains("hidden") || state.activeTermId !== id) return;
+	const body = $("#tm-body");
+	if (!body) return;
+	const cur = body.querySelector(".tm-cursor");
+	const row = buildTermLineEl(entry);
+	if (cur) body.insertBefore(row, cur);
+	else body.appendChild(row);
+	if (state.termAutoScroll) {
+		body.scrollTop = body.scrollHeight;
+	} else {
+		state.termUnread += 1;
+		updateTermJumpPill();
+	}
+}
+function subscribeTerminal(id) {
+	if (!id || state.ws?.readyState !== WebSocket.OPEN) return;
+	state.ws.send(JSON.stringify({ type: "terminal-subscribe", id }));
+}
+function unsubscribeTerminal(id) {
+	if (!id || state.ws?.readyState !== WebSocket.OPEN) return;
+	state.ws.send(JSON.stringify({ type: "terminal-unsubscribe", id }));
+}
+function enterTerminalDetail(id) {
+	const prev = state.activeTermId;
+	if (prev && prev !== id) unsubscribeTerminal(prev);
+	state.activeTermId = id;
+	state.termAutoScroll = true;
+	state.termUnread = 0;
+	setTermInfoOpen(false);
+	renderTermDetailHeader();
+	renderTermInfoDrawer();
+	syncTermInputState();
+	renderTermModalBody();
+	updateTermJumpPill();
+	$("#tm-track")?.classList.add("in-detail");
+	subscribeTerminal(id);
+}
+function returnToTerminalList() {
+	if (state.activeTermId) {
+		unsubscribeTerminal(state.activeTermId);
+		state.activeTermId = null;
+	}
+	setTermInfoOpen(false);
+	renderTermList();
+	$("#tm-track")?.classList.remove("in-detail");
+}
+function openTerminalModal(preferId) {
+	const modal = $("#term-modal");
+	if (!modal) return;
+	renderTermList();
+	modal.classList.remove("hidden");
+	if (preferId && (state.terminals || []).some((t) => t.id === preferId)) {
+		enterTerminalDetail(preferId);
+	} else {
+		if (state.activeTermId) {
+			unsubscribeTerminal(state.activeTermId);
+			state.activeTermId = null;
+		}
+		setTermInfoOpen(false);
+		$("#tm-track")?.classList.remove("in-detail");
+	}
+}
+function closeTerminalModal() {
+	const modal = $("#term-modal");
+	if (!modal || modal.classList.contains("hidden")) return;
+	if (state.activeTermId) {
+		unsubscribeTerminal(state.activeTermId);
+		state.activeTermId = null;
+	}
+	setTermInfoOpen(false);
+	$("#tm-track")?.classList.remove("in-detail");
+	modal.classList.add("hidden");
+}
+function sendTermInput() {
+	const t = getActiveTerminal();
+	const inp = $("#tm-input");
+	if (!t || !inp || isTerminalExited(t)) return;
+	const cmd = inp.value;
+	if (!cmd.trim()) return;
+	inp.value = "";
+	syncTermInputState();
+	const clientId = "u_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+	appendTermStreamEntry(t.id, { kind: "user-in", text: cmd, clientId });
+	scrollTermToBottom();
+	if (state.ws?.readyState === WebSocket.OPEN) {
+		state.ws.send(JSON.stringify({ type: "terminal-input", id: t.id, data: cmd + "\n", source: "user", clientId }));
+	}
+}
+function bindTermModal() {
+	const modal = $("#term-modal");
+	if (!modal || modal.dataset.bound) return;
+	modal.dataset.bound = "1";
+	modal.addEventListener("click", (e) => { if (e.target.id === "term-modal") closeTerminalModal(); });
+	$("#tm-close-list").onclick = () => closeTerminalModal();
+	$("#tm-close-detail").onclick = () => closeTerminalModal();
+	$("#tm-back").onclick = () => returnToTerminalList();
+	$("#tm-info-btn").onclick = () => {
+		const isOpen = !$("#tm-info-drawer").classList.contains("hidden");
+		setTermInfoOpen(!isOpen);
+	};
+	$("#tm-clear").onclick = () => {
+		const t = getActiveTerminal();
+		if (!t) return;
+		state.termBuffers.set(t.id, []);
+		renderTermModalBody();
+		setTermInfoOpen(false);
+	};
+	$("#tm-jump-bottom").onclick = () => scrollTermToBottom();
+	$("#tm-body").addEventListener("scroll", () => {
+		const body = $("#tm-body");
+		const atBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 28;
+		if (atBottom !== state.termAutoScroll) {
+			state.termAutoScroll = atBottom;
+			updateTermJumpPill();
+		}
+	});
+	const inp = $("#tm-input");
+	inp.addEventListener("input", () => syncTermInputState());
+	inp.addEventListener("keydown", (e) => {
+		if (e.key === "Enter" && !e.isComposing) {
+			e.preventDefault();
+			sendTermInput();
+		}
+	});
+	$("#tm-send").onclick = () => sendTermInput();
+	$("#tm-sigint").onclick = () => {
+		const t = getActiveTerminal();
+		if (!t || isTerminalExited(t)) return;
+		if (state.ws?.readyState === WebSocket.OPEN) {
+			state.ws.send(JSON.stringify({ type: "terminal-signal", id: t.id, signal: "SIGINT" }));
+		}
+	};
+	document.addEventListener("keydown", (e) => {
+		if (e.key === "Escape" && !modal.classList.contains("hidden")) {
+			if (state.activeTermId) returnToTerminalList();
+			else closeTerminalModal();
+		}
+	});
+}
+bindTermModal();
+function renderTermMenu() { openTerminalModal(); }
+// (绑定已挪到 bindComposerTools, 由 renderComposerTools 幂等调用)
+
 // (绑定已挪到 bindComposerTools, 由 renderComposerTools 幂等调用)
 $("#chat-menu").onclick = () => { $("#menu-overlay").classList.remove("hidden"); };
 $("#menu-overlay").addEventListener("click", (e) => { if (e.target.id === "menu-overlay") e.target.classList.add("hidden"); });
@@ -4116,7 +4838,9 @@ function hReset(items) {
 	h.tailSpacer = null;
 	resetStickyHead();
 	state.toolItems.clear();
-	state.currentAssistant = null;
+	state.currentTurn = null;
+	state.reopen = null;
+	turnEpoch++; // 重渲历史: 旧回合对象作废
 	const n = h.items.length;
 	h.start = Math.max(0, n - H_WINDOW);
 	h.end = n;
@@ -4154,14 +4878,32 @@ function hMakeSpacer(kind, start, count, height, beforeEl) {
 	return s;
 }
 function hRenderRange(s, e, beforeEl, batchSide) {
+	// 回合不得跨批次: 窗口化折叠/回填是按"批次里的顶层元素"做的, 一个 .turn
+	// 若同时装着两个批次的内容, 折叠一层就会把另一层的内容一并移出 DOM。
+	// 所以批次自带回合边界: 进场时丢掉上层遗留的活动回合(稍后恢复),
+	// 出场时把没写完的回合就地收尾。
+	const liveTurn = state.currentTurn;
+	const liveFlowHost = flowHost;
 	const frag = document.createDocumentFragment();
+	flowHost = frag; // 回放期间正文级板块(计划卡等)落在本批次内, 不会逃到实时聊天流
+	state.currentTurn = null;
+	state.assistantParts.clear(); // 回放必须确定性: 不继承上批次的块键表, 否则块键相撞会少渲染元素
+	pendingText.clear();
+	replayErrors = [];
 	const els = [];
 	for (let i = s; i < e; i++) {
 		const before = frag.childElementCount;
 		applyHistoryItem(state.h.items[i], frag);
 		for (let k = before; k < frag.childElementCount; k++) els.push(frag.childNodes[k]);
 	}
+	const tailTurn = state.currentTurn;
+	settleTurn(true); // 批次末若仍在回合中(toolUse 续接), 就地收尾成 .done
+	state.currentTurn = liveTurn;
+	flowHost = liveFlowHost;
 	chatEl().insertBefore(frag, beforeEl || null);
+	// 尾批次(渲染到最新一条)收尾的回合允许续接: 重连/刷新后同一条用户消息的后续内容
+	// 要继续写进这个回合, 否则会出现被切断的相邻过程块
+	if (tailTurn && tailTurn.turn.isConnected && e >= state.h.items.length) state.reopen = { ia: tailTurn, epoch: turnEpoch };
 	const batch = { start: s, end: e, els };
 	if (!els.length) return batch;
 	// 按 start 升序插入: batches 顺序恒等于 DOM 顺序。原先按 headSide
@@ -4291,9 +5033,9 @@ async function hFetchOlder() {
 			spacer.dataset.start = String(Number(spacer.dataset.start) + count);
 		}
 		h.start += count; h.end += count;
-		const liveAssistant = state.currentAssistant;
+		const liveAssistant = state.currentTurn;
 		try { hRenderRange(0, count, det?.nextSibling || el.firstChild, "push"); }
-		finally { state.currentAssistant = liveAssistant; }
+		finally { state.currentTurn = liveAssistant; }
 		h.start = 0;
 		state.remoteHistory = data.historyPage;
 		if (det) { det.dataset.loaded = "1"; det.remove(); }
@@ -4347,9 +5089,9 @@ function deferredHistoryItem(item, parent) {
 			const index = state.h.items.indexOf(item);
 			if (index >= 0) state.h.items[index] = data.item;
 			det.querySelector(".cc-body").innerHTML = "";
-			const liveAssistant = state.currentAssistant;
+			const liveAssistant = state.currentTurn;
 			try { applyHistoryItem(data.item, det.querySelector(".cc-body")); }
-			finally { state.currentAssistant = liveAssistant; }
+			finally { state.currentTurn = liveAssistant; }
 			meta.textContent = originalMeta;
 			loaded = true;
 			saveHistoryPage();
@@ -4403,7 +5145,24 @@ function hEnsureIO() {
 }
 
 // 测试缝:logic-test 在 jsdom 里无法产生真实布局,用它驱动折叠/填充。
-window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, loadOlderTop: hLoadOlderTop, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, ws: () => state.ws, onEvent, applyHello, starState: () => starState, piState: () => piIcon.state(), piCur: () => piIcon.cur(), updateSessionLamp, applySessionStatus, sessionStatuses: () => state.sessionStatuses, bashRunning: () => state.bashRunning, onBashStart, makeErrorEl, collapseTrouble };
+window.__hTest = { reclaimStep: hReclaimStep, fillSpacer: hFillSpacer, loadOlderTop: hLoadOlderTop, attachLongToggle, md: mdToHtml, state: () => state.h, liveRenders: () => liveRenderCount, ws: () => state.ws, onEvent, applyHello, starState: () => starState, piState: () => piIcon.state(), piCur: () => piIcon.cur(), updateSessionLamp, applySessionStatus, sessionStatuses: () => state.sessionStatuses, bashRunning: () => state.bashRunning, onBashStart, makeErrorEl, collapseTrouble, settleTurn, currentTurn: () => state.currentTurn, showScreen: show,
+	// 测试缝: 临时覆写小组件形态(不需要装一个主题) / 直接驱动排队 dock
+	themeWidgets: (preset) => { THEME.widgets = Object.assign({}, THEME.widgets, { thinkSelector: preset }); },
+	renderThinkPop: () => renderThinkPop(),
+	queueBanner: (s, f) => queueBanner(s, f),
+	setPlanActive: (on) => setPlanUI(!!on),
+	setStreaming: (on) => setStreaming(!!on),
+	echoFlag: () => ({ on: state.suppressUserEcho, text: state.suppressUserEchoText }),
+	syncSend: () => syncSendButton(),
+	// 测试缝: 换上一根假的已连接 WebSocket, 让 sendText/send 类路径可在离线环境跑
+	fakeWs: () => { state.ws = { readyState: 1, send() {}, close() {}, addEventListener() {} }; },
+	// 测试缝: 用假数据驱动终端弹层(不依赖真 PTY)
+	termFeed: (terminals) => { state.terminals = terminals; updateTermBadge(); renderShellBar(terminals); },
+	termOpen: (id) => openTerminalModal(id),
+	termPush: (id, text, kind) => appendTermStreamEntry(id, { kind: kind || "out", text: String(text) }),
+	termInfo: (open) => setTermInfoOpen(!!open),
+	// 测试缝: 直接喂一条服务端消息(与真实 WS 走同一条分发路径)
+	onServerMsg: (p) => onServerMsg(p) };
 
 // ---------------------------------------------------------------------------
 // websocket
@@ -4487,7 +5246,7 @@ function applyHello(p) {
 			state.cachedVersion = v; // 新鲜: 保持瞬开渲染, 只更新指纹
 		}
 		// F3: 服务器附带在途 turn 的当前内容(liveTail) → 渲染为进行中 turn;
-		// 后续 delta 经 assistantAppend 追加到同一 currentAssistant, 不重复。
+		// 后续 delta 经 assistantAppend 追加到同一 currentTurn, 不重复。
 		if (p.liveTail?.parts?.length) {
 			startAssistantTurn();
 			let ci = 0;
@@ -4513,66 +5272,87 @@ function applyHello(p) {
 	// 首次 hello 后, 恢复客户端记住的会话(不被服务器共享 viewedKey 带跑)。
 	bootRestoreLastSession();
 }
+// 回放期间的故障簇(连续 error 条目): 合并成一个重试块, 并保持同一回合
+let replayErrors = [];
 function applyHistoryItem(item, parent) {
 	if (!item || !item.kind) return; // 防御: 越界/空洞索引不渲染
+	if (item.kind !== "assistant") replayErrors = []; // 非助手条目 = 故障簇结束
 	switch (item.kind) {
-		case "user": addUserItem(item.text, parent, item.images); break;
+		case "user": {
+			// 运行中插话(转向/跟进): 实时路径把它并进当前回合; 回放也必须一致,
+			// 否则同一个 run 在刷新后会变成「回合 + 回合外气泡 + 新回合」, 过程框看着就丢了
+			const activeTurn = state.currentTurn;
+			addUserItem(item.text, activeTurn ? activeTurn.turn : parent, item.images);
+			if (activeTurn) closeBox(activeTurn, true);
+			break;
+		}
 		case "assistant": {
+			// 回合分组回放: stopReason=toolUse 的消息不收尾, 后续消息并入同一 .turn;
+			// parts 本身就是时序数组 → 按序分流: thinking/toolCall 进过程块, text 进正文段。
 			startAssistantTurn(parent);
-			const ia = state.currentAssistant;
-			ia.md.innerHTML = "";
-			let hasText = false, hasToolCall = false;
+			const ia = state.currentTurn;
 			const parts = item.parts ?? [];
 			for (let bi = 0; bi < parts.length; bi++) {
 				const b = parts[bi];
-				if (b.type === "text") { hasText = true; const d = document.createElement("div"); d.innerHTML = mdToHtml(b.text); ia.md.appendChild(d); }
-				else if (b.type === "thinking") {
+				if (b.type === "text") {
+					if (!b.text) continue;
+					const body = openBody(ia, true);
+					if (body.cursor.parentNode !== body.md) body.md.appendChild(body.cursor); // 同实时路径
+					const d = document.createElement("div");
+					d.className = "md-part";
+					d.innerHTML = mdToHtml(b.text);
+					body.md.insertBefore(d, body.cursor);
+				} else if (b.type === "thinking") {
 					const det = document.createElement("details");
 					det.className = "thinking";
 					det.dataset.thinkKey = thinkingKey(item.timestamp, bi);
 					det.innerHTML = `<summary>${thinkingIconSvg()}<span class="tlabel">思考</span></summary><div class='thinking-body'></div>`;
 					det.querySelector(".thinking-body").textContent = b.text;
 					det.open = OPENED_THINKING.has(det.dataset.thinkKey);
-					ia.md.prepend(det);
+					ia.thinking.set(bi, det); // 记账与实时路径一致(展开记忆靠 thinkKey)
+					addProcessNode(det, true); // 思考是过程节点: 进过程块, 无动画
 				} else if (b.type === "toolCall") {
-					hasToolCall = true;
-					makeToolCard(b.toolCallId, b.toolName, b.args, false, false, null, null, parent);
+					makeToolCard(b.toolCallId, b.toolName, b.args, false, false, null, null, processSlot(true), true); // 工具卡总是进过程框
 				}
 			}
-			if (!hasText && !ia.md.children.length) {
-				if (hasToolCall && item.stopReason === "toolUse") ia.bubble.classList.add("is-blank");
-				else ia.md.textContent = "(空回复)";
-			}
-			const meta = document.createElement("div");
-			meta.className = "msg-meta";
-			const bits = [];
-			if (item.model) bits.push(item.model);
-		if (item.usage?.totalTokens) bits.push(fmtTokens(item.usage.totalTokens) + " tokens" + (item.usage.cost?.total > 0 ? " · " + fmtCost(item.usage.cost.total) : ""));
-			if (bits.length) meta.textContent = bits.join(" · ");
-			ia.bubble.appendChild(meta);
+			closeBody(ia);
 			if (item.stopReason === "error" || item.stopReason === "aborted") {
-				if (!hasText && !hasToolCall && !ia.md.children.length) {
-					troubleErrors.push(item.errorMessage || item.stopReason);
-					const prev = (ia.turn.parentNode || chatEl()).querySelector(".trouble-turn");
+				// 历史里 error 条目是真实落盘的(实时 auto_retry_* 事件不落盘), 所以刷新后
+				// 只能从这里重建"重试块": 连续 error 合并为一簇, 明细默认展开。
+				replayErrors.push(item.errorMessage || item.stopReason);
+				ensureRetryBlock(ia, replayErrors, `重试 ${replayErrors.length} 次`);
+				const turnText = ia.bodies.some((x) => x.md.textContent.trim());
+				if (!turnText && !ia.boxes.length) {
+					const prev = chatEl().querySelector(".trouble-turn");
 					if (prev) prev.remove();
 					ia.turn.classList.add("trouble-turn");
+					dropPlaceholder(ia);
 				}
+				const prevErr = ia.turn.querySelector(".msg-error");
+				if (prevErr) prevErr.remove();
 				ia.turn.appendChild(makeErrorEl(item.stopReason, item.errorMessage));
-			} else {
-				troubleErrors = [];
+				// 不 settle: 重试是同一回合的延续, 成功内容要接着写进这个回合
+				break;
 			}
-			state.currentAssistant = null;
+			// msg-meta(模型名+token数+花费)不再渲染; 空回复判定在 settleTurn。
+			if (item.stopReason !== "toolUse") settleTurn(true); // toolUse: 回合继续
 			break;
 		}
 		case "toolResult": {
+			if (!state.currentTurn) startAssistantTurn(parent); // 分页从回合中间开始: 先建回合, 别留顶层孤儿框
 			let card = state.toolItems.get(item.toolCallId);
-			if (!card) card = makeToolCard(item.toolCallId, item.toolName, {}, false, false, null, null, parent);
+			if (!card) card = makeToolCard(item.toolCallId, item.toolName, {}, false, false, null, null, processSlot(true), true);
 			finishToolCard(card, item.text ?? toolResultText(item.content), item.details, item.isError);
 			break;
 		}
-		case "deferred": deferredHistoryItem(item, parent); break;
-		case "bash": bashItem(item, parent); break;
-		case "custom": customItem(item.customType, item.text, parent); break;
+		case "deferred": {
+			// 大块压缩摘要是过程节点: 进过程框; 其他大项(消息/工具输出)留在主聊天流
+			// 压缩/分支摘要始终是会话级条目: 落在批次流里即可(与实时卡片同位置同形态)
+			deferredHistoryItem(item, parent);
+			break;
+		}
+		case "bash": if (!state.currentTurn) startAssistantTurn(parent); bashItem(item, parent); break;
+		case "custom": customItem(item.customType, item.text, parent, true); break;
 		case "compaction": compactionCard(item.summary, item.tokensBefore ? fmtTokens(item.tokensBefore) + " tokens" : "", "上下文压缩", parent); break;
 		case "branch": compactionCard(item.summary, "", "分支摘要", parent); break;
 		case "system": {
@@ -4658,8 +5438,14 @@ function connect() {
 	ws.onmessage = (e) => {
 		let p;
 		try { p = JSON.parse(e.data); } catch { return; }
-		if (p.type === "hello") applyHello(p);
-		else if (p.type === "event") { if (!p.sessionFile || p.sessionFile === state.sessionFile) onEvent(p.event); }
+		onServerMsg(p);
+	};
+	bindSocketClose(ws); // 关闭/错误处理(独立小块: onmessage 只做解析与分发)
+}
+// WS 消息分发(从 onmessage 抽出, 让确定性测试能用假 socket 走真实分支)
+function onServerMsg(p) {
+	if (p.type === "hello") applyHello(p);
+	else if (p.type === "event") { if (!p.sessionFile || p.sessionFile === state.sessionFile) onEvent(p.event); }
 		else if (p.type === "models") {
 			state.models = p.models || [];
 			renderComposerTools();
@@ -4676,15 +5462,20 @@ function connect() {
 			setStreaming(p.streaming);
 			updateHeader();
 		} else if (p.type === "user_prompt") {
-			if (p.queued) sysItem(p.queued === "followUp" ? "queue" : "zap", p.queued === "followUp" ? "已排入跟进队列" : "已排入转向队列", "warn");
+			// 排队状态只在输入区上沿的 queue dock 里表达; 聊天区不再插"已排入 ×× 队列"提示
 		} else if (p.type === "bash_start") {
 			onBashStart(p);
 		} else if (p.type === "bash_chunk") {
-			if (state.bashItem) state.bashItem.bodyEl.textContent += p.chunk;
+			if (state.bashItem) (state.bashItem.outEl || state.bashItem.bodyEl).textContent += p.chunk;
 			scrollBottom();
 		} else if (p.type === "bash_result") {
 			if (state.bashItem) {
-				if (!state.bashItem.bodyEl.textContent && p.output) state.bashItem.bodyEl.textContent = p.output;
+				const out = state.bashItem.outEl || state.bashItem.bodyEl;
+				// 服务端给的 output 是权威结果(与流式 chunk 一致); 用它定稿可自愈丢块/截断,
+				// 也避免"只收到一半 chunk 就显示半截输出"。
+				if (typeof p.output === "string" && p.output) out.textContent = p.output;
+				else if (!out.textContent) out.textContent = "(无输出)";
+				scheduleLongToggle(state.bashItem.bodyEl);
 				finishLiveBash(state.bashItem, p.exitCode, p.cancelled, p.truncated);
 			}
 			state.bashItem = null;
@@ -4693,6 +5484,7 @@ function connect() {
 			setStarState("waiting"); // 指令跑完, 等模型消化输出 → 等待(脉冲)
 			scrollBottom();
 		} else if (p.type === "closed") {
+			settleTurn(true); // 会话关闭: 强制收起活动回合
 			state.open = false; state.cwd = null; state.model = null; state.sessionFile = null;
 			state.terminals = [];
 			setStreaming(false);
@@ -4742,6 +5534,25 @@ function connect() {
 		else if ((p.type === "terminal-output" || p.type === "shell-output") && (!p.sessionFile || p.sessionFile === state.sessionFile)) {
 			shellOutputCard(p);
 		}
+		else if (p.type === "terminal-data" && (!p.sessionFile || p.sessionFile === state.sessionFile)) {
+			const tid = p.id;
+			if (tid) {
+				const t = (state.terminals || []).find((x) => x.id === tid);
+				let metaChanged = false;
+				if (t) {
+					if (p.state && t.state !== p.state) { t.state = p.state; metaChanged = true; }
+					if (p.commandState && t.commandState !== p.commandState) { t.commandState = p.commandState; metaChanged = true; }
+					if (p.exitCode !== undefined && t.exitCode !== p.exitCode) { t.exitCode = p.exitCode; metaChanged = true; }
+					if (p.command && t.command !== p.command) { t.command = p.command; metaChanged = true; }
+				}
+				if (p.text !== undefined) appendTermStreamEntry(tid, { kind: p.kind || "out", text: String(p.text), clientId: p.clientId });
+				if (metaChanged) {
+					updateTermBadge();
+					renderShellBar(state.terminals);
+					if (state.activeTermId === tid) { renderTermDetailHeader(); renderTermInfoDrawer(); }
+				}
+			}
+		}
 		else if (p.type === "terminal-result" || p.type === "shell-result") {
 			if (p.ok) toast("终端已关闭", "info"); else toast("操作失败: " + (p.error || ""), "error");
 		}
@@ -4757,7 +5568,8 @@ function connect() {
 			// 权限 chips 常驻输入区工具排, 模式一变立即重渲高亮
 			renderComposerTools();
 		}
-	};
+}
+function bindSocketClose(ws) {
 	ws.onclose = (e) => {
 		setConn(false);
 		setStreaming(false);
@@ -4918,6 +5730,7 @@ document.addEventListener("click", (e) => {
 	setTheme(t, false);
 })();
 for (const b of document.querySelectorAll(".theme-btn")) b.onclick = () => setTheme(currentTheme() === "light" ? "dark" : "light");
+if (typeof bindQueueDock === "function") bindQueueDock();
 
 // PWA service worker
 if ("serviceWorker" in navigator) {

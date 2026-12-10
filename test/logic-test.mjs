@@ -482,7 +482,34 @@ check("thinking level shown on both slider and tool button", (() => {
 window.document.querySelector("#btn-think").click();
 await sleep(200);
 
-// 6. back to home, resume the mobile-app session (this conversation)
+// 6. back to home, resume a SESSION FIXTURE (not the real newest session):
+//    真实会话可能是几十/上百 MB 的老会话, 服务端解析会超时 → 前端落回令牌页,
+//    这一步就变成随机失败。改用固定的小 fixture, 与机器上的真实会话完全解耦。
+const RESUME_DIR = path.join(process.env.HOME ?? "/home/aldebaran", ".pi", "agent", "sessions", "--tmp-pi-jsdom-test--");
+fs.mkdirSync(RESUME_DIR, { recursive: true });
+// 文件名要排在最前(会话列表按文件名时间戳排序), 否则会被同目录下的旧夹具挤掉
+const resumeFixture = path.join(RESUME_DIR, "2099-01-01T00-00-00-000Z_00000000-0000-4000-8000-0000000000e1.jsonl");
+{
+	const nowR = new Date().toISOString();
+	const lines = [JSON.stringify({ type: "session", version: 3, id: "00000000-0000-4000-8000-0000000000e1", timestamp: nowR, cwd: SCRATCH })];
+	const usage = { input: 300, output: 30, cacheRead: 0, cacheWrite: 0, totalTokens: 330, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } };
+	let prev = null;
+	const push = (obj) => { lines.push(JSON.stringify(obj)); prev = obj.id; };
+	for (let i = 1; i <= 3; i++) {
+		const uid = "00000000-0000-4000-8000-" + String(700 + i).padStart(12, "0");
+		const aid = "00000000-0000-4000-8000-" + String(800 + i).padStart(12, "0");
+		const tid = "00000000-0000-4000-8000-" + String(900 + i).padStart(12, "0");
+		const rid = "00000000-0000-4000-8000-" + String(950 + i).padStart(12, "0");
+		push({ type: "message", id: uid, parentId: prev, timestamp: nowR, message: { role: "user", content: [{ type: "text", text: "恢复夹具消息 " + i }] } });
+		push({ type: "message", id: aid, parentId: prev, timestamp: nowR, message: { role: "assistant", stopReason: "toolUse", usage, content: [
+			{ type: "thinking", thinking: "想一想 " + i },
+			{ type: "toolCall", id: "fx" + i, name: "bash", arguments: { command: "echo " + i } },
+		] } });
+		push({ type: "message", id: tid, parentId: prev, timestamp: nowR, message: { role: "toolResult", toolCallId: "fx" + i, toolName: "bash", content: [{ type: "text", text: "输出 " + i }], isError: false } });
+		push({ type: "message", id: rid, parentId: prev, timestamp: nowR, message: { role: "assistant", stopReason: "stop", usage, content: [{ type: "text", text: "恢复夹具回复 " + i }] } });
+	}
+	fs.writeFileSync(resumeFixture, lines.join("\n") + "\n");
+}
 window.document.querySelector("#chat-home").click();
 await sleep(500);
 window.document.querySelector("#btn-browse").click();
@@ -492,19 +519,20 @@ await clickRow("..");
 await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home", "path /home b");
 await clickRow("..");
 await waitFor(() => window.document.querySelector("#browse-path").textContent === "/", "path / b");
-await clickRow("home");
-await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home", "path /home c");
-await clickRow("aldebaran");
-await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home/aldebaran", "path home dir");
-await clickRow("workspace");
-await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home/aldebaran/workspace", "path workspace");
-await clickRow("mobile-app");
-await waitFor(() => window.document.querySelector("#browse-path").textContent === "/home/aldebaran/workspace/mobile-app", "path mobile-app");
+await waitFor(() => window.document.querySelectorAll("#browse-list .row").length > 0, "browse rows at / (resume)");
+await clickRow("tmp");
+await waitFor(() => window.document.querySelector("#browse-path").textContent === "/tmp", "path /tmp");
+await clickRow("pi-jsdom-test");
+await waitFor(() => window.document.querySelector("#browse-path").textContent === SCRATCH, "path scratch (resume)");
 window.document.querySelector("#browse-open").click();
 await waitFor(() => visible("#screen-sessions") && window.document.querySelectorAll("#sessions-list .row").length > 0, "session rows");
-const firstSession = window.document.querySelector("#sessions-list .row");
-firstSession.click();
-await waitFor(() => visible("#screen-chat") && window.document.querySelectorAll(".assistant-bubble").length >= 3, "resumed history");
+check("resume: fixture session opened", await clickSession("恢复夹具消息 1"));
+await waitFor(() => visible("#screen-chat"), "chat screen (resume fixture)");
+// v2.3 回合分组: 正文段(assistant-bubble)只在有文字时创建, 纯工具回合不造空气泡;
+// 所以恢复历史的完成信号改用 .turn 计数(一个回合一个 .turn, 与有无正文无关)。
+// 完成信号不能用「≥3 个回合」: 一条用户消息就是一个回合, 若这次会话的尾部正好是
+// 一个超长工具循环, 首页 40 条里可能只有 1 个回合。改为「回合+用户消息 ≥ 3 且至少 1 个回合」。
+await waitFor(() => visible("#screen-chat") && window.document.querySelectorAll("#chat-messages > .turn, #chat-messages > .msg-user").length >= 3 && window.document.querySelectorAll(".turn").length >= 1, "resumed history");
 const msgBox = window.document.querySelector("#chat-messages");
 // window invariant: ≤ 40 items rendered (an assistant entry with toolCall
 // parts renders as turn + separate tool cards, so node count ≠ item count)
@@ -512,11 +540,13 @@ const hState = window.__hTest.state();
 const renderedItems = (hState.end ?? hState.items.length) - hState.start;
 check("resumed history windowed (≤ 40 items + spacer when there is more history)",
 	renderedItems <= 40 && (!!msgBox.querySelector(".h-spacer") === hState.items.length > 40));
-check("resumed history bubbles", window.document.querySelectorAll(".assistant-bubble").length >= 3);
+check("resumed history turns", window.document.querySelectorAll(".turn").length >= 1);
+check("resumed history bodies are non-empty (no blank bubbles)", [...window.document.querySelectorAll(".assistant-bubble")].every((b) => (b.textContent || "").trim().length > 0));
 check("resumed history tools", window.document.querySelectorAll(".tool-exec").length >= 1);
 check("resumed tool cards non-empty", [...window.document.querySelectorAll(".tool-exec")].slice(0, 20).every((t) => (t.querySelector("summary")?.textContent || "").trim().length > 0 && t.querySelector(".tool-body") !== null));
 check("resumed thinking closed by default", [...window.document.querySelectorAll("details.thinking")].every((d) => !d.open));
 check("resumed history has content", window.document.querySelectorAll(".msg-user, .turn, .tool-exec").length >= 5);
+fs.rmSync(resumeFixture, { force: true });
 // v2.3: 菜单信息区已取消, 当前模型改由输入区工具排按钮 + 模型弹层承担
 check("composer model button populated after resume", (window.document.querySelector("#model-btn-label").textContent || "").trim().length > 0);
 check("composer model button matches the active model row", (() => {
@@ -591,7 +621,9 @@ check("composer model button matches the active model row", (() => {
 	hT.reclaimStep();
 	await sleep(100);
 	const folded = messages.querySelector(".h-spacer[data-kind=folded]");
-	check("4k: abandoned batch folded into a spacer", !!folded && folded.dataset.count === String(b0els.length) && contentCount() === n - b0els.length + 1);
+	// 占位块的 count 是「条目数」, 不再等于 DOM 元素数: v2.3 回合分组后一条用户消息的
+	// 多条助手消息会合并成同一个 .turn, 因此 items ≠ els。只校验渲染窗口的数字账。
+	check("4k: abandoned batch folded into a spacer", !!folded && Number(folded.dataset.count) > 0 && contentCount() === n - b0els.length + 1);
 	// scroll back: the folded spacer refills in place
 	hT.fillSpacer(folded);
 	await sleep(100);
