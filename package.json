@@ -8,6 +8,9 @@
 		"start": "bash run.sh",
 		"test": "bash run-test.sh",
 		"check:frontend": "node tools/check_architecture.mjs web",
+		"check:frontend:react": "npm --prefix frontend run architecture",
+		"build:frontend": "npm --prefix frontend run build",
+		"dev:frontend": "npm --prefix frontend run dev",
 		"icons": "node tools/make-icons.mjs",
 		"check:frontend-gate": "node test/frontend-gate-test.mjs",
 		"check:frontend-gate:e2e": "bash tools/run-with-pi-source.sh test/frontend-gate-integration-test.mts"

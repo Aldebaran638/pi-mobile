@@ -106,7 +106,6 @@
 				<button class="icon-btn theme-btn" aria-label="切换日间/夜间模式"></button>
 			</header>
 			<div class="chat-area">
-				<div id="queue-banner" class="queue-banner hidden" role="status" aria-label="排队信息"></div>
 				<div id="shell-bar" class="shell-bar hidden" role="region" aria-label="持久终端">
 					<span class="sb-label">terminals</span>
 					<div id="shell-tasks" class="sb-tasks"></div>
@@ -128,6 +127,15 @@
 				<div class="file-chooser" id="file-chooser" hidden aria-label="选择来源">
 					<button class="fc-btn" id="fc-img" data-icon="ui.image" aria-label="选择图片(相机或相册)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.7"/><path d="m5 17.5 4.5-4.5 3.5 3.5 2.5-2.5 3.5 3.5"/></svg><span>图片<br><i>相机 / 相册</i></span></button>
 					<button class="fc-btn" id="fc-doc" data-icon="ui.doc" aria-label="浏览设备文件"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z"/><path d="M14 4.5V9h4.5"/><path d="M9 13h6M9 16.5h4"/></svg><span>文件<br><i>浏览设备</i></span></button>
+				</div>
+				<div id="queue-dock" class="queue-dock hidden" role="region" aria-label="待执行消息队列">
+					<button id="queue-pill" class="queue-pill" type="button" aria-expanded="false" aria-controls="queue-pop">
+						<span id="queue-pill-summary" class="qp-summary"></span>
+						<svg class="qp-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+					</button>
+					<div id="queue-pop" class="queue-pop" role="dialog" aria-label="待执行队列">
+						<div id="queue-list" class="qp-list" role="list"></div>
+					</div>
 				</div>
 				<div class="attach-preview" id="attach-preview" hidden></div>
 				<!-- 条件态轻操作条：空闲且无告警时完全折叠不占高度；仅在流式/漂移/压缩或高上下文时浮现 -->
@@ -158,6 +166,67 @@
 								<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 7.5 4.5 4.5-4.5 4.5"/><path d="M12.5 16.5h6"/></svg>
 								<span id="term-badge" class="ct-badge hidden">0</span>
 							</button>
+						<div id="term-modal" class="term-overlay hidden" role="dialog" aria-modal="true" aria-label="后台终端">
+						<div class="term-panel">
+						<div id="tm-track" class="tm-track">
+						<div class="tm-page tm-page-list" aria-label="后台终端列表">
+						<div class="tm-head">
+						<div class="tm-head-title">
+						<span class="tm-title-text">后台终端</span>
+						<span id="tm-list-count" class="tm-count">0</span>
+						</div>
+						<button id="tm-close-list" class="tm-icon-btn tm-close" type="button" data-icon="ui.x" aria-label="关闭终端弹窗" title="关闭">
+						<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+						</button>
+						</div>
+						<div id="tm-list" class="tm-list" role="list"></div>
+						</div>
+						<div class="tm-page tm-page-detail" aria-label="终端操作页">
+						<div class="tm-head">
+						<button id="tm-back" class="tm-icon-btn tm-back" type="button" aria-label="返回终端列表" title="返回列表">
+						<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+						</button>
+						<div class="tm-detail-title">
+						<span id="tm-detail-dot" class="tm-dot idle"></span>
+						<span id="tm-detail-name" class="tm-detail-name"></span>
+						</div>
+						<div class="tm-head-actions">
+						<button id="tm-info-btn" class="tm-icon-btn tm-info-btn" type="button" aria-label="终端基础信息" aria-expanded="false" title="终端信息">
+						<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><circle cx="12" cy="8" r="0.6" fill="currentColor"/></svg>
+						</button>
+						<button id="tm-close-detail" class="tm-icon-btn tm-close" type="button" data-icon="ui.x" aria-label="关闭终端弹窗" title="关闭">
+						<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+						</button>
+						</div>
+						</div>
+						<div id="tm-info-drawer" class="tm-info-drawer hidden" aria-label="终端基础信息">
+						<div class="tm-info-grid">
+						<div class="tm-info-row"><span class="tm-info-k">状态</span><span id="tm-info-status" class="tm-info-v"></span></div>
+						<div class="tm-info-row"><span class="tm-info-k">PID</span><span id="tm-info-pid" class="tm-info-v"></span></div>
+						<div class="tm-info-row"><span class="tm-info-k">目录</span><span id="tm-info-cwd" class="tm-info-v"></span></div>
+						<div class="tm-info-row"><span class="tm-info-k">命令</span><span id="tm-info-cmd" class="tm-info-v"></span></div>
+						</div>
+						<div class="tm-info-foot">
+						<span id="tm-live" class="tm-live hidden"><span class="tm-live-dot"></span>LIVE 实时流</span>
+						<button id="tm-clear" class="tm-text-btn" type="button">清空当前视图</button>
+						</div>
+						</div>
+						<div class="tm-body-wrap">
+						<div id="tm-body" class="tm-body" role="log" aria-live="polite"></div>
+						<button id="tm-jump-bottom" class="tm-jump-bottom hidden" type="button" aria-label="回到底部">↓ 回到底部</button>
+						</div>
+						<div id="tm-input-bar" class="tm-input-bar">
+						<span class="tm-prompt" aria-hidden="true">$</span>
+						<input id="tm-input" class="tm-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="向终端输入指令">
+						<button id="tm-sigint" class="tm-sigint" type="button" aria-label="发送 Ctrl+C 中断" title="发送 Ctrl+C 中断">^C</button>
+						<button id="tm-send" class="tm-icon-btn tm-send" type="button" aria-label="发送指令" title="发送">
+						<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13"/><path d="m12 5 7 7-7 7"/></svg>
+						</button>
+						</div>
+						</div>
+						</div>
+						</div>
+						</div>
 							<div id="term-menu" class="ct-pop ct-pop-term hidden" role="menu" aria-label="持久终端"></div>
 						</div>
 					</div>
@@ -217,9 +286,15 @@
 	</div></div>
 	<!-- 图片灯箱: 点聊天里的图片全屏放大; 双指缩放/拖动, 双击切换放大, 下滑或点空白关闭 -->
 	<div id="lightbox" hidden><img id="lightbox-img" alt=""></div>
+	<!-- 内置主题外置文件(一主题一文件): app.js 之前加载, 经 PI_THEME_PLUGINS_QUEUE 入队注册, 见 themes/README.md -->
+	<script src="themes/emerald.js"></script>
+	<script src="themes/amber.js"></script>
+	<script src="themes/violet.js"></script>
+	<script src="themes/tno-1962.js"></script>
 	<!-- 主题/素材包: 取消下面注释即可加载一套自定义图标(如 themes/demo.js); 注释掉 = 用内置默认主题 -->
 	<!-- <script src="themes/demo.js"></script> -->
-	<script src="app.js?v=205"></script>
+	<script src="app.js?v=222"></script>
 	<script src="themes/tno-neural-1962.js?v=3"></script>
+	<script src="themes/comic-atelier.js"></script>
 </body>
 </html>

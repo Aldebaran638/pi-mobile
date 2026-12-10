@@ -38,7 +38,7 @@
 ### 2. 主题插件引擎与核心逻辑（`app.js` + `chat.html`）
 1. **运行时引擎 `window.PiThemeEngine`**：
    - API：`register` / `unregister` / `use` / `list` / `getActive` / `validate` / `getSchema` / `syncMode`；
-   - 预置 5 套开箱即用的主题插件：**深蓝（默认 `deep-blue`）**、`森翠 (emerald)`、`琥珀 (amber)`、`暮紫 (violet)`、以及完整压测验证的 **`TNO · 新秩序 1962 (tno-1962)`**（含 0px 直角、CRT 扫描线、分段刻度条、日间机密档案纸模式、战术 `Π` 徽标与机械阻尼）；
+   - 预置主题插件：**深蓝（默认 `deep-blue`）** 内嵌于 app.js（引擎回退底座）；其余内置主题（森翠/琥珀/暮紫/TNO 系列）已按「一主题一文件」外置为 `themes/<id>.js`，经 `PI_THEME_PLUGINS_QUEUE` 在 app.js 启动时统一注册，主题定义不在 app.js 内；
    - **默认激活值**：真实源码中默认激活 `deep-blue`（深蓝），不会强制切到 TNO（此前仅在 Canvas 预览壳中默认指向 TNO 便于测试）；同时 100% 向下兼容旧版 `window.PI_THEME`。
 2. **全量图标热替换与动效解耦**：
    - 思考块左侧图标（`svg.tri`）抽离为 `THEME.icons.thinking` + `thinkingIconSvg()`，与 `<span class="tlabel">思考中…</span>` 独立分离；

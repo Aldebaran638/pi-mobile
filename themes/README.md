@@ -4,16 +4,14 @@
 
 ## 怎么切换
 
-`web/index.html` 里、`app.js` **之前**有一行主题加载:
+`web/index.html` 里有两类主题加载位：
 
-```html
-<script src="themes/demo.js"></script>   <!-- 换成任意一套; 删掉这行 = 用内置默认 -->
-<script src="app.js?v=XX"></script>
-```
+1. **内置主题外置文件**（`app.js` 之前）：森翠/琥珀/暮紫/TNO·1962 已按「一主题一文件」外置为 `themes/<id>.js`，各自向 `window.PI_THEME_PLUGINS_QUEUE` 入队，app.js 启动时统一注册（划走隐藏与会话内找回语义与原来内置时完全一致）。删掉对应 `<script>` 行 = 该内置主题下线。
+2. **自定义主题**，两种方式任选：
+   - `app.js` 之前一行 `window.PI_THEME`（如 `themes/demo.js`）——单槽位，只支持一个，取消注释即启用；
+   - `app.js` 之后的自注册 IIFE（如 `themes/tno-neural-1962.js`）——`PiThemeEngine.validate()` 后 `register()`，可多套并存。
 
-- 保留这行 → 用该主题(局部覆盖默认)。
-- 删掉这行 → 用内置默认主题。
-- 换成 `themes/你的.js` → 用你的那套。
+内置默认主题（深蓝）不在此目录，仍内嵌于 `web/app.js` 的 `DEFAULT_THEME`（引擎回退底座）。
 
 ## 主题契约
 

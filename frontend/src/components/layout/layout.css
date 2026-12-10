@@ -1,0 +1,25 @@
+.app-shell { display: grid; grid-template-columns: var(--sidebar-width) minmax(0,1fr); height: 100dvh; background: var(--surface-0); }
+.app-shell.no-sidebar { grid-template-columns: minmax(0,1fr); }
+.app-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; position: relative; }
+.app-sidebar { min-height: 0; display: flex; flex-direction: column; background: var(--surface-1); border-right: 1px solid var(--border); overflow: hidden; min-width: 0; }
+.sidebar-header, .topbar { display: flex; align-items: center; gap: var(--sp-2); padding: var(--safe-t) var(--sp-4) 0; min-height: calc(54px + var(--safe-t)); background: var(--surface-0); }
+.sidebar-header { background: var(--surface-1); }
+.sidebar-body { min-height: 0; overflow: auto; flex: 1; padding-bottom: var(--safe-b); }
+.sidebar-links { display: grid; padding: var(--sp-2); }
+.sidebar-links button { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border: 0; background: none; text-align: left; border-radius: var(--radius-sm); min-width: 0; }
+.sidebar-links button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (hover: hover) { .sidebar-links button:hover { background: var(--surface-2); } }
+@media (min-width: 1024px) { .app-shell.drawer-open:not(.no-sidebar) { grid-template-columns: 0 minmax(0,1fr); } .app-shell.drawer-open .app-sidebar { visibility: hidden; } }
+.drawer-scrim { display: none; }
+.read-width { max-width: var(--read-width); margin-inline: auto; width: 100%; }
+.spacer { flex: 1; min-width: 0; }
+.dev-pill { position: fixed; top: var(--safe-t); right: var(--sp-2); color: var(--yellow); font-size: .625rem; pointer-events: none; z-index: var(--z-toast); }
+@media (max-width: 1023.98px) {
+  .app-shell { grid-template-columns: minmax(0,1fr); }
+  .app-main { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+  .app-sidebar { position: fixed; inset: 0 auto 0 0; width: min(86vw,var(--sidebar-width)); padding-left: env(safe-area-inset-left); z-index: var(--z-overlay); visibility: hidden; transform: translateX(-100%); }
+  .drawer-open .app-sidebar { visibility: visible; transform: none; }
+  .drawer-open .drawer-scrim { display: block; position: fixed; inset: 0; z-index: calc(var(--z-overlay) - 1); border: 0; background: var(--overlay-scrim); }
+}
+
+.sidebar-recents > summary { padding: var(--sp-2) var(--sp-3); color: var(--muted); }

@@ -1,0 +1,161 @@
+/* ============================================================
+   π Mobile 前端架构 · 设计令牌体系 (Design Tokens v2)
+   ------------------------------------------------------------
+   ① 功能语义色 — 固定语义，默认不随主题色漂移
+   ② 主题插件色 — 默认深蓝，暗/亮双态独立映射，支持主题插件热切换
+   ③ 基础中性色 — 微灰 OLED 暗色 / 柔白微灰亮色，4 档表面层级
+   ④ 空间与比例 — 4px 基准松弛间距、圆角阶梯、字号与行高
+   ⑤ 层级与动效 — 统一阴影、遮罩、z-index 阶梯与过渡曲线
+   ============================================================ */
+:root {
+	color-scheme: dark;
+	/* ① 功能语义色（固定） */
+	--green:       #3ddc84;  /* 成功 / diff 增 */
+	--red:         #ff6b6b;  /* 错误 / diff 删 / 停止 */
+	--yellow:      #ffd166;  /* 警告 / 压缩提示 */
+	--green-bg:    #10241a;
+	--red-bg:      #2a1216;
+	--yellow-bg:   #241d0e;
+	--red-ink:     #ffb3b3;  /* 错误淡底上的浅红文字 */
+	--green-soft:  rgba(61, 220, 132, 0.14);
+	--yellow-soft: rgba(255, 209, 102, 0.12);
+	--accent-soft: rgba(92, 133, 255, 0.15);
+
+	/* ② 主题插件色（默认：深蓝 Deep Blue · 暗色高通透映射） */
+	--accent:      #5c85ff;
+	--accent-strong: #3b66f5;
+	--pi-spark:    #38bdf8;  /* π 微光点，随主题插件切换 */
+	--accent-bg:   #152242;  /* 主题色淡底 */
+	--accent-ink:  #ffffff;  /* 主题色实心面上的高对比文字/图标 */
+	--caret:       var(--accent);  /* 输入框光标颜色，支持主题插件覆写 */
+
+	/* ③ 基础中性色（微灰 OLED 风，4 档表面层级） */
+	--surface-0:   #0a0a0c;  /* L0 主画布 / 聊天区 / 顶栏 */
+	--surface-1:   #131317;  /* L1 输入框 / 工具卡片 / 面板 */
+	--surface-2:   #1b1b21;  /* L2 抬升表面 / 弹出菜单 / 用户气泡 */
+	--surface-3:   #24242c;  /* L3 按压态 / 悬浮高亮 / 轨道底 */
+
+	/* 兼容旧变量别名（保证全量现有选择器平滑继承） */
+	--bg:          var(--surface-0);
+	--bg2:         var(--surface-2);
+	--bg3:         var(--surface-3);
+	--input-bg:    var(--surface-1);
+	--user-bg:     var(--surface-2);
+	--tool-bg:     var(--surface-1);
+	--code-bg:     #0e0e12;
+	--chat-bg:     var(--surface-0);
+	--chrome-bg:   var(--surface-0);
+	--panel:       var(--surface-1);
+
+	--border:      #27272f;
+	--border-hover:#383844;
+	--line:        var(--border);
+	--text:        #ececf0;
+	--muted:       #93939e;
+	--fg:          var(--text);
+	--sans:        system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+	--mono:        ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+	--on-dark:     #ffffff;
+	--stop-dot:    rgba(255, 255, 255, 0.5);
+
+	/* ④ 空间与比例（4px 基准 · 松弛节奏） */
+	--sp-1: 4px;
+	--sp-2: 8px;
+	--sp-3: 12px;
+	--sp-4: 16px;
+	--sp-5: 20px;
+	--sp-6: 24px;
+
+	--radius-sm:   10px;
+	--radius:      14px;
+	--radius-md:   16px;
+	--radius-lg:   20px;
+	--radius-pill: 999px;
+
+	/* ⑤ 阴影、遮罩、层级与动效 */
+	--shadow-sm:      0 4px 14px rgba(0, 0, 0, 0.34);
+	--shadow-md:      0 8px 24px rgba(0, 0, 0, 0.42);
+	--shadow-lg:      0 12px 32px rgba(0, 0, 0, 0.48);
+	--shadow-up:      0 -8px 32px rgba(0, 0, 0, 0.38);
+	--shadow-thumb:   0 1px 5px rgba(0, 0, 0, 0.45);
+	--overlay-scrim:  rgba(6, 7, 12, 0.62);
+	--lightbox-scrim: rgba(6, 7, 12, 0.92);
+
+	--z-banner:   10;
+	--z-topbar:   20;
+	--z-pop:      40;
+	--z-overlay:  50;
+	--z-toast:    80;
+	--z-lightbox: 100;
+
+	--dur-fast: 0.16s;
+	--dur-base: 0.24s;
+	--dur-tool-cycle: 0.48s;
+	--ease-std: cubic-bezier(0.4, 0, 0.2, 1);
+
+	--safe-b: env(safe-area-inset-bottom, 0px);
+	--safe-t: env(safe-area-inset-top, 0px);
+}
+
+/* 日间模式：柔白微灰（仅覆写令牌，所有组件自动换肤） */
+[data-theme="light"] {
+	color-scheme: light;
+	/* ① 功能语义色 */
+	--green:       #1e8e3e;
+	--red:         #d93025;
+	--yellow:      #9a6700;
+	--green-bg:    #e6f4ea;
+	--red-bg:      #fdecea;
+	--yellow-bg:   #fbf3dd;
+	--red-ink:     #d93025;
+	--green-soft:  rgba(30, 142, 62, 0.12);
+	--yellow-soft: rgba(217, 154, 0, 0.16);
+	--accent-soft: rgba(30, 64, 175, 0.10);
+
+	/* ② 主题插件色（默认：深蓝 Deep Blue · 亮色沉稳映射） */
+	--accent:        #1e40af;
+	--accent-strong: #1d4ed8;
+	--pi-spark:      #0284c7;
+	--accent-bg:     #e8eefc;
+	--accent-ink:    #ffffff;
+	--caret:         var(--accent);
+
+	/* ③ 基础中性色（柔白微灰，4 档表面层级） */
+	--surface-0:   #f8f9fb;  /* L0 主画布 / 顶栏 */
+	--surface-1:   #eceef2;  /* L1 输入框 / 工具卡片 */
+	--surface-2:   #ffffff;  /* L2 弹出菜单 / 卡片高光 */
+	--surface-3:   #e3e6ec;  /* L3 按压态 / 轨道底 */
+
+	--bg:          var(--surface-0);
+	--bg2:         var(--surface-2);
+	--bg3:         var(--surface-3);
+	--input-bg:    var(--surface-1);
+	--user-bg:     #e9ecf2;
+	--tool-bg:     #f1f3f7;
+	--code-bg:     #f0f2f6;
+	--chat-bg:     var(--surface-0);
+	--chrome-bg:   var(--surface-0);
+	--panel:       var(--surface-2);
+
+	--border:      #dfe2e8;
+	--border-hover:#c8cdd8;
+	--line:        var(--border);
+	--text:        #16171b;
+	--muted:       #6e717c;
+	--on-dark:     #ffffff;
+	--stop-dot:    rgba(22, 23, 27, 0.35);
+
+	--shadow-sm:      0 4px 14px rgba(15, 23, 42, 0.08);
+	--shadow-md:      0 8px 24px rgba(15, 23, 42, 0.12);
+	--shadow-lg:      0 12px 32px rgba(15, 23, 42, 0.16);
+	--shadow-up:      0 -8px 28px rgba(15, 23, 42, 0.10);
+	--shadow-thumb:   0 1px 5px rgba(15, 23, 42, 0.25);
+	--overlay-scrim:  rgba(15, 23, 42, 0.36);
+}
+
+
+:root {
+  --effort-0: #94a3b8; --effort-1: #60a5fa; --effort-2: #34d399;
+  --effort-3: #a3e635; --effort-4: #facc15; --effort-5: #fb923c; --effort-6: #ef4444;
+  --sidebar-width: 280px; --read-width: 820px; --touch-target: 40px;
+}

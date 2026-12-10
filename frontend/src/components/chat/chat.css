@@ -1,0 +1,70 @@
+.chat-area { min-height: 0; flex: 1; position: relative; }
+.messages { overflow-x: hidden; overflow-y: auto; height: 100%; overscroll-behavior-y: contain; overflow-anchor: none; scrollbar-gutter: stable; }
+.message-content { padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-4); min-height: 100%; }
+.turn { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.assistant-bubble, .msg-user, .custom-msg { min-width: 0; overflow-wrap: anywhere; }
+.msg-user { padding: var(--sp-2) var(--sp-3); border-radius: var(--radius); background: var(--user-bg); width: fit-content; max-width: min(90%,660px); margin-inline-start: auto; }
+.user-text, .thinking-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md p, .md ul, .md ol { margin-block: var(--sp-2); }
+.md blockquote { margin: var(--sp-2) 0; padding-left: var(--sp-3); border-left: 2px solid var(--border); color: var(--muted); }
+.md a { color: var(--accent); }
+.md table { display: block; width: max-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.md td, .md th { border: 1px solid var(--border); padding: var(--sp-1) var(--sp-2); }
+.md code, .tool-body pre { font-family: var(--mono); }
+.md p code { background: var(--code-bg); border-radius: var(--radius-sm); padding-inline: var(--sp-1); }
+.codeblock { border-radius: var(--radius-sm); background: var(--code-bg); overflow: hidden; border: 1px solid var(--border); }
+.codeblock-head { display: flex; align-items: center; justify-content: space-between; padding-left: var(--sp-2); color: var(--muted); }
+.codeblock pre { margin: 0; overflow: auto; padding: var(--sp-3); }
+.image-button { padding: 0; margin: var(--sp-1) 0; border: 0; background: none; display: block; max-width: 100%; cursor: zoom-in; }
+.image-button img { max-width: 100%; max-height: 400px; object-fit: contain; border-radius: var(--radius-sm); }
+.file-dl { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--accent); }
+.process-box { min-width: 0; }
+.process-toggle { margin: 0; justify-content: flex-start; padding-inline: 0 var(--sp-2); min-height: 34px; font-size: .82rem; }
+.process-window { padding-left: var(--sp-3); border-left: 1px solid var(--border); }
+.process-box.expanded > .process-window { border-left-color: var(--accent); }
+.node-slot { display: grid; grid-template-rows: 1fr; }
+.node-slot.evicted { grid-template-rows: 0fr; opacity: 0; }
+.node-inner { min-height: 0; overflow: hidden; }
+.thinking, .tool-exec, .compaction-card, .plan-card, .deferred-card, #history-load-more { min-width: 0; }
+.thinking summary,.tool-exec summary,.compaction-card summary,.plan-card summary { display: flex; align-items: center; gap: var(--sp-2); min-height: 36px; list-style: none; text-align: left; }
+summary { cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+.thinking summary,.compaction-card summary,.tool-exec summary { color: var(--muted); }
+.thinking[open] summary .tri { transform: rotate(90deg); }
+.thinking.streaming .tlabel { color: var(--accent); }
+.thinking-body,.tool-body,.cc-body,.plan-card .md { padding-left: var(--sp-3); margin-left: var(--sp-2); border-left: 1px solid var(--border); }
+.plan-card .md { border-left-color: var(--accent); }
+.tool-body.long { max-height: 240px; overflow: hidden; }
+.tool-body pre { margin: 0; padding: var(--sp-1) 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tool-body .tool-cmd { color: var(--accent); }
+.tool-label,.cc-label { white-space: nowrap; }
+.tool-args { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tool-exec.show-cmd summary { align-items: flex-start; }
+.tool-exec.show-cmd .tool-args { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; font-family: var(--mono); }
+.nested-tool { margin-left: var(--sp-3); }
+.tool-exec .status { flex: none; color: var(--yellow); margin-inline-start: auto; }
+.tool-exec.ok .status .ic { color: var(--green); }
+.tool-exec.error .status .ic { color: var(--red); }
+.pulse, .load-dot { display: inline-block; width: 7px; height: 7px; border-radius: var(--radius-pill); background: currentColor; }
+@keyframes toolRunCycle { 50% { transform: translateY(-2px) rotate(-8deg); } }
+.theme-default-tool-motion .tool-motion { animation: toolRunCycle var(--dur-tool-cycle) var(--ease-std) infinite; }
+@keyframes loadingDot { 50% { opacity: .3; } }
+.load-dot { color: var(--accent); animation: loadingDot .8s infinite; }
+.expand-btn { display: inline-flex; align-items: center; gap: var(--sp-1); background: none; border: 0; color: var(--muted); padding: var(--sp-1); }
+.expand-btn[aria-expanded="true"] .ic { transform: rotate(180deg); }
+.diff span[data-diff="add"] { color: var(--green); background: var(--green-bg); }
+.diff span[data-diff="del"] { color: var(--red); background: var(--red-bg); }
+.diff span[data-diff="meta"] { color: var(--muted); }
+.cc-meta,.sys,.retry-wrap { color: var(--muted); font-size: .875rem; }
+.sys { display: flex; align-items: center; gap: var(--sp-1); }
+.sys.warn,.retry-wrap { color: var(--yellow); }
+.msg-error { color: var(--red); overflow-wrap: anywhere; }
+.chat-fab { align-self: flex-start; color: var(--accent); }
+#sticky-head { position: absolute; inset: 0 0 auto; max-width: var(--read-width); width: 100%; margin-inline: auto; background: var(--surface-0); border: 0; color: var(--text); text-align: left; padding-inline: var(--sp-4); z-index: var(--z-banner); }
+#sticky-head .sticky-clone { pointer-events: none; }
+.su-text { display: block; padding-block: var(--sp-2); color: var(--muted); text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.jump-btn { position: absolute; top: calc(var(--sticky-h, 0px) + var(--sp-2)); right: var(--sp-3); color: var(--accent); z-index: var(--z-banner); }
+@media (hover: hover) { .expand-btn:hover, .tool-exec summary:hover, .thinking summary:hover { color: var(--text); } }
+@media (prefers-reduced-motion: reduce) { .theme-default-tool-motion .tool-motion, .load-dot { animation: none; } }

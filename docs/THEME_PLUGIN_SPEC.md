@@ -93,7 +93,7 @@ window.PiThemeEngine.register({
 | **计划模式双态** | `icons.ui.planOff` / `icons.ui.planOn` | 计划模式关闭（默认列表勾）/ 开启（默认只读锁）双态图标 |
 | **指令三态** | `icons.bang.m0` / `m1` / `m2` | 输入区左上角感叹号按钮（普通 `>_` / `!` / `!!`） |
 | **输入区操作** | `icons.refresh` / `compact` / `steer` / `queue` / `send` / `stop` / `terminal` / `perm` / `model` | 输入区上下两排与主行全部操作图标 |
-| **通用 UI** | `icons.ui.{arrowLeft, arrowDown, moreV, attach, image, doc, plus, x, sun, moon}` | 顶栏、附件、菜单与日/夜间切换图标 |
+| **通用 UI** | `icons.ui.{arrowLeft, arrowDown, moreV, process, attach, image, doc, plus, x, sun, moon}` | 顶栏、附件、菜单与日/夜间切换图标。其中 `process` 是**过程展示框**那一行唯一的缩略图标（整个按钮无文字标签、无右侧箭头），未提供时回退到深蓝底座默认值；默认是 24 视图盒的「层叠面」线稿，表示一条用户消息下逐层堆叠的过程节点 |
 | **工具执行状态** | `icons.ui.toolOk` / `toolError` / `toolRunning` | 工具行右侧的执行情况标记：成功勾、失败叉、运行点。`toolOk` / `toolError` 给 24 视图盒内层图形（核心包成 15px 描边 `svg.ic`）；`toolRunning` 给**整段标记**，默认 `<span class="pulse"></span>` 呼吸点，可换成 `<svg>…</svg>`（扫描线、沙漏、自转环等）。已渲染的工具行由 `applyThemeIcons()` 按 `data-tool-status` 原地热替换 |
 | **文件类型** | `icons.file.{image, code, data, database, archive, audio, video, word, sheet, slides, pdf, text, font, exec, generic}` | 附件与助手文件卡片的扩展名图标 |
 | **模型厂家** | `icons.models.{openai, anthropic, google, deepseek, kimi, nvidia, perplexity, minimax, qwen, glm}` | 模型列表与当前模型按钮中的矢量厂家图标 |
@@ -124,6 +124,18 @@ window.PiThemeEngine.register({
 
 ---
 
+## 二·补、小组件槽位（`widgets`）
+
+| 槽位 | 取值 | 说明 |
+| :--- | :--- | :--- |
+| `widgets.thinkSelector` | `"slider"`(默认) / `"chip"` / `"vernier"` / `"bars"` / `"arc"` / `"hex"`，或 `{ type: "custom", render(ctx) }` | 思考强度弹层的控件形态。内置预设提供六种完全不同的交互语言；自定义渲染器通过 `ctx` 拿到 `container / levels / initialIndex / colors / icons / onPreview / onCommit / onCancel`，返回可选 cleanup 函数。可用 `PiThemeEngine.getSchema().widgetSlots` 查询 |
+| `icons.effortColors` | 7 项颜色数组 | 小组件与强度图标的逐档配色；未定义回退默认色阶 |
+| `icons.effortWidths` | 7 项数字数组 | 强度图标的逐档描边宽度 |
+
+> 6 个内置预设：`slider` 滑轨；`chip` 神经芯片突触扩散；`vernier` 精密游标刻度尺；`bars` 阶梯能量柱；`arc` 轨道扇形仪表盘；`hex` 反应堆六边形蜂巢。它们只吃主题令牌，因此任何主题都能直接切换形态而不改核心。
+
+---
+
 ## 三、运行时引擎 API 速查
 
 - `PiThemeEngine.register(plugin)` / `unregister(id)` / `use(id, save = true)`
@@ -147,3 +159,31 @@ window.PiThemeEngine.register({
 - 默认深蓝是回退底座，轨道里只有「编辑」，不提供删除。
 
 > 扩展名 → 分类键的映射表 `FILE_EXT_CAT`（以及无扩展名文件名的 `FILE_NAME_CAT`，如 `Makefile`、`.gitignore`）内置在 `app.js`；主题只能替换每个分类键的图标造型，不能改判定逻辑。未收录的类型才落到 `generic`（带问号的文档）。`file:` 链接的类型按**路径里的真实文件名**判定，链接文字只作为显示名。
+
+---
+
+## 六、过程展示框（process box）样式钩子
+
+一条用户消息下的内容按时序交替排列为「过程块 / 正文 / 过程块 / 正文…」。过程块承载当回合的思考、工具调用、上下文压缩、计划与协作问答节点；正文段承载模型写出的文字。**主题只能改外观，不能改变结构、顺序与开合语义。**
+
+### 1. 结构选择器（只读契约）
+
+| 选择器 | 含义 |
+| :--- | :--- |
+| `.turn > .process-box` | 一个过程块；同一条用户消息下可能有多个 |
+| `.turn > .assistant-bubble` | 一段正文；与过程块按时序交错 |
+| `.process-toggle` | 过程块那一行唯一的按钮（**无文字标签、无右侧箭头**，只有 `icons.ui.process` 图标 + `×N` 计数） |
+| `.node-slot` / `.node-inner` | 过程节点的动画槽与真实挂载点；主题样式请写在 `details.thinking` / `details.tool-exec` / `details.compaction-card` / `details.plan-card` 等既有选择器上 |
+| `.process-window` | 节点区：左竖线与缩进**恒常存在**（避免展开时位移），展开态只把竖线换成 `--accent` |
+| `.process-box.expanded` | 用户手动展开；展开**不改变任何元素位置**（按钮不动、节点不右跳） |
+| `.process-box.done` | 回合已结束，节点全部上移收起，只剩那一行按钮 |
+
+### 2. 可替换的部分
+
+- **图标**：`icons.ui.process`（24 视图盒内层线稿）。这是过程块唯一的视觉标识，应做得极简；未定义时回退到深蓝底座的「层叠面」。
+- **外观**：`.process-box` 本身**无背景、无边框、无内边距**，只为不打断正文阅读节奏。主题若要加装饰，请只在 `.process-window` / `.process-box.expanded` / `.process-toggle` 上做，并遵守 `@media (hover: hover)` 悬停红线与去气泡化原则；**任何装饰都不得让展开/收起产生位移**。
+- **节点样式**：思考块、工具行、压缩卡、计划卡在框内的紧凑几何（`padding: 4px 0` / `min-height: 36px` / `gap: 6px`）由核心给出；主题可覆写，但不得改变「节点默认收起、点击展开」的行为。
+
+### 3. 不可替换的部分
+
+- 滑动窗口（流式期间只露最近 3 个节点）、入场与上移淡出的 0fr/1fr 槽位动画、展开/收起的独立性、`agent_settled` 后自动收起、`prefers-reduced-motion: reduce` 下零过渡——这些是引擎行为，不提供动效槽位，也不接受主题接管。

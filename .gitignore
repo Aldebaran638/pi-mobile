@@ -22,3 +22,8 @@ android/*.apk
 android/*.idsig
 # 预编译的 ZeroTier 原生库(由 libzt 构建链产出, 见 build-zt.sh; 本地保留不入库)
 android/app/src/main/jniLibs/**/*.so
+prompts/**
+
+# Personal APKs contain the paired server token; never publish them.
+web/pimobile.apk
+frontend/public/pimobile.apk
