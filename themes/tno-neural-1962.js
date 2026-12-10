@@ -756,27 +756,13 @@
 				letter-spacing: 0.07em;
 				text-transform: uppercase;
 			}
-			/* 思考块 & 工具行：TNO 三色语义边框（进行中青 / 完成绿 / 异常珊瑚红） */
-			[data-theme-plugin="${ID}"] details.thinking {
-				border: 1px solid var(--border);
-				background: var(--surface-1);
-			}
-			[data-theme-plugin="${ID}"] details.thinking.streaming {
-				border-color: var(--accent);
-			}
+			/* 思考块 & 工具行：TNO 三色语义只用于图标/标签，节点本身无边框、无填充 */
 			[data-theme-plugin="${ID}"] details.thinking summary .tlabel,
 			[data-theme-plugin="${ID}"] .tool-label {
 				letter-spacing: 0.06em;
 				color: var(--accent);
 			}
-			[data-theme-plugin="${ID}"] details.tool-exec {
-				border: 1px solid var(--border);
-				background: var(--surface-1);
-			}
-			[data-theme-plugin="${ID}"] details.tool-exec.running { border-color: var(--accent); }
-			[data-theme-plugin="${ID}"] details.tool-exec.ok { border-color: var(--green); }
 			[data-theme-plugin="${ID}"] details.tool-exec.ok .tool-label { color: var(--green); }
-			[data-theme-plugin="${ID}"] details.tool-exec.error { border-color: var(--red); }
 			[data-theme-plugin="${ID}"] details.tool-exec.error .tool-label { color: var(--red); }
 			[data-theme-plugin="${ID}"] details.thinking .thinking-body,
 			[data-theme-plugin="${ID}"] .tool-body {
