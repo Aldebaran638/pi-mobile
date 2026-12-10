@@ -254,7 +254,7 @@
 				// v2.3 工具执行三态标记（成功战术勾 / 失败核警叉 / 运行示波雷达扫描）
 				toolOk: '<polyline points="4.5,12.5 9.5,17.5 19.5,6.5" fill="none" stroke="currentColor" stroke-width="2.1"/><polyline points="3.5,7 3.5,3.5 7,3.5" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.65"/><polyline points="17,20.5 20.5,20.5 20.5,17" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.65"/>',
 				toolError: '<line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" stroke-width="2.1"/><line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" stroke-width="2.1"/><polyline points="3.5,7 3.5,3.5 7,3.5" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.7"/><polyline points="17,20.5 20.5,20.5 20.5,17" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.7"/>',
-				toolRunning: '<svg class="ic tno-run-radar" viewBox="0 0 18 18" width="15" height="15" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="3 2" opacity="0.7"/><line x1="9" y1="1.8" x2="9" y2="4.2" stroke="currentColor" stroke-width="1.2" opacity="0.65"/><line x1="9" y1="13.8" x2="9" y2="16.2" stroke="currentColor" stroke-width="1.2" opacity="0.65"/><g class="tno-sweep"><line x1="9" y1="9" x2="14.2" y2="4.8" stroke="currentColor" stroke-width="1.6"/><polygon points="9,9 14.5,5 15.2,9" fill="currentColor" stroke="none" opacity="0.28"/></g><circle cx="9" cy="9" r="1.6" fill="currentColor" stroke="none"/></svg>',
+				toolRunning: '<svg class="ic tno-run-radar" viewBox="0 0 18 18" width="15" height="15" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="3 2" opacity="0.7"/><line x1="9" y1="1.8" x2="9" y2="4.2" stroke="currentColor" stroke-width="1.2" opacity="0.65"/><line x1="9" y1="13.8" x2="9" y2="16.2" stroke="currentColor" stroke-width="1.2" opacity="0.65"/><g class="tno-radar-arm"><line x1="9" y1="9" x2="14.2" y2="4.8" stroke="currentColor" stroke-width="1.6"/><polygon points="9,9 14.5,5 15.2,9" fill="currentColor" stroke="none" opacity="0.28"/></g><circle cx="9" cy="9" r="1.6" fill="currentColor" stroke="none"/></svg>',
 				themeEdit: '<polygon points="14.5,3.5 20.5,9.5 9.5,20.5 3.5,20.5 3.5,14.5" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="12" y1="6" x2="18" y2="12" stroke="var(--red)" stroke-width="1.5"/>',
 				themeAdd: '<rect x="3.5" y="3.5" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="12" y1="7.5" x2="12" y2="16.5" stroke="var(--green)" stroke-width="1.8"/><line x1="7.5" y1="12" x2="16.5" y2="12" stroke="var(--green)" stroke-width="1.8"/>',
 				// v2.3 主题卡片划出删除槽位：硬棱销毁炉
@@ -436,11 +436,11 @@
 					box-shadow: 0 0 0 0 var(--accent-soft);
 					animation: tno-sonar-ring 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 				}
-				.status.run .tno-run-radar {
+				.status.running .tno-run-radar {
 					color: var(--accent);
 					overflow: visible;
 				}
-				.status.run .tno-run-radar .tno-sweep {
+				.status.running .tno-run-radar .tno-radar-arm {
 					transform-origin: 9px 9px;
 					animation: tno-radar-sweep 1.25s linear infinite;
 				}
