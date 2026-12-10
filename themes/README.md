@@ -1,17 +1,15 @@
 # Pi Mobile 主题/素材包
 
-这个目录放**可替换的 UI 素材包(主题)**。app.js 内置一套默认图标;你可以写自己的主题文件,覆盖整套或其中任意一个图标。像装插件一样:在 `index.html` 里加载哪个文件,就用哪一套。
+这个目录放**可替换的 UI 素材包(主题)**。默认主题内置一套图标;你可以写自己的主题文件,覆盖整套或其中任意一个图标。
 
 ## 怎么切换
 
-`web/index.html` 里有两类主题加载位：
+主题由前端引擎按固定清单加载（`frontend/src/theme/themeCatalog.ts` 的 `bundledThemes` → `/themes/<id>.js`），两类写法都支持：
 
-1. **内置主题外置文件**（`app.js` 之前）：森翠/琥珀/暮紫/TNO·1962 已按「一主题一文件」外置为 `themes/<id>.js`，各自向 `window.PI_THEME_PLUGINS_QUEUE` 入队，app.js 启动时统一注册（划走隐藏与会话内找回语义与原来内置时完全一致）。删掉对应 `<script>` 行 = 该内置主题下线。
-2. **自定义主题**，两种方式任选：
-   - `app.js` 之前一行 `window.PI_THEME`（如 `themes/demo.js`）——单槽位，只支持一个，取消注释即启用；
-   - `app.js` 之后的自注册 IIFE（如 `themes/tno-neural-1962.js`）——`PiThemeEngine.validate()` 后 `register()`，可多套并存。
+1. **入队式**：森翠/琥珀/暮紫/TNO·1962 各自向 `window.PI_THEME_PLUGINS_QUEUE` 入队，引擎启动后统一注册（划走隐藏与会话内找回语义一致）。删掉清单里对应项 = 该内置主题下线。
+2. **自注册**：`PiThemeEngine.validate()` 后 `register()`（如 `themes/tno-neural-1962.js`、`themes/comic-atelier.js`），可多套并存。
 
-内置默认主题（深蓝）不在此目录，仍内嵌于 `web/app.js` 的 `DEFAULT_THEME`（引擎回退底座）。
+引擎契约（`PiThemeEngine`）由 `frontend/src/theme/themeEngine.ts` 实现，默认底座「深蓝」在 `frontend/src/theme/defaultTheme.ts`；两者也是主题制作包里的参考源码。
 
 ## 主题契约
 
@@ -66,5 +64,5 @@ window.PI_THEME = {
 按 provider/id/name 关键字匹配; 未命中回退通用芯片图标。厂家图标以 `fill: currentColor` 渲染(描边被禁用)。
 
 内置默认主题下, 有官方标识的厂家(openai / anthropic / google / deepseek / kimi / minimax / qwen / glm / hunyuan / meta)
-直接用 `web/icons/providers/<name>-96.png`: 单色 PNG 当 CSS `mask`, 颜色走 `currentColor`, 所以昼/夜与选中态自动跟随。
+直接用 `frontend/public/icons/providers/<name>-96.png`: 单色 PNG 当 CSS `mask`, 颜色走 `currentColor`, 所以昼/夜与选中态自动跟随。
 **只要主题改写了某个厂家的 `models` 值, 该厂家就回到主题的线稿**(与内置默认值逐字比较, 相同视为没改)。

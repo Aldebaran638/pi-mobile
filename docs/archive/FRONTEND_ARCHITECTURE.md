@@ -1,5 +1,9 @@
 # π Mobile 前端架构宪章与 AI 协作硬约束（v2.2）
 
+> **已归档（2026-06）：** 本文描述的是已删除的旧前端 `web/`（`index.html`/`app.js`/`styles.css`）。
+> 现行前端是 `frontend/`（Vite + React + TS），规则见根目录 `AGENTS.md` 与 `frontend/README.md`；
+> 本文只作历史参考，不要照着它改代码。
+
 > **致所有后续参与本项目的开发者与 AI 编程助手（Cursor / Claude Code / Codex / Gemini / Copilot）**：
 > 在修改 `chat.html`、`styles.css`、`app.js` 或编写主题插件前，**必须先阅读本文档**，并在完成修改后执行 `node check_architecture.mjs` 通过全部静态门禁校验。
 

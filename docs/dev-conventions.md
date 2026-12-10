@@ -13,7 +13,7 @@
 
 | 改动性质 | 用什么 | 例子 |
 |---|---|---|
-| **改文件内容** | 文件工具（edit/write） | 改 `server/*.mts`、`web/app.js`、文档 |
+| **改文件内容** | 文件工具（edit/write） | 改 `server/*.mts`、`frontend/src`、文档 |
 | **读/探索文件** | 文件工具（read/grep/find/ls） | 看代码、搜引用、列目录 |
 | **操作系统/服务** | bash（限白名单，见 §2） | 重启服务、跑测试、git |
 
@@ -25,7 +25,7 @@
 
 **规则：所有文件内容改动只用 `edit` / `write` 工具。**
 
-- ✅ 用 `edit`（精确替换）或 `write`（新建/整写）改 `server/`、`web/`、`test/`、`themes/`、`docs/`、`android/` 等任何受版本控制的文件。
+- ✅ 用 `edit`（精确替换）或 `write`（新建/整写）改 `server/`、`frontend/`、`test/`、`themes/`、`docs/`、`android/` 等任何受版本控制的文件。
 - ❌ **禁止**用 bash 改文件内容：`sed -i`、`echo ... >`、`cat <<EOF >`、`awk` 重写、`perl -pi` 等一律不用。
 - 理由：bash 改文件不可审查、易误伤、绕过 diff；文件工具每次改动都有明确的 old→new 记录。
 
@@ -154,31 +154,22 @@
 ### 5.7 两道本地 pi 扩展闸门（规范的强制执行层）
 
 权限系统只能拦"危险命令"，拦不住"不守流程"。因此本仓库用 pi 的项目级扩展
-（`.pi/extensions/*.ts`，pi 自动发现，`/reload` 或新会话生效）补两道自动闸门：
+（`.pi/extensions/*.ts`，pi 自动发现，`/reload` 或新会话生效）补一道自动闸门：
 
 | 闸门 | 钩子 | 时机 | 行为 |
 |---|---|---|---|
-| `dev-branch-guard.ts` | `tool_call` | `edit` / `write` **执行前** | 不在开发分支（`feat/`、`fix/`…）就 block，fail-closed |
-| `frontend-gate.ts` | `agent_before_settle` | agent **准备收工、尚未 settle** | 跑 `node tools/check_architecture.mjs web`；失败就注入内部提醒并 `continue: true`，修不好不许停 |
+| `dev-branch-guard.ts` | `tool_call` | `edit` / `write` / `bash` **执行前** | 不在开发分支（`feat/`、`fix/`…）就 block，fail-closed；同时注册 `dev_branch` 工具作为切分支的正当出口 |
 
-`frontend-gate` 的语义边界（都是刻意的，别"顺手优化"掉）：
+`dev-branch-guard` 的语义边界（都是刻意的，别"顺手优化"掉）：
 
-- **只用在 SDK 的最终可操作边界**：`agent_end` 不是收工信号（还会自动重试/压缩/排队续跑），
-  `agent_settled` 又只是通知、无法拦停。`agent_before_settle` 是唯一能"追加 entries + 要求再跑一轮"的钩子。
-- **防死循环上限**：连续强制续跑 3 次仍失败 → 放行停止并告警，计数清零。门禁自身坏了不能把会话锁死。
-- **fail-open 的三种情况**：检查器不存在（不是本仓库）、30s 超时被杀、`exec` 抛异常 → 放行 + 告警。
-- **用户打断即复位**：`agent_settled(aborted)` 把计数清零，不把预算留给下一轮。
-- 提醒消息用 `custom_message` + `display: false`：进上下文让模型看到失败详情，但不污染聊天界面；人类侧走 `ctx.ui.notify`。
+- **bash 一起拦**：只守 `edit`/`write` 挡不住 `echo > f`；拦掉 bash 后，模型切分支走 `dev_branch({action:"create"|"switch"})`，参数逐个校验、不拼 shell 字符串。
+- **fail-closed**：git 不可用、非 git 目录、detached HEAD 都按"不在开发分支"处理。
+- **每次调用现查分支**（`git branch --show-current`，约 5ms）：一个回合里模型可能自己切过分支。
+- **用户自己的 `!command`**（`user_bash`）不经过这里，那是人的输入。
+- 它拦的是流程不是安全：扩展与 agent 同权限，别把它当沙箱。
 
-验证（夹具是仓库里真实已通过门禁的 `web/` + `themes/`，所以"通过"分支是真通过）：
-
-```bash
-node test/frontend-gate-test.mjs                    # 22 项单元断言（mock pi）
-npm run check:frontend-gate:e2e                     # 真实 loader + ExtensionRunner.emitBoundary
-```
-
-`.pi/` 被 `.gitignore` 忽略，所以这两个扩展是**机器本地配置**，不随仓库分发；
-测试脚本入库，作为行为的可执行说明。
+验证：在 `main` 上让 agent 执行 `edit`/`bash` 应被 block，再用 `dev_branch` 切回开发分支应成功。
+`.pi/` 被 `.gitignore` 忽略，扩展随仓库入库（`git add -f .pi/extensions/dev-branch-guard.ts`）但其余本地配置不入库。
 
 ---
 
@@ -198,5 +189,5 @@ npm run check:frontend-gate:e2e                     # 真实 loader + ExtensionR
 ## 附：与既有约定的关系
 
 - 本规范**不修改 pi 源码**，只约定本仓库的工作方式。
-- 服务器约定不变：4780=生产（无 DEV），4781=开发（`DEV=1`，web 热重载）。
+- 服务器约定不变：4780=生产（无 DEV），4781=开发（`DEV=1`，`frontend/dist` 变化触发热重载通知）。
 - 之前敲定的细节（像素级验证、暗色截图、内联对话框、英文 shell 标签、图标状态指示等 UI 约定）继续有效，不在本文档重复。

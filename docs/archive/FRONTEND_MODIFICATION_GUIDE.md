@@ -1,5 +1,9 @@
 # π Mobile 前端架构重构修改文档（源版本 `821dd9d` → v2.2）
 
+> **已归档（2026-06）：** 本文描述的是已删除的旧前端 `web/`（`index.html`/`app.js`/`styles.css`）。
+> 现行前端是 `frontend/`（Vite + React + TS），规则见根目录 `AGENTS.md` 与 `frontend/README.md`；
+> 本文只作历史参考，不要照着它改代码。
+
 本文档记录本次对 `pi-mobile-chat-frontend` 源码的**全部结构化改动、新增能力、缺陷修复与回迁接入指南**，方便你逐项核查并平滑移植回主项目。
 
 ---

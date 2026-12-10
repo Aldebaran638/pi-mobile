@@ -1,6 +1,6 @@
 # π Mobile 前端协议盘点（Phase 0）
 
-本文记录当前工作树的实际 wire 格式，不是新 API 提案。来源：`server/server.mts` 的 `stateOf`、`buildHistory`、`helloPayload`、HTTP/WS handlers；`server/{ui-bridge,collaboration,theme-pack}.mts`；`web/index.html`、`web/app.js` 的 API、导航、事件及桥接入口；Android 的 `FrontendShell`、`SessionSocket`、`CompletionService`、`MainActivity`；pi SDK 的 `AgentSessionEvent`、`AgentEvent`、`AssistantMessageEvent`。`?` 表示字段可省略（JSON 不序列化 `undefined`），与 `null` 不同。
+本文记录当前工作树的实际 wire 格式，不是新 API 提案。来源：`server/server.mts` 的 `stateOf`、`buildHistory`、`helloPayload`、HTTP/WS handlers；`server/{ui-bridge,collaboration,theme-pack}.mts`；`frontend/src` 的 API、导航、事件及桥接入口；Android 的 `FrontendShell`、`SessionSocket`、`CompletionService`、`MainActivity`；pi SDK 的 `AgentSessionEvent`、`AgentEvent`、`AssistantMessageEvent`。`?` 表示字段可省略（JSON 不序列化 `undefined`），与 `null` 不同。
 
 ## HTTP
 
@@ -17,7 +17,7 @@
 | `GET /api/models` | 无 | `{models:[{provider,id,name,reasoning}]}`；WS 目录另有 `thinkingLevelMap?`。 |
 | `GET /api/history` | `sessionFile`（必须仍打开）；`before?` 或 `item?`（优先） | `{history,historyPage}` 或 `{item}`；未打开 `404`，游标/条目失效 `409`。支持 gzip，按 accept-encoding 协商。 |
 | `GET /api/file` | `path`（相对当前 cwd 或绝对） | 文件字节 + `Content-Disposition: attachment`；缺路径/当前 cwd `400`，越界 `403`，不存在/非文件 `404`（错误为纯文本）。服务端以共享 cwd 解析，没有会话参数；也供图片内联使用。 |
-| `GET /api/apk` | 无 | Android 构建 APK 下载或纯文本 `404`。不是 `GET /pimobile.apk` 所提供的 `web/pimobile.apk`，两者当前不保证同版本。 |
+| `GET /api/apk` | 无 | Android 构建 APK 下载或纯文本 `404`。不是 `GET /pimobile.apk`（受鉴权的同一处理器的别名），两者不保证同版本。 |
 | `GET /api/portproxy` | 无 | `{wslIp:string\|null,rules:[{listenAddress,listenPort,connectAddress,connectPort,status}],firewallRule:boolean,firewallLan:boolean}`；`status` 为 `ok/stale/windows/external`。仅查询；无 `netsh.exe` 时可能为空。 |
 | `POST /api/theme-pack` | JSON `{mode:"new"}` 或 `{mode:"edit",theme:{id,name,…}}` | `{name,ticket}`；错误 `400`，包请求 ≤256 KiB；编辑快照是数据（含函数源码文本），服务端不执行。 |
 | `GET /api/theme-pack` | `ticket` | ZIP 下载；五分钟有效，当前实现允许有效期内重复下载；无效/过期 `404`。 |
@@ -26,7 +26,7 @@
 
 - `SessionState = {open,cwd?,sessionFile?,sessionName?,sessionTitle,streaming,compacting,model: {provider,id,name}|null,thinkingLevel?,permissionMode,contextUsage,drift}`；`permissionMode` 为 `strict/ask/allow`；`contextUsage` 为 `{tokens:number|null,contextWindow:number,percent:number|null}` 或 `null`。
 - `SessionRow = {path,id,cwd,name?,parentSessionPath?,created,modified,messageCount,firstMessage,allMessagesText,open,running,interrupted}`。日期为 JSON 字符串；旧会话的 cwd 可以为空。`interrupted` 从文件尾推断，与实时 `running` 不同。
-- 无鉴权静态 `GET /` 映射 `web/index.html`，其余映射 `WEB_DIR=web/`，没有通配路由回退；`GET /themes/*` 单独从仓库根 `themes/` 读取。HTML/JS/CSS 和主题 `no-cache`，其余最长 300 秒。DEV 只监听 `WEB_DIR`，以 `__dev_reload` 广播；Vite 开发热更新与此独立。
+- 无鉴权静态 `GET /` 映射构建产物的 `index.html`，其余映射 `WEB_DIR=frontend/dist`（未构建时启动失败），没有通配路由回退；`GET /themes/*` 单独从仓库根 `themes/` 读取。HTML/JS/CSS 和主题 `no-cache`，其余最长 300 秒。DEV 只监听 `WEB_DIR`，以 `__dev_reload` 广播；Vite 开发热更新与此独立。
 
 ## WS：升级和上行
 
@@ -109,9 +109,9 @@
 - APK 用本机 relay origin，`PiSessionSocket.open(id, Number(location.port))` **传本地端口**（Java 转为远端端口）；`send(id,json)`、`close(id)` 与浏览器 transport 同义。Java 自带原生认证与断线重建（4401 除外），JS 不应再开一套自动重连定时器。
 - 注册 `window.__piSocketEvent(id,type,data)` 后才 `open`。`open` 数据为空，`close` 数据是十进制关闭码字符串；`message` 可直接携带 JSON；`message-file` 数据是 key，循环 `PiSessionSocket.readChunk(id,key)` 至空字符串，再按顺序拼为一条 JSON（每块最多 32768 UTF-16 单元，可能跨代理对）。**同步返回 `true` 才 ACK**；不 ACK 则 native 约 250ms 后重投。老 socket id 应确认并忽略，避免堵队列。
 - `window.PiMobileAndroid?.viewing(sessionFile)` 在聊天页可见时回报当前文件，其余回报 `""`，用于原生通知抑制。APK 当前从 URL 注入 token；只删除 URL 的 token 参数，不改 `location.port` 或其他路由状态；浏览器用 `pi-mobile-token` 延续认证。旧页面目前存 token 但没有清理 URL；新页面后续需补。
-- `FrontendShell` 依赖 `/` 或 `/index.html` 导航和 `/api/android-shell` 的原子快照：后端收集 `web/` 和 `/themes/`（`html/js/css/webmanifest/png/svg/webp/ico/woff2`），原始总量限 4 MiB，native 对 Base64 JSON 限 6 MiB，且**必须含非空 `/index.html`、`/app.js`、`/styles.css`**。快照按路径拦截，忽略 query；不拦 `/api/`、`/ws`。旧 APK 遇快照 404 会回退在线页面，否则用最近的离线快照。
-- Phase 6 必须让切换后的真实构建仍提供上述三项及全部依赖（可将 Vite 主入口和主 CSS 产物定为这两个名字，其余模块正常打包并进入快照），验证 APK 下载与离线启动，而非仅更改 `WEB_DIR`。Vite 的开发客户端不能进 APK 快照。现有 `web/pimobile.apk` 仅作为公开静态资源复制，快照不收 `.apk`。WebView 不注册浏览器 SW，升级后应继续清理它的旧注册。
-- `/api/theme-pack` 还直接读取 `web/app.js`、`web/styles.css`、`web/index.html` 的聊天结构和 `web/icons/providers`；归档旧目录前必须迁移制作包参考源和校验脚本，不能用压缩 bundle 替代作者参考。
+- `FrontendShell` 依赖 `/` 或 `/index.html` 导航和 `/api/android-shell` 的原子快照：后端收集 `frontend/dist` 和 `/themes/`（`html/js/css/webmanifest/png/svg/webp/ico/woff2`），原始总量限 4 MiB，native 对 Base64 JSON 限 6 MiB，且**必须含非空 `/index.html`、`/app.js`、`/styles.css`**。快照按路径拦截，忽略 query；不拦 `/api/`、`/ws`。旧 APK 遇快照 404 会回退在线页面，否则用最近的离线快照。
+- 真实构建必须提供上述三项及全部依赖（Vite 主入口和主 CSS 产物定为这两个名字，其余模块正常打包并进入快照）；Vite 的开发客户端不能进 APK 快照。快照不收 `.apk`。WebView 不注册浏览器 SW，升级后应继续清理它的旧注册。
+- `/api/theme-pack` 的参考源码取自 `frontend/src/theme/{themeEngine,themeTypes,defaultTheme}.ts`、`frontend/src/components/chat/chat.css` 和 `frontend/public/icons/providers`；不能用压缩 bundle 替代作者参考。
 - 主题保持 `PiThemeEngine` 的 `register/unregister/use/list/getActive/validate/getSchema/syncMode`、`PI_THEME` 和预装队列兼容，保留 DOM/CSS 主题钩子（含 `#sticky-head`、过程块、π 状态、思考/工具等）。`tno-neural-1962.js` 顶层先 `validate` 再 `register`，必须在引擎就绪后运行；Phase 0 不执行插件。首帧昼夜模式使用 `pi-theme` 或系统偏好，插件选择与隐藏另用 `pi-theme-plugin` / `pi-theme-hidden`。脚本主题只信任审查过的来源。
 
 ## 后续阶段的实测重点
@@ -128,6 +128,6 @@
 - `open/new-session/refresh/close`：新客户端可提交 `requestId`，对应的定向 `hello/closed/error` 回显该值；`new-session` 可传 `cwd`，有 `requestId` 才额外发绑定后的 `hello`。旧客户端不需提交这些字段。`hello.state` 新增 `planActive?/planMarkdown?`，`hello.liveTail.parts` 在可用时附原始 `contentIndex`，并可带当前工具块；已持久化的最后一条助手消息不再作为在途消息重发。历史助手项增加 `messageTimestamp` 让思考折叠状态能跨实时、历史保留。
 - `closed`、`bash_*` 现在也可附 `sessionFile`。新客户端按会话过滤；旧客户端继续照常接收。新客户端的 `ui-*-answer` 可带 `sessionFile`，有值时不跨会话搜索同名 `dlg-N`。终端订阅在创建时绑定会话，不再随共享 viewed 别名变化；截断时发 `reset:true`，旧增量语义不变。
 - `/api/state`、`/api/file` 可带 `sessionFile`；无值继续按旧共享会话语义。下载另外校验符号链接解析后的实际路径也不逃出 cwd。
-- 静态目录受 `PI_MOBILE_WEB` 控制；`/themes/`、`/api/android-shell` 和主题包路径不变。部署说明见 [README](./README.md)。
+- 静态目录固定为构建产物（`PI_MOBILE_WEB` 只接受 `auto`/`react`，未构建即启动失败）；`/themes/`、`/api/android-shell` 和主题包路径不变。部署说明见 [README](./README.md)。
 
 - 发布整理时移除了静态目录中内嵌有效令牌的 APK 副本；`/pimobile.apk` 现是受鉴权的 `/api/apk` 别名。Android 的本地构建从 `PI_MOBILE_TOKEN` 或 `~/.pi-mobile/token` 生成 Java 配置，不应上传构建产物。

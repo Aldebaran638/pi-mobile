@@ -123,7 +123,7 @@ service worker 缓存,manifest 已配好)。
 ## 架构
 
 ```
-手机 PWA (web/)                服务器 (server/server.mts)              pi 源码
+手机 PWA (frontend/dist)       服务器 (server/server.mts)              pi 源码
   │  HTTP /api/*  ←────────────┼── 目录浏览/会话列表/打开会话     │
   │  WS /ws?token=  ◄──────────┼── 订阅 AgentSession 事件广播     ├── createAgentSession()
   │     prompt/abort/model/... ─┼──► session.prompt() 等          │    (同一 tsx + tsconfig,
@@ -139,58 +139,38 @@ service worker 缓存,manifest 已配好)。
 
 ## 测试
 
-- `test/ws-test.mjs` — 后端全链路冒烟:开会话 → 流式对话(工具调用)→
-  恢复历史会话。
-- `test/logic-test.mjs` — **前端逻辑级 E2E**(jsdom + 真服务器 + 真模型 + 真
-  WebSocket):启动→主页→逐层浏览目录→会话列表→新会话→发 prompt→
-  流式工具卡片与助手回复→思考默认收起断言→上下文占用 state+顶栏 chip
-  断言→上滑浮出回到底部按钮/点击重吸断言→命令模式三态断言(按钮变
-  `!`/`!!`、输入框不插字符)→Enter 不换发断言→`!`/`!!` 发送(bang
-  字段)→**日志一致性断言**:两条命令都以 `bashExecution` 落进会话
-  jsonl,`!!` 那条 `excludeFromContext === true`(与 TUI 完全同源)→
-  模型菜单/思考级别→返回主页→恢复历史(断言消息/工具卡片数量,工具
-  卡片必须非空,历史思考全部收起)→会话重进幂等断言→会话列表状态
-  指示断言(活会话圆点/中断标记)。已全绿通过。
-- `run-test.sh` — **一键测试**:在专用测试端口 4781 上拉起独立的测试
-  服务器(若未运行),然后依次跑 ws-test + logic-test。用户的 4780
-  生产服务器全程不碰。
-- 早期用过 puppeteer 渲染级 E2E,但本机 WSL 内核(6.18.33.2-microsoft-standard-WSL2)
-  对 Chromium 的出站 TCP 有挂起缺陷,已弃用;视觉验证改用真机手机
-  (ADB 无线调试 + `adb reverse`)。
-- **真机手机验证**(已完成)——通过 ADB 无线调试 + `adb reverse tcp:4780`
-  在手机 Chrome 里实际使用本 App,截图确认:主页/目录浏览/会话恢复/
-  流式思考与文本/转向排队/模型菜单/思考级别/Markdown 表格与行内代码/
-  工具卡片(头部⚡+参数+✓/✕ 状态、输出 body、长输出折叠)。验证过程中
-  抓到并修复了两个只在真机渲染时暴露的 bug:
-  1. `makeToolCard` 创建了 head/body 但从未 `card.append(head, body)`,
-     工具卡片全部是空壳 2px div(jsdom 只数元素个数,发现不了);
-  2. `.messages` 是 flex 列容器,工具卡片作为 flex item 默认
-     `flex-shrink:1` 且 `overflow:hidden` 把最小高度清零,历史超长时
-     flex 布局把卡片压成 1.7px 细线——已加 `.messages > * { flex: none }`。
+前端 UI 在 `frontend/test/`（vitest + jsdom）：chatReducer、sessionRouter、
+transport、滚动锚定、过程框、队列 dock、会话卡、主题引擎、会话切换。
+后端与 wire 层用仓库根的独立脚本：
+
+- `test/ws-test.mjs` — 后端全链路冒烟：开会话 → 流式对话（工具调用）→ 恢复历史会话。
+- `test/terminal-stream-test.mjs` — PTY 流式与关闭语义。
+- `test/react-frontend-browser.mjs` — 真实 Chromium 的端到端验收：流式/回放、
+  滚动锚定、双会话草稿、主题切换、工具/bang 卡片、PWA 离线、移动端布局、
+  `/api/android-shell` 与 `/api/theme-pack`。
+- `run-test.sh` — 先构建前端，再在专用端口 4790 上拉起独立测试服务器，
+  跑 ws-test + terminal-stream；用户的 4780 生产服务器全程不碰。
 
 ```bash
-bash run-test.sh                 # 一键:4781 测试服务器 + ws-test + logic-test
-node test/ws-test.mjs            # 后端冒烟(指向测试端口 4781)
-node test/logic-test.mjs         # 前端逻辑 E2E(jsdom, 指向测试端口 4781)
-WSLOG=1 node test/logic-test.mjs   # 带 WS 消息日志
-SRVLOG=1 bash run.sh             # 服务器请求日志
-PI_MOBILE_TEST_PORT=4782 node test/logic-test.mjs   # 换测试端口
+bash run-test.sh                     # 构建 + 隔离服务器 + 后端套件
+cd frontend && npm test              # 前端 vitest
+CHROMIUM_BIN=/path/to/chrome node test/react-frontend-browser.mjs   # 真实浏览器验收
+SRVLOG=1 bash run.sh                 # 服务器请求日志
 ```
 
-端口约定:**4780 = 生产(手机在用,永不跑测试)**,4781 = 测试专用。
-测试服务器与生产共享 `~/.pi/agent/sessions`(只读回放历史,互不干扰),
-测试会话落在 `/tmp/pi-jsdom-test` 的独立目录。
+端口约定：**4780 = 生产（手机在用，永不跑测试）**，测试用隔离端口（默认 4790）。
 
 ## 文件
 
 ```
 server/server.mts     服务器(HTTP + WS + pi SDK 桥接)
 run.sh                启动脚本(pi-stable tsx + 环境复刻)
-run-test.sh           一键测试(4781 专用测试服务器 + 两套测试)
-web/                  PWA(index/app.js/styles/manifest/sw/图标)
+run-test.sh           一键测试(构建前端 + 隔离服务器 + 后端套件)
+frontend/             Vite + React 前端(源码 src/，构建产物 dist/)
+themes/               主题插件(运行时由 /themes 提供)
 test/
   ws-test.mjs         后端冒烟测试
-  logic-test.mjs      前端逻辑级 E2E(jsdom, 无额外浏览器依赖)
+  react-frontend-browser.mjs  真实浏览器端到端验收
 tools/
   make-icons.mjs      图标生成(无依赖 PNG 编码器)
 win/
@@ -198,7 +178,7 @@ win/
   windows-portproxy.ps1   同上的 PowerShell 版
 ```
 
-环境变量:`PI_MOBILE_PORT`(默认 4780,生产)、`PI_MOBILE_TEST_PORT`(
-默认 4781,测试)、`PI_MOBILE_HOST`(默认 0.0.0.0)、
-`PI_MOBILE_NO_AUTH`、`PI_STABLE`(pi-stable 路径,默认
-/home/aldebaran/apps/pi-stable)。
+环境变量:`PI_MOBILE_PORT`(默认 4780,生产)、`PI_MOBILE_HOST`(默认 0.0.0.0)、
+`PI_MOBILE_TEST_PORT`(run-test.sh 用,默认 4790)、`PI_MOBILE_WEB`(`auto`/`react`,
+都在 `frontend/dist` 未构建时拒绝启动)、`PI_MOBILE_NO_AUTH`、
+`PI_STABLE`(pi-stable 路径,默认 /home/aldebaran/apps/pi-stable)。

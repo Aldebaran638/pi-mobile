@@ -6,7 +6,7 @@
 
 ## 一、插件基本结构与注册方式
 
-1. **启动前静态注入（兼容旧版）**：在 `app.js` 加载前定义 `window.PI_THEME = { ... }`，系统启动时自动注册并激活。
+1. **启动前静态注入（兼容旧版）**：在主题引擎启动前定义 `window.PI_THEME = { ... }`，启动时自动注册并激活。
 2. **运行时动态注册（推荐）**：调用 `window.PiThemeEngine.register(plugin)` 注册，随时通过 `window.PiThemeEngine.use(id)` 实时热切换（已渲染在消息流里的思考图标、工具图标、电池图标、光标色与圆角均会原地刷新）。
 
 ```js
@@ -158,7 +158,7 @@ window.PiThemeEngine.register({
 - 删除是两段式确认：第一次点击变成「确定？」（4 秒内不再点按则自动收回），第二次点击才真正删除。删除写入 `localStorage["pi-theme-hidden"]`，脚本主题重新加载也不会复活；菜单末尾出现「恢复已删除的主题」可一键找回。
 - 默认深蓝是回退底座，轨道里只有「编辑」，不提供删除。
 
-> 扩展名 → 分类键的映射表 `FILE_EXT_CAT`（以及无扩展名文件名的 `FILE_NAME_CAT`，如 `Makefile`、`.gitignore`）内置在 `app.js`；主题只能替换每个分类键的图标造型，不能改判定逻辑。未收录的类型才落到 `generic`（带问号的文档）。`file:` 链接的类型按**路径里的真实文件名**判定，链接文字只作为显示名。
+> 扩展名 → 分类键的映射表 `FILE_EXT_CAT`（以及无扩展名文件名的 `FILE_NAME_CAT`，如 `Makefile`、`.gitignore`）内置在 `frontend/src/theme/defaultTheme.ts`；主题只能替换每个分类键的图标造型，不能改判定逻辑。未收录的类型才落到 `generic`（带问号的文档）。`file:` 链接的类型按**路径里的真实文件名**判定，链接文字只作为显示名。
 
 ---
 
