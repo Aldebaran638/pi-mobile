@@ -1,4 +1,4 @@
-* { box-sizing: border-box; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, #root { height: 100%; margin: 0; overflow: hidden; }
 body { background: var(--surface-0); color: var(--text); font: 16px/1.55 var(--sans); overscroll-behavior: none; }
 button, input, textarea, select { color: inherit; font: inherit; }
