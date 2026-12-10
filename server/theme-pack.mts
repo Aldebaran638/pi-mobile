@@ -4,17 +4,18 @@ import path from "node:path";
 import { crc32, deflateRawSync } from "node:zlib";
 
 const ROOT = path.join(import.meta.dirname, "..");
+// 主题作者需要的参考材料：引擎契约、类型、深蓝底座与聊天区样式，全部取自当前前端源码。
+// 不打架构门禁：它的规则针对前端源码（组件/样式约束），对主题插件没有意义。
 const REFERENCES = [
-	["docs/FRONTEND_ARCHITECTURE.md", "docs/FRONTEND_ARCHITECTURE.md"],
 	["docs/THEME_PLUGIN_SPEC.md", "docs/THEME_PLUGIN_SPEC.md"],
-	["docs/FRONTEND_MODIFICATION_GUIDE.md", "docs/FRONTEND_MODIFICATION_GUIDE.md"],
 	["docs/THEME_PACK_AI_PROMPT.md", "AI_PROMPT.md"],
 	["docs/THEME_PACK_DELIVERY.md", "DELIVERY.md"],
-	["tools/check_architecture.mjs", "check_architecture.mjs"],
-	["web/app.js", "reference/app.js"],
-	["web/styles.css", "reference/styles.css"],
+	["frontend/src/theme/themeEngine.ts", "reference/theme-engine.ts"],
+	["frontend/src/theme/themeTypes.ts", "reference/theme-types.ts"],
+	["frontend/src/theme/defaultTheme.ts", "reference/default-theme.ts"],
+	["frontend/src/components/chat/chat.css", "reference/chat.css"],
 	...["anthropic", "deepseek", "gemini", "hunyuan", "meta", "minimax", "moonshot", "openai", "qwen", "zhipu"]
-		.map(v => [`web/icons/providers/${v}-96.png`, `reference/icons/providers/${v}-96.png`]),
+		.map(v => [`frontend/public/icons/providers/${v}-96.png`, `reference/icons/providers/${v}-96.png`]),
 ];
 
 // Small, in-memory ZIP (DEFLATE). Only fixed project paths are read; snapshots are data, never executed.
@@ -67,12 +68,8 @@ type ThemePackRequest = NonNullable<ReturnType<typeof parseThemePackRequest>>;
 const packs = new Map<string, { name: string; data: Buffer; expires: number }>();
 export async function prepareThemePack(request: ThemePackRequest) {
 	const files = new Map(await Promise.all(REFERENCES.map(async ([file, name]) => [name, await readFile(path.join(ROOT, file))] as const)));
-	const html = await readFile(path.join(ROOT, "web/index.html"), "utf8");
-	const chat = html.match(/<section id="screen-chat"[\s\S]*?<\/section>/)?.[0];
-	if (!chat) throw new Error("找不到聊天页源码");
 	const add = (name: string, text: string) => files.set(name, Buffer.from(text));
 	const edit = request.mode === "edit";
-	add("reference/chat.html", chat + "\n");
 	add("REQUEST.json", JSON.stringify(edit ? { mode: "edit", baseTheme: request.theme.id, name: request.theme.name } : { mode: "new" }, null, 2) + "\n");
 	if (edit) add("theme-source.json", JSON.stringify(request.theme, null, 2) + "\n");
 	add("theme.js", `// ${edit ? "编辑基准见 theme-source.json（运动钩子的 source 字段是 JavaScript 源码）" : "修改 ID、名称和设计令牌，按需覆盖其他主题槽位"}。
@@ -91,16 +88,15 @@ export async function prepareThemePack(request: ThemePackRequest) {
 `);
 	add("README.md", `# π Mobile · ${edit ? "编辑主题制作包" : "新建主题制作包"}
 
-把 ZIP 交给 AI，先让它阅读 \`AI_PROMPT.md\`、\`REQUEST.json\` 和 \`docs/\`。\`reference/\` 是本次导出的聊天页参考代码，不应作为修改产物。${edit ? "\n\n`theme-source.json` 是所选主题的配置快照（未覆盖的字段默认继承深蓝）；`source` 字段是钩子源码，仅供查看与改写。内置主题的原始定义也在 `reference/app.js`。" : ""}
+把 ZIP 交给 AI，先让它阅读 \`AI_PROMPT.md\`、\`REQUEST.json\` 和 \`docs/\`。\`reference/\` 是当前前端源码快照：\`theme-engine.ts\` 是引擎契约（validate/register/槽位），\`default-theme.ts\` 是深蓝底座，\`chat.css\` 是聊天区样式；只读对照，不作为修改产物。${edit ? "\n\n`theme-source.json` 是所选主题的配置快照（未覆盖的字段默认继承深蓝）；`source` 字段是钩子源码，仅供查看与改写。" : ""}
 
 在解压目录运行：
 
 \`\`\`sh
-node check_architecture.mjs reference
 node --check theme.js
 \`\`\`
 
-架构门禁检查参考前端；主题本身还需载入可信的 \`theme.js\`，使用 \`PiThemeEngine.validate(plugin)\` 并验收深浅模式。不要直接运行未审查的 AI 生成脚本。
+主题本身还需载入可信的 \`theme.js\`，使用 \`PiThemeEngine.validate(plugin)\` 并验收深浅模式。不要直接运行未审查的 AI 生成脚本。
 
 **最终只回传一个 UTF-8 \`theme.js\` 文件**，按 \`DELIVERY.md\` 的结构交付。
 `);
