@@ -268,7 +268,9 @@ const THEME_PLUGIN_SCHEMA = {
 		damp: "number (状态切换阻尼系数，默认 12；越大切换越凌厉，越小越柔和)",
 		states: ["space", "thinking", "tool", "loading"],
 		onClick: "(cur, state) => partialImpulse (点击 π 时的物理冲击态)"
-	}
+	},
+	// 思考强度小部件可选形态（与前端 v2 引擎的 presets 一致）
+	thinkSelectorPresets: ["slider", "chip", "vernier", "bars", "arc", "hex"]
 };
 
 // ---------------------------------------------------------------------------
