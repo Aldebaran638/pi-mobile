@@ -2,9 +2,12 @@
 // (计划模式 toggle 的端到端由 test/collab-test.mjs 单独验证过。)
 import { chromium } from "/home/aldebaran/workspace/multi-user-browser/node_modules/playwright/index.mjs";
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
-const TOKEN = "5dac13c8ec65e71992fb4285f80221d2";
-const PAGE_URL = `http://127.0.0.1:4781/?token=${TOKEN}`;
+const TOKEN = readFileSync(join(homedir(), ".pi-mobile/token"), "utf8").trim();
+const PORT = Number(process.env.PI_MOBILE_TEST_PORT || 4790);
+const PAGE_URL = `http://127.0.0.1:${PORT}/?token=${encodeURIComponent(TOKEN)}`;
 // 从 index.html 动态读版本, 避免写死后每次 bump 都要改测试。
 const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
 const appV = (html.match(/app\.js\?v=(\d+)/) || [])[1] || "";

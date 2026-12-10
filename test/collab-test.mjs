@@ -3,10 +3,14 @@
 // 2. 发 plan-mode → 计划状态翻转
 // 3. ui-select-answer 对不存在的对话框 → 报错
 import WebSocket from "ws";
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
-const TOKEN = "5dac13c8ec65e71992fb4285f80221d2";
+const TOKEN = readFileSync(join(homedir(), ".pi-mobile/token"), "utf8").trim();
+const PORT = Number(process.env.PI_MOBILE_TEST_PORT || 4790);
 const CWD = "/home/aldebaran/workspace/mobile-app";
-const ws = new WebSocket(`ws://127.0.0.1:4781/ws?token=${TOKEN}`);
+const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws?token=${encodeURIComponent(TOKEN)}`);
 
 const got = { planState: 0, permMode: 0, shellTasks: 0, errors: [], tested: false };
 const log = (line) => console.log(new Date().toISOString().slice(11, 19), line);
