@@ -1,0 +1,46 @@
+export type Target = {cwd:string;sessionFile:string};
+export type Route = {screen:"chat"; target:Target}
+  | {screen:"home"|"token"|"ports"} | {screen:"sessions"|"browse"; cwd?:string};
+const lastKey="pi-mobile-last-session";
+export const TOKEN_KEY="pi-mobile-token";
+type StoragePort=Pick<Storage,"getItem"|"setItem"|"removeItem">;
+
+export function parseRoute(url:URL):Route|undefined {
+  const [room,encoded]=url.hash.slice(1).split("?");
+  const query=new URLSearchParams(encoded);
+  const cwd=query.get("cwd")||undefined;
+  const file=query.get("session");
+  if(room==="/chat")return cwd&&file?{screen:"chat",target:{cwd,sessionFile:file}}:undefined;
+  if(room==="/home"||room==="/token"||room==="/ports")return {screen:room.slice(1) as "home"|"token"|"ports"};
+  if(room==="/sessions"||room==="/browse")return {screen:room==="/sessions"?"sessions":"browse",cwd};
+  return undefined;
+}
+export function routeHash(route:Route){
+  const query=new URLSearchParams();
+  if(route.screen==="chat"){query.set("cwd",route.target.cwd);query.set("session",route.target.sessionFile);}
+  else if((route.screen==="sessions"||route.screen==="browse")&&route.cwd)query.set("cwd",route.cwd);
+  const suffix=query.toString();return `#/${route.screen}${suffix?`?${suffix}`:""}`;
+}
+export function storedTarget(storage:StoragePort):Target|undefined {
+  try {
+    const value:unknown=JSON.parse(storage.getItem(lastKey)||"null");
+    if(value && typeof value==="object"&&"cwd" in value&&"sessionFile" in value&& typeof value.cwd==="string"&&typeof value.sessionFile==="string"&&value.cwd&&value.sessionFile)return {cwd:value.cwd,sessionFile:value.sessionFile};
+  }catch{/* Invalid or blocked storage. */}
+}
+export function restoreRoute(url:URL,storage:StoragePort,snapshot?:Target):Route {
+  const explicit=parseRoute(url);
+  if(explicit)return explicit;
+  const target=storedTarget(storage)??snapshot;
+  return target ? {screen:"chat",target}:{screen:"home"};
+}
+export function consumeToken(url:URL,storage:StoragePort,replace:(url:URL)=>void) {
+  const provided=url.searchParams.get("token");
+  if(url.searchParams.has("token")){url.searchParams.delete("token");replace(url);}
+  try{if(provided)storage.setItem(TOKEN_KEY,provided);return provided||storage.getItem(TOKEN_KEY)||"";}catch{return provided??"";}
+}
+export function rememberTarget(storage:StoragePort,target:Target|undefined){
+  try{if(target)storage.setItem(lastKey,JSON.stringify(target));else storage.removeItem(lastKey);}catch{/* URL remains authoritative. */}
+}
+export function targetOf(value:{cwd?:string;sessionFile?:string}|undefined):Target|undefined {
+  return value?.cwd && value.sessionFile?{cwd:value.cwd,sessionFile:value.sessionFile}:undefined;
+}

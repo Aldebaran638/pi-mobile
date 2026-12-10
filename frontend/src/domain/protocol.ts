@@ -1,0 +1,110 @@
+import { z } from "zod";
+
+const str = z.string();
+const num = z.number();
+const bool = z.boolean();
+export const permissionSchema = z.enum(["strict", "ask", "allow"]);
+export type PermissionMode = z.infer<typeof permissionSchema>;
+export const modelSchema = z.object({provider:str, id:str, name:str, reasoning:bool.optional(), thinkingLevelMap:z.record(str,z.unknown()).optional()});
+export type Model = z.infer<typeof modelSchema>;
+export const stateSchema = z.object({
+  open:bool, cwd:str.optional(), sessionFile:str.optional(), sessionName:str.optional(), sessionTitle:str,
+  streaming:bool, compacting:bool, model:modelSchema.nullable(), thinkingLevel:str.optional(), permissionMode:permissionSchema,
+  contextUsage:z.object({tokens:num.nullable(),contextWindow:num,percent:num.nullable()}).nullable(), drift:bool,
+  planActive:bool.optional(), planMarkdown:str.optional(),
+});
+export type SessionState = z.infer<typeof stateSchema>;
+export const imageSchema = z.object({data:str,mimeType:str});
+export type Image = z.infer<typeof imageSchema>;
+export const partSchema = z.union([
+  z.object({type:z.enum(["text","thinking"]),text:str,contentIndex:num.optional()}),
+  z.object({type:z.literal("toolCall"),toolCallId:str,toolName:str,args:z.unknown(),parentToolCallId:str.optional(),contentIndex:num.optional()}),
+]);
+export type WirePart = z.infer<typeof partSchema>;
+const base = {historyId:str,timestamp:str};
+export const historyItemSchema = z.discriminatedUnion("kind", [
+  z.object({...base,kind:z.literal("user"),text:str,images:z.array(imageSchema).optional()}),
+  z.object({...base,kind:z.literal("assistant"),parts:z.array(partSchema),messageTimestamp:num.optional(),model:str.optional(),provider:str.optional(),usage:z.unknown().optional(),stopReason:str.optional(),errorMessage:str.optional()}),
+  z.object({...base,kind:z.literal("toolResult"),toolCallId:str,toolName:str,text:str,isError:bool,details:z.unknown().optional()}),
+  z.object({...base,kind:z.literal("bash"),command:str,output:str,exitCode:num.nullish(),cancelled:bool.optional(),excluded:bool.optional(),truncated:bool.optional()}),
+  z.object({...base,kind:z.literal("compaction"),summary:str,tokensBefore:num}),
+  z.object({...base,kind:z.literal("branch"),summary:str}),
+  z.object({...base,kind:z.literal("custom"),customType:str,text:str}),
+  z.object({...base,kind:z.literal("system"),tone:str,text:str,label:str.optional()}),
+  z.object({...base,kind:z.literal("deferred"),itemKind:str,bytes:num,toolName:str.optional(),text:str.optional(),summary:str.optional(),tokensBefore:num.optional(),customType:str.optional(),parts:z.array(partSchema).optional(),command:str.optional(),exitCode:num.nullish(),tone:str.optional(),model:str.optional(),provider:str.optional()}),
+]);
+export type HistoryItem = z.infer<typeof historyItemSchema>;
+export const versionSchema = z.object({count:num,tailId:str.nullable(),format:str.optional()});
+export const cursorSchema = z.object({sessionFile:str.optional(),before:str.nullable(),total:num});
+export const historyPageSchema = z.object({history:z.array(historyItemSchema),historyPage:cursorSchema});
+export type HistoryCursor = z.infer<typeof cursorSchema>;
+export const helloSchema = z.object({type:z.literal("hello"),dev:bool,state:stateSchema,history:z.array(historyItemSchema).nullable(),
+  models:z.array(modelSchema),historyVersion:versionSchema,historyPage:cursorSchema.optional(),requestId:str.optional(),
+  liveTail:z.object({kind:z.literal("assistant"),parts:z.array(partSchema),streaming:z.literal(true),timestamp:num.optional()}).optional(),
+});
+export type Hello = z.infer<typeof helloSchema>;
+export const questionDraft = z.object({selectedOptions:z.array(num),customAnswer:str,text:str});
+export type QuestionDraft = z.infer<typeof questionDraft>;
+const scope = {sessionFile:str.optional()};
+const dialog = {...scope,id:str};
+export const dialogSchema = z.discriminatedUnion("type", [
+  z.object({...dialog,type:z.literal("ui-select"),title:str,options:z.array(str)}),
+  z.object({...dialog,type:z.literal("ui-confirm"),title:str,message:str}),
+  z.object({...dialog,type:z.literal("ui-input"),title:str,placeholder:str.optional()}),
+  z.object({...dialog,type:z.literal("ui-editor"),title:str,prefill:str.optional()}),
+  z.object({...dialog,type:z.literal("ui-question"),questionId:str,question:str,options:z.array(z.object({label:str,description:str.optional()})).optional(),multiSelect:bool,canDefer:bool,draft:questionDraft.optional()}),
+]);
+export type Dialog = z.infer<typeof dialogSchema>;
+export const terminalSchema = z.object({id:str,name:str,description:str,cwd:str,state:str,commandState:str.optional(),command:str.optional(),exitCode:num.nullish(),signal:num.optional(),startedAt:num});
+export type Terminal = z.infer<typeof terminalSchema>;
+// The SDK event payload is extensible. Unknown event types pass through the
+// envelope and are ignored unless a domain reducer recognizes their fields.
+export const eventSchema = z.looseObject({type:str});
+export type AgentEvent = z.infer<typeof eventSchema>;
+export const messageSchema = z.union([
+  helloSchema, dialogSchema,
+  stateSchema.extend({type:z.literal("state")}),
+  z.object({type:z.literal("models"),models:z.array(modelSchema)}),
+  z.object({type:z.literal("event"),...scope,event:eventSchema}),
+  z.object({type:z.literal("session_status"),sessionFile:str,running:bool}),
+  z.object({type:z.enum(["closed","reload_done"]),...scope,requestId:str.optional()}),
+  z.object({type:z.literal("error"),...scope,requestId:str.optional(),message:str}),
+  z.object({type:z.literal("__dev_reload"),file:str}),
+  z.object({type:z.literal("user_prompt"),...scope,text:str,queued:z.enum(["steer","followUp"]).optional()}),
+  z.object({type:z.literal("bash_start"),...scope,command:str,excluded:bool}),
+  z.object({type:z.literal("bash_chunk"),...scope,chunk:str}),
+  z.object({type:z.literal("bash_result"),...scope,output:str,exitCode:num.nullish(),cancelled:bool,truncated:bool}),
+  z.object({type:z.literal("ui-notify"),...scope,message:str,tone:z.enum(["info","warning","error"])}),
+  z.object({type:z.literal("ui-status"),...scope,key:str,text:str.optional()}),
+  z.object({type:z.enum(["terminals","shell-tasks"]),...scope,terminals:z.array(terminalSchema).optional(),tasks:z.array(terminalSchema).optional()}),
+  z.object({type:z.enum(["terminal-output","shell-output"]),...scope,ok:bool.optional(),name:str.optional(),command:str.optional(),state:str.optional(),commandState:str.optional(),exitCode:num.nullish(),output:str.optional()}),
+  z.object({type:z.literal("terminal-data"),...scope,id:str,text:str,reset:bool,state:str.optional(),commandState:str.optional(),exitCode:num.nullish(),command:str.optional(),kind:str.optional(),clientId:str.optional()}),
+  z.object({type:z.enum(["terminal-result","shell-result","terminal-start-result"]),ok:bool,error:str.optional(),id:str.optional()}),
+  z.object({type:z.literal("plan-state"),...scope,active:bool,planMarkdown:str.optional()}),
+  z.object({type:z.literal("permission-mode"),...scope,mode:permissionSchema}),
+]);
+export type ServerMessage = z.infer<typeof messageSchema>;
+export type Attachment = {name:string;data:string;mime:string;isImage:boolean};
+export type QuestionAnswer = {status:"answered"|"deferred"|"cancelled"|"skipped";answer?:string;option?:number;options?:number[];customAnswer?:string;draft?:QuestionDraft};
+export type ClientMessage =
+  | {type:"hello"; historyVersion?:z.infer<typeof versionSchema>}
+  | {type:"open";cwd:string;sessionFile?:string;requestId?:string}
+  | {type:"new-session";cwd?:string;requestId?:string}
+  | {type:"refresh"|"close";requestId?:string}
+  | {type:"prompt";text:string;files?:Attachment[];bang?:0|1|2;queue?:"steer"|"followUp"}
+  | {type:"abort"|"bash_abort"|"compact"|"model-catalog"|"terminals"|"shell-tasks"|"plan-mode"|"plan-review"}
+  | {type:"model";provider:string;id:string} | {type:"rename";name:string} | {type:"thinking";level:string}
+  | {type:"ui-select-answer"|"ui-input-answer"|"ui-editor-answer";id:string;value?:string;sessionFile?:string}
+  | {type:"ui-confirm-answer";id:string;value?:boolean;sessionFile?:string}
+  | {type:"ui-question-answer";id:string;answer:QuestionAnswer;sessionFile?:string}
+  | {type:"terminal-start"|"shell-start";name:string;description:string;command:string}
+  | {type:"terminal-view"|"shell-view"|"terminal-close"|"shell-stop"|"terminal-interrupt"|"terminal-subscribe"|"terminal-unsubscribe";id:string}
+  | {type:"terminal-input";id:string;data:string}
+  | {type:"terminal-signal";id:string;signal?:"SIGINT"}
+  | {type:"permission-mode";mode:PermissionMode};
+
+export const browseSchema = z.object({path:str,parent:str.nullable(),dirs:z.array(str),files:z.array(str)});
+export const sessionsSchema = z.object({sessions:z.array(z.object({path:str,id:str,cwd:str,name:str.optional(),parentSessionPath:str.optional(),created:str,modified:str,messageCount:num,firstMessage:str,allMessagesText:str,open:bool,running:bool,interrupted:bool}))});
+export type SessionRow = z.infer<typeof sessionsSchema>["sessions"][number];
+export const portsSchema = z.object({wslIp:str.nullable(),rules:z.array(z.object({listenAddress:str,listenPort:num,connectAddress:str,connectPort:num,status:z.enum(["ok","stale","windows","external"])})),firewallRule:bool,firewallLan:bool});
+export const packSchema = z.object({name:str,ticket:str});

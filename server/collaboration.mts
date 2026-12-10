@@ -317,6 +317,45 @@ export class MobileCollaboration {
 		}
 	}
 
+	/** 手机端实时流用的原始预览(不推进模型读取游标)。 */
+	previewTerminal(id: string): {
+		ok: boolean;
+		error?: string;
+		text?: string;
+		state?: string;
+		commandState?: string;
+		exitCode?: number;
+		command?: string;
+	} {
+		const session = this.session;
+		if (!session) return { ok: false, error: "No active session" };
+		try {
+			const info = this.terminals.status(session.sessionId, id);
+			return {
+				ok: true,
+				text: this.terminals.preview(session.sessionId, id),
+				state: info.state,
+				commandState: info.command?.state,
+				exitCode: info.command?.state === "finished" ? info.command.exitCode : info.state === "exited" ? info.exitCode : undefined,
+				command: info.command ? clean(info.command.command) : undefined,
+			};
+		} catch (error) {
+			return { ok: false, error: String(error) };
+		}
+	}
+
+	/** 手机端在终端里打字(原始输入, 不做命令分组)。 */
+	writeTerminal(id: string, data: string): { ok: boolean; error?: string } {
+		const session = this.session;
+		if (!session) return { ok: false, error: "No active session" };
+		try {
+			this.terminals.write(session.sessionId, id, data);
+			return { ok: true };
+		} catch (error) {
+			return { ok: false, error: String(error) };
+		}
+	}
+
 	/** Send Ctrl+C to a terminal (phone action: interrupt the running command). */
 	interruptTerminal(id: string): { ok: boolean; error?: string } {
 		const session = this.session;

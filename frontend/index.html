@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="referrer" content="no-referrer">
+    <script>
+      // Capture URL auth before loading any modules or themes. The runtime
+      // consumes the ephemeral fallback if storage was blocked.
+      try {
+        var url = new URL(location.href);
+        if (url.searchParams.has("token")) {
+          window.__piBootToken = url.searchParams.get("token") || "";
+          url.searchParams.delete("token");
+          history.replaceState(null, "", url);
+        }
+      } catch { /* The runtime also handles the token on ordinary navigation. */ }
+      // Apply the appearance before the first paint; share the legacy storage key.
+      try {
+        var mode = localStorage.getItem("pi-theme");
+        if (mode !== "light" && mode !== "dark") {
+          mode = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        }
+        document.documentElement.dataset.theme = mode;
+      } catch {
+        document.documentElement.dataset.theme = "dark";
+      }
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="pi">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icon-192.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <title>π Mobile · 开发壳</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -21,6 +21,7 @@ import type { ImageContent } from "@earendil-works/pi-ai";
 import { MobileCollaboration } from "./collaboration.mts";
 import { configureModelNetwork } from "./model-network.mts";
 import { getThemePack, parseThemePackRequest, prepareThemePack } from "./theme-pack.mts";
+import { selectWebDirectory } from "./web-directory.mts";
 
 configureModelNetwork();
 
@@ -70,7 +71,7 @@ const PORT = Number(process.env.PI_MOBILE_PORT || 4780);
 const HOST = process.env.PI_MOBILE_HOST || "0.0.0.0";
 // 后端文件现在位于 server/ 子目录, web//themes/ 在项目根。
 const ROOT_DIR = path.join(import.meta.dirname, "..");
-const WEB_DIR = path.join(ROOT_DIR, "web");
+const WEB_DIR = selectWebDirectory(ROOT_DIR, process.env.PI_MOBILE_WEB);
 const THEMES_DIR = path.join(ROOT_DIR, "themes"); // 主题/素材包目录(在 web/ 外, 需单独路由)
 const TOKEN_DIR = path.join(os.homedir(), ".pi-mobile");
 const TOKEN_FILE = path.join(TOKEN_DIR, "token");
@@ -181,6 +182,18 @@ async function availableModels(rt: Awaited<ReturnType<typeof getRuntime>>) {
 	return (await rt.getAvailable()).map((m) => ({ provider: m.provider, id: m.id, name: m.name, reasoning: m.reasoning, thinkingLevelMap: m.thinkingLevelMap }));
 }
 
+// 每个 WS 连接订阅的后台终端实时流: ws -> (terminalId -> {timer,lastLen})
+// 连接断开时必须清掉定时器, 否则会一直空转轮询
+const wsTermStreams = new WeakMap<WebSocket, Map<string, { previous: string; timer: ReturnType<typeof setInterval> | null }>>();
+
+function stopTermStreams(ws: WebSocket) {
+	const subs = wsTermStreams.get(ws);
+	if (!subs) return;
+	for (const sub of subs.values()) if (sub.timer) clearInterval(sub.timer);
+	subs.clear();
+	wsTermStreams.delete(ws);
+}
+
 function broadcast(msg: unknown) {
 	const data = JSON.stringify(msg);
 	for (const ws of clients) {
@@ -269,14 +282,15 @@ async function state() { return stateOf(); }
 
 async function teardown() {
 	if (!viewedKey) return;
-	const e = sessions.get(viewedKey);
+	const closingKey = viewedKey;
+	const e = sessions.get(closingKey);
 	if (!e) { setViewed(undefined); return; }
 	try { e.unsubscribe(); } catch {}
 	try { e.session.dispose(); } catch {}
 	sessions.delete(viewedKey);
 	running.delete(viewedKey);
 	setViewed(undefined);
-	broadcast({ type: "closed" });
+	broadcast({ type: "closed", sessionFile: closingKey });
 }
 
 // Serialize open/close so concurrent requests don't fight over the runtime.
@@ -309,6 +323,7 @@ function buildHistory(manager = sm) {
 					}).filter(Boolean);
 					items.push({
 						kind: "assistant",
+						messageTimestamp: m.timestamp,
 						parts,
 						model: m.model,
 						provider: m.provider,
@@ -386,7 +401,7 @@ function loadPermissionMode(sessionFile: string): "strict" | "ask" | "allow" | u
 		return m === "strict" || m === "ask" || m === "allow" ? m : undefined;
 	} catch { return undefined; }
 }
-async function openSession(targetCwd: string, sessionFile?: string, forceNew = false, replace?: SessionEntry): Promise<void> {
+async function openSession(targetCwd: string, sessionFile?: string, forceNew = false, replace?: SessionEntry): Promise<string> {
 	const resolvedCwd = path.resolve(targetCwd);
 	// If the exact same session is already live in the Map, just re-view it —
 	// re-creating would abort any in-flight turn and drop queued follow-ups.
@@ -395,7 +410,7 @@ async function openSession(targetCwd: string, sessionFile?: string, forceNew = f
 	// background. That is the whole point of multi-session.)
 	if (sessionFile) {
 		const key = path.resolve(sessionFile);
-		if (!replace && sessions.has(key)) { setViewed(key); return; }
+		if (!replace && sessions.has(key)) { setViewed(key); return key; }
 	} else if (!forceNew) {
 		// Open by cwd (no explicit file): resume the live session for this cwd
 		// if one exists (switching back to a directory you were just in), else
@@ -404,7 +419,7 @@ async function openSession(targetCwd: string, sessionFile?: string, forceNew = f
 		// was orphaned in the background.
 		// forceNew=true (「新会话」按钮) 跳过复用, 强制开新会话 —— 否则在有存活
 		// 会话的目录里点「新会话」会跳回旧会话, 无法批量建会话。
-		for (const [key, e] of sessions) if (e.cwd === resolvedCwd) { setViewed(key); return; }
+		for (const [key, e] of sessions) if (e.cwd === resolvedCwd) { setViewed(key); return key; }
 	}
 	const rt = await getRuntime();
 	if (!fs.statSync(resolvedCwd, { throwIfNoEntry: false })?.isDirectory()) {
@@ -441,6 +456,14 @@ async function openSession(targetCwd: string, sessionFile?: string, forceNew = f
 		entry.collab?.onEvent(event);
 		if (entry.collab && event.type === "agent_settled") {
 			broadcast({ type: "plan-state", sessionFile: key, ...entry.collab.getPlanState() });
+		}
+		// 计划状态条目一落盘就推: 用户在手机上点「执行计划」时 pi 会先写
+		// collaboration-plan-state(active:false) 再开新回合 —— 只等 agent_settled
+		// 的话, 整个执行回合期间手机上的计划按钮都会停留在"开启"状态。
+		if (entry.collab && event.type === "entry_appended") {
+			const appended = event.entry;
+			const isPlanEntry = appended?.type === "custom" && appended.customType === "collaboration-plan-state";
+			if (isPlanEntry) broadcast({ type: "plan-state", sessionFile: key, ...entry.collab.getPlanState() });
 		}
 		// P3: running = streaming OR compacting. Event-driven booleans (NOT the stale
 		// isStreaming/isCompacting getters — the compaction controller clears AFTER the
@@ -486,7 +509,7 @@ async function openSession(targetCwd: string, sessionFile?: string, forceNew = f
 	if (replace && (sessions.get(key) !== replace || replace.session.isStreaming || replace.session.isCompacting)) {
 		entry.unsubscribe();
 		entry.session.dispose();
-		return;
+		return key;
 	}
 	if (replace) { replace.unsubscribe(); replace.session.dispose(); }
 	sessions.set(key, entry);
@@ -516,18 +539,19 @@ async function openSession(targetCwd: string, sessionFile?: string, forceNew = f
 	if (replace) {
 		if (viewedKey === key) setViewed(key);
 		sendToViewing(key, { type: "state", ...(await stateOf(entry)) });
-		return;
+		return key;
 	}
 	setViewed(key);
 	if (result.modelFallbackMessage) broadcast({ type: "event", event: { type: "custom_message", customType: "mobile", content: result.modelFallbackMessage, display: true, id: "fallback", parentId: null, timestamp: new Date().toISOString() } });
 	broadcast({ type: "state", ...(await stateOf(entry)) });
+	return key;
 }
 
 // 历史的轻量指纹: 条数 + 分支尾条目 id。客户端缓存命中时回传它,
 // 服务端比较一致就省略完整 history(省掉每次启动的流量)。tailId 是
 // 会话日志尾条目的 UUID, 唯一; count 是历史条目数。两者都一致 → 同一份历史。
-function historyVersion(items: unknown[]): { count: number; tailId: string | null } {
-	const branch = sm?.getBranch();
+function historyVersion(items: unknown[], manager = sm): { count: number; tailId: string | null } {
+	const branch = manager?.getBranch();
 	const tailId = branch && branch.length ? (branch[branch.length - 1].id ?? null) : null;
 	return { count: items.length, tailId };
 }
@@ -606,34 +630,40 @@ async function syncModelSelection(key: string | undefined) {
 	return rt;
 }
 
-async function helloPayload(clientVersion?: { count: number; tailId: string | null; format?: string }, paged = false) {
+async function helloPayload(clientVersion?: { count: number; tailId: string | null; format?: string }, paged = false, key = viewedKey) {
+	const ve = key ? sessions.get(key) : undefined;
 	const rt = await getRuntime().catch(() => undefined);
 	let models: unknown[] = [];
 	if (rt) {
 		models = await availableModels(rt).catch(() => []);
 	}
-	const history = buildHistory();
-	const version = { ...historyVersion(history), ...(paged ? { format: "paged-v1" } : {}) };
+	const history = ve ? buildHistory(ve.sm) : [];
+	const version = { ...historyVersion(history, ve?.sm), ...(paged ? { format: "paged-v1" } : {}) };
 	// 客户端回传的指纹与服务端一致 → 它的 IndexedDB 缓存是新鲜的, 不必再
 	// 把整份 history 灌过去(那是每次启动/重连的主要流量)。省掉它。
 	const fresh = !!clientVersion && clientVersion.count === version.count && clientVersion.tailId === version.tailId
 		&& (!paged || clientVersion.format === "paged-v1");
-	const page = paged ? historyPage(history, session?.sessionFile) : { history };
+	const page = paged ? historyPage(history, ve?.session.sessionFile) : { history };
 	// F3: 若当前查看的会话正在跑, 附带在途 assistant 消息的当前 blocks,
 	// 让刷新/重连的客户端重建"进行中"的 turn (thinking/部分文本), 不丢已显示内容。
 	let liveTail: unknown;
-	const ve = viewedKey ? sessions.get(viewedKey) : undefined;
 	if (ve?.session.isStreaming) {
 		const msgs = ve.session.messages as any[];
 		const last = msgs[msgs.length - 1];
-		if (last && last.role === "assistant") {
-			const parts = (last.content ?? []).map((b: any) =>
-				b.type === "thinking" ? { type: "thinking", text: b.thinking } :
-				b.type === "text" ? { type: "text", text: b.text } : null).filter(Boolean);
-			if (parts.length) liveTail = { kind: "assistant", parts, streaming: true };
+		if (last && last.role === "assistant" && !history.some(item => {
+			const prior = item as {kind?:string;messageTimestamp?:number};
+			return prior.kind === "assistant" && prior.messageTimestamp === last.timestamp;
+		})) {
+			const parts = (last.content ?? []).map((b: any, contentIndex: number) =>
+				b.type === "thinking" ? { type: "thinking", text: b.thinking, contentIndex } :
+				b.type === "text" ? { type: "text", text: b.text, contentIndex } :
+				b.type === "toolCall" ? { type: "toolCall", toolCallId:b.id, toolName:b.name, args:b.arguments, contentIndex } : null).filter(Boolean);
+			if (parts.length) liveTail = { kind: "assistant", parts, timestamp: last.timestamp, streaming: true };
 		}
 	}
-	return { type: "hello", dev: process.env.DEV === "1", state: await state(), ...page,
+	const snapshot = ve ? await stateOf(ve) : { open:false, sessionTitle:"新会话", streaming:false, compacting:false, model:null, permissionMode:"ask", contextUsage:null, drift:false };
+	const plan = ve?.collab?.getPlanState();
+	return { type: "hello", dev: process.env.DEV === "1", state: { ...snapshot, planActive:plan?.active, planMarkdown:plan?.planMarkdown }, ...page,
 		history: fresh ? null : page.history, historyVersion: version, models,
 		...(liveTail ? { liveTail } : {}) };
 }
@@ -699,12 +729,14 @@ async function handleBrowse(url: URL, res: http.ServerResponse) {
 // token 鉴权由上面的 checkAuth 统一做过。
 async function handleFileDownload(url: URL, res: http.ServerResponse): Promise<void> {
 	const reqPath = url.searchParams.get("path");
-	if (!reqPath || !cwd) {
+	const key = url.searchParams.get("sessionFile");
+	const dir = key ? sessions.get(key)?.cwd : cwd;
+	if (!reqPath || !dir) {
 		res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
 		return res.end("missing path or no session open");
 	}
-	const abs = path.resolve(cwd, reqPath); // 相对路径相对 cwd 解析
-	const rel = path.relative(cwd, abs);
+	const abs = path.resolve(dir, reqPath); // 相对路径相对 cwd 解析
+	const rel = path.relative(dir, abs);
 	if (rel.startsWith("..") || path.isAbsolute(rel)) {
 		res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
 		return res.end("path escapes working directory");
@@ -713,6 +745,11 @@ async function handleFileDownload(url: URL, res: http.ServerResponse): Promise<v
 	if (!st || !st.isFile()) {
 		res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
 		return res.end("file not found");
+	}
+	const canonical = path.relative(fs.realpathSync(dir), fs.realpathSync(abs));
+	if (canonical.startsWith("..") || path.isAbsolute(canonical)) {
+		res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+		return res.end("path escapes working directory");
 	}
 	const name = path.basename(abs);
 	res.writeHead(200, {
@@ -729,7 +766,7 @@ const server = http.createServer(async (req, res) => {
 	const t0 = Date.now();
 	if (process.env.SRVLOG) console.log("[srv]", new Date().toISOString().slice(11, 19), req.socket.remoteAddress ?? "?", req.method, url.pathname);
 	try {
-		if (req.method === "GET" && !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/ws")) {
+		if (req.method === "GET" && url.pathname !== "/pimobile.apk" && !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/ws")) {
 			// 主题/素材包: /themes/*.js 从 themes/ 目录提供(在 web/ 外)。no-cache 便于开发时即时改。
 			if (url.pathname.startsWith("/themes/")) {
 				const file = url.pathname.replace(/^\/themes\//, "");
@@ -833,7 +870,10 @@ const server = http.createServer(async (req, res) => {
 		}
 
 		if (req.method === "GET" && url.pathname === "/api/state") {
-			return sendJson(res, 200, { ...(await state()), token: NO_AUTH ? null : TOKEN });
+			const key = url.searchParams.get("sessionFile");
+			const entry = key ? sessions.get(key) : undefined;
+			if (key && !entry) return sendJson(res, 404, { error: "会话已关闭，请重新打开" });
+			return sendJson(res, 200, { ...(await stateOf(entry)), token: NO_AUTH ? null : TOKEN });
 		}
 
 		// 下载助手发给用户的文件: 限定在当前会话 cwd 内(防 ../ 穿越 + 防读 .env/密钥), token 鉴权上面 checkAuth 已做。
@@ -842,8 +882,8 @@ const server = http.createServer(async (req, res) => {
 		}
 
 		// 临时: 直接下发 π Mobile APK(token 鉴权上面已做), 供手机浏览器下载安装。用后删。
-		if (req.method === "GET" && url.pathname === "/api/apk") {
-			const apk = "/home/aldebaran/workspace/mobile-app/android/pimobile.apk";
+		if (req.method === "GET" && (url.pathname === "/api/apk" || url.pathname === "/pimobile.apk")) {
+			const apk = path.join(ROOT_DIR, "android", "pimobile.apk");
 			if (!fs.existsSync(apk)) { res.writeHead(404, { "Content-Type": "text/plain" }); return res.end("apk not found"); }
 			const st = fs.statSync(apk);
 			res.writeHead(200, { "Content-Type": "application/vnd.android.package-archive", "Content-Disposition": 'attachment; filename="pimobile.apk"', "Content-Length": st.size, "Cache-Control": "no-store" });
@@ -987,8 +1027,8 @@ function withStatus(list: any[]) {
 		if (req.method === "POST" && url.pathname === "/api/open") {
 			const body = JSON.parse((await readBody(req)) || "{}");
 			if (!body.cwd) return sendJson(res, 400, { error: "cwd required" });
-			await withExclusive(async () => { await openSession(body.cwd, body.sessionFile); });
-			return sendJson(res, 200, { ok: true, ...(await state()) });
+			const key = await withExclusive(() => openSession(body.cwd, body.sessionFile));
+			return sendJson(res, 200, { ok: true, ...(await stateOf(sessions.get(key))) });
 		}
 
 		if (req.method === "POST" && url.pathname === "/api/close") {
@@ -1016,7 +1056,8 @@ function withStatus(list: any[]) {
 // bashExecution entry in the session log (identical to TUI behavior).
 // ---------------------------------------------------------------------------
 async function runBang(s: NonNullable<typeof session>, command: string, isExcluded: boolean): Promise<void> {
-	broadcast({ type: "bash_start", command, excluded: isExcluded });
+	const sessionFile = s.sessionFile;
+	broadcast({ type: "bash_start", sessionFile, command, excluded: isExcluded });
 
 	const eventResult = await s.extensionRunner.emitUserBash({
 		type: "user_bash",
@@ -1028,16 +1069,16 @@ async function runBang(s: NonNullable<typeof session>, command: string, isExclud
 	if (eventResult?.result) {
 		// extension handled it — record in session exactly like the TUI
 		s.recordBashResult(command, eventResult.result, { excludeFromContext: isExcluded });
-		broadcast({ type: "bash_result", output: eventResult.result.output, exitCode: eventResult.result.exitCode, cancelled: eventResult.result.cancelled, truncated: !!eventResult.result.truncated });
+		broadcast({ type: "bash_result", sessionFile, output: eventResult.result.output, exitCode: eventResult.result.exitCode, cancelled: eventResult.result.cancelled, truncated: !!eventResult.result.truncated });
 		return;
 	}
 
 	const result = await s.executeBash(
 		command,
-		(chunk) => broadcast({ type: "bash_chunk", chunk }),
+		(chunk) => broadcast({ type: "bash_chunk", sessionFile, chunk }),
 		{ excludeFromContext: isExcluded, operations: eventResult?.operations },
 	);
-	broadcast({ type: "bash_result", output: result.output, exitCode: result.exitCode, cancelled: result.cancelled, truncated: result.truncated });
+	broadcast({ type: "bash_result", sessionFile, output: result.output, exitCode: result.exitCode, cancelled: result.cancelled, truncated: result.truncated });
 }
 
 // ---------------------------------------------------------------------------
@@ -1055,8 +1096,8 @@ wss.on("connection", (ws, req) => {
 		if (!authed) { ws.close(4401, "unauthorized"); return; }
 		const pagedHistory = url.searchParams.get("history") === "paged";
 		clients.add(ws);
-		ws.on("close", () => clients.delete(ws));
-		ws.on("error", () => clients.delete(ws));
+		ws.on("close", () => { stopTermStreams(ws); clients.delete(ws); });
+		ws.on("error", () => { stopTermStreams(ws); clients.delete(ws); });
 		// keepalive liveness flag (reaped by the ping interval below)
 		(ws as any).lastPongAt = Date.now();
 		// Native clients may be receiving a large history frame over a slow mobile link.
@@ -1065,6 +1106,8 @@ wss.on("connection", (ws, req) => {
 	ws.on("message", async (raw) => {
 		let msg: any;
 		try { msg = JSON.parse(String(raw)); } catch { return; }
+		if (!msg || typeof msg !== "object") return;
+		const requestId = typeof msg.requestId === "string" && msg.requestId.length <= 120 ? msg.requestId : undefined;
 		// P2: 入站消息先把全局别名重指到该连接查看的会话, 后续 handler 读别名即正确。
 		const vk = (ws as any).viewedKey as string | undefined;
 		if (vk && vk !== viewedKey && sessions.has(vk)) setViewed(vk);
@@ -1075,7 +1118,7 @@ wss.on("connection", (ws, req) => {
 					// across a concurrent close would deliver a stale open=true
 					// hello that yanks the client back into the chat screen.
 					// msg.historyVersion: 客户端缓存指纹, 命中则省略完整 history。
-					const payload = await withExclusive(() => helloPayload(msg.historyVersion, pagedHistory));
+					const payload = await withExclusive(() => helloPayload(msg.historyVersion, pagedHistory, vk));
 					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
 					break;
 				}
@@ -1089,10 +1132,10 @@ wss.on("connection", (ws, req) => {
 					if (!session || !file || !dir) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
 					if (session.isStreaming) { ws.send(JSON.stringify({ type: "error", message: "会话进行中,先停止再刷新" })); break; }
 					try {
-						const payload = await withExclusive(async () => { await teardown(); await openSession(dir, file); return helloPayload(undefined, pagedHistory); });
-						if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
+						const payload = await withExclusive(async () => { setViewed(file); await teardown(); await openSession(dir, file); (ws as any).viewedKey = file; return helloPayload(undefined, pagedHistory, file); });
+						if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ ...payload, requestId }));
 					} catch (e) {
-						ws.send(JSON.stringify({ type: "error", message: "刷新失败:" + (e instanceof Error ? e.message : String(e)) }));
+						ws.send(JSON.stringify({ type: "error", requestId, message: "刷新失败:" + (e instanceof Error ? e.message : String(e)) }));
 					}
 					break;
 				}
@@ -1112,7 +1155,7 @@ wss.on("connection", (ws, req) => {
 						try {
 							await runBang(session, command, isExcluded);
 						} catch (e) {
-							broadcast({ type: "error", message: e instanceof Error ? e.message : String(e) });
+							broadcast({ type: "error", sessionFile: vk ?? viewedKey, message: e instanceof Error ? e.message : String(e) });
 						}
 						break;
 					}
@@ -1228,19 +1271,26 @@ wss.on("connection", (ws, req) => {
 					break;
 				}
 				case "new-session": {
-					if (!cwd) break;
-					const target = cwd;
-					await withExclusive(async () => { await openSession(target, undefined, true); (ws as any).viewedKey = viewedKey; });
+					const target = typeof msg.cwd === "string" && msg.cwd ? msg.cwd : cwd;
+					if (!target) { ws.send(JSON.stringify({ type:"error", requestId, message:"cwd required" })); break; }
+					const payload = await withExclusive(async () => {
+						const key = await openSession(target, undefined, true);
+						(ws as any).viewedKey = key;
+						return requestId ? helloPayload(undefined, pagedHistory, key) : undefined;
+					});
+					if (payload && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ ...payload, requestId }));
 					break;
 				}
 				case "close": {
-					await withExclusive(teardown);
+					const key = vk ?? viewedKey;
+					await withExclusive(async () => { if (key && sessions.has(key)) { setViewed(key); await teardown(); } });
+					if (requestId && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type:"closed", sessionFile:key, requestId }));
 					break;
 				}
 				case "open": {
 					if (!msg.cwd) return ws.send(JSON.stringify({ type: "error", message: "cwd required" }));
-					const payload = await withExclusive(async () => { await openSession(msg.cwd, msg.sessionFile); (ws as any).viewedKey = viewedKey; return helloPayload(undefined, pagedHistory); });
-					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
+					const payload = await withExclusive(async () => { const key = await openSession(msg.cwd, msg.sessionFile); (ws as any).viewedKey = key; return helloPayload(undefined, pagedHistory, key); });
+					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ ...payload, requestId }));
 					break;
 				}
 				// ---- 交互协作: 手机回答 MobileUIContext 弹出的对话框(选择题/确认/输入/编辑)。 ----
@@ -1250,7 +1300,8 @@ wss.on("connection", (ws, req) => {
 				case "ui-input-answer":
 				case "ui-editor-answer": {
 					let resolved = false;
-					for (const e of sessions.values()) {
+					for (const [key,e] of sessions) {
+						if (typeof msg.sessionFile === "string" && key !== msg.sessionFile) continue;
 						if (e.collab?.ui.answer(String(msg.id), msg.value)) { resolved = true; break; }
 					}
 					if (!resolved) ws.send(JSON.stringify({ type: "error", message: "对话框不存在或已超时" }));
@@ -1259,7 +1310,8 @@ wss.on("connection", (ws, req) => {
 				case "ui-question-answer": {
 					// 新问答接口: 回传 QuestionAnswer(带 status/deferred/draft)。
 					let resolved = false;
-					for (const e of sessions.values()) {
+					for (const [key,e] of sessions) {
+						if (typeof msg.sessionFile === "string" && key !== msg.sessionFile) continue;
 						if (e.collab?.ui.answer(String(msg.id), msg.answer)) { resolved = true; break; }
 					}
 					if (!resolved) ws.send(JSON.stringify({ type: "error", message: "对话框不存在或已超时" }));
@@ -1279,6 +1331,70 @@ wss.on("connection", (ws, req) => {
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
 					const r = collab.interruptTerminal(String(msg.id ?? ""));
 					ws.send(JSON.stringify({ type: "terminal-result", ...r }));
+					break;
+				}
+				// ---- 后台终端实时流(弹层用) ----
+				// 订阅后服务端定时轮询 preview(), 只把"新增的后半段"推进去, 不占模型自己的
+				// read 游标; 取消订阅或断开连接即停。
+				case "terminal-subscribe": {
+					const id = String(msg.id ?? "");
+					if (!id) break;
+					if (!wsTermStreams.has(ws)) wsTermStreams.set(ws, new Map());
+					const subs = wsTermStreams.get(ws)!;
+					if (subs.has(id)) break;
+					const sessionFile = vk ?? viewedKey;
+					const collab = sessionFile ? sessions.get(sessionFile)?.collab : undefined;
+					const sub = { previous: "", timer: null as ReturnType<typeof setInterval> | null };
+					const tick = () => {
+						if (!collab) return;
+						const r = collab.previewTerminal(id);
+						if (!r.ok || r.text === undefined) return;
+						const text = r.text;
+						if (text === sub.previous) return;
+						const reset = !text.startsWith(sub.previous);
+						const chunk = reset ? text : text.slice(sub.previous.length);
+						sub.previous = text;
+						ws.send(JSON.stringify({
+							type: "terminal-data",
+							sessionFile,
+							id, text: chunk, reset,
+							state: r.state, commandState: r.commandState, exitCode: r.exitCode, command: r.command,
+						}));
+					};
+					subs.set(id, sub);
+					const first = collab?.previewTerminal(id);
+					if (first?.ok && first.text !== undefined) {
+						sub.previous = first.text;
+						ws.send(JSON.stringify({
+							type: "terminal-data", sessionFile, id,
+							text: first.text, reset: true,
+							state: first.state, commandState: first.commandState, exitCode: first.exitCode, command: first.command,
+						}));
+					}
+					sub.timer = setInterval(tick, 200);
+					break;
+				}
+				case "terminal-unsubscribe": {
+					const subs = wsTermStreams.get(ws);
+					const sub = subs?.get(String(msg.id ?? ""));
+					if (sub?.timer) clearInterval(sub.timer);
+					subs?.delete(String(msg.id ?? ""));
+					break;
+				}
+				case "terminal-input": {
+					const collab = viewedCollab();
+					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
+					const r = collab.writeTerminal(String(msg.id ?? ""), String(msg.data ?? ""));
+					if (!r.ok) ws.send(JSON.stringify({ type: "terminal-result", ok: false, error: r.error }));
+					break;
+				}
+				case "terminal-signal": {
+					const collab = viewedCollab();
+					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
+					if (String(msg.signal ?? "SIGINT").toUpperCase() === "SIGINT") {
+						const r = collab.interruptTerminal(String(msg.id ?? ""));
+						if (!r.ok) ws.send(JSON.stringify({ type: "terminal-result", ok: false, error: r.error }));
+					}
 					break;
 				}
 				case "terminal-view":
@@ -1343,7 +1459,7 @@ wss.on("connection", (ws, req) => {
 					ws.send(JSON.stringify({ type: "error", message: `Unknown message type: ${msg.type}` }));
 			}
 		} catch (e) {
-			ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) }));
+			ws.send(JSON.stringify({ type: "error", requestId, message: e instanceof Error ? e.message : String(e) }));
 		}
 	});
 		const payload = withExclusive(() => helloPayload(undefined, pagedHistory)).catch((e) => ({ type: "error", message: e.message }));

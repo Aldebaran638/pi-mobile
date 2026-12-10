@@ -10,6 +10,15 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 
 const dir = path.resolve(process.argv[2] || ".");
+// Legacy theme packs and tests keep using `web`. The React tree has a separate
+// AST-aware check, selectable from the same architecture entry point.
+if (path.basename(dir) === "frontend") {
+	try {
+		execFileSync(process.execPath, [path.join(dir, "tools/check-architecture.mjs")], { stdio: "inherit" });
+	} catch (error) { process.exit(error.status || 1); }
+	process.exit(0);
+}
+
 const cssFile = path.join(dir, "styles.css");
 // Installed frontend lives in index.html; standalone exports still use chat.html.
 const htmlFile = fs.existsSync(path.join(dir, "index.html"))

@@ -1,0 +1,11 @@
+.theme-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--sp-2); }
+.theme-tile { position: relative; overflow: hidden; border-radius: var(--radius-sm); background: var(--surface-3); }
+.theme-actions { position: absolute; inset: 0 auto 0 0; width: var(--theme-rail); display: flex; flex-direction: row-reverse; justify-content: space-evenly; align-items: center; visibility: hidden; }
+.theme-actions[data-open="true"] { visibility: visible; }
+.theme-actions[aria-hidden="true"] { pointer-events: none; }
+.theme-choice { width: 100%; display: flex; align-items: center; min-height: 47px; gap: var(--sp-2); border: 1px solid var(--border); background: var(--surface-1); color: var(--text); border-radius: var(--radius-sm); padding: var(--sp-1) var(--sp-2); position: relative; }
+.theme-face { touch-action: pan-y; user-select: none; transition: transform var(--dur-base) var(--ease-std); }
+.theme-choice[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-bg); }
+.theme-choice-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (hover: hover) { .theme-choice:hover { color: var(--accent); } }
+@media (prefers-reduced-motion: reduce) { .theme-face { transition: none; } }
