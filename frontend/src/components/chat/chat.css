@@ -61,10 +61,11 @@ summary::-webkit-details-marker { display: none; }
 .sys { display: flex; align-items: center; gap: var(--sp-1); }
 .sys.warn,.retry-wrap { color: var(--yellow); }
 .msg-error { color: var(--red); overflow-wrap: anywhere; }
-.chat-fab { align-self: flex-start; color: var(--accent); }
+/* 与 reset 的 .icon-btn 同优先级会被它后加载的 color: var(--muted) 盖掉，这里显式加高一级 */
+.chat-fab.icon-btn { align-self: flex-start; color: var(--accent); }
 #sticky-head { position: absolute; inset: 0 0 auto; max-width: var(--read-width); width: 100%; margin-inline: auto; background: var(--surface-0); border: 0; color: var(--text); text-align: left; padding-inline: var(--sp-4); z-index: var(--z-banner); }
 #sticky-head .sticky-clone { pointer-events: none; }
 .su-text { display: block; padding-block: var(--sp-2); color: var(--muted); text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
-.jump-btn { position: absolute; top: calc(var(--sticky-h, 0px) + var(--sp-2)); right: var(--sp-3); color: var(--accent); z-index: var(--z-banner); }
+.jump-btn.icon-btn { position: absolute; top: calc(var(--sticky-h, 0px) + var(--sp-2)); right: var(--sp-3); color: var(--accent); z-index: var(--z-banner); }
 @media (hover: hover) { .expand-btn:hover, .tool-exec summary:hover, .thinking summary:hover { color: var(--text); } }
 @media (prefers-reduced-motion: reduce) { .theme-default-tool-motion .tool-motion, .load-dot { animation: none; } }
