@@ -101,7 +101,8 @@ function makeIcon(size, { maskable = false } = {}) {
 	return makePng(size, pixel);
 }
 
-const outDir = path.join(import.meta.dirname, "..", "web");
+// 图标是 PWA 静态资源，写在 Vite 的 public 目录里，构建时原样进 dist。
+const outDir = path.join(import.meta.dirname, "..", "frontend", "public");
 fs.mkdirSync(outDir, { recursive: true });
 const targets = [
 	["icon-192.png", 192, {}],

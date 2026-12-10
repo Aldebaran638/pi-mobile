@@ -69,10 +69,10 @@ async function readSessionTailId(filePath: string, size: number): Promise<string
 
 const PORT = Number(process.env.PI_MOBILE_PORT || 4780);
 const HOST = process.env.PI_MOBILE_HOST || "0.0.0.0";
-// 后端文件现在位于 server/ 子目录, web//themes/ 在项目根。
+// 后端文件在 server/ 子目录；静态前端是 frontend/dist 的构建产物，主题在项目根的 themes/。
 const ROOT_DIR = path.join(import.meta.dirname, "..");
 const WEB_DIR = selectWebDirectory(ROOT_DIR, process.env.PI_MOBILE_WEB);
-const THEMES_DIR = path.join(ROOT_DIR, "themes"); // 主题/素材包目录(在 web/ 外, 需单独路由)
+const THEMES_DIR = path.join(ROOT_DIR, "themes"); // 主题/素材包目录(独立于前端构建产物, 需单独路由)
 const TOKEN_DIR = path.join(os.homedir(), ".pi-mobile");
 const TOKEN_FILE = path.join(TOKEN_DIR, "token");
 const NO_AUTH = process.env.PI_MOBILE_NO_AUTH === "1";
@@ -767,7 +767,7 @@ const server = http.createServer(async (req, res) => {
 	if (process.env.SRVLOG) console.log("[srv]", new Date().toISOString().slice(11, 19), req.socket.remoteAddress ?? "?", req.method, url.pathname);
 	try {
 		if (req.method === "GET" && url.pathname !== "/pimobile.apk" && !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/ws")) {
-			// 主题/素材包: /themes/*.js 从 themes/ 目录提供(在 web/ 外)。no-cache 便于开发时即时改。
+			// 主题/素材包: /themes/*.js 从 themes/ 目录提供(独立于前端构建产物)。no-cache 便于开发时即时改。
 			if (url.pathname.startsWith("/themes/")) {
 				const file = url.pathname.replace(/^\/themes\//, "");
 				const full = path.join(THEMES_DIR, path.normalize(file));
@@ -1522,7 +1522,7 @@ server.listen(PORT, HOST, () => {
 	line("  WSL2 note: Windows 11 forwards WSL2 localhost ports to the");
 	line("  Windows host, so the phone can use the host's LAN IP.");
 	if (process.env.DEV === "1") {
-		line("  dev:      live-reload ON (fs.watch on web/, __dev_reload broadcast)");
+		line("  dev:      live-reload ON (fs.watch on frontend/dist, __dev_reload broadcast)");
 		fs.watch(WEB_DIR, (event, filename) => {
 			if (!filename) return;
 			console.log("[dev]", event, filename);
