@@ -41,8 +41,6 @@ summary::-webkit-details-marker { display: none; }
 .tool-body .tool-cmd { color: var(--accent); }
 .tool-label,.cc-label { white-space: nowrap; }
 .tool-args { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tool-exec.show-cmd summary { align-items: flex-start; }
-.tool-exec.show-cmd .tool-args { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; font-family: var(--mono); }
 .nested-tool { margin-left: var(--sp-3); }
 .tool-exec .status { flex: none; color: var(--yellow); margin-inline-start: auto; }
 .tool-exec.ok .status .ic { color: var(--green); }

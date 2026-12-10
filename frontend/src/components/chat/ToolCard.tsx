@@ -40,9 +40,9 @@ export function ToolCard({tool}:{tool:Tool}){
   const status=running?"running":tool.status;
   const args=object(tool.args), command=text(args?.command), description=text(args?.description);
   const details=object(tool.details), diff=text(details?.diff);
-  const summary=tool.name==="bash"&&running&&command?command.replace(/\s+/g," "):description||text(args?.path)||text(args?.pattern)|| (command ? "运行命令" : text(args?.action));
+  const summary=command?command.replace(/\s+/g," "):description||text(args?.path)||text(args?.pattern)||text(args?.action);
   const icon=["read","edit","write","grep","find","ls","bash"].includes(tool.name)?tool.name:"default";
-  return <details className={`tool-exec ${status}${tool.parentToolCallId?" nested-tool":""}${running&&tool.name==="bash"&&command?" show-cmd":""}`}>
+  return <details className={`tool-exec ${status}${tool.parentToolCallId?" nested-tool":""}`}>
     <summary><span ref={ref}><Icon slot={`tool.${icon}`} size={16} className={running&&tool.animate?"ic tool-motion":"ic"}/></span>
       <span className="tool-label">{labels[tool.name]??tool.name}</span><span className="tool-args">{summary}</span><ToolStatus state={status}/></summary>
     <CollapsibleOutput>{command&&<pre className="tool-cmd">{command}</pre>}{diff?<pre className="diff">{diffLines(diff).map((line,index)=><span key={index} data-diff={line.kind}>{line.text}{"\n"}</span>)}</pre>:<pre className="tool-out">{tool.output||(tool.status==="running"?"":"(无输出)")}</pre>}</CollapsibleOutput>
