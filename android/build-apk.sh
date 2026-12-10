@@ -21,10 +21,29 @@ echo "==> [2/6] aapt2 link (manifest+资源 → base.apk, 生成 R.java)"
   --java "$WORK/rgen" \
   "$WORK/compiled/res.zip"
 
+# Personal APKs authenticate with the paired server. Inject the token only
+# into generated sources; do not echo it or put it on the command line.
+mkdir -p "$WORK/private/com/aldebaran/pimobile"
+python3 - "$WORK/private/com/aldebaran/pimobile/LocalBuildConfig.java" <<'PYCFG'
+import json, os, pathlib, sys
+value = os.environ.get("PI_MOBILE_TOKEN")
+if not value:
+    try:
+        value = pathlib.Path.home().joinpath(".pi-mobile/token").read_text().strip()
+    except OSError:
+        sys.exit("Set PI_MOBILE_TOKEN or start the server once to generate ~/.pi-mobile/token")
+if not value:
+    sys.exit("The server token cannot be empty")
+fd = os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+with os.fdopen(fd, "w", encoding="utf-8") as out:
+    out.write("package com.aldebaran.pimobile;\nfinal class LocalBuildConfig { static final String TOKEN = " + json.dumps(value) + "; }\n")
+PYCFG
+
 echo "==> [3/6] javac (MainActivity + CompletionService + RelayService + ZTProxy + R.java → classes)"
 "$JDK/bin/javac" -source 1.8 -target 1.8 -nowarn \
   -classpath "$AAR:$DIR/libs/*" -d "$WORK/classes" \
   "$WORK/rgen/com/aldebaran/pimobile/R.java" \
+  "$WORK/private/com/aldebaran/pimobile/LocalBuildConfig.java" \
   "$SRC/java/com/aldebaran/pimobile/MainActivity.java" \
   "$SRC/java/com/aldebaran/pimobile/CompletionService.java" \
   "$SRC/java/com/aldebaran/pimobile/SessionSocket.java" \
