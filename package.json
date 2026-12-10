@@ -15,8 +15,5 @@
 	"dependencies": {
 		"typebox": "^1.4.7",
 		"ws": "^8.18.0"
-	},
-	"devDependencies": {
-		"jsdom": "^31.0.1"
 	}
 }
