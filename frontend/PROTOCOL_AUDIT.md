@@ -119,7 +119,7 @@
 1. **绑定和乱序**：初始 hello 可能对应别的连接的全局会话，不能先提交它再用旧值覆盖 URL。URL > `pi-mobile-last-session` > 首个服务端快照；目标会话由 HTTP open 解析后仍须发 WS open。快照无请求 ID，切换/重连要做目标校验和代际隔离；`new-session` 要用受控的 state/后续 hello 流程，不假定会自行回 hello。
 2. **缺少作用域的帧**：普通 SDK 事件有文件标签；`bash_*`、`closed`、`user_prompt`、部分错误没有，不能伪装成文件级可严格过滤。需要保守地只接进本地已知操作，后台 bang/closed 归属若要真正保证，必须另做向后兼容的服务端补强（不是 Phase 0）。终端轮询与 `/api/file` 仍读取共享别名；`dlg-N` 计数在各会话独立，但答案按 id 跨会话遍历。切换、复用和并发回归应把这些列为契约边界，不在前端臆造字段。
 3. **实时和回放一致**：`message_end` 调整最终内容并按工具 ID 去重；重试事件不落盘，需从 assistant error/aborted 回放重建；压缩/分支是会话级条目，避免实时 `compaction_end` 与 `entry_appended` 重复。`queue_update` 与用户实际投递分离，工具至少一轮动画是纯展示态。
-4. **回归基线**：`test/logic-test.mjs` 还依赖旧 DOM/CSS 钩子、真实模型和 Windows PortProxy，不能直接改名算新前端测试。保留旧套件；从其会话恢复、分页、压缩、rename、权限、bang、状态灯等场景提取可靠夹具，再用 Vitest 与隔离的真实浏览器/后端验证。
+4. **回归基线**：旧 `test/logic-test.mjs` 依赖已删除的 `web/` DOM，场景已迁到 `frontend/test` 的 vitest（会话恢复、过程框、会话卡、主题、切会话状态）与 `test/react-frontend-browser.mjs` 的真实浏览器验收。
 
 ## React 切换时落地的向后兼容扩展
 

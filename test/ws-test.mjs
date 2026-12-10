@@ -120,7 +120,7 @@ ws.on("message", (raw) => {
 				console.log("OK — all steps passed");
 				clearTimeout(timeout);
 				// Close before exit: a leftover open session would make the next
-				// logic-test boot land on the chat screen instead of home.
+				// boot land on the chat screen instead of home.
 				ws.close();
 				fetch(`http://127.0.0.1:${TEST_PORT}/api/close?token=${TOKEN}`, { method: "POST" }).catch(() => {}).then(() => process.exit(0));
 			}
