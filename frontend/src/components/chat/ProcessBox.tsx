@@ -13,6 +13,9 @@ export function ProcessBox({children,nodes,id,settled,holdAnchor}:{children:Reac
   const [detailOpen,setDetailOpen]=useState(false);
   const open=manual??!settled;
   const mode:Mode=!open?"closed":manual===true?"full":detailOpen?"focus":"drum";
+  // 和外层 .flow-node 一起挂载的那批节点继承外壳的入场动画，自己不再叠一层 node-enter；
+  // 只有过程块挂载之后追加的节点才播。否则两层位移/透明度相乘，看着前慢后冲。
+  const born=useRef(nodes.length);
   const windowRef=useRef<HTMLDivElement>(null),trackRef=useRef<HTMLDivElement>(null);
   const anchor=useRef<(()=>void)|undefined>(undefined);
   useLayoutEffect(()=>{anchor.current?.();anchor.current=undefined;},[manual]);
@@ -47,7 +50,8 @@ export function ProcessBox({children,nodes,id,settled,holdAnchor}:{children:Reac
     <div className="process-window" id={id} ref={windowRef}>
       <div className="process-track" ref={trackRef}>{children.map((child,index)=>{
         const evicted=index<clipped;
-        return <div key={nodes[index]?.id} className={`node-slot${evicted?" evicted":""}`} data-enter={nodes[index]?.enter} inert={!open||evicted} aria-hidden={evicted||undefined}><div className="node-inner">{child}</div></div>;
+        const enter=index>=born.current?nodes[index]?.enter:undefined;
+        return <div key={nodes[index]?.id} className={`node-slot${evicted?" evicted":""}`} data-enter={enter} inert={!open||evicted} aria-hidden={evicted||undefined}><div className="node-inner">{child}</div></div>;
       })}</div>
     </div>
   </div>;

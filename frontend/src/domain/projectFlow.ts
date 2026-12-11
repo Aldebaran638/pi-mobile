@@ -20,7 +20,7 @@ export function projectFlow(items:ChatItem[],streaming:boolean):Flow[]{
   let errors:string[]=[];
   let empty:Assistant|undefined;
   function settle(){
-    if(turn && !turn.nodes.length&&empty && !errors.length)turn.nodes.push({kind:"body",id:`${empty.id}:empty`,text:"(空回复)",streaming:false,memory:""});
+    if(turn && !turn.nodes.length&&empty && !errors.length)turn.nodes.push({kind:"body",id:`${empty.id}:empty`,text:"(空回复)",streaming:false,enter:empty.enter,memory:""});
     if(turn&&!turn.nodes.length)output.splice(output.indexOf(turn),1);
     turn=undefined;continueTurn=false;errors=[];empty=undefined;
   }
@@ -39,7 +39,11 @@ export function projectFlow(items:ChatItem[],streaming:boolean):Flow[]{
       for(const [i,part] of item.parts.entries()){
         if(part.type==="toolCall"){
           const id=toolId(part.toolCallId),known=tools.get(id);
-          emitTool(known ? {...known,args:known.args??part.args} : {kind:"tool",id,toolCallId:part.toolCallId,name:part.toolName,args:part.args,parentToolCallId:part.parentToolCallId,output:"",status:"running",animate:item.isStreaming});
+          // enter 必须跟着走：toolcall_end 早于 tool_execution_start 时先由这里现造节点，
+          // 漏了标记就会先无动画蹦出来、几毫秒后补上标记再重播一次入场。
+          emitTool(known
+            ? {...known,args:known.args??part.args,enter:known.enter??item.enter}
+            : {kind:"tool",id,toolCallId:part.toolCallId,name:part.toolName,args:part.args,parentToolCallId:part.parentToolCallId,output:"",status:"running",animate:item.isStreaming,enter:item.enter});
         }else if(part.text){
           const partKey=part.contentIndex??i;
           target.nodes.push({kind:part.type==="thinking"?"thinking":"body",id:`${item.id}:${partKey}`,text:part.text,streaming:item.isStreaming,enter:item.enter,memory:`${item.timestamp??item.id}:${partKey}`});
@@ -47,11 +51,13 @@ export function projectFlow(items:ChatItem[],streaming:boolean):Flow[]{
       }
       if(item.stopReason==="error"||item.stopReason==="aborted"){
         errors=[...errors,item.errorMessage??item.stopReason];
+        // 错误是重建成同一个 id 的节点：保留已有标记，后续历史条目才不会抹掉首次的入场标记
+        const prior=target.nodes.find(node=>node.kind==="errors");
         target.nodes=target.nodes.filter(node=>node.kind!=="errors");
-        target.nodes.push({kind:"errors",id:`${target.id}:errors`,errors});continueTurn=true;
+        target.nodes.push({kind:"errors",id:`${target.id}:errors`,errors,enter:prior?.enter??item.enter});continueTurn=true;
       }else if(item.stopReason==="length"){
-        if(!target.nodes.length)target.nodes.push({kind:"body",id:`${item.id}:empty`,text:"(空回复)",streaming:false,memory:""});
-        target.nodes.push({kind:"system",id:`${item.id}:error`,tone:"warn",text:item.errorMessage??"回复因长度上限结束"});continueTurn=false;
+        if(!target.nodes.length)target.nodes.push({kind:"body",id:`${item.id}:empty`,text:"(空回复)",streaming:false,enter:item.enter,memory:""});
+        target.nodes.push({kind:"system",id:`${item.id}:error`,tone:"warn",text:item.errorMessage??"回复因长度上限结束",enter:item.enter});continueTurn=false;
       }else continueTurn=item.isStreaming||item.stopReason==="toolUse";
     }else if(item.kind==="tool"){
       if(mentioned.has(item.toolCallId)||item.parentToolCallId&&tools.has(toolId(item.parentToolCallId)))continue;

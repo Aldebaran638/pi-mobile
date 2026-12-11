@@ -70,6 +70,7 @@ summary::-webkit-details-marker { display: none; }
 .diff span[data-diff="del"] { color: var(--red); background: var(--red-bg); }
 .diff span[data-diff="meta"] { color: var(--muted); }
 .cc-meta,.sys,.retry-wrap { color: var(--muted); font-size: .875rem; }
+.retry-card { min-width: 0; display: grid; gap: var(--sp-1); }
 .sys { display: flex; align-items: center; gap: var(--sp-1); }
 .sys.warn,.retry-wrap { color: var(--yellow); }
 .msg-error { color: var(--red); overflow-wrap: anywhere; }

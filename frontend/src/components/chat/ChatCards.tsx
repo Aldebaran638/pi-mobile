@@ -47,5 +47,10 @@ export function DeferredCard({item,sessionFile}:{item:Extract<ChatItem,{kind:"de
 export function RetryCard({errors,attempt,maxAttempts}:{errors:string[];attempt?:number;maxAttempts?:number}){
   const groups:{text:string;count:number}[]=[];
   for(const error of errors){const prev=groups.at(-1);if(prev?.text===error)prev.count++;else groups.push({text:error,count:1});}
-  return <><details className="retry-wrap" open><summary>{attempt?`自动重试 ${attempt}/${maxAttempts}`:`重试 ${errors.length} 次`}</summary><ol>{groups.map((g,i)=><li key={i}>{g.text}{g.count>1?` ×${g.count}`:""}</li>)}</ol></details><div className="msg-error" role="status">{errors.at(-1)}</div></>;
+  // 单一子节点：外层 .flow-node 是 grid，Fragment 会让明细与红色错误各占一行，
+  // 第二行高度不受 0fr→1fr 控制，入场时会硬蹦出来。
+  return <div className="retry-card">
+    <details className="retry-wrap" open><summary>{attempt?`自动重试 ${attempt}/${maxAttempts}`:`重试 ${errors.length} 次`}</summary><ol>{groups.map((g,i)=><li key={i}>{g.text}{g.count>1?` ×${g.count}`:""}</li>)}</ol></details>
+    <div className="msg-error" role="status">{errors.at(-1)}</div>
+  </div>;
 }

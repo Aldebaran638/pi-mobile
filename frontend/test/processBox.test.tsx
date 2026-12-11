@@ -3,6 +3,8 @@
 import {cleanup,fireEvent,render,waitFor} from "@testing-library/react";
 import {afterEach,describe,expect,test,vi} from "vitest";
 import {MessageList} from "../src/components/chat/MessageList";
+import {ProcessBox} from "../src/components/chat/ProcessBox";
+import type {FlowNode} from "../src/domain/projectFlow";
 import {emptyChat,type Chat,type ChatItem} from "../src/domain/chatModel";
 import type {WirePart} from "../src/domain/protocol";
 
@@ -92,4 +94,16 @@ describe("过程块：卡片展开与滚筒",()=>{
     expect(box.dataset.mode).toBe("full");
     expect(evicted(box)).toHaveLength(0);
   });
+});
+
+test("随过程块一起挂载的节点不叠加入场动画，之后追加的才播",()=>{
+  const tool=(id:string):FlowNode=>({id,kind:"tool",toolCallId:id,name:"read",args:{},output:"ok",status:"ok",animate:false,enter:"live"});
+  const view=(nodes:FlowNode[])=><ProcessBox id="p" nodes={nodes} settled={false} holdAnchor={()=>()=>{}}>{nodes.map(node=><span key={node.id}>{node.id}</span>)}</ProcessBox>;
+  const {container,rerender}=render(view([tool("t0")]));
+  const first=container.querySelectorAll(".node-slot");
+  expect(first[0]?.getAttribute("data-enter")).toBeNull();
+  rerender(view([tool("t0"),tool("t1")]));
+  const slots=container.querySelectorAll(".node-slot");
+  expect(slots[0]?.getAttribute("data-enter")).toBeNull();
+  expect(slots[1]?.getAttribute("data-enter")).toBe("live");
 });
