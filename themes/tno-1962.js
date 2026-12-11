@@ -243,11 +243,13 @@
 				/* 上下文占用条：TNO 标志性分段刻度进度条 */
 				[data-theme-plugin="tno-1962"] .ctx-bar {
 					height: 6px;
+					border-radius: 999px;
 					border: 1px solid var(--border);
 					background: var(--surface-0);
 					padding: 1px;
 				}
 				[data-theme-plugin="tno-1962"] .ctx-fill {
+					border-radius: inherit;
 					background: repeating-linear-gradient(
 						90deg,
 						var(--accent) 0px,

@@ -24,7 +24,7 @@
 		const bars = [0, 1, 2, 3, 4].map((i) => {
 			const x = (4.2 + i * 2.9).toFixed(1);
 			const active = i < level;
-			const fill = active ? (i === 4 ? "var(--yellow)" : "var(--green)") : "currentColor";
+			const fill = active ? (i === 4 ? "var(--yellow)" : "currentColor") : "currentColor";
 			return `<rect x="${x}" y="8.2" width="2.1" height="7.6" fill="${fill}" stroke="none" opacity="${active ? "1" : "0.18"}"/>`;
 		}).join("");
 		return `<polygon points="2.2,6 18.8,6 20.2,7.4 20.2,16.6 18.8,18 2.2,18" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="20.6" y="9.5" width="2" height="5" fill="currentColor" stroke="none"/>${bars}`;
@@ -50,7 +50,7 @@
 				"--accent-bg": "#0a2528",
 				"--accent-ink": "#040c0d",
 				"--accent-soft": "rgba(84, 220, 211, 0.20)",
-				"--caret": "#68f092",
+				"--caret": "#54dcd3",
 				// 深墨青 CRT 屏幕玻璃 + 厚重炭灰暗钢机箱外壳
 				"--surface-0": "#040b0d",
 				"--surface-1": "#081417",
@@ -62,14 +62,14 @@
 				"--border-hover": "#54dcd3",
 				"--text": "#d7eeec",
 				"--muted": "#729a9c",
-				"--green": "#68f092",
+				"--green": "#47b884",
 				"--red": "#eb6b76",
 				"--yellow": "#f2c45a",
 				"--green-bg": "#0a2316",
 				"--red-bg": "#2b1216",
 				"--yellow-bg": "#261e0c",
 				"--red-ink": "#ff9ea7",
-				"--green-soft": "rgba(104, 240, 146, 0.18)",
+				"--green-soft": "rgba(71, 184, 132, 0.16)",
 				"--yellow-soft": "rgba(242, 196, 90, 0.18)",
 			},
 			light: {
@@ -134,10 +134,10 @@
 				'<polyline class="tno-trace t2" points="10.4,8.6 13.6,8.6 15.6,7.4" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="square"/>',
 				'<polyline class="tno-trace t3" points="10.4,11.8 14.0,11.8 16.0,12.8" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="square"/>',
 				'<polyline class="tno-trace t4" points="10.4,15.0 12.8,15.0 14.6,16.6" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="square"/>',
-				'<circle class="tno-node n1" cx="15.8" cy="3.6" r="1.45" fill="var(--green)" stroke="none"/>',
+				'<circle class="tno-node n1" cx="15.8" cy="3.6" r="1.45" fill="var(--pi-spark)" stroke="none"/>',
 				'<circle class="tno-node n2" cx="17.1" cy="7.3" r="1.45" fill="currentColor" stroke="none"/>',
 				'<circle class="tno-node n3" cx="17.3" cy="13.0" r="1.45" fill="var(--red)" stroke="none"/>',
-				'<circle class="tno-node n4" cx="15.8" cy="16.8" r="1.45" fill="var(--green)" stroke="none"/>',
+				'<circle class="tno-node n4" cx="15.8" cy="16.8" r="1.45" fill="currentColor" stroke="none"/>',
 			].join(""),
 
 			// 24x24 TNO 双色线框工具组（青色主体 + 珊瑚红/荧光绿点缀，呼应原版情报/科研/经济面板图标）
@@ -148,7 +148,7 @@
 					'<line x1="3" y1="8" x2="21" y2="8" stroke="currentColor" stroke-width="1.15" opacity="0.6"/>',
 					'<rect x="5" y="5.3" width="2" height="1.4" fill="var(--red)" stroke="none"/>',
 					'<polyline class="tno-prompt" points="7,11.2 10.8,13.8 7,16.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"/>',
-					'<rect class="tno-cursor" x="12.8" y="15.2" width="4.8" height="1.8" fill="var(--green)" stroke="none"/>',
+					'<rect class="tno-cursor" x="12.8" y="15.2" width="4.8" height="1.8" fill="currentColor" stroke="none"/>',
 				].join(""),
 				// 机密档案法典（还原 TNO 右上角青书+红书签风格）+ 激光扫描束
 				read: [
@@ -157,25 +157,25 @@
 					'<line x1="7.2" y1="11.5" x2="16.8" y2="11.5" stroke="currentColor" stroke-width="1.25" opacity="0.6"/>',
 					'<line x1="7.2" y1="15" x2="16.8" y2="15" stroke="currentColor" stroke-width="1.25" opacity="0.6"/>',
 					'<line x1="7.2" y1="18.2" x2="13.2" y2="18.2" stroke="currentColor" stroke-width="1.25" opacity="0.6"/>',
-					'<line class="tno-scanbar" x1="5" y1="10" x2="19" y2="10" stroke="var(--green)" stroke-width="1.7"/>',
+					'<line class="tno-scanbar" x1="5" y1="10" x2="19" y2="10" stroke="currentColor" stroke-width="1.7"/>',
 				].join(""),
 				// 军工蓝图蚀刻：青框 + 荧光绿蚀刻折线
 				write: [
 					'<polygon points="4,3.5 16,3.5 20,7.5 20,20.5 4,20.5" fill="none" stroke="currentColor" stroke-width="1.55"/>',
-					'<polyline class="tno-beam" points="7.5,14.5 11,11 13.5,13.5 17,9.5" fill="none" stroke="var(--green)" stroke-width="1.75" stroke-linecap="square"/>',
+					'<polyline class="tno-beam" points="7.5,14.5 11,11 13.5,13.5 17,9.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square"/>',
 					'<rect x="7.5" y="17" width="9" height="1.5" fill="currentColor" stroke="none" opacity="0.6"/>',
 				].join(""),
 				// 激光矢量刻刀：青刀体 + 珊瑚红切割基线
 				edit: [
 					'<polygon points="15.2,3.2 20.8,8.8 9.2,20.4 3.6,20.4 3.6,14.8" fill="none" stroke="currentColor" stroke-width="1.55"/>',
 					'<line x1="12.6" y1="5.8" x2="18.2" y2="11.4" stroke="var(--red)" stroke-width="1.6"/>',
-					'<line class="tno-beam" x1="12" y1="20.4" x2="21" y2="20.4" stroke="var(--green)" stroke-width="1.8" stroke-linecap="square"/>',
+					'<line class="tno-beam" x1="12" y1="20.4" x2="21" y2="20.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>',
 				].join(""),
 				// 雷达示波器搜索：青八角雷达盘 + 荧光绿指针 + 珊瑚红目标回波
 				grep: [
 					'<polygon points="11,3 17,5.5 19.5,11.5 17,17.5 11,20 5,17.5 2.5,11.5 5,5.5" fill="none" stroke="currentColor" stroke-width="1.5"/>',
 					'<line x1="16.5" y1="17" x2="21.5" y2="21.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"/>',
-					'<line class="tno-sweep" x1="11" y1="11.5" x2="11" y2="5.2" stroke="var(--green)" stroke-width="1.6" stroke-linecap="square"/>',
+					'<line class="tno-sweep" x1="11" y1="11.5" x2="11" y2="5.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/>',
 					'<circle class="tno-ping" cx="14.2" cy="9.2" r="1.55" fill="var(--red)" stroke="none"/>',
 				].join(""),
 				// 卫星轨道锁敌框：青四角准星 + 珊瑚红中心标靶
@@ -192,7 +192,7 @@
 				// 大型机磁带阵列：青框 + 绿/青/红三色状态总线灯
 				ls: [
 					'<rect x="3" y="4" width="18" height="4.2" fill="none" stroke="currentColor" stroke-width="1.4"/>',
-					'<rect class="tno-rack r1" x="5.2" y="5.3" width="2.2" height="1.6" fill="var(--green)" stroke="none"/>',
+					'<rect class="tno-rack r1" x="5.2" y="5.3" width="2.2" height="1.6" fill="currentColor" stroke="none"/>',
 					'<line x1="9.5" y1="6.1" x2="18.5" y2="6.1" stroke="currentColor" stroke-width="1.3"/>',
 					'<rect x="3" y="9.9" width="18" height="4.2" fill="none" stroke="currentColor" stroke-width="1.4"/>',
 					'<rect class="tno-rack r2" x="5.2" y="11.2" width="2.2" height="1.6" fill="currentColor" stroke="none"/>',
@@ -204,7 +204,7 @@
 				// 六边形反应堆核心模块：青外环 + 荧光绿内核 + 珊瑚红堆芯
 				default: [
 					'<polygon class="tno-hex" points="12,2.5 20.2,7.2 20.2,16.8 12,21.5 3.8,16.8 3.8,7.2" fill="none" stroke="currentColor" stroke-width="1.6"/>',
-					'<polygon class="tno-core-inner" points="12,7.2 16.2,9.6 16.2,14.4 12,16.8 7.8,14.4 7.8,9.6" fill="none" stroke="var(--green)" stroke-width="1.4"/>',
+					'<polygon class="tno-core-inner" points="12,7.2 16.2,9.6 16.2,14.4 12,16.8 7.8,14.4 7.8,9.6" fill="none" stroke="currentColor" stroke-width="1.4"/>',
 					'<rect x="10.8" y="10.8" width="2.4" height="2.4" fill="var(--red)" stroke="none"/>',
 				].join(""),
 			},
@@ -212,20 +212,20 @@
 			// 7 档核能燃料棒思考强度（1-5 绿/黄燃料棒，6 级珊瑚红核控超频）
 			effort: [0, 1, 2, 3, 4, 5, 6].map(effortBar),
 			// v2.3 思考强度逐档冷战荧光配色与线宽（暗钢 → 荧光青 → 磷光绿 → 警示琥珀 → 一级战备珊瑚红）
-			effortColors: ["#476867", "#3c9e98", "#54dcd3", "#68f092", "#b8e86b", "#f2c45a", "#eb6b76"],
+			effortColors: ["#476867", "#2e7f7c", "#54dcd3", "#7ef0e8", "#c9b36b", "#f2c45a", "#eb6b76"],
 			effortWidths: [1.4, 1.5, 1.6, 1.75, 1.9, 2.05, 2.2],
 
 			// 三态防爆护盾权限系统（还原 TNO 红锁 / 青盾 / 绿放行三色语义）
 			permModes: {
 				strict: '<polygon points="12,2.5 20,6 20,13.5 12,21.5 4,13.5 4,6" fill="none" stroke="var(--red)" stroke-width="1.6"/><rect x="8.5" y="11" width="7" height="5.2" fill="var(--red)" stroke="none" opacity="0.88"/><path d="M10 11V9.2a2 2 0 0 1 4 0V11" fill="none" stroke="var(--red)" stroke-width="1.6"/>',
 				ask: '<polygon points="12,2.5 20,6 20,13.5 12,21.5 4,13.5 4,6" fill="none" stroke="currentColor" stroke-width="1.6"/><polyline points="9.6,9.2 11,7.8 13.4,7.8 14.6,9.2 14.6,10.8 12,12.4 12,13.8" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="11.1" y="15.4" width="1.8" height="1.8" fill="var(--red)" stroke="none"/>',
-				allow: '<polygon points="12,2.5 20,6 20,13.5 12,21.5 4,13.5 4,6" fill="none" stroke="var(--green)" stroke-width="1.6"/><polygon points="13.2,6.8 8.4,12.8 12,12.8 10.8,17.4 15.8,11.2 12.2,11.2" fill="var(--green)" stroke="none"/>',
+				allow: '<polygon points="12,2.5 20,6 20,13.5 12,21.5 4,13.5 4,6" fill="none" stroke="var(--accent)" stroke-width="1.6"/><polygon points="13.2,6.8 8.4,12.8 12,12.8 10.8,17.4 15.8,11.2 12.2,11.2" fill="var(--accent)" stroke="none"/>',
 			},
 			perm: '<polygon points="12,2.5 20,6 20,13.5 12,21.5 4,13.5 4,6" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="10.2" y="10.2" width="3.6" height="3.6" fill="currentColor" stroke="none"/>',
 
 			// 指令三态
 			bang: {
-				m0: '<polyline points="5,7 11,12 5,17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/><line x1="12.5" y1="17" x2="19.5" y2="17" stroke="var(--green)" stroke-width="1.8" stroke-linecap="square"/>',
+				m0: '<polyline points="5,7 11,12 5,17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/><line x1="12.5" y1="17" x2="19.5" y2="17" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>',
 				m1: '<polygon points="12,3 21,19.5 3,19.5" fill="none" stroke="var(--yellow)" stroke-width="1.6"/><line x1="12" y1="8.8" x2="12" y2="14" stroke="var(--yellow)" stroke-width="1.8"/><rect x="11" y="15.8" width="2" height="2" fill="var(--yellow)" stroke="none"/>',
 				m2: '<line x1="8.5" y1="4.5" x2="8.5" y2="14.5" stroke="var(--red)" stroke-width="2.1"/><rect x="7.4" y="17" width="2.2" height="2.2" fill="var(--red)" stroke="none"/><line x1="15.5" y1="4.5" x2="15.5" y2="14.5" stroke="var(--red)" stroke-width="2.1"/><rect x="14.4" y="17" width="2.2" height="2.2" fill="var(--red)" stroke="none"/>',
 			},
@@ -235,19 +235,19 @@
 			// 核控紧急中止八角闸
 			stop: '<polygon points="8,3 16,3 21,8 21,16 16,21 8,21 3,16 3,8" fill="none" stroke="var(--red)" stroke-width="1.6"/><rect x="8.8" y="8.8" width="6.4" height="6.4" fill="var(--red)" stroke="none"/>',
 			// 液压数据压缩钳（青钳+绿核）
-			compact: '<polyline class="tno-jaw-l" points="3,7 8.5,12 3,17" fill="none" stroke="currentColor" stroke-width="1.8"/><polyline class="tno-jaw-r" points="21,7 15.5,12 21,17" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="10.6" y="6" width="2.8" height="12" fill="var(--green)" stroke="none"/>',
+			compact: '<polyline class="tno-jaw-l" points="3,7 8.5,12 3,17" fill="none" stroke="currentColor" stroke-width="1.8"/><polyline class="tno-jaw-r" points="21,7 15.5,12 21,17" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="10.6" y="6" width="2.8" height="12" fill="currentColor" stroke="none"/>',
 			// 量子处理器芯片（模型）
-			model: '<rect x="6.5" y="6.5" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9.8" y="9.8" width="4.4" height="4.4" fill="var(--green)" stroke="none"/><line x1="9.5" y1="3" x2="9.5" y2="6.5" stroke="currentColor" stroke-width="1.4"/><line x1="14.5" y1="3" x2="14.5" y2="6.5" stroke="currentColor" stroke-width="1.4"/><line x1="9.5" y1="17.5" x2="9.5" y2="21" stroke="currentColor" stroke-width="1.4"/><line x1="14.5" y1="17.5" x2="14.5" y2="21" stroke="currentColor" stroke-width="1.4"/><line x1="3" y1="9.5" x2="6.5" y2="9.5" stroke="currentColor" stroke-width="1.4"/><line x1="3" y1="14.5" x2="6.5" y2="14.5" stroke="currentColor" stroke-width="1.4"/><line x1="17.5" y1="9.5" x2="21" y2="9.5" stroke="currentColor" stroke-width="1.4"/><line x1="17.5" y1="14.5" x2="21" y2="14.5" stroke="currentColor" stroke-width="1.4"/>',
+			model: '<rect x="6.5" y="6.5" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9.8" y="9.8" width="4.4" height="4.4" fill="currentColor" stroke="none"/><line x1="9.5" y1="3" x2="9.5" y2="6.5" stroke="currentColor" stroke-width="1.4"/><line x1="14.5" y1="3" x2="14.5" y2="6.5" stroke="currentColor" stroke-width="1.4"/><line x1="9.5" y1="17.5" x2="9.5" y2="21" stroke="currentColor" stroke-width="1.4"/><line x1="14.5" y1="17.5" x2="14.5" y2="21" stroke="currentColor" stroke-width="1.4"/><line x1="3" y1="9.5" x2="6.5" y2="9.5" stroke="currentColor" stroke-width="1.4"/><line x1="3" y1="14.5" x2="6.5" y2="14.5" stroke="currentColor" stroke-width="1.4"/><line x1="17.5" y1="9.5" x2="21" y2="9.5" stroke="currentColor" stroke-width="1.4"/><line x1="17.5" y1="14.5" x2="21" y2="14.5" stroke="currentColor" stroke-width="1.4"/>',
 			// 战术控制台终端
-			terminal: '<polygon points="3,4 19,4 21,6 21,20 5,20 3,18" fill="none" stroke="currentColor" stroke-width="1.6"/><polyline points="7,9.5 11,12.5 7,15.5" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="12.5" y1="15.5" x2="17" y2="15.5" stroke="var(--green)" stroke-width="1.6"/>',
+			terminal: '<polygon points="3,4 19,4 21,6 21,20 5,20 3,18" fill="none" stroke="currentColor" stroke-width="1.6"/><polyline points="7,9.5 11,12.5 7,15.5" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="12.5" y1="15.5" x2="17" y2="15.5" stroke="currentColor" stroke-width="1.6"/>',
 			// 矢量刷新环
 			refresh: '<polyline points="19,5 19,10 14,10" fill="none" stroke="currentColor" stroke-width="1.6"/><polyline points="5,19 5,14 10,14" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M18.8 10A7.2 7.2 0 0 0 6.2 7.6M5.2 14a7.2 7.2 0 0 0 12.6 2.4" fill="none" stroke="currentColor" stroke-width="1.6"/>',
 			// 轨道转向
-			steer: '<polyline points="4,18 11,11 19,11" fill="none" stroke="currentColor" stroke-width="1.7"/><polyline points="15,7 19,11 15,15" fill="none" stroke="var(--green)" stroke-width="1.7"/><rect x="3" y="5" width="4" height="4" fill="var(--red)" stroke="none"/>',
+			steer: '<polyline points="4,18 11,11 19,11" fill="none" stroke="currentColor" stroke-width="1.7"/><polyline points="15,7 19,11 15,15" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="3" y="5" width="4" height="4" fill="var(--red)" stroke="none"/>',
 			// 任务队列堆栈
-			queue: '<rect x="3" y="5" width="18" height="3.2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="10.4" width="14" height="3.2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="15.8" width="10" height="3.2" fill="none" stroke="currentColor" stroke-width="1.5"/><polyline points="17.5,14.5 21,17.4 17.5,20.3" fill="none" stroke="var(--green)" stroke-width="1.6"/>',
+			queue: '<rect x="3" y="5" width="18" height="3.2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="10.4" width="14" height="3.2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="15.8" width="10" height="3.2" fill="none" stroke="currentColor" stroke-width="1.5"/><polyline points="17.5,14.5 21,17.4 17.5,20.3" fill="none" stroke="currentColor" stroke-width="1.6"/>',
 			ui: {
-				planOff: '<rect x="3.5" y="4" width="17" height="16" fill="none" stroke="currentColor" stroke-width="1.5"/><polyline points="7.5,12 10.5,15 16.5,9" fill="none" stroke="var(--green)" stroke-width="1.8"/>',
+				planOff: '<rect x="3.5" y="4" width="17" height="16" fill="none" stroke="currentColor" stroke-width="1.5"/><polyline points="7.5,12 10.5,15 16.5,9" fill="none" stroke="currentColor" stroke-width="1.8"/>',
 				planOn: '<polygon points="12,3 20,7 20,17 12,21 4,17 4,7" fill="none" stroke="var(--red)" stroke-width="1.5"/><rect x="9" y="11" width="6" height="5" fill="var(--red)" stroke="none" opacity="0.85"/><path d="M10.2 11V9.3a1.8 1.8 0 0 1 3.6 0V11" fill="none" stroke="var(--red)" stroke-width="1.5"/>',
 				// v2.3 过程展示框缩略图标：冷战叠层微缩档案卡（24×24 极简硬棱）
 				process: '<polygon points="3.5,5.5 14.5,5.5 16.5,7.5 20.5,7.5 20.5,10.5 3.5,10.5" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="3.5" y1="14.2" x2="20.5" y2="14.2" stroke="currentColor" stroke-width="1.6"/><line x1="3.5" y1="18.2" x2="16.5" y2="18.2" stroke="currentColor" stroke-width="1.6"/><rect x="18" y="17.2" width="2.5" height="2" fill="currentColor" stroke="none"/>',
@@ -256,7 +256,7 @@
 				toolError: '<line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" stroke-width="2.1"/><line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" stroke-width="2.1"/><polyline points="3.5,7 3.5,3.5 7,3.5" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.7"/><polyline points="17,20.5 20.5,20.5 20.5,17" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.7"/>',
 				toolRunning: '<svg class="ic tno-run-radar" viewBox="0 0 18 18" width="15" height="15" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="3 2" opacity="0.7"/><line x1="9" y1="1.8" x2="9" y2="4.2" stroke="currentColor" stroke-width="1.2" opacity="0.65"/><line x1="9" y1="13.8" x2="9" y2="16.2" stroke="currentColor" stroke-width="1.2" opacity="0.65"/><g class="tno-radar-arm"><line x1="9" y1="9" x2="14.2" y2="4.8" stroke="currentColor" stroke-width="1.6"/><polygon points="9,9 14.5,5 15.2,9" fill="currentColor" stroke="none" opacity="0.28"/></g><circle cx="9" cy="9" r="1.6" fill="currentColor" stroke="none"/></svg>',
 				themeEdit: '<polygon points="14.5,3.5 20.5,9.5 9.5,20.5 3.5,20.5 3.5,14.5" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="12" y1="6" x2="18" y2="12" stroke="var(--red)" stroke-width="1.5"/>',
-				themeAdd: '<rect x="3.5" y="3.5" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="12" y1="7.5" x2="12" y2="16.5" stroke="var(--green)" stroke-width="1.8"/><line x1="7.5" y1="12" x2="16.5" y2="12" stroke="var(--green)" stroke-width="1.8"/>',
+				themeAdd: '<rect x="3.5" y="3.5" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="12" y1="7.5" x2="12" y2="16.5" stroke="currentColor" stroke-width="1.8"/><line x1="7.5" y1="12" x2="16.5" y2="12" stroke="currentColor" stroke-width="1.8"/>',
 				// v2.3 主题卡片划出删除槽位：硬棱销毁炉
 				themeDelete: '<line x1="4" y1="6.5" x2="20" y2="6.5" stroke="currentColor" stroke-width="1.7"/><polyline points="9,6.5 9,4 15,4 15,6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="6.2,6.5 7.4,20 16.6,20 17.8,6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="10" y1="10.2" x2="10.4" y2="16.4" stroke="currentColor" stroke-width="1.5"/><line x1="14" y1="10.2" x2="13.6" y2="16.4" stroke="currentColor" stroke-width="1.5"/>',
 			},
@@ -305,7 +305,7 @@
 			thinkingLabel: `
 				details.thinking.streaming summary .tlabel {
 					letter-spacing: 0.08em;
-					background: linear-gradient(90deg, var(--muted) 0%, var(--accent) 40%, var(--green) 50%, var(--accent) 60%, var(--muted) 100%);
+					background: linear-gradient(90deg, var(--accent) 0%, var(--pi-spark) 42%, #ecfffe 68%, var(--accent) 100%);
 					background-size: 220% 100%;
 					-webkit-background-clip: text;
 					background-clip: text;
@@ -329,8 +329,70 @@
 			`,
 			// 4. 工具执行中：硬件级独立矢量编排
 			toolIconRunning: `
+				/* 运行中工具块：非对称 CRT 荧光管曲线——140ms 干脆通电亮起 + 2.6s 极克制左侧亮轨微呼吸 + 380ms 柔和余辉回落 */
+				details.tool-exec {
+					position: relative;
+					isolation: isolate;
+					transition: border-color 0.36s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+				}
+				details.tool-exec > * {
+					position: relative;
+					z-index: 1;
+				}
+				details.tool-exec::before {
+					content: "";
+					position: absolute;
+					inset: 0;
+					pointer-events: none;
+					z-index: 0;
+					opacity: 0;
+					background: linear-gradient(90deg, rgba(84, 220, 211, 0.24) 0%, rgba(84, 220, 211, 0.08) 48%, transparent 100%);
+					transition: opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+				}
+				[data-theme="light"] details.tool-exec::before {
+					background: linear-gradient(90deg, rgba(12, 109, 104, 0.17) 0%, rgba(12, 109, 104, 0.05) 48%, transparent 100%);
+				}
+				/* 左边"灯带"在所有状态都保持 2px：只换颜色和辉光，宽度变了文字会左右挪 */
+				details.tool-exec.running {
+					border: 1px solid rgba(84, 220, 211, 0.62);
+					border-left: 2px solid var(--accent);
+					box-shadow: inset 3px 0 12px -4px rgba(84, 220, 211, 0.42), 0 0 0 1px rgba(84, 220, 211, 0.14);
+					transition: border-color 0.14s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+					animation: tno-rail-hum 2.6s ease-in-out infinite;
+				}
+				details.tool-exec.running::before {
+					opacity: 1;
+					transition: opacity 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+				}
+				[data-theme="light"] details.tool-exec.running {
+					border-color: rgba(12, 109, 104, 0.48);
+					box-shadow: inset 3px 0 12px -4px rgba(12, 109, 104, 0.28), 0 0 0 1px rgba(12, 109, 104, 0.10);
+					animation: none;
+				}
+				@keyframes tno-rail-hum {
+					0%, 100% { box-shadow: inset 3px 0 11px -4px rgba(84, 220, 211, 0.36), 0 0 0 1px rgba(84, 220, 211, 0.12); }
+					50% { box-shadow: inset 3px 0 18px -3px rgba(84, 220, 211, 0.58), 0 0 0 1px rgba(84, 220, 211, 0.22); }
+				}
+				details.tool-exec summary .tool-label,
+				details.tool-exec summary .tool-args {
+					transition: color 0.26s ease, opacity 0.26s ease;
+				}
+				/* 运行中只改颜色和辉光：加粗会让标签变宽、把右边的命令文本顶偏一格 */
+				details.tool-exec.running summary .tool-label {
+					color: var(--pi-spark);
+					letter-spacing: 0.06em;
+					text-shadow: 0 0 6px rgba(138, 255, 245, 0.45);
+				}
+				[data-theme="light"] details.tool-exec.running summary .tool-label,
+				[data-theme="light"] details.tool-exec.running summary .ic {
+					color: var(--accent-strong);
+				}
+				details.tool-exec.running summary .tool-args {
+					color: var(--text);
+					opacity: 0.96;
+				}
 				details.tool-exec.running summary .ic {
-					color: var(--accent);
+					color: var(--pi-spark);
 					overflow: visible;
 				}
 				details.tool-exec.running summary .ic .tno-scanbar {
@@ -408,6 +470,10 @@
 			// 5. 工具完成/异常：TNO 绿/珊瑚红三色框锁止
 			toolIconDone: `
 				details.tool-exec.ok summary .ic {
+					color: var(--muted);
+					transition: color 0.2s ease;
+				}
+				details.tool-exec.ok .status.ok .ic {
 					color: var(--green);
 					animation: tno-lock-confirm 0.34s cubic-bezier(0.16, 1, 0.3, 1) 1;
 				}
@@ -691,22 +757,24 @@
 			}
 			[data-theme-plugin="${ID}"] .chat-title {
 				font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, "PingFang SC", monospace;
-				color: var(--green);
+				color: var(--text);
 				letter-spacing: 0.06em;
 				text-transform: uppercase;
 			}
 			/* 上下文占用条：TNO 标志性斜纹/锯齿核战备刻度条 */
 			[data-theme-plugin="${ID}"] .ctx-bar {
 				height: 8px;
+				border-radius: 999px;
 				border: 1px solid var(--accent);
 				background: var(--surface-0);
 				padding: 1px;
 			}
 			[data-theme-plugin="${ID}"] .ctx-fill {
+				border-radius: inherit;
 				background: repeating-linear-gradient(
 					-55deg,
-					var(--green) 0px,
-					var(--green) 4px,
+					var(--accent) 0px,
+					var(--accent) 4px,
 					var(--surface-0) 4px,
 					var(--surface-0) 6px
 				);
@@ -720,7 +788,7 @@
 				background: repeating-linear-gradient(-55deg, var(--red) 0px, var(--red) 4px, var(--surface-0) 4px, var(--surface-0) 6px);
 			}
 			[data-theme-plugin="${ID}"] .ctx-label {
-				color: var(--green);
+				color: var(--muted);
 				font-weight: 700;
 				letter-spacing: 0.04em;
 			}
@@ -737,32 +805,55 @@
 				border-left: 3px solid var(--yellow);
 				background: var(--surface-1);
 			}
-			[data-theme-plugin="${ID}"] .md code {
+			[data-theme-plugin="${ID}"] .md :not(pre) > code {
 				border: 1px solid var(--border);
-				color: var(--green);
+				color: var(--accent);
 				background: var(--code-bg);
+				padding: 0 4px;
 			}
-			/* 代码块：还原 TNO 原版「实心荧光青底黑字 > 标题条」+ 深黑示波器网格区 */
+			/* 代码块：暗钢 TNO 铭牌标题条（保留青色左轨，去掉刺眼通栏亮条）+ 干净无框代码区 */
 			[data-theme-plugin="${ID}"] .codeblock {
-				border: 1px solid var(--accent);
+				border: 1px solid var(--border);
 				background: var(--code-bg);
 			}
 			[data-theme-plugin="${ID}"] .codeblock-head {
-				background: var(--accent);
-				color: var(--accent-ink);
-				border-bottom: 1px solid var(--accent);
+				background: var(--surface-2);
+				color: var(--text);
+				border-bottom: 1px solid var(--border);
+				border-left: 3px solid var(--accent);
 				font-family: ui-monospace, Menlo, monospace;
-				font-weight: 800;
+				font-weight: 700;
 				letter-spacing: 0.07em;
 				text-transform: uppercase;
 			}
-			/* 思考块 & 工具行：TNO 三色语义只用于图标/标签，节点本身无边框、无填充 */
+			[data-theme-plugin="${ID}"] .codeblock pre code {
+				border: 0;
+				background: transparent;
+				padding: 0;
+				color: var(--text);
+			}
+			/* 思考块 & 工具行：已完成回落静默暗青玻璃，运行中由 toolIconRunning 通电浮起 */
 			[data-theme-plugin="${ID}"] details.thinking summary .tlabel,
 			[data-theme-plugin="${ID}"] .tool-label {
 				letter-spacing: 0.06em;
 				color: var(--accent);
 			}
-			[data-theme-plugin="${ID}"] details.tool-exec.ok .tool-label { color: var(--green); }
+			[data-theme-plugin="${ID}"] details.tool-exec {
+				border: 1px solid var(--border);
+				border-left: 2px solid var(--border);
+				background: var(--surface-1);
+				/* 行与行之间留白；margin 加在行内而不是 .node-slot 上，
+				   否则滚筒按 rect 求和算高度时会漏掉这段间距，最后一行被裁掉 */
+				margin-block: var(--sp-1);
+			}
+			[data-theme-plugin="${ID}"] details.tool-exec > summary {
+				padding-inline: var(--sp-2);
+			}
+			[data-theme-plugin="${ID}"] details.tool-exec.ok {
+				border-color: rgba(42, 93, 96, 0.55);
+			}
+			[data-theme-plugin="${ID}"] details.tool-exec.ok .tool-label { color: var(--text); opacity: 0.85; }
+			[data-theme-plugin="${ID}"] details.tool-exec.error { border-left: 2px solid var(--red); }
 			[data-theme-plugin="${ID}"] details.tool-exec.error .tool-label { color: var(--red); }
 			[data-theme-plugin="${ID}"] details.thinking .thinking-body,
 			[data-theme-plugin="${ID}"] .tool-body {

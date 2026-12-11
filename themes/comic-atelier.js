@@ -663,11 +663,13 @@
 			/* 上下文进度条：流动水彩彩虹笔触条 */
 			[data-theme-plugin="${ID}"] .ctx-bar {
 				height: 6.5px;
+				border-radius: 999px;
 				border: 1.5px solid var(--border);
 				background: var(--surface-0);
 				overflow: hidden;
 			}
 			[data-theme-plugin="${ID}"] .ctx-fill {
+				border-radius: inherit;
 				background: linear-gradient(90deg, var(--accent), var(--pi-spark), var(--green));
 			}
 			[data-theme-plugin="${ID}"] .ctx-chip.warn .ctx-fill {
