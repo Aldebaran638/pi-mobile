@@ -1523,10 +1523,23 @@ server.listen(PORT, HOST, () => {
 	line("  Windows host, so the phone can use the host's LAN IP.");
 	if (process.env.DEV === "1") {
 		line("  dev:      live-reload ON (fs.watch on frontend/dist, __dev_reload broadcast)");
-		fs.watch(WEB_DIR, (event, filename) => {
-			if (!filename) return;
-			console.log("[dev]", event, filename);
-			broadcast({ type: "__dev_reload", file: String(filename) });
+		// 构建是"写 dist.next 再 rename 顶替"，目录被换掉后旧 watcher 失效，所以要重新挂。
+		const arm = () => {
+			const watcher = fs.watch(WEB_DIR, (event, filename) => {
+				if (!filename) return;
+				console.log("[dev]", event, filename);
+				broadcast({ type: "__dev_reload", file: String(filename) });
+			});
+			watcher.on("error", () => {});
+			return watcher;
+		};
+		let watcher = arm();
+		fs.watch(path.dirname(WEB_DIR), (event, filename) => {
+			if (filename !== "dist") return;
+			setTimeout(() => {
+				try { watcher.close(); } catch {}
+				watcher = arm();
+			}, 60);
 		});
 	}
 });
