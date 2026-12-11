@@ -23,7 +23,8 @@ export function Disclosure({className,summary,children,defaultOpen=false,onOpenC
   const toggle=()=>{
     stopAll();
     // 只有"正在收起"时的点击算撤销；正在展开时点，按收起处理（否则连点两下会卡在展开态）
-    if(phase.current==="closing"){phase.current="idle";setCollapsed(false);return;}
+    // 收起开始时就通知过 false（比如删掉了展开记忆），撤销要把状态补回来
+    if(phase.current==="closing"){phase.current="idle";setCollapsed(false);onOpenChange?.(true);return;}
     if(open){
       onOpenChange?.(false);
       phase.current="closing";setCollapsed(true);

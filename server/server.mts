@@ -1534,12 +1534,18 @@ server.listen(PORT, HOST, () => {
 			return watcher;
 		};
 		let watcher = arm();
+		// rename 会在父目录连续触发多次（dist→dist.prev、dist.next→dist），合并成一次重挂。
+		// 重挂之后主动广播一次：旧 watcher 在目录被替换的那一刻就不再收到事件，
+		// 光靠它可能漏掉这次构建，浏览器要等下次改动才刷新。
+		let rearm: ReturnType<typeof setTimeout> | undefined;
 		fs.watch(path.dirname(WEB_DIR), (event, filename) => {
 			if (filename !== "dist") return;
-			setTimeout(() => {
+			clearTimeout(rearm);
+			rearm = setTimeout(() => {
 				try { watcher.close(); } catch {}
 				watcher = arm();
-			}, 60);
+				broadcast({ type: "__dev_reload", file: "dist" });
+			}, 200);
 		});
 	}
 });

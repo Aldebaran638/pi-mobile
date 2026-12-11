@@ -23,8 +23,9 @@ test("收起时正文先跟着动画收上去，再摘掉 open",()=>{
   expect(changes).toEqual([false]);
 });
 
-test("收起到一半又点会留在展开态",()=>{
-  const {container}=render(view());
+test("收起到一半又点会留在展开态，并把展开状态补报回去",()=>{
+  const changes:boolean[]=[];
+  const {container}=render(view(open=>changes.push(open)));
   const details=container.querySelector("details")!;
   const summary=details.querySelector("summary")!;
   fireEvent.click(summary);
@@ -33,6 +34,7 @@ test("收起到一半又点会留在展开态",()=>{
   expect(details.hasAttribute("data-collapsed")).toBe(false);
   act(()=>{vi.advanceTimersByTime(300);});
   expect(details.open).toBe(true);
+  expect(changes).toEqual([false,true]);   // 撤销要补一次 true，否则记忆里记成关了
 });
 
 test("展开先从 0fr 起步，下一帧再过渡到 1fr",()=>{
