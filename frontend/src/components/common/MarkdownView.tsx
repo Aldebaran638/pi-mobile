@@ -1,5 +1,5 @@
-import {memo,isValidElement,type ReactNode} from "react";
-import Markdown,{defaultUrlTransform} from "react-markdown";
+import {memo,useMemo,isValidElement,type ReactNode} from "react";
+import Markdown,{defaultUrlTransform,type Components} from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {balanceFences,summaryMarkdown} from "../../domain/markdown";
 import {api} from "../../store/runtime";
@@ -39,8 +39,14 @@ function plain(children:ReactNode):string {
   if(Array.isArray(children))return children.map(plain).join("");
   return isValidElement<{children?:ReactNode}>(children)?plain(children.props.children):"";
 }
-export const MarkdownView=memo(function MarkdownView({source,sessionFile,summary=false}:{source:string;sessionFile:string;summary?:boolean}){
-  return <div className="md"><Markdown skipHtml remarkPlugins={[remarkGfm]} urlTransform={url=>url.startsWith("file:")?url:defaultUrlTransform(url)} components={{
+// 这两个 prop 必须是稳定引用：每次渲染新建数组/函数会让 remark 重新建处理器。
+const remarkPlugins=[remarkGfm];
+const urlTransform=(url:string)=>url.startsWith("file:")?url:defaultUrlTransform(url);
+
+// components 里每条都是自定义组件类型。如果每次渲染新建这些函数，react-markdown 会把
+// 它们当成新类型整棵重建——流式每吐一个字代码块就被卸载重挂（动画重播、滚动复位、疯狂闪烁）。
+function markdownComponents(sessionFile:string):Components{
+  return {
     a:({href,children})=>{
       if(!href)return <span>{children}</span>;
       if(href.startsWith("file:")){
@@ -52,5 +58,10 @@ export const MarkdownView=memo(function MarkdownView({source,sessionFile,summary
     },
     img:({src,alt})=>typeof src==="string"&&src?<ImageButton src={mediaUrl(src,sessionFile)} alt={alt??"图片"}/>:null,
     pre:({children})=><div className="codeblock"><div className="codeblock-head"><span>{isValidElement<{className?:string}>(children)?children.props.className?.replace(/^language-/,"")??"代码":"代码"}</span><button className="icon-btn" aria-label="复制代码" onClick={()=>void navigator.clipboard?.writeText(plain(children)).then(()=>notify("已复制"),()=>notify("无法访问剪贴板"))}><Icon slot="ui.copy" size={16}/></button></div><pre>{children}</pre></div>,
-  }}>{balanceFences(summary?summaryMarkdown(source):source)}</Markdown></div>;
+  };
+}
+
+export const MarkdownView=memo(function MarkdownView({source,sessionFile,summary=false}:{source:string;sessionFile:string;summary?:boolean}){
+  const components=useMemo(()=>markdownComponents(sessionFile),[sessionFile]);
+  return <div className="md"><Markdown skipHtml remarkPlugins={remarkPlugins} urlTransform={urlTransform} components={components}>{balanceFences(summary?summaryMarkdown(source):source)}</Markdown></div>;
 });

@@ -94,6 +94,8 @@
 	--dur-enter: 0.26s;   /* 节点/消息入场、展开高度 */
 	--dur-base: 0.24s;
 	--dur-drawer: 0.28s;  /* 抽屉与侧栏、浮层进出 */
+	--dur-jump: 0.26s;    /* 脱钉态发消息 / 点回到底部的缓动回底时长（JS 读取） */
+	--dur-chase: 0.09s;   /* AI 流式换行的短阻尼追底时间常数（JS 读取） */
 	--dur-exit: 0.2s;     /* 退场比入场略快，收得干净 */
 	--dur-tool-cycle: 0.48s;
 	--ease-std: cubic-bezier(0.4, 0, 0.2, 1);
