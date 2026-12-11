@@ -1,9 +1,20 @@
 .screen-chat { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-.chat-top-main { min-width: 0; }
-.chat-title { font-size: .98rem; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ctx-chip { min-height: 20px; padding: 0; font-size: .7rem; color: var(--muted); }
-.ctx-bar { width: 46px; height: 4px; border-radius: var(--radius-pill); overflow: hidden; background: var(--border); }
-.ctx-fill { display: block; height: 100%; background: var(--green); }
+/* 标题区高度写死一行：双击编辑时输入框不能把顶栏撑高，否则整个页面往下抽一下 */
+/* 标题左、上下文条右：同一行，标题先让位，条不压缩 */
+.chat-top-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); }
+.chat-title { flex: 1; min-width: 0; height: var(--sp-6); line-height: var(--sp-6); font-family: var(--sans-title); font-synthesis: none; font-size: .98rem; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-top-main form { flex: 1; min-width: 0; display: flex; height: var(--sp-6); }
+.title-edit { width: 100%; height: var(--sp-6); margin: 0; padding: 0 var(--sp-1); border: 0; border-bottom: 1px solid var(--accent); border-radius: 0; background: none; font: inherit; font-family: var(--sans-title); font-size: .98rem; font-weight: 650; line-height: var(--sp-6); }
+/* 编辑态已经有下划线提示，不再叠一圈 2px 焦点描边 */
+.title-edit:focus, .title-edit:focus-visible { outline: none; }
+.ctx-chip { flex: none; min-height: 20px; padding: 0; font-size: .7rem; color: var(--muted); }
+/* 圆筒状占用条：两端全圆，填充也跟着圆 */
+/* 用绝对像素做胶囊：主题可能把 --radius-pill 归零（TNO 的尖角风格），占用条要始终是圆筒 */
+.ctx-bar { display: block; flex: none; width: 34px; height: 6px; border-radius: 999px; overflow: hidden; background: var(--border); }
+.ctx-fill { display: block; height: 100%; border-radius: inherit; background: var(--green); }
+.ctx-total { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* 窄屏优先保住标题：手机上四个图标按钮已经占掉一半宽度，总量只在宽屏显示 */
+@media (max-width: 520px) { .ctx-total { display: none; } }
 .ctx-chip.warn .ctx-fill { background: var(--yellow); }
 .ctx-chip.danger .ctx-fill { background: var(--red); }
 .composer { flex: none; background: var(--surface-0); position: relative; padding-bottom: var(--safe-b); }

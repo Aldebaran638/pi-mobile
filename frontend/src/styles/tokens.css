@@ -54,6 +54,8 @@
 	--muted:       #93939e;
 	--fg:          var(--text);
 	--sans:        system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+	/* 中英混排的标题：拉丁/希腊字形优先，避免 π 落到 CJK 字体上按 CJK 基线排、看起来上浮 */
+	--sans-title:  "Helvetica Neue", Helvetica, Arial, "Noto Sans", var(--sans);
 	--mono:        ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 	--on-dark:     #ffffff;
 	--stop-dot:    rgba(255, 255, 255, 0.5);

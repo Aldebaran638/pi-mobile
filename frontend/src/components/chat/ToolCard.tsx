@@ -1,19 +1,37 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
+import {motionTokens} from "../../theme/motionTokens";
 import type {ChatItem,Tool} from "../../domain/chatModel";
 import {object,text} from "../../domain/chatModel";
 import {diffLines} from "../../domain/diff";
 import {Icon} from "../common/Icon";
+import {Disclosure} from "../common/Disclosure";
 
+const CLIP=240;
 export function CollapsibleOutput({children}:{children:ReactNode}){
   const ref=useRef<HTMLDivElement>(null),content=useRef<HTMLDivElement>(null);
+  const timer=useRef<ReturnType<typeof setTimeout>>(undefined),frame=useRef(0);
   const [long,setLong]=useState(false),[open,setOpen]=useState(false);
   useEffect(()=>{
     const el=content.current;if(!el)return;
-    const measure=()=>{if(el.getBoundingClientRect().height>0)setLong(el.scrollHeight>240);};
+    const measure=()=>{if(el.getBoundingClientRect().height>0)setLong(el.scrollHeight>CLIP);};
     const observer=typeof ResizeObserver==="undefined"?undefined:new ResizeObserver(measure);observer?.observe(el);measure();return()=>observer?.disconnect();
   },[children]);
+  useEffect(()=>()=>{clearTimeout(timer.current);cancelAnimationFrame(frame.current);},[]);
+  // 展开/收起靠 max-height 过渡：先把当前像素高度钉住，下一帧改到目标高度，过渡结束后交还 CSS。
+  // 直接切 class 会让正文瞬间撑开/消失，过程块活跃与否都一样，很跳。
+  const toggle=()=>{
+    const el=ref.current;
+    setOpen(!open);
+    if(!el||motionTokens().reduced)return;
+    clearTimeout(timer.current);cancelAnimationFrame(frame.current);
+    el.style.maxHeight=`${el.getBoundingClientRect().height||CLIP}px`;
+    frame.current=requestAnimationFrame(()=>{
+      el.style.maxHeight=`${open?CLIP:el.scrollHeight}px`;   // open 是切换前的状态
+      timer.current=setTimeout(()=>{el.style.maxHeight="";},motionTokens().enter+40);
+    });
+  };
   return <><div className={`tool-body${long&&!open?" long":""}`} ref={ref}><div ref={content}>{children}</div></div>
-    {long&&<button className="expand-btn" type="button" aria-expanded={open} onClick={()=>setOpen(!open)}><Icon slot="ui.arrowDown" size={14}/>{open?"收起":"展开完整输出"}</button>}</>;
+    {long&&<button className="expand-btn" type="button" aria-expanded={open} onClick={toggle}><Icon slot="ui.arrowDown" size={14}/>{open?"收起":"展开完整输出"}</button>}</>;
 }
 function useMinimumCycle(ref:React.RefObject<HTMLElement|null>,active:boolean,animate:boolean){
   const [held,setHeld]=useState(animate);
@@ -42,16 +60,20 @@ export function ToolCard({tool}:{tool:Tool}){
   const details=object(tool.details), diff=text(details?.diff);
   const summary=command?command.replace(/\s+/g," "):description||text(args?.path)||text(args?.pattern)||text(args?.action);
   const icon=["read","edit","write","grep","find","ls","bash"].includes(tool.name)?tool.name:"default";
-  return <details className={`tool-exec ${status}${tool.parentToolCallId?" nested-tool":""}`}>
-    <summary><span ref={ref}><Icon slot={`tool.${icon}`} size={16} className={running&&tool.animate?"ic tool-motion":"ic"}/></span>
-      <span className="tool-label">{labels[tool.name]??tool.name}</span><span className="tool-args">{summary}</span><ToolStatus state={status}/></summary>
+  return <Disclosure className={`tool-exec ${status}${tool.parentToolCallId?" nested-tool":""}`} summary={<>
+    <span ref={ref}><Icon slot={`tool.${icon}`} size={16} className={running&&tool.animate?"ic tool-motion":"ic"}/></span>
+    <span className="tool-label">{labels[tool.name]??tool.name}</span><span className="tool-args">{summary}</span><ToolStatus state={status}/>
+  </>}>
     <CollapsibleOutput>{command&&<pre className="tool-cmd">{command}</pre>}{diff?<pre className="diff">{diffLines(diff).map((line,index)=><span key={index} data-diff={line.kind}>{line.text}{"\n"}</span>)}</pre>:<pre className="tool-out">{tool.output||(tool.status==="running"?"":"(无输出)")}</pre>}</CollapsibleOutput>
-  </details>;
+  </Disclosure>;
 }
 export function BashCard({item}:{item:Extract<ChatItem,{kind:"bash"}>}){
   const ref=useRef<HTMLSpanElement>(null),rendered=useRef(item.status==="running");
   const running=useMinimumCycle(ref,item.status==="running",rendered.current);
   const status=running?"running":item.status;
-  return <details className={`tool-exec bash ${status}`} open><summary><span ref={ref}><Icon slot="tool.bash" size={16} className={running?"ic tool-motion":"ic"}/></span><span className="tool-label">{item.excluded?"!!":"!"}</span><span className="tool-args">{item.command}</span><ToolStatus state={status}/></summary>
-    <CollapsibleOutput>{(item.command.includes("\n")||item.command.length>80)&&<pre className="tool-cmd">{item.command}</pre>}<pre className="tool-out">{item.output||(item.status==="running"?"":"(无输出)")}</pre>{item.truncated&&<small>输出已截断</small>}</CollapsibleOutput></details>;
+  return <Disclosure className={`tool-exec bash ${status}`} defaultOpen summary={<>
+    <span ref={ref}><Icon slot="tool.bash" size={16} className={running?"ic tool-motion":"ic"}/></span><span className="tool-label">{item.excluded?"!!":"!"}</span><span className="tool-args">{item.command}</span><ToolStatus state={status}/>
+  </>}>
+    <CollapsibleOutput>{(item.command.includes("\n")||item.command.length>80)&&<pre className="tool-cmd">{item.command}</pre>}<pre className="tool-out">{item.output||(item.status==="running"?"":"(无输出)")}</pre>{item.truncated&&<small>输出已截断</small>}</CollapsibleOutput>
+  </Disclosure>;
 }

@@ -47,8 +47,14 @@ summary::-webkit-details-marker { display: none; }
 .tri { transition: transform var(--dur-micro) var(--ease-out-soft); }
 .thinking[open] summary .tri { transform: rotate(90deg); }
 .thinking.streaming .tlabel { color: var(--accent); }
+/* 折叠卡片正文：展开/收起都走 grid-template-rows，避免收起时正文瞬间消失 */
+.disclosure-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--dur-enter) var(--ease-std), opacity var(--dur-enter) var(--ease-std); }
+.disclosure-inner { min-height: 0; overflow: hidden; }
+details[data-collapsed] .disclosure-body { grid-template-rows: 0fr; opacity: 0; }
 .thinking-body,.tool-body,.cc-body,.plan-card .md { padding-left: var(--sp-3); margin-left: var(--sp-2); border-left: 1px solid var(--border); }
 .plan-card .md { border-left-color: var(--accent); }
+/* 高度差可能上千像素，用对称缓动；ease-out-soft 前段太陡，看起来像先跳一下 */
+.tool-body { transition: max-height var(--dur-enter) var(--ease-std); }
 .tool-body.long { max-height: 240px; overflow: hidden; }
 .tool-body pre { margin: 0; padding: var(--sp-1) 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tool-body .tool-cmd { color: var(--accent); }
@@ -86,5 +92,5 @@ summary::-webkit-details-marker { display: none; }
 @media (hover: hover) { .expand-btn:hover, .tool-exec summary:hover, .thinking summary:hover { color: var(--text); } }
 @media (prefers-reduced-motion: reduce) {
 	.theme-default-tool-motion .tool-motion, .load-dot, .node-slot, .flow-node { animation: none; }
-	.node-slot, .process-window, .process-track, .process-toggle .ic, .tri, .expand-btn .ic, .jump-btn, #sticky-head { transition: none; }
+	.node-slot, .process-window, .process-track, .process-toggle .ic, .tri, .expand-btn .ic, .jump-btn, #sticky-head, .disclosure-body, .tool-body { transition: none; }
 }
