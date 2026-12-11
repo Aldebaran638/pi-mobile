@@ -1,7 +1,9 @@
 import type { HistoryItem, Image, WirePart } from "./protocol";
 
 export type Part = WirePart;
-interface Item {id:string; timestamp?:number; historyId?:string}
+// enter:"live" 只由实时路径（WS event / bash / notice）标记；snapshot、older、hydrate 造出的项不带，
+// 组件据此只让真正新到的内容播入场动画，刷新与切会话不会满屏重播。
+interface Item {id:string; timestamp?:number; historyId?:string; enter?:"live"}
 export type ChatItem = Item & (
   | {kind:"user";text:string;images:Image[]}
   | {kind:"assistant";parts:Part[];isStreaming:boolean;stopReason?:string;errorMessage?:string}

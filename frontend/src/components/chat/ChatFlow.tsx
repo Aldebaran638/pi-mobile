@@ -17,8 +17,10 @@ export function ChatFlow({sessionFile}:{sessionFile:string}){
   const phase=bash||last?.kind==="tool"&&last.status==="running"||chat.streaming&&part?.type==="toolCall"?"tool":chat.streaming?(part?.type==="thinking"?"thinking":part?.type==="text"?"generating":"waiting"):"idle";
   const mark=useRef<HTMLButtonElement>(null);
   usePiMotion(mark,phase==="idle"?"space":phase==="tool"||phase==="thinking"?phase:"loading");
-  const {jump}=scroll;
-  useLayoutEffect(()=>{jump();},[sent,jump]);
+  // 贴底时交给 ResizeObserver 逐帧跟随（新消息从 0 行长出来，π 不动）；
+  // 只有用户已经脱钉才缓动回底，避免和展开动画抢滚动条。
+  useLayoutEffect(()=>{if(!scroll.isStuck)scroll.smoothJump();},[sent]);
+  const {smoothJump}=scroll;
   return <div className="chat-area">
     <div className="messages" id="chat-messages" aria-label="对话内容" tabIndex={0} ref={scroll.scroller}>
       <div className="message-content read-width" ref={scroll.inner}>
@@ -30,6 +32,6 @@ export function ChatFlow({sessionFile}:{sessionFile:string}){
       </div>
     </div>
     <div id="sticky-head" hidden ref={sticky.head} role="button" tabIndex={0} onClick={sticky.activate} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();sticky.activate();}}}/>
-    <button className="jump-btn icon-btn" hidden={scroll.isStuck} id="btn-jump" aria-label="回到底部" title="回到底部" onClick={jump}><Icon slot="ui.arrowDown"/></button>
+    <button className="jump-btn icon-btn" hidden={scroll.isStuck} id="btn-jump" aria-label="回到底部" title="回到底部" onClick={smoothJump}><Icon slot="ui.arrowDown"/></button>
   </div>;
 }

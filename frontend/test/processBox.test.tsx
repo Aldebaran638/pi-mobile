@@ -1,6 +1,6 @@
 // 过程框回归：连续的工具/思考节点合并成一个过程块，收工后折叠，展开后全部可见。
 // 取代旧 web/ 的 process-box-test（那套断言针对 app.js 的 DOM 生成逻辑）。
-import {cleanup,fireEvent,render} from "@testing-library/react";
+import {cleanup,fireEvent,render,waitFor} from "@testing-library/react";
 import {afterEach,describe,expect,test,vi} from "vitest";
 import {MessageList} from "../src/components/chat/MessageList";
 import {emptyChat,type Chat,type ChatItem} from "../src/domain/chatModel";
@@ -56,5 +56,40 @@ describe("过程框",()=>{
     expect(box.className).not.toContain("done");
     expect(box.querySelector(".process-toggle")?.getAttribute("aria-expanded")).toBe("true");
     expect(evicted(box)).toHaveLength(tools-3);
+  });
+});
+
+describe("过程块：卡片展开与滚筒",()=>{
+  const chatWithThinking=(streaming=true):Chat=>{
+    const parts:WirePart[]=[];
+    for(let i=0;i<5;i++)parts.push({type:"thinking",text:`想一想 ${i}`},{type:"toolCall",toolCallId:`t${i}`,toolName:"read",args:{path:`f${i}`}});
+    const items:ChatItem[]=[
+      {id:"u1",kind:"user",text:"开始",images:[]},
+      {id:"a1",kind:"assistant",parts,isStreaming:streaming,stopReason:streaming?undefined:"toolUse"},
+      ...Array.from({length:5},(_,i)=>({id:`tool:t${i}`,kind:"tool" as const,toolCallId:`t${i}`,name:"read",args:{path:`f${i}`},output:"ok",status:"ok" as const,animate:false})),
+    ];
+    return {...emptyChat(),items,streaming};
+  };
+  test("展开窗口里的卡片会暂停挤出，全部合上后自动回到 3 行滚筒",async()=>{
+    const {container}=render(<MessageList chat={chatWithThinking()} sessionFile="/s.jsonl" holdAnchor={()=>()=>{}}/>);
+    const box=container.querySelector<HTMLElement>(".process-box")!;
+    expect(box.dataset.mode).toBe("drum");
+    expect(evicted(box).length).toBe(nodeSlots(box).length-3);
+    const summary=box.querySelector(".thinking summary");
+    if(!summary)throw new Error("fixture 里没有思考块");
+    fireEvent.click(summary);
+    await waitFor(()=>expect(box.dataset.mode).toBe("focus"));
+    expect(evicted(box)).toHaveLength(0);
+    fireEvent.click(summary);
+    await waitFor(()=>expect(box.dataset.mode).toBe("drum"));
+    expect(evicted(box).length).toBe(nodeSlots(box).length-3);
+  });
+  test("点开整块后模式切到 full 并解除所有裁剪",()=>{
+    const {container}=render(<MessageList chat={chatWithThinking(false)} sessionFile="/s.jsonl" holdAnchor={()=>()=>{}}/>);
+    const box=container.querySelector<HTMLElement>(".process-box")!;
+    expect(box.dataset.mode).toBe("closed");
+    fireEvent.click(box.querySelector(".process-toggle")!);
+    expect(box.dataset.mode).toBe("full");
+    expect(evicted(box)).toHaveLength(0);
   });
 });

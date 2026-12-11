@@ -16,7 +16,7 @@ let recentCwd:string[]=[];
 function writeUrl(route:Route, replace=false) {
   const hash=routeHash(route);
   if(location.hash!==hash){if(replace)history.replaceState(null,"",hash);else history.pushState(null,"",hash);}
-  useNavigationStore.setState({route,sidebar:false});showViewing();
+  useNavigationStore.setState({route,mobileDrawerOpen:false});showViewing();
 }
 function showViewing(){
   const route=useNavigationStore.getState().route;

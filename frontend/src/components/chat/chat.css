@@ -2,6 +2,12 @@
 .messages { overflow-x: hidden; overflow-y: auto; height: 100%; overscroll-behavior-y: contain; overflow-anchor: none; scrollbar-gutter: stable; }
 .message-content { padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-4); min-height: 100%; }
 .turn { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+/* 条目容器：只有实时新增的条目带 data-enter="live"，历史快照与切换会话渲染时没有该标记。
+   实时新消息从 0 行高长出来，贴底时 ResizeObserver 每帧补偿滚动，π 钉在底边不动。 */
+.flow-node { min-width: 0; display: grid; grid-template-rows: 1fr; }
+.flow-node > * { min-height: 0; overflow: hidden; }
+@keyframes flow-enter { from { grid-template-rows: 0fr; opacity: 0; transform: translateY(var(--sp-2)); } }
+.flow-node[data-enter="live"] { animation: flow-enter var(--dur-enter) var(--ease-out-soft) backwards; }
 .assistant-bubble, .msg-user, .custom-msg { min-width: 0; overflow-wrap: anywhere; }
 .msg-user { padding: var(--sp-2) var(--sp-3); border-radius: var(--radius); background: var(--user-bg); width: fit-content; max-width: min(90%,660px); margin-inline-start: auto; }
 .user-text, .thinking-body { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -22,16 +28,23 @@
 .file-dl { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--accent); }
 .process-box { min-width: 0; }
 .process-toggle { margin: 0; justify-content: flex-start; padding-inline: 0 var(--sp-2); min-height: 34px; font-size: .82rem; }
-.process-window { padding-left: var(--sp-3); border-left: 1px solid var(--border); }
+/* 高度是量出来的像素值，靠过渡从"3 行"长到"全部内容"或缩到 0 */
+.process-window { overflow: hidden; padding-left: var(--sp-3); border-left: 1px solid var(--border); transition: height var(--dur-enter) var(--ease-out-soft), border-color var(--dur-enter) var(--ease-out-soft); }
 .process-box.expanded > .process-window { border-left-color: var(--accent); }
-.node-slot { display: grid; grid-template-rows: 1fr; }
-.node-slot.evicted { grid-template-rows: 0fr; opacity: 0; }
+.process-toggle .ic { transition: color var(--dur-micro) var(--ease-std); }
+.process-box.expanded > .process-toggle .ic { color: var(--accent); }
+/* 滚筒：外框是定高视口，轨道整体上移，滚出窗口的行留在上方被裁掉（.evicted 只标记不可交互） */
+.process-track { transition: transform var(--dur-enter) var(--ease-out-soft); }
+.node-slot { min-width: 0; opacity: 1; transition: opacity var(--dur-base) var(--ease-out-soft), transform var(--dur-enter) var(--ease-out-soft); }
+@keyframes node-enter { from { opacity: 0; transform: translateY(var(--sp-2)); } }
+.node-slot[data-enter="live"] { animation: node-enter var(--dur-enter) var(--ease-out-soft) backwards; }
 .node-inner { min-height: 0; overflow: hidden; }
 .thinking, .tool-exec, .compaction-card, .plan-card, .deferred-card, #history-load-more { min-width: 0; }
 .thinking summary,.tool-exec summary,.compaction-card summary,.plan-card summary { display: flex; align-items: center; gap: var(--sp-2); min-height: 36px; list-style: none; text-align: left; }
 summary { cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
 .thinking summary,.compaction-card summary,.tool-exec summary { color: var(--muted); }
+.tri { transition: transform var(--dur-micro) var(--ease-out-soft); }
 .thinking[open] summary .tri { transform: rotate(90deg); }
 .thinking.streaming .tlabel { color: var(--accent); }
 .thinking-body,.tool-body,.cc-body,.plan-card .md { padding-left: var(--sp-3); margin-left: var(--sp-2); border-left: 1px solid var(--border); }
@@ -51,6 +64,7 @@ summary::-webkit-details-marker { display: none; }
 @keyframes loadingDot { 50% { opacity: .3; } }
 .load-dot { color: var(--accent); animation: loadingDot .8s infinite; }
 .expand-btn { display: inline-flex; align-items: center; gap: var(--sp-1); background: none; border: 0; color: var(--muted); padding: var(--sp-1); }
+.expand-btn .ic { transition: transform var(--dur-micro) var(--ease-out-soft); }
 .expand-btn[aria-expanded="true"] .ic { transform: rotate(180deg); }
 .diff span[data-diff="add"] { color: var(--green); background: var(--green-bg); }
 .diff span[data-diff="del"] { color: var(--red); background: var(--red-bg); }
@@ -65,5 +79,11 @@ summary::-webkit-details-marker { display: none; }
 #sticky-head .sticky-clone { pointer-events: none; }
 .su-text { display: block; padding-block: var(--sp-2); color: var(--muted); text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
 .jump-btn.icon-btn { position: absolute; top: calc(var(--sticky-h, 0px) + var(--sp-2)); right: var(--sp-3); color: var(--accent); z-index: var(--z-banner); }
+/* 回到底部与吸顶标题用 hidden 控制显隐，入场补一段淡入，避免生硬闪现 */
+@keyframes float-in { from { opacity: 0; transform: translateY(calc(var(--sp-1) * -1)); } }
+.jump-btn:not([hidden]), #sticky-head:not([hidden]) { animation: float-in var(--dur-enter) var(--ease-out-soft) backwards; }
 @media (hover: hover) { .expand-btn:hover, .tool-exec summary:hover, .thinking summary:hover { color: var(--text); } }
-@media (prefers-reduced-motion: reduce) { .theme-default-tool-motion .tool-motion, .load-dot { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+	.theme-default-tool-motion .tool-motion, .load-dot, .node-slot, .flow-node { animation: none; }
+	.node-slot, .process-window, .process-track, .process-toggle .ic, .tri, .expand-btn .ic, .jump-btn, #sticky-head { transition: none; }
+}

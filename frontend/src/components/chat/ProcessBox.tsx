@@ -1,0 +1,54 @@
+// 过程压缩块：活跃时是"最新 3 行"的定高滚筒。外框高度恒等于可见行的真实高度，
+// 新节点只让内部轨道整体上滚一格，块本身不会鼓成 4 行把上方聊天内容顶掉。
+import {useLayoutEffect,useRef,useState,type ReactNode} from "react";
+import type {FlowNode} from "../../domain/projectFlow";
+import {Icon} from "../common/Icon";
+
+const WINDOW_ROWS=3;
+// closed：回合结束收起；drum：自动滚筒；focus：窗口里有卡片被点开，暂停挤出并完整展示；full：用户点开整块
+type Mode="closed"|"drum"|"focus"|"full";
+
+export function ProcessBox({children,nodes,id,settled,holdAnchor}:{children:ReactNode[];nodes:FlowNode[];id:string;settled:boolean;holdAnchor:(el:HTMLElement)=>()=>void}){
+  const [manual,setManual]=useState<boolean>();
+  const [detailOpen,setDetailOpen]=useState(false);
+  const open=manual??!settled;
+  const mode:Mode=!open?"closed":manual===true?"full":detailOpen?"focus":"drum";
+  const windowRef=useRef<HTMLDivElement>(null),trackRef=useRef<HTMLDivElement>(null);
+  const anchor=useRef<(()=>void)|undefined>(undefined);
+  useLayoutEffect(()=>{anchor.current?.();anchor.current=undefined;},[manual]);
+  useLayoutEffect(()=>{
+    const win=windowRef.current,track=trackRef.current;
+    if(!win||!track)return;
+    const sync=()=>{
+      const rows=[...track.children].map(slot=>slot.getBoundingClientRect().height);
+      const content=rows.reduce((sum,size)=>sum+size,0);
+      const shown=mode==="drum"?rows.slice(-WINDOW_ROWS):rows;
+      const height=mode==="closed"?0:shown.reduce((sum,size)=>sum+size,0);
+      // 定高裁剪：外框只留底部 height 像素，轨道上移补齐差量；两者都走 CSS 过渡，所以是一格一格的丝滑滚动。
+      win.style.height=`${height}px`;
+      track.style.transform=`translateY(${Math.min(0,height-content)}px)`;
+    };
+    // details 的 toggle 事件不冒泡，靠属性变更监听卡片展开/合上，用来暂停挤出
+    const details=()=>setDetailOpen(!!win.querySelector("details[open]"));
+    details();sync();
+    const observer=typeof ResizeObserver==="undefined"?undefined:new ResizeObserver(sync);
+    observer?.observe(track);
+    for(const slot of track.children)observer?.observe(slot);
+    const mutations=typeof MutationObserver==="undefined"?undefined:new MutationObserver(details);
+    mutations?.observe(win,{subtree:true,attributes:true,attributeFilter:["open"]});
+    return()=>{observer?.disconnect();mutations?.disconnect();};
+  },[mode,nodes.length]);
+  // .evicted = 不在可见窗口里：滚筒模式是上面被裁掉的旧行，收起态是全部
+  const clipped=mode==="drum"?Math.max(0,nodes.length-WINDOW_ROWS):mode==="closed"?nodes.length:0;
+  return <div className={`process-box${open?" expanded":""}${settled?" done":""}`} data-mode={mode}>
+    <button className="process-toggle icon-btn" aria-expanded={open} aria-controls={id} aria-label={`过程 · ${nodes.length} 项`} onClick={event=>{
+      anchor.current=holdAnchor(event.currentTarget);setManual(!open);
+    }}><Icon slot="ui.process" size={18}/><span>×{nodes.length}</span></button>
+    <div className="process-window" id={id} ref={windowRef}>
+      <div className="process-track" ref={trackRef}>{children.map((child,index)=>{
+        const evicted=index<clipped;
+        return <div key={nodes[index]?.id} className={`node-slot${evicted?" evicted":""}`} data-enter={nodes[index]?.enter} inert={!open||evicted} aria-hidden={evicted||undefined}><div className="node-inner">{child}</div></div>;
+      })}</div>
+    </div>
+  </div>;
+}

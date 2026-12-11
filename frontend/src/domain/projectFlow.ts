@@ -1,7 +1,7 @@
 import {type ChatItem,type Tool,toolId} from "./chatModel";
 type Assistant=Extract<ChatItem,{kind:"assistant"}>;
-type TextPart={id:string;kind:"body"|"thinking";text:string;streaming:boolean;memory:string};
-export type FlowNode=Exclude<ChatItem,Assistant>|TextPart|{kind:"errors";id:string;errors:string[]};
+type TextPart={id:string;kind:"body"|"thinking";text:string;streaming:boolean;memory:string;enter?:"live"};
+export type FlowNode=(Exclude<ChatItem,Assistant>|TextPart|{kind:"errors";id:string;errors:string[]})&{enter?:"live"};
 export type Flow = {kind:"turn";id:string;nodes:FlowNode[];settled:boolean}|{kind:"level";id:string;node:FlowNode};
 export const isProcess=(item:FlowNode)=>item.kind==="tool"||item.kind==="thinking";
 
@@ -42,7 +42,7 @@ export function projectFlow(items:ChatItem[],streaming:boolean):Flow[]{
           emitTool(known ? {...known,args:known.args??part.args} : {kind:"tool",id,toolCallId:part.toolCallId,name:part.toolName,args:part.args,parentToolCallId:part.parentToolCallId,output:"",status:"running",animate:item.isStreaming});
         }else if(part.text){
           const partKey=part.contentIndex??i;
-          target.nodes.push({kind:part.type==="thinking"?"thinking":"body",id:`${item.id}:${partKey}`,text:part.text,streaming:item.isStreaming,memory:`${item.timestamp??item.id}:${partKey}`});
+          target.nodes.push({kind:part.type==="thinking"?"thinking":"body",id:`${item.id}:${partKey}`,text:part.text,streaming:item.isStreaming,enter:item.enter,memory:`${item.timestamp??item.id}:${partKey}`});
         }
       }
       if(item.stopReason==="error"||item.stopReason==="aborted"){

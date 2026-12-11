@@ -19,7 +19,9 @@
 .bang.mode-2,.adv-btn.drift { color: var(--yellow); }
 .ct-cell { position: relative; min-width: 0; }
 .ct-caption { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; }
-.ct-pop { position: absolute; z-index: var(--z-pop); right: 0; bottom: 100%; width: max-content; max-width: min(420px,calc(100vw - 24px)); max-height: min(49dvh,450px); overflow: auto; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-up); padding: var(--sp-2); }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(var(--sp-1)) scale(.985); } }
+.ct-pop { animation: rise-in var(--dur-enter) var(--ease-out-soft) backwards; position: absolute; z-index: var(--z-pop); right: 0; bottom: 100%; width: max-content; max-width: min(420px,calc(100vw - 24px)); max-height: min(49dvh,450px); overflow: auto; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-up); padding: var(--sp-2); }
 .ct-pop-model { width: min(420px,calc(100vw - 24px)); }
 .file-chooser { right: auto; left: 0; }
 .pop-title { margin: var(--sp-1) var(--sp-2); color: var(--muted); }
@@ -48,10 +50,11 @@
 .attachment img { width: 36px; height: 36px; object-fit: cover; }
 .queue-dock { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); z-index: var(--z-pop); }
 .queue-pill { border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface-1); padding: var(--sp-1) var(--sp-2); display: flex; align-items: center; gap: var(--sp-1); white-space: nowrap; }
-.queue-pop { position: absolute; padding: var(--sp-2); bottom: 100%; left: 50%; transform: translateX(-50%); width: min(380px,88vw); max-height: 280px; overflow: auto; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
+.queue-pop { animation: fade-in var(--dur-fast) var(--ease-out-soft) backwards; position: absolute; padding: var(--sp-2); bottom: 100%; left: 50%; transform: translateX(-50%); width: min(380px,88vw); max-height: 280px; overflow: auto; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
 .queue-pop p { display: flex; gap: var(--sp-2); }
-.drop-veil { pointer-events: none; position: fixed; z-index: var(--z-overlay); display: grid; place-content: center; justify-items: center; inset: 0; background: var(--overlay-scrim); color: var(--text); }
-@media (max-width: 580px) { .ct-pop-model { position: fixed; right: 50%; transform: translateX(50%); bottom: calc(var(--safe-b) + 96px); } .ct-caption { max-width: 80px; } }
+.drop-veil { animation: fade-in var(--dur-fast) var(--ease-out-soft) backwards; pointer-events: none; position: fixed; z-index: var(--z-overlay); display: grid; place-content: center; justify-items: center; inset: 0; background: var(--overlay-scrim); color: var(--text); }
+/* 手机端模型弹层是居中定位（transform 被占用），所以只淡入不位移 */
+@media (max-width: 580px) { .ct-pop-model { animation: fade-in var(--dur-fast) var(--ease-out-soft) backwards; position: fixed; right: 50%; transform: translateX(50%); bottom: calc(var(--safe-b) + 96px); } .ct-caption { max-width: 80px; } }
 @media (max-width: 400px) { .ct-btn { min-width: 36px; } .ct-caption { display: none; } #model-btn-label { display: block; max-width: 70px; } }
 @media (hover: hover) { .model-row:hover,.popover-row:hover { background: var(--surface-3); } }
-@media (prefers-reduced-motion: reduce) { .effort > svg { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .effort > svg { transition: none; } .ct-pop, .queue-pop, .drop-veil { animation: none; } }

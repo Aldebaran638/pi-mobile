@@ -53,7 +53,7 @@ function delta(chat:Chat,event:AgentEvent):Chat {
     if(typeof call?.id==="string"&&typeof call.name==="string")part={type:"toolCall",toolCallId:call.id,toolName:call.name,args:call.arguments,parentToolCallId:text(call.parentToolCallId)||undefined,contentIndex:index};
   }
   if(!part)return chat;
-  const assistant=item??{kind:"assistant" as const,id:nextId(chat),parts:[],isStreaming:true,timestamp:number(object(event.message)?.timestamp)};
+  const assistant=item??{kind:"assistant" as const,id:nextId(chat),parts:[],isStreaming:true,timestamp:number(object(event.message)?.timestamp),enter:"live" as const};
   return {...put(chat,{...assistant,parts:updatePart(assistant.parts,part)}),activeAssistant:assistant.id};
 }
 function toolEvent(chat:Chat,ev:AgentEvent):Chat {
@@ -63,15 +63,15 @@ function toolEvent(chat:Chat,ev:AgentEvent):Chat {
   const result=ev.type==="tool_execution_end"?ev.result:ev.partialResult;
   return incoming(chat,{...existing,id,kind:"tool",toolCallId:ev.toolCallId,name:text(ev.toolName)||existing?.name||"工具",
     args:ev.args??existing?.args,parentToolCallId:text(ev.parentToolCallId)||existing?.parentToolCallId,output:result===undefined?existing?.output??"":toolOutput(result),
-    details:object(result)?.details??existing?.details,animate:true,status:ev.type==="tool_execution_end"?(ev.isError===true?"error":"ok"):"running"});
+    details:object(result)?.details??existing?.details,animate:true,enter:"live",status:ev.type==="tool_execution_end"?(ev.isError===true?"error":"ok"):"running"});
 }
 function customEntry(chat:Chat,raw:unknown):Chat {
   const e=object(raw);if(!e)return chat;
   const id=typeof e.id==="string"?`history:${e.id}`:nextId(chat);
-  if(e.type==="compaction"||e.type==="branch_summary")return incoming(chat,{id,kind:e.type==="compaction"?"compaction":"branch",summary:text(e.summary),tokensBefore:number(e.tokensBefore)});
-  if(e.type==="custom_message"&&e.display===true)return put(chat,{id,kind:"custom",customType:text(e.customType),text:typeof e.content==="string"?e.content:toolOutput({content:e.content})});
-  if(e.type==="label"&&e.label)return put(chat,{id,kind:"system",tone:"label",text:`📌 ${text(e.label)}`});
-  if(e.type==="model_change")return put(chat,{id,kind:"system",tone:"info",text:`Model → ${text(e.provider)}/${text(e.modelId)}`});
+  if(e.type==="compaction"||e.type==="branch_summary")return incoming(chat,{id,kind:e.type==="compaction"?"compaction":"branch",summary:text(e.summary),tokensBefore:number(e.tokensBefore),enter:"live"});
+  if(e.type==="custom_message"&&e.display===true)return put(chat,{id,kind:"custom",customType:text(e.customType),text:typeof e.content==="string"?e.content:toolOutput({content:e.content}),enter:"live"});
+  if(e.type==="label"&&e.label)return put(chat,{id,kind:"system",tone:"label",text:`📌 ${text(e.label)}`,enter:"live"});
+  if(e.type==="model_change")return put(chat,{id,kind:"system",tone:"info",text:`Model → ${text(e.provider)}/${text(e.modelId)}`,enter:"live"});
   return chat;
 }
 function onEvent(chat:Chat,event:AgentEvent):Chat {
@@ -80,8 +80,9 @@ function onEvent(chat:Chat,event:AgentEvent):Chat {
     case "agent_settled":return {...chat,streaming:false,retry:undefined,activeAssistant:undefined};
     case "message_start":case "message_end":{
       const start=event.type==="message_start";
-      const candidate=agentItem(nextId(chat),event.message);
-      if(!candidate)return chat;
+      const raw=agentItem(nextId(chat),event.message);
+      if(!raw)return chat;
+      const candidate:ChatItem={...raw,enter:"live"};
       if(candidate.kind==="assistant"){
         const existing=current(chat);
         if(start&&existing && (existing.timestamp===candidate.timestamp || existing.timestamp===undefined))return chat;
@@ -97,7 +98,7 @@ function onEvent(chat:Chat,event:AgentEvent):Chat {
     case "queue_update":return {...chat,queue:{steering:strings(event.steering),followUp:strings(event.followUp)}};
     case "compaction_end":{
       const result=object(event.result);
-      return typeof result?.summary==="string" && !event.aborted && !event.errorMessage ? incoming(chat,{kind:"compaction",id:nextId(chat),summary:result.summary,tokensBefore:number(result.tokensBefore)}) : chat;
+      return typeof result?.summary==="string" && !event.aborted && !event.errorMessage ? incoming(chat,{kind:"compaction",id:nextId(chat),summary:result.summary,tokensBefore:number(result.tokensBefore),enter:"live"}) : chat;
     }
     case "entry_appended":return customEntry(chat,event.entry);
     case "custom_message":return customEntry(chat,event);
@@ -108,7 +109,7 @@ function onEvent(chat:Chat,event:AgentEvent):Chat {
   }
 }
 function onBash(chat:Chat,frame:BashFrame):Chat {
-  if(frame.type==="bash_start")return put(chat,{id:nextId(chat),kind:"bash",command:frame.command,excluded:frame.excluded,output:"",status:"running"});
+  if(frame.type==="bash_start")return put(chat,{id:nextId(chat),kind:"bash",command:frame.command,excluded:frame.excluded,output:"",status:"running",enter:"live"});
   const item=chat.items.findLast(item=>item.kind==="bash" && item.status==="running");
   if(item?.kind!=="bash")return chat;
   if(frame.type==="bash_chunk")return put(chat,{...item,output:item.output+frame.chunk});
@@ -136,6 +137,6 @@ export function chatReducer(chat:Chat,action:ChatAction):Chat {
     }
     case "event":return onEvent(chat,action.event);
     case "bash":return onBash(chat,action.frame);
-    case "notice":return put(chat,{id:nextId(chat),kind:"system",tone:action.tone,text:action.text});
+    case "notice":return put(chat,{id:nextId(chat),kind:"system",tone:action.tone,text:action.text,enter:"live"});
   }
 }

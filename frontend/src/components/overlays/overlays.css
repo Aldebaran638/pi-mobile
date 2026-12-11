@@ -1,9 +1,13 @@
-.overlay { position: fixed; z-index: var(--z-overlay); inset: 0; display: grid; place-items: center; padding: var(--sp-2); background: var(--overlay-scrim); }
-.menu-panel,.term-panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); width: min(100%,560px); max-height: min(86dvh,740px); overflow: auto; padding: var(--sp-3); }
+@keyframes scrim-in { from { opacity: 0; } }
+@keyframes panel-in { from { opacity: 0; transform: translateY(var(--sp-2)) scale(.985); } }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(var(--sp-4)); } }
+@keyframes toast-in { from { opacity: 0; transform: translateX(-50%) translateY(var(--sp-2)); } }
+.overlay { animation: scrim-in var(--dur-fast) var(--ease-out-soft) backwards; position: fixed; z-index: var(--z-overlay); inset: 0; display: grid; place-items: center; padding: var(--sp-2); background: var(--overlay-scrim); }
+.menu-panel,.term-panel { animation: panel-in var(--dur-enter) var(--ease-out-soft) backwards; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); width: min(100%,560px); max-height: min(86dvh,740px); overflow: auto; padding: var(--sp-3); }
 .modal-header { display: flex; align-items: center; gap: var(--sp-2); }
 .modal-header strong { white-space: pre-line; overflow-wrap: anywhere; }
 .menu-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-4); }
-.pending-dialog { background: var(--surface-1); border-top: 1px solid var(--border); padding: var(--sp-2) var(--sp-3); max-height: 48dvh; overflow-y: auto; flex: none; }
+.pending-dialog { animation: sheet-in var(--dur-enter) var(--ease-out-soft) backwards; background: var(--surface-1); border-top: 1px solid var(--border); padding: var(--sp-2) var(--sp-3); max-height: 48dvh; overflow-y: auto; flex: none; }
 .dialog-body { display: grid; gap: var(--sp-2); }
 .dialog-opt { display: grid; text-align: start; }
 .dialog-opt[aria-pressed="true"] { color: var(--accent); background: var(--accent-bg); }
@@ -16,9 +20,10 @@
 .tm-input-bar { display: flex; gap: var(--sp-2); align-items: center; padding-top: var(--sp-2); }
 .tm-input-bar input { flex: 1; }
 .tm-jump { position: absolute; bottom: var(--sp-2); right: var(--sp-2); }
-.lightbox { position: fixed; inset: 0; z-index: var(--z-lightbox); display: grid; place-items: center; background: var(--lightbox-scrim); overflow: hidden; touch-action: none; }
+.lightbox { animation: scrim-in var(--dur-fast) var(--ease-out-soft) backwards; position: fixed; inset: 0; z-index: var(--z-lightbox); display: grid; place-items: center; background: var(--lightbox-scrim); overflow: hidden; touch-action: none; }
 .lightbox img { max-height: 100%; max-width: 100%; object-fit: contain; user-select: none; }
 .lightbox .icon-btn { position: absolute; top: calc(var(--safe-t) + var(--sp-2)); right: var(--sp-2); color: var(--on-dark); }
-.toast { position: fixed; z-index: var(--z-toast); bottom: calc(var(--safe-b) + 84px); left: 50%; transform: translateX(-50%); max-width: 90vw; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--surface-3); box-shadow: var(--shadow-sm); pointer-events: none; overflow-wrap: anywhere; }
+.toast { animation: toast-in var(--dur-enter) var(--ease-out-soft) backwards; position: fixed; z-index: var(--z-toast); bottom: calc(var(--safe-b) + 84px); left: 50%; transform: translateX(-50%); max-width: 90vw; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--surface-3); box-shadow: var(--shadow-sm); pointer-events: none; overflow-wrap: anywhere; }
 .ui-status { position: absolute; bottom: 0; right: var(--sp-2); pointer-events: none; font-size: .72rem; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .overlay, .menu-panel, .term-panel, .pending-dialog, .lightbox, .toast { animation: none; } }
 @media (max-width: 600px) { .overlay { align-items: end; padding: 0; } .menu-panel,.term-panel { border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding-bottom: calc(var(--sp-3) + var(--safe-b)); } }

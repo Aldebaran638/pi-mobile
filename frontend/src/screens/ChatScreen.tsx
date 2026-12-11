@@ -22,7 +22,8 @@ export function ChatScreen({sessionFile}:{sessionFile:string}){
       </button>}</div>
       <span className="spacer"/><button className="icon-btn" id="chat-menu" aria-label="会话选项" onClick={()=>setMenu(true)}><Icon slot="ui.moreV"/></button><Appearance/>
     </header>
-    <ChatFlow sessionFile={sessionFile}/><PendingDialog/><Composer sessionFile={sessionFile}/>
+    {/* key 让会话切换重建 ChatFlow：贴底状态、分页游标、滚动位置全部从干净状态开始 */}
+    <ChatFlow key={sessionFile} sessionFile={sessionFile}/><PendingDialog/><Composer sessionFile={sessionFile}/>
     {menu&&<SessionMenu close={()=>setMenu(false)} rename={()=>setTitle(session?.sessionTitle??"")}/>}
   </section>;
 }

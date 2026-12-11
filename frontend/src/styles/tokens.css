@@ -88,10 +88,16 @@
 	--z-toast:    80;
 	--z-lightbox: 100;
 
+	/* 动效令牌：同一节奏层级只用同一对标量，新增 transition/animation 一律引用 */
+	--dur-micro: 0.14s;   /* 按压、图标、颜色跟随 */
 	--dur-fast: 0.16s;
+	--dur-enter: 0.26s;   /* 节点/消息入场、展开高度 */
 	--dur-base: 0.24s;
+	--dur-drawer: 0.28s;  /* 抽屉与侧栏、浮层进出 */
+	--dur-exit: 0.2s;     /* 退场比入场略快，收得干净 */
 	--dur-tool-cycle: 0.48s;
 	--ease-std: cubic-bezier(0.4, 0, 0.2, 1);
+	--ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 
 	--safe-b: env(safe-area-inset-bottom, 0px);
 	--safe-t: env(safe-area-inset-top, 0px);

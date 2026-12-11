@@ -6,7 +6,8 @@ import type {Connection} from "../transport/wsClient";
 import {persistDraft,persistedDraft} from "./draftPersistence";
 
 export const useAuthStore=create<{token:string;connection:Connection;dev:boolean}>()(()=>({token:"",connection:"offline",dev:false}));
-export const useNavigationStore=create<{route:Route; pending:boolean;problem?:string;sidebar:boolean;statuses:Record<string,boolean>;listRevision:number}>()(()=>({route:{screen:"home"},pending:false,sidebar:false,statuses:{},listRevision:0}));
+// 移动端抽屉与桌面端折叠是两种语义：抽屉随路由关闭，桌面折叠是用户偏好，切路由必须保留。
+export const useNavigationStore=create<{route:Route; pending:boolean;problem?:string;mobileDrawerOpen:boolean;desktopSidebarCollapsed:boolean;statuses:Record<string,boolean>;listRevision:number}>()(()=>({route:{screen:"home"},pending:false,mobileDrawerOpen:false,desktopSidebarCollapsed:false,statuses:{},listRevision:0}));
 export const useChatStore=create<{session?:SessionState;chat:Chat;cursor?:HistoryCursor;models:Model[];bashRunning:boolean;sent:number;plan:boolean;planMarkdown?:string}>()(()=>({chat:emptyChat(),models:[],bashRunning:false,sent:0,plan:false}));
 export type Draft={text:string;files:Attachment[];bang:0|1|2};
 const emptyDraft:Draft={text:"",files:[],bang:0};
