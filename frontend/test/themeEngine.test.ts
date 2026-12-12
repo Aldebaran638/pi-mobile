@@ -71,3 +71,15 @@ describe("过程块图标动效槽", () => {
     expect(result.warnings).toEqual([]);
   });
 });
+
+describe("指令模式图标的配色", () => {
+  test("TNO 的两个感叹号只吃主题色，不再用黄/红告警色", () => {
+    const plugin=load("tno-neural-1962") as {icons?:{bang?:Record<string,string>}};
+    for(const mode of ["m1","m2"]){
+      const markup=plugin.icons?.bang?.[mode]??"";
+      expect(markup,`${mode} 应该存在`).not.toBe("");
+      expect(markup,`${mode} 不该写死告警色`).not.toMatch(/var\(--(yellow|red)\)/);
+      expect(markup,`${mode} 应该跟随 currentColor`).toMatch(/currentColor/);
+    }
+  });
+});

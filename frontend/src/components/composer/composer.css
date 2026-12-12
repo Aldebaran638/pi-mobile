@@ -35,7 +35,10 @@
 .composer.mode-2 textarea { background: var(--yellow-bg); border: 1px dashed var(--yellow); }
 .ct-btn[aria-pressed="true"],.ct-btn[aria-expanded="true"],.send-btn.ready,.bang.mode-1 { color: var(--accent); }
 .send-btn.is-stop { color: var(--red); }
-.bang.mode-2,.adv-btn.drift { color: var(--yellow); }
+.bang.mode-2 { color: var(--accent); }
+/* 进行中的动作（压缩）与展开的弹层一样用主题色提亮 */
+.adv-btn.busy { color: var(--accent); }
+.adv-btn.drift { color: var(--yellow); }
 /* 保持 static：让输入区弹层的 containing block 落到 .composer，才能在聊天栏里居中 */
 .ct-cell { min-width: 0; }
 .ct-caption { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; }

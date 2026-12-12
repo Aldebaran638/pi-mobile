@@ -236,8 +236,9 @@
 			// 指令三态
 			bang: {
 				m0: '<polyline points="5,7 11,12 5,17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/><line x1="12.5" y1="17" x2="19.5" y2="17" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>',
-				m1: '<polygon points="12,3 21,19.5 3,19.5" fill="none" stroke="var(--yellow)" stroke-width="1.6"/><line x1="12" y1="8.8" x2="12" y2="14" stroke="var(--yellow)" stroke-width="1.8"/><rect x="11" y="15.8" width="2" height="2" fill="var(--yellow)" stroke="none"/>',
-				m2: '<line x1="8.5" y1="4.5" x2="8.5" y2="14.5" stroke="var(--red)" stroke-width="2.1"/><rect x="7.4" y="17" width="2.2" height="2.2" fill="var(--red)" stroke="none"/><line x1="15.5" y1="4.5" x2="15.5" y2="14.5" stroke="var(--red)" stroke-width="2.1"/><rect x="14.4" y="17" width="2.2" height="2.2" fill="var(--red)" stroke="none"/>',
+				// 单感叹号：普通！造型，颜色交给 currentColor（跟随主题色）
+				m1: '<line x1="12" y1="4.2" x2="12" y2="14.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/><rect x="10.9" y="17" width="2.2" height="2.2" fill="currentColor" stroke="none"/>',
+				m2: '<line x1="8.5" y1="4.5" x2="8.5" y2="14.5" stroke="currentColor" stroke-width="2.1"/><rect x="7.4" y="17" width="2.2" height="2.2" fill="currentColor" stroke="none"/><line x1="15.5" y1="4.5" x2="15.5" y2="14.5" stroke="currentColor" stroke-width="2.1"/><rect x="14.4" y="17" width="2.2" height="2.2" fill="currentColor" stroke="none"/>',
 			},
 
 			// 电磁轨道发射箭（发送）
