@@ -43,10 +43,15 @@ export function ProcessBox({children,nodes,id,settled,holdAnchor}:{children:Reac
   },[mode,nodes.length]);
   // .evicted = 不在可见窗口里：滚筒模式是上面被裁掉的旧行，收起态是全部
   const clipped=mode==="drum"?Math.max(0,nodes.length-WINDOW_ROWS):mode==="closed"?nodes.length:0;
+  // 还在跑的回合只在「滚筒（自动最新 3 行）」和「整块展开」之间来回：
+  // 滚筒点一下看全部，再点一下交还给滚筒。以前这里一律写 manual=false，
+  // 于是展开再收起会把还在跑的回合整个关死，再也回不到 3 行窗口。
+  // 关起整块只属于收工后的回合 —— 进行中把它关死等于藏掉正在走的进度。
+  const nextManual=():boolean|undefined=>settled?!open:mode==="full"?undefined:true;
   // active = 这个回合还在跑：图标动效与主题样式都挂在这个状态上（主题动效槽 processIconRunning）
   return <div className={`process-box${open?" expanded":""}${settled?" done":""}${settled?"":" active"}`} data-mode={mode}>
     <button className="process-toggle icon-btn" aria-expanded={open} aria-controls={id} aria-label={`过程 · ${nodes.length} 项`} onClick={event=>{
-      anchor.current=holdAnchor(event.currentTarget);setManual(!open);
+      anchor.current=holdAnchor(event.currentTarget);setManual(nextManual());
     }}><Icon slot="ui.process" size={18}/><span>×{nodes.length}</span></button>
     <div className="process-window" id={id} ref={windowRef}>
       <div className="process-track" ref={trackRef}>{children.map((child,index)=>{

@@ -86,6 +86,31 @@ describe("过程块：卡片展开与滚筒",()=>{
     await waitFor(()=>expect(box.dataset.mode).toBe("drum"));
     expect(evicted(box).length).toBe(nodeSlots(box).length-3);
   });
+  // 回归：还在跑的回合，展开后收起必须回到"最新 3 行"的滚筒，而不是整个关死。
+  test("进行中只在滚筒与整块之间来回，不会关死",async()=>{
+    const {container}=render(<MessageList chat={chatWithThinking(true)} sessionFile="/s.jsonl" holdAnchor={()=>()=>{}}/>);
+    const box=container.querySelector<HTMLElement>(".process-box")!;
+    const toggle=box.querySelector(".process-toggle")!;
+    const drum=()=>nodeSlots(box).length-3;
+    expect(box.dataset.mode).toBe("drum");
+    fireEvent.click(toggle);
+    expect(box.dataset.mode).toBe("full");
+    expect(evicted(box)).toHaveLength(0);
+    fireEvent.click(toggle);
+    expect(box.dataset.mode, "从整块收回应回到自动滚筒").toBe("drum");
+    expect(evicted(box)).toHaveLength(drum());
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    // 焦点态（窗口里有卡片被点开）同样只在展开/收回之间走，不会关死；
+    // 卡片还开着，所以收回后停在 focus，全部合上才回 drum（另一条用例已覆盖）
+    const summary=box.querySelector(".thinking summary")!;
+    fireEvent.click(summary);
+    await waitFor(()=>expect(box.dataset.mode).toBe("focus"));
+    fireEvent.click(toggle);
+    expect(box.dataset.mode).toBe("full");
+    fireEvent.click(toggle);
+    expect(box.dataset.mode).toBe("focus");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  });
   test("点开整块后模式切到 full 并解除所有裁剪",()=>{
     const {container}=render(<MessageList chat={chatWithThinking(false)} sessionFile="/s.jsonl" holdAnchor={()=>()=>{}}/>);
     const box=container.querySelector<HTMLElement>(".process-box")!;
