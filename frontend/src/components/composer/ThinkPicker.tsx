@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState,type CSSProperties} from "react";
 import type {Model} from "../../domain/protocol";
 import {send} from "../../store/runtime";
+import {useChatStore} from "../../store/stores";
 import {useTheme} from "../../theme/themeEngine";
 import {DEFAULT_THEME} from "../../theme/defaultTheme";
 import {Glyph} from "../common/Icon";
@@ -9,6 +10,28 @@ const labels=["关闭","极低","低","中","高","极高","最大"];
 const widths=[1.6,1.8,2,2.4,2.8,3.2,3.6];
 const tier=(level:string)=>Math.max(0,levels.indexOf(level));
 export const thinkLabel=(level:string)=>labels[tier(level)]??"关闭";
+// 与 pi 的 getSupportedThinkingLevels 一致：非推理模型只给"关闭"；thinkingLevelMap 里为 null
+// 的档位不支持；xhigh/max 必须显式映射才出现（没映射的模型根本没有这两档）。
+export function permittedLevels(model?:Model|null){
+  if(!model?.reasoning)return ["off"];
+  return levels.filter(value=>{
+    const mapped=model.thinkingLevelMap?.[value];
+    if(mapped===null)return false;
+    if(value==="xhigh"||value==="max")return mapped!==undefined;
+    return true;
+  });
+}
+// 当前档位可能来自上一个模型。落在这个模型不支持的档上时，先往高档找、再往低档找，
+// 都不行才退到第一个（与 pi 的 clampThinkingLevel 同一套规则）。
+export function clampLevel(level:string,model?:Model|null){
+  const list=permittedLevels(model);
+  if(list.includes(level))return level;
+  const index=levels.indexOf(level);
+  if(index<0)return list[0]??"off";
+  for(let i=index;i<levels.length;i++){const candidate=levels[i];if(candidate&&list.includes(candidate))return candidate;}
+  for(let i=index-1;i>=0;i--){const candidate=levels[i];if(candidate&&list.includes(candidate))return candidate;}
+  return list[0]??"off";
+}
 export function Effort({level}:{level:string}){
   const icons=useTheme(s=>s.active.icons);
   return <span className="effort">{levels.map((value,index)=><Glyph key={value} markup={icons?.effort?.[index]??DEFAULT_THEME.icons.effort[index]??""} stroke={icons?.effortWidths?.[index]??widths[index]} className={tier(level)===index?"ic on":"ic"}/>)}</span>;
@@ -16,10 +39,17 @@ export function Effort({level}:{level:string}){
 export function ThinkPicker({level,model,close}:{level:string;model?:Model|null;close:()=>void}){
   const theme=useTheme(s=>s.active);
   const widget=theme.widgets?.thinkSelector??"slider";
-  const permitted=levels.filter(value=>value==="off"||model?.reasoning!==false&&model?.thinkingLevelMap?.[value]!==null);
+  const permitted=permittedLevels(model);
   const [preview,setPreview]=useState<string>();
   const ref=useRef<HTMLDivElement>(null);
-  const commit=(index:number)=>{const next=permitted[index];if(next){send({type:"thinking",level:next});setPreview(undefined);}};
+  // 乐观：先改本地，让点击立刻有反馈；发不出去就退回原值（服务端的 state 广播随后会覆盖成真值）
+  const commit=(index:number)=>{
+    const next=permitted[index];if(!next)return;
+    setPreview(undefined);
+    const before=useChatStore.getState().session;
+    if(before&&before.thinkingLevel!==next)useChatStore.setState({session:{...before,thinkingLevel:next}});
+    if(!send({type:"thinking",level:next})&&before)useChatStore.setState({session:before});
+  };
   const customRef=useRef({permitted,level,close,commit});customRef.current={permitted,level,close,commit};
   const provider=model?.provider,modelId=model?.id;
   useEffect(()=>{
@@ -32,7 +62,7 @@ export function ThinkPicker({level,model,close}:{level:string;model?:Model|null;
       onPreview:index=>setPreview(customRef.current.permitted[index]),onCommit:index=>customRef.current.commit(index),onCancel:()=>customRef.current.close()});
     return()=>{cleanup?.();element.replaceChildren();};
   },[widget,theme,provider,modelId]);
-  const current=preview??level;
+  const current=[preview,level].find(value=>value&&permitted.includes(value))??permitted[0]??"off";
   const actualIndex=Math.max(0,permitted.indexOf(current));
   return <div className="ct-pop ct-pop-think" id="think-pop"><p className="pop-title">思考强度 · <span className="tsl-cur">{thinkLabel(current)}</span></p>
     {typeof widget==="object"?<div ref={ref}/>:<div className={`think-widget think-${widget}`}>

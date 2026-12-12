@@ -4,7 +4,7 @@ import {send,submitPrompt,refreshSession} from "../../store/runtime";
 import {readDraft,setDraft,useAuthStore,useChatStore,useComposerStore,useOverlayStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
 import {ModelsPopup,PermissionPopup,QueueDock,permissionModes,permissionNames} from "./Popups";
-import {Effort,ThinkPicker,thinkLabel} from "./ThinkPicker";
+import {Effort,ThinkPicker,clampLevel,thinkLabel} from "./ThinkPicker";
 import {ModelMark} from "./ModelPicker";
 import {TerminalPanel} from "../overlays/TerminalPanel";
 import "./composer.css";
@@ -18,7 +18,7 @@ export function Composer({sessionFile}:{sessionFile:string}){
   const input=useRef<HTMLTextAreaElement>(null),root=useRef<HTMLElement>(null),imagePicker=useRef<HTMLInputElement>(null),filePicker=useRef<HTMLInputElement>(null);
   const busy=bangRunning||chat.streaming||!!session?.streaming||!!session?.compacting;
   const ready=!!draft&&(!!draft.text.trim()||draft.files.length>0);
-  const permission=session?.permissionMode??"ask", effort=session?.thinkingLevel??"off";
+  const permission=session?.permissionMode??"ask", effort=clampLevel(session?.thinkingLevel??"off",session?.model);
   const available=connection==="online";
   const update=(next:Parameters<typeof setDraft>[1])=>setDraft(sessionFile,next);
   const add=useCallback((files:File[])=>void encodeAttachments(files).then(newFiles=>{
