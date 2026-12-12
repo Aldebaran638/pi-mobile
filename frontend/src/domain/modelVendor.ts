@@ -18,22 +18,6 @@ export const vendorNames: Record<Vendor, string> = {
   perplexity: "Perplexity",
 };
 
-// PNG 兜底资源名（public/icons/providers/*.png）；没有内联 SVG 的厂家靠它。
-const vendorArt: Record<Vendor, string> = {
-  openai: "openai",
-  anthropic: "anthropic",
-  google: "gemini",
-  deepseek: "deepseek",
-  kimi: "moonshot",
-  qwen: "qwen",
-  glm: "zhipu",
-  minimax: "minimax",
-  hunyuan: "hunyuan",
-  meta: "meta",
-  nvidia: "nvidia",
-  perplexity: "perplexity",
-};
-
 // 顺序即优先级：先认自家名字，再认模型家族（gpt/o 系列、claude、gemini…）。
 const rules: {vendor: Vendor; pattern: RegExp}[] = [
   {vendor: "anthropic", pattern: /anthropic|claude/},
@@ -68,6 +52,3 @@ export function resolveModelVendor(model: {provider: string; id?: string; name?:
   return match([model.name ?? "", model.id ?? ""].join(" ")) ?? match(model.provider);
 }
 
-export function vendorArtName(vendor: Vendor): string {
-  return vendorArt[vendor];
-}

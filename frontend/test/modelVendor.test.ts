@@ -1,6 +1,7 @@
 // 供应商识别：本地代理名（Cockpit-GPT / qwen-lan）也要落到对应厂家的图标。
 import {describe,expect,test} from "vitest";
-import {resolveModelVendor,resolveVendor,vendorArtName,vendorNames} from "../src/domain/modelVendor";
+import {resolveModelVendor,resolveVendor,vendorNames,type Vendor} from "../src/domain/modelVendor";
+import {DEFAULT_THEME} from "../src/theme/defaultTheme";
 
 describe("resolveVendor", () => {
   test("provider 自己的名字优先", () => {
@@ -29,10 +30,11 @@ describe("resolveVendor", () => {
     expect(resolveVendor("")).toBeUndefined();
   });
 
-  test("每家都有显示名和 PNG 兜底资源", () => {
-    for(const vendor of ["openai","anthropic","google","deepseek","kimi","qwen","glm","minimax","hunyuan","meta","nvidia","perplexity"] as const){
+  test("每家都有显示名，且基座图标表里都有内联 SVG", () => {
+    const vendors:Vendor[]=["openai","anthropic","google","deepseek","kimi","qwen","glm","minimax","hunyuan","meta","nvidia","perplexity"];
+    for(const vendor of vendors){
       expect(vendorNames[vendor].length).toBeGreaterThan(0);
-      expect(vendorArtName(vendor).length).toBeGreaterThan(0);
+      expect(DEFAULT_THEME.icons.models[vendor]?.startsWith("<path") || DEFAULT_THEME.icons.models[vendor]?.startsWith("<")).toBe(true);
     }
   });
 });
