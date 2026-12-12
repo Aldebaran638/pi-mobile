@@ -39,15 +39,15 @@
 				// 滚动条：方角细杆，与机箱倒角一致（悬停转电光青）
 				"--scrollbar-size": "10px",
 				"--scrollbar-gap": "2px",
-				"--scrollbar-radius": "0px",
+				"--scrollbar-radius": "999px",
 				"--scrollbar-thumb-hover": "var(--accent)",
 				"--scrollbar-track": "transparent",
 
-				"--radius-sm": "0px",
-				"--radius": "0px",
-				"--radius-md": "0px",
-				"--radius-lg": "0px",
-				"--radius-pill": "0px",
+				"--radius-sm": "5px",
+				"--radius": "6px",
+				"--radius-md": "8px",
+				"--radius-lg": "10px",
+				"--radius-pill": "999px",
 			},
 			dark: {
 				// 滚动条滑块：主色的低透明度版，悬停再转实心主色
@@ -985,6 +985,131 @@
 					border-color: var(--border-hover);
 				}
 			}
+			/* === 6 维现代感调校覆写（6px / glass / modern / dots / glow）=== */
+			[data-theme-plugin="${ID}"] .msg-user {
+				background: linear-gradient(135deg, rgba(84, 220, 211, 0.13) 0%, rgba(10, 28, 32, 0.88) 70%);
+				border: 1px solid rgba(84, 220, 211, 0.16);
+				border-left: 2px solid var(--accent);
+				box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 4px 16px rgba(0, 0, 0, 0.22);
+			}
+			[data-theme-plugin="${ID}"][data-theme="light"] .msg-user {
+				background: linear-gradient(135deg, rgba(12, 109, 104, 0.11) 0%, rgba(223, 215, 195, 0.92) 75%);
+				border: 1px solid rgba(12, 109, 104, 0.18);
+				border-left: 2px solid var(--accent);
+				box-shadow: none;
+			}
+			[data-theme-plugin="${ID}"] .codeblock {
+				border: 0;
+				border-bottom: 1px solid rgba(84, 220, 211, 0.11);
+				background: transparent;
+				backdrop-filter: none;
+				-webkit-backdrop-filter: none;
+				box-shadow: none;
+			}
+			[data-theme-plugin="${ID}"] .codeblock-head {
+				background: rgba(84, 220, 211, 0.075);
+				color: var(--muted);
+				border-bottom: 1px solid rgba(84, 220, 211, 0.24);
+				border-left: 0;
+				font-weight: 700;
+			}
+			[data-theme-plugin="${ID}"][data-theme="light"] .codeblock {
+				border: 0;
+				border-bottom: 1px solid rgba(12, 109, 104, 0.16);
+				background: transparent;
+				box-shadow: none;
+			}
+			[data-theme-plugin="${ID}"][data-theme="light"] .codeblock-head {
+				background: rgba(12, 109, 104, 0.075);
+				color: var(--muted);
+				border-bottom: 1px solid rgba(12, 109, 104, 0.24);
+			}
+			[data-theme-plugin="${ID}"] .md :not(pre) > code {
+				border: 0;
+				background: rgba(84, 220, 211, 0.11);
+				color: var(--pi-spark);
+				padding: 1px 5px;
+			}
+			[data-theme-plugin="${ID}"][data-theme="light"] .md :not(pre) > code {
+				background: rgba(12, 109, 104, 0.11);
+				color: var(--accent-strong);
+			}
+			[data-theme-plugin="${ID}"] .md table { border: 0; }
+			[data-theme-plugin="${ID}"] .md th,
+			[data-theme-plugin="${ID}"] .md td {
+				border: 0;
+				border-bottom: 1px solid rgba(84, 220, 211, 0.11);
+			}
+			[data-theme-plugin="${ID}"] .md thead th {
+				border-bottom: 1px solid rgba(84, 220, 211, 0.24);
+				background: rgba(84, 220, 211, 0.075);
+			}
+			[data-theme-plugin="${ID}"][data-theme="light"] .md th,
+			[data-theme-plugin="${ID}"][data-theme="light"] .md td {
+				border-bottom-color: rgba(12, 109, 104, 0.16);
+			}
+			/* 已完成工具行：半透明玻璃底 + 更淡的青边，运行态仍由 toolIconRunning 强调 */
+			[data-theme-plugin="${ID}"] details.tool-exec.ok {
+				background: rgba(8, 20, 23, 0.45);
+				border-color: rgba(84, 220, 211, 0.10);
+				border-left: 2px solid rgba(84, 220, 211, 0.24);
+			}
+			/* 顶栏与输入区：毛玻璃 + 极细青边 */
+			[data-theme-plugin="${ID}"] .topbar.chat-top {
+				background: rgba(6, 15, 18, 0.76);
+				backdrop-filter: blur(14px);
+				-webkit-backdrop-filter: blur(14px);
+				border-bottom: 1px solid rgba(84, 220, 211, 0.14);
+				box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+			}
+			[data-theme-plugin="${ID}"] .composer {
+				background: rgba(6, 15, 18, 0.84);
+				backdrop-filter: blur(14px);
+				-webkit-backdrop-filter: blur(14px);
+				border-top: 1px solid rgba(84, 220, 211, 0.15);
+				box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+			}
+			[data-theme-plugin="${ID}"] .composer-main textarea {
+				border: 1px solid rgba(84, 220, 211, 0.16);
+				background: rgba(4, 11, 13, 0.72);
+				box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+			}
+			[data-theme-plugin="${ID}"] .composer-main textarea:focus {
+				border-color: rgba(84, 220, 211, 0.65);
+				box-shadow: 0 0 0 2px rgba(84, 220, 211, 0.14);
+			}
+			[data-theme-plugin="${ID}"][data-theme="light"] .topbar.chat-top,
+			[data-theme-plugin="${ID}"][data-theme="light"] .composer {
+				background: rgba(236, 230, 214, 0.85);
+				border-color: rgba(12, 109, 104, 0.18);
+				box-shadow: none;
+			}
+			/* 画布：顶部青光晕 + 点阵网格 + 柔和暗角 */
+			[data-theme-plugin="${ID}"]:not([data-theme="light"]) #screen-chat {
+				background-color: var(--surface-0);
+				background-image:
+					radial-gradient(ellipse at 50% 0%, rgba(84, 220, 211, 0.065) 0%, transparent 56%),
+					radial-gradient(rgba(84, 220, 211, 0.13) 1px, transparent 1px);
+				background-size: 100% 100%, 22px 22px;
+			}
+			[data-theme-plugin="${ID}"]:not([data-theme="light"]) #screen-chat::after {
+				background: radial-gradient(circle at 50% 45%, transparent 68%, rgba(0, 0, 0, 0.26) 100%);
+			}
+			/* 上下文条：圆筒 + 渐变 + 微光 */
+			[data-theme-plugin="${ID}"] .ctx-bar {
+				height: 5px;
+				border: 0;
+				background: rgba(84, 220, 211, 0.14);
+				padding: 0;
+				border-radius: 999px;
+			}
+			[data-theme-plugin="${ID}"] .ctx-fill {
+				border-radius: 999px;
+				background: linear-gradient(90deg, var(--accent-strong) 0%, var(--accent) 70%, var(--pi-spark) 100%);
+				box-shadow: 0 0 8px rgba(84, 220, 211, 0.45);
+			}
+			[data-theme-plugin="${ID}"] .ctx-chip.warn .ctx-fill { background: var(--yellow); box-shadow: 0 0 8px rgba(242, 196, 90, 0.4); }
+			[data-theme-plugin="${ID}"] .ctx-chip.danger .ctx-fill { background: var(--red); box-shadow: 0 0 8px rgba(235, 107, 118, 0.45); }
 			@media (prefers-reduced-motion: reduce) {
 				[data-theme-plugin="${ID}"] * {
 					animation-duration: 0.01ms !important;
