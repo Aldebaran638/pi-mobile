@@ -7,6 +7,8 @@ export type Aliases = Record<string, string>;
 
 const ALIAS_MAX = 60;
 const PATH_MAX = 4096;
+// POSIX 绝对路径或 Windows 盘符路径（C:\ / C:/），Windows 上跑的实例也要能起别名。
+const ABSOLUTE = /^(\/|[a-zA-Z]:[\\/])/;
 
 export class AliasStore {
   private file: string;
@@ -34,7 +36,7 @@ export class AliasStore {
   // alias 为空串 / null 表示删除该目录的别名。
   set(cwd: unknown, alias: unknown): Aliases {
     const dir = typeof cwd === "string" ? cwd.trim() : "";
-    if (!dir || dir.length > PATH_MAX || !dir.startsWith("/")) throw new Error("目录必须是绝对路径");
+    if (!dir || dir.length > PATH_MAX || !ABSOLUTE.test(dir)) throw new Error("目录必须是绝对路径");
     const next: Aliases = { ...this.cache };
     const name = typeof alias === "string" ? alias.trim() : "";
     if (!name) delete next[dir];
@@ -56,7 +58,7 @@ export function normalizeAliases(raw: unknown): Aliases {
   const source = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const out: Aliases = {};
   for (const [cwd, alias] of Object.entries(source)) {
-    if (!cwd.startsWith("/") || cwd.length > PATH_MAX) continue;
+    if (cwd.length > PATH_MAX || !ABSOLUTE.test(cwd)) continue;
     if (typeof alias !== "string") continue;
     const name = alias.trim();
     if (name) out[cwd] = name.slice(0, ALIAS_MAX);
