@@ -37,10 +37,19 @@
 .file-chooser { right: auto; left: 0; }
 .pop-title { margin: var(--sp-1) var(--sp-2); color: var(--muted); }
 .popover-row,.model-row { min-height: 36px; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2); border: 0; background: none; text-align: left; border-radius: var(--radius-sm); }
-.model-row,.popover-row { width: 100%; }.model-row span:nth-child(2) { flex: 1; }
+.model-row,.popover-row { width: 100%; }.model-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .model-row[aria-pressed="true"],.popover-row[aria-pressed="true"] { color: var(--accent); background: var(--accent-bg); }
-.model-group summary { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); }
-.model-group summary span:nth-child(2) { flex: 1; }
+/* 供应商行：小号大写 + 字距，和下面的模型名拉开层级 */
+.model-group { border-top: 1px solid var(--border); }
+.model-group:first-of-type { border-top: 0; }
+.model-group > summary { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border-radius: var(--radius-sm); }
+.model-group > summary .ic, .model-group > summary .vendor-mark { opacity: .8; }
+.model-group > summary .provider-name { flex: none; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text); }
+.model-group > summary.active .provider-name { color: var(--accent); }
+.model-group > summary .provider-id { flex: 1; min-width: 0; font-size: .68rem; font-family: var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-group > summary small { flex: none; font-size: .68rem; color: var(--muted); padding: 0 var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius-pill); }
+/* 模型行：缩进到供应商名下面，字号比供应商标签大 */
+.model-group .model-row { padding-inline-start: var(--sp-6); font-size: .9rem; }
 .vendor-mark { display: inline-block; flex: none; width: 20px; height: 20px; background: currentColor; mask-repeat: no-repeat; mask-position: center; mask-size: contain; }
 .effort { width: 20px; height: 20px; display: grid; place-items: center; }
 .effort > svg { grid-area: 1/1; opacity: 0; transition: opacity var(--dur-fast); }

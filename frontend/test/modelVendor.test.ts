@@ -1,0 +1,38 @@
+// 供应商识别：本地代理名（Cockpit-GPT / qwen-lan）也要落到对应厂家的图标。
+import {describe,expect,test} from "vitest";
+import {resolveVendor,vendorArtName,vendorNames} from "../src/domain/modelVendor";
+
+describe("resolveVendor", () => {
+  test("provider 自己的名字优先", () => {
+    expect(resolveVendor("qwen-token-plan-individual-cn")).toBe("qwen");
+    expect(resolveVendor("deepseek")).toBe("deepseek");
+    expect(resolveVendor("github-copilot")).toBe("openai");
+    expect(resolveVendor("anthropic-official")).toBe("anthropic");
+  });
+
+  test("本地代理名靠模型名兜底", () => {
+    expect(resolveVendor("qwen-lan","Qwen3.8-27B")).toBe("qwen");
+    expect(resolveVendor("local","GPT-6.3 Astra (Cockpit)")).toBe("openai");
+    expect(resolveVendor("proxy","claude-sonnet-4")).toBe("anthropic");
+    expect(resolveVendor("proxy","gemini-2.5-pro")).toBe("google");
+  });
+
+  test("厂商名不在模型名里也能认（Cockpit-GPT / o 系列）", () => {
+    expect(resolveVendor("Cockpit-GPT","GPT-6.3 Astra")).toBe("openai");
+    expect(resolveVendor("router","o3-mini")).toBe("openai");
+    expect(resolveVendor("router","glm-4.6")).toBe("glm");
+    expect(resolveVendor("router","混元-t1")).toBe("hunyuan");
+  });
+
+  test("认不出来就返回 undefined，交给默认图标", () => {
+    expect(resolveVendor("my-local-llm","some-unknown-model")).toBeUndefined();
+    expect(resolveVendor("")).toBeUndefined();
+  });
+
+  test("每家都有显示名和 PNG 兜底资源", () => {
+    for(const vendor of ["openai","anthropic","google","deepseek","kimi","qwen","glm","minimax","hunyuan","meta","nvidia","perplexity"] as const){
+      expect(vendorNames[vendor].length).toBeGreaterThan(0);
+      expect(vendorArtName(vendor).length).toBeGreaterThan(0);
+    }
+  });
+});
