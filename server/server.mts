@@ -23,6 +23,7 @@ import { configureModelNetwork } from "./model-network.mts";
 import { getThemePack, parseThemePackRequest, prepareThemePack } from "./theme-pack.mts";
 import { selectWebDirectory } from "./web-directory.mts";
 import { ShortcutStore } from "./shortcuts.mts";
+import { AliasStore } from "./directory-aliases.mts";
 
 configureModelNetwork();
 
@@ -76,6 +77,8 @@ const WEB_DIR = selectWebDirectory(ROOT_DIR, process.env.PI_MOBILE_WEB);
 const THEMES_DIR = path.join(ROOT_DIR, "themes"); // 主题/素材包目录(独立于前端构建产物, 需单独路由)
 // 快捷键绑定存项目目录下的 shortcuts.json，手改也能生效（重启后读回）。
 const shortcuts = new ShortcutStore(path.join(ROOT_DIR, "shortcuts.json"));
+// 目录别名存项目根目录的 directories.json，侧栏「活跃目录」用别名显示。
+const aliases = new AliasStore(path.join(ROOT_DIR, "directories.json"));
 const TOKEN_DIR = path.join(os.homedir(), ".pi-mobile");
 const TOKEN_FILE = path.join(TOKEN_DIR, "token");
 const NO_AUTH = process.env.PI_MOBILE_NO_AUTH === "1";
@@ -1462,6 +1465,19 @@ wss.on("connection", (ws, req) => {
 				case "shortcuts-set": {
 					try {
 						broadcast({ type: "shortcuts", bindings: shortcuts.save(msg.bindings) });
+					} catch (e) {
+						ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) }));
+					}
+					break;
+				}
+				// ---- 目录别名（存 directories.json）----
+				case "aliases-get": {
+					ws.send(JSON.stringify({ type: "aliases", aliases: aliases.current, requestId }));
+					break;
+				}
+				case "aliases-set": {
+					try {
+						broadcast({ type: "aliases", aliases: aliases.set(msg.cwd, msg.alias) });
 					} catch (e) {
 						ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) }));
 					}

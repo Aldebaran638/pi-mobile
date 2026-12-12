@@ -84,6 +84,7 @@ export const messageSchema = z.union([
   z.object({type:z.literal("plan-state"),...scope,active:bool,planMarkdown:str.optional()}),
   z.object({type:z.literal("permission-mode"),...scope,mode:permissionSchema}),
   z.object({type:z.literal("shortcuts"),bindings:z.record(str,str),requestId:str.optional()}),
+  z.object({type:z.literal("aliases"),aliases:z.record(str,str),requestId:str.optional()}),
 ]);
 export type ServerMessage = z.infer<typeof messageSchema>;
 export type Attachment = {name:string;data:string;mime:string;isImage:boolean};
@@ -104,7 +105,8 @@ export type ClientMessage =
   | {type:"terminal-input";id:string;data:string}
   | {type:"terminal-signal";id:string;signal?:"SIGINT"}
   | {type:"permission-mode";mode:PermissionMode}
-  | {type:"shortcuts-get"} | {type:"shortcuts-set";bindings:Record<string,string>};
+  | {type:"shortcuts-get"} | {type:"shortcuts-set";bindings:Record<string,string>}
+  | {type:"aliases-get"} | {type:"aliases-set";cwd:string;alias:string};
 
 export const browseSchema = z.object({path:str,parent:str.nullable(),dirs:z.array(str),files:z.array(str)});
 export const sessionsSchema = z.object({sessions:z.array(z.object({path:str,id:str,cwd:str,name:str.optional(),parentSessionPath:str.optional(),created:str,modified:str,messageCount:num,firstMessage:str,allMessagesText:str,open:bool,running:bool,interrupted:bool}))});

@@ -1,0 +1,79 @@
+// 侧栏三段：别名优先显示、可切完整路径、最近会话跨目录取最近 5 条。
+import {cleanup,fireEvent,render,waitFor} from "@testing-library/react";
+import {afterEach,beforeEach,describe,expect,test,vi} from "vitest";
+import type {SessionRow} from "../src/domain/protocol";
+
+const sent:unknown[]=[];
+const rows:SessionRow[]=Array.from({length:8},(_,i)=>({
+  path:`/s/${i}.jsonl`,id:`id${i}`,cwd:i<4?"/repo/alpha":"/repo/beta",name:`会话${i}`,created:"2026-01-01T00:00:00Z",
+  modified:`2026-01-0${8-i}T00:00:00Z`,messageCount:i,firstMessage:`内容${i}`,allMessagesText:"",open:false,running:false,interrupted:false,
+}));
+vi.mock("../src/store/runtime",()=>({
+  api:{sessions:async()=>({sessions:rows}),fileUrl:()=>""},
+  navigate:(route:unknown)=>sent.push({type:"navigate",route}),
+  recents:()=>["/repo/alpha","/repo/beta/long-name"],
+  send:(message:unknown)=>{sent.push(message);return true;},
+}));
+
+const {dirLabel,RecentDirs,RecentSessions}=await import("../src/components/layout/SidebarLists");
+const {applyRemoteAliases}=await import("../src/store/aliases");
+
+beforeEach(()=>{sent.length=0;applyRemoteAliases({});try{localStorage.clear();}catch{/* 忽略 */}});
+afterEach(cleanup);
+
+describe("dirLabel", () => {
+  test("默认别名优先，没有别名用末段；选了完整路径就显示真路径", () => {
+    expect(dirLabel("/repo/alpha",{"/repo/alpha":"工作目录"},false)).toBe("工作目录");
+    expect(dirLabel("/repo/alpha",{},false)).toBe("alpha");
+    expect(dirLabel("/repo/alpha",{} ,true)).toBe("/repo/alpha");
+    expect(dirLabel("/repo/alpha",{"/repo/alpha":"工作目录"},true)).toBe("/repo/alpha");
+  });
+});
+
+describe("活跃目录", () => {
+  test("没别名时显示末段，切「完整路径」后显示全路径", () => {
+    const {container}=render(<RecentDirs/>);
+    expect(container.textContent).toContain("alpha");
+    expect(container.textContent).not.toContain("/repo/alpha");
+    fireEvent.click(container.querySelectorAll(".sidebar-seg button")[1]!);
+    expect(container.textContent).toContain("/repo/alpha");
+  });
+
+  test("给目录起别名后立刻显示别名，并回写到服务端", () => {
+    const {container}=render(<RecentDirs/>);
+    fireEvent.click(container.querySelector('[aria-label="给 alpha 起别名"]')!);
+    const input=container.querySelector<HTMLInputElement>(".dir-alias-input")!;
+    fireEvent.change(input,{target:{value:"阿尔法"}});
+    fireEvent.submit(input.closest("form")!);
+    expect(container.textContent).toContain("阿尔法");
+    expect(sent.at(-1)).toEqual({type:"aliases-set",cwd:"/repo/alpha",alias:"阿尔法"});
+  });
+
+  test("清空别名等于删除", () => {
+    applyRemoteAliases({"/repo/alpha":"阿尔法"});
+    const {container}=render(<RecentDirs/>);
+    expect(container.textContent).toContain("阿尔法");
+    fireEvent.click(container.querySelector('[aria-label="给 阿尔法 起别名"]')!);
+    fireEvent.change(container.querySelector(".dir-alias-input")!,{target:{value:""}});
+    fireEvent.submit(container.querySelector(".dir-alias-input")!.closest("form")!);
+    expect(sent.at(-1)).toEqual({type:"aliases-set",cwd:"/repo/alpha",alias:""});
+    expect(container.textContent).toContain("alpha");
+  });
+});
+
+describe("最近会话", () => {
+  test("跨目录按修改时间取最近 5 条，并带上所在目录", async () => {
+    const {container}=render(<RecentSessions/>);
+    await waitFor(()=>expect(container.querySelectorAll(".session-row")).toHaveLength(5));
+    const paths=[...container.querySelectorAll(".session-row")].map(row=>row.getAttribute("data-path"));
+    expect(paths).toEqual(["/s/0.jsonl","/s/1.jsonl","/s/2.jsonl","/s/3.jsonl","/s/4.jsonl"]);
+    expect(container.textContent).toContain("/repo/beta");
+  });
+
+  test("点行跳到对应会话", async () => {
+    const {container}=render(<RecentSessions/>);
+    await waitFor(()=>expect(container.querySelector(".session-row")).not.toBeNull());
+    fireEvent.click(container.querySelector(".session-row")!);
+    expect(sent.at(-1)).toEqual({type:"navigate",route:{screen:"chat",target:{cwd:"/repo/alpha",sessionFile:"/s/0.jsonl"}}});
+  });
+});

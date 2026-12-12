@@ -1,9 +1,10 @@
 import type {ReactNode} from "react";
-import {navigate,recents} from "../../store/runtime";
+import {navigate} from "../../store/runtime";
 import {useAuthStore,useNavigationStore} from "../../store/stores";
 import {useVisualViewport} from "../../hooks/useVisualViewport";
 import {setMode,useTheme} from "../../theme/themeEngine";
 import {Icon} from "../common/Icon";
+import {SidebarLists} from "./SidebarLists";
 import "./layout.css";
 
 export function Appearance(){
@@ -27,7 +28,8 @@ export function AppShell({children,sidebar}:{children:ReactNode;sidebar?:ReactNo
     <div className="app-main">{children}</div>{dev&&<span className="dev-pill">DEV</span>}
   </div>;
 }
-export function ShellNav({children}:{children?:ReactNode}){
+// 侧栏：顶部导航 + 三段列表（活跃目录 / 当前目录的会话 / 最近会话）。
+export function ShellNav({cwd}:{cwd?:string}){
   return <><header className="sidebar-header"><button className="icon-btn" aria-label="折叠导航" onClick={toggleSidebar}><Icon slot="ui.sidebar"/></button><strong>π Mobile</strong></header>
     <div className="sidebar-links">
       <button onClick={()=>navigate({screen:"browse"})}><Icon slot="ui.folder"/>选择工作目录</button>
@@ -35,7 +37,7 @@ export function ShellNav({children}:{children?:ReactNode}){
       <button onClick={()=>navigate({screen:"ports"})}><Icon slot="ui.ports"/>端口转发</button>
       <button onClick={()=>navigate({screen:"settings"})}><Icon slot="ui.moreV"/>设置</button>
     </div>
-    <div className="sidebar-body">{children}{!!recents().length&&<details className="sidebar-recents" open={!children}><summary>最近目录</summary><div className="sidebar-links">{recents().map(cwd=><button key={cwd} title={cwd} onClick={()=>navigate({screen:"sessions",cwd})}><Icon slot="ui.folder"/><span>{cwd}</span></button>)}</div></details>}</div>
+    <div className="sidebar-body"><SidebarLists cwd={cwd}/></div>
   </>;
 }
 export function NavToggle(){return <button className="icon-btn nav-toggle" aria-label="会话导航" onClick={toggleSidebar}><Icon slot="ui.sidebar"/></button>;}

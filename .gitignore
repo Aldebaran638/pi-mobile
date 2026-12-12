@@ -30,3 +30,5 @@ frontend/public/pimobile.apk
 
 # 快捷键绑定（本地配置，由设置页写入项目目录）
 shortcuts.json
+# 目录别名（本地配置，侧栏写入项目目录）
+directories.json

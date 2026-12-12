@@ -8,6 +8,29 @@
 .topbar { animation: topbar-in var(--dur-enter) var(--ease-out-soft) backwards; }
 .sidebar-header { background: var(--surface-1); }
 .sidebar-body { min-height: 0; overflow: auto; flex: 1; padding-bottom: var(--safe-b); }
+/* 三段列表：活跃目录 / 当前目录 / 最近会话 */
+.sidebar-lists { display: grid; gap: var(--sp-3); padding: var(--sp-2); }
+.sidebar-section { display: grid; gap: var(--sp-1); min-width: 0; }
+.sidebar-section-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2) 0; color: var(--muted); font-size: .74rem; font-weight: 700; letter-spacing: .04em; }
+.sidebar-section-head > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-note { margin: 0; padding: 0 var(--sp-2); font-size: .78rem; }
+.sidebar-seg { display: flex; flex: none; border: 1px solid var(--border); border-radius: var(--radius-pill); overflow: hidden; }
+.sidebar-seg button { border: 0; background: none; color: var(--muted); font-size: .66rem; padding: 0 var(--sp-2); line-height: 1.8; }
+.sidebar-seg button[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent); }
+/* 目录行：图标 + 名称（别名时下面补一行真路径）+ 起别名按钮 */
+.dir-row { padding: 0; gap: var(--sp-2); }
+.dir-row.current { background: var(--accent-bg); }
+.dir-row .dir-go { flex: 1; min-width: 0; display: grid; text-align: left; padding: var(--sp-2) 0; border: 0; background: none; color: inherit; }
+.dir-row .dir-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dir-row .dir-path { color: var(--muted); font-size: .68rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dir-row .dir-alias { min-height: 0; min-width: 0; padding: var(--sp-1); opacity: .55; }
+.dir-row:focus-within .dir-alias { opacity: 1; }
+.dir-row.editing { padding: 0 var(--sp-2); gap: var(--sp-1); }
+.dir-alias-input { flex: 1; min-width: 0; border: 1px solid var(--accent); background: var(--surface-0); color: var(--text); border-radius: var(--radius-sm); padding: 2px var(--sp-1); font-size: .82rem; }
+@media (hover: hover) {
+	.dir-row:hover .dir-alias { opacity: 1; }
+	.dir-row .dir-go:hover .dir-name { color: var(--accent); }
+}
 .sidebar-links { display: grid; padding: var(--sp-2); }
 .sidebar-links button { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border: 0; background: none; text-align: left; border-radius: var(--radius-sm); min-width: 0; }
 .sidebar-links button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
