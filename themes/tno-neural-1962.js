@@ -794,17 +794,26 @@
 			}
 			/* 上下文占用条：TNO 标志性斜纹/锯齿核战备刻度条 */
 			[data-theme-plugin="${ID}"] .perm-option {
-				background: rgba(84, 220, 211, 0.06);
-				border-color: rgba(84, 220, 211, 0.18);
+				background:
+					linear-gradient(180deg, rgba(84, 220, 211, 0.12) 0%, rgba(84, 220, 211, 0.02) 72%),
+					rgba(6, 15, 18, 0.38);
+				border-color: rgba(84, 220, 211, 0.22);
+				box-shadow: inset 0 1px 0 rgba(84, 220, 211, 0.18), 0 2px 10px rgba(0, 0, 0, 0.28);
 			}
 			[data-theme-plugin="${ID}"] .perm-option[aria-pressed="true"] {
-				background: var(--accent-bg);
+				background:
+					linear-gradient(180deg, rgba(84, 220, 211, 0.22) 0%, rgba(84, 220, 211, 0.06) 76%),
+					var(--accent-bg);
 				border-color: var(--accent);
 				color: var(--accent);
+				box-shadow: inset 0 0 14px rgba(84, 220, 211, 0.22), 0 0 0 1px rgba(84, 220, 211, 0.35);
 			}
 			[data-theme-plugin="${ID}"][data-theme="light"] .perm-option {
-				background: rgba(12, 109, 104, 0.06);
-				border-color: rgba(12, 109, 104, 0.18);
+				background:
+					linear-gradient(180deg, rgba(12, 109, 104, 0.10) 0%, rgba(12, 109, 104, 0.02) 72%),
+					rgba(236, 230, 214, 0.55);
+				border-color: rgba(12, 109, 104, 0.22);
+				box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 2px 8px rgba(15, 23, 42, 0.10);
 			}
 			[data-theme-plugin="${ID}"] .ctx-bar {
 				height: 8px;

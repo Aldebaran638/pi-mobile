@@ -90,9 +90,31 @@
 .ct-pop-perm { min-width: 0; }
 /* 权限：三个横向毛玻璃格子，图标在上、文字在下 */
 .ct-pop-perm .pop-body { display: flex; gap: var(--sp-2); padding: var(--sp-2); }
-.perm-option { flex: 1 1 0; min-width: 74px; flex-direction: column; justify-content: center; gap: var(--sp-1); padding: var(--sp-2) var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
+/* 权限格子：小毛玻璃——顶亮底暗的薄高光 + 半透明底 + 内描边，和弹层同一套质感 */
+.perm-option {
+	flex: 1 1 0;
+	min-width: 74px;
+	flex-direction: column;
+	justify-content: center;
+	gap: var(--sp-1);
+	padding: var(--sp-2) var(--sp-1);
+	border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+	border-radius: var(--radius-sm);
+	background:
+		linear-gradient(180deg, color-mix(in srgb, var(--text) 8%, transparent) 0%, transparent 72%),
+		color-mix(in srgb, var(--surface-2) 52%, transparent);
+	box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 10%, transparent), var(--shadow-sm);
+	transition: border-color var(--dur-micro) var(--ease-std), background var(--dur-micro) var(--ease-std), color var(--dur-micro) var(--ease-std);
+}
 .perm-option span { font-size: .78rem; }
-.perm-option[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
+.perm-option[aria-pressed="true"] {
+	border-color: var(--accent);
+	color: var(--accent);
+	background:
+		linear-gradient(180deg, color-mix(in srgb, var(--accent) 16%, transparent) 0%, transparent 76%),
+		var(--accent-bg);
+	box-shadow: inset 0 0 12px color-mix(in srgb, var(--accent) 18%, transparent), 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+}
 .ct-pop-think { width: fit-content; min-width: min(340px, calc(100vw - 24px)); }
 .ct-pop-model { width: min(420px, calc(100vw - 24px)); }
 .ct-pop-term { width: min(360px, calc(100vw - 24px)); }
@@ -183,7 +205,12 @@
 @media (max-width: 400px) { .ct-btn { min-width: 36px; } .ct-caption { display: none; } }
 @media (hover: hover) {
 	.model-row:hover, .popover-row:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
-	.perm-option:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+	.perm-option:hover {
+		border-color: var(--accent);
+		background:
+			linear-gradient(180deg, color-mix(in srgb, var(--accent) 18%, transparent) 0%, transparent 78%),
+			color-mix(in srgb, var(--surface-2) 52%, transparent);
+	}
 	.q-head:hover, .q-item-head:hover { color: var(--accent); }
 	.q-thumb:hover { border-color: var(--accent); }
 }
