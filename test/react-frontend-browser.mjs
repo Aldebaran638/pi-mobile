@@ -101,6 +101,37 @@ try{
   await desktop.click('button.theme-choice[title="TNO · 神经核控 1962"]');
   await desktop.waitForFunction(()=>document.documentElement.dataset.themePlugin==="tno-neural-1962");
   await desktop.click('button[aria-label="关闭菜单"]');
+  // 层叠回归：.composer 带 backdrop-filter，本身就是层叠上下文，.ct-pop 的 z-index 只在其内部有效。
+  // 谁给 .messages 正 z-index，输入区弹层就会被聊天内容盖住（模型列表点不到），所以这里两头都钉住。
+  await desktop.click("#btn-model");
+  await desktop.waitForSelector("#model-pop");
+  const stack=await desktop.evaluate(()=>{
+    const pop=document.querySelector("#model-pop");
+    const bounds=pop.getBoundingClientRect();
+    // 只断言"应当能点"的行：所在分组已展开，且中心落在弹层可见区内（列表本身可滚动）
+    const rows=[...pop.querySelectorAll(".model-row,.popover-row")].filter(row=>{
+      const group=row.closest("details"),box=row.getBoundingClientRect();
+      const x=box.left+box.width/2,y=box.top+box.height/2;
+      return box.height>0&&(!group||group.open)
+        &&x>=bounds.left&&x<=bounds.right&&y>=Math.max(bounds.top,0)&&y<=Math.min(bounds.bottom,innerHeight);
+    });
+    const blocked=rows.filter(row=>{
+      const box=row.getBoundingClientRect();
+      const hit=document.elementFromPoint(box.left+box.width/2,box.top+box.height/2);
+      return !(hit&&row.contains(hit));
+    });
+    const slot=document.querySelector(".theme-backdrop");
+    return {rows:rows.length,blocked:blocked.map(row=>row.textContent.slice(0,24)),
+      messagesZ:getComputedStyle(document.querySelector("#chat-messages")).zIndex,
+      slot:getComputedStyle(slot).display,slotZ:getComputedStyle(slot).zIndex};
+  });
+  assert.equal(stack.blocked.length,0,`弹层被遮挡: ${JSON.stringify(stack)}`);
+  assert.ok(stack.rows>0,"模型弹层要有可点的行");
+  assert.equal(stack.messagesZ,"auto","聊天内容层不得抬 z-index");
+  assert.equal(stack.slot,"block","TNO 应激活背景槽位");
+  assert.equal(stack.slotZ,"-1","背景槽位必须在内容之下");
+  await desktop.keyboard.press("Escape");
+  await desktop.waitForFunction(()=>!document.querySelector("#model-pop"));
   await desktop.click(".app-sidebar .page-actions .primary");
   await desktop.waitForFunction(old=>location.href!==old&&!!document.querySelector("#chat-input"),{},a);
   const b=desktop.url();

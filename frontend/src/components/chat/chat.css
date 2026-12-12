@@ -1,10 +1,13 @@
-.chat-area { min-height: 0; flex: 1; position: relative; }
+.chat-area { min-height: 0; flex: 1; position: relative; isolation: isolate; }
 /* 主题背景槽位：基础态一律不渲染，没启用它的主题零渲染零开销。
-   图层尺寸、配色、动效全在主题侧定义，基座只保证槽位存在、不吃事件、且在内容层之下。 */
-.theme-backdrop { display: none; position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+   图层尺寸、配色、动效全在主题侧定义，基座只保证槽位存在、不吃事件、且在内容之下。
+   槽位用 -1 而不是把 .messages 抬到 1：.composer 带 backdrop-filter，本身就是层叠上下文，
+   .ct-pop 的 z-index:40 只在它内部有效；一旦 .messages 有了正 z-index，输入区弹层
+   就会被聊天内容盖住，模型列表直接点不到。isolate 把 -1 关在 .chat-area 里，
+   不会钻到 #screen-chat 的底色下面。 */
+.theme-backdrop { display: none; position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .theme-backdrop > * { position: absolute; pointer-events: none; }
-/* .messages 建层：背景槽位 z-index:0，内容层必须在它之上（无主题时该层不渲染，层级无副作用） */
-.messages { position: relative; z-index: 1; overflow-x: hidden; overflow-y: auto; height: 100%; overscroll-behavior-y: contain; overflow-anchor: none; scrollbar-gutter: stable; }
+.messages { overflow-x: hidden; overflow-y: auto; height: 100%; overscroll-behavior-y: contain; overflow-anchor: none; scrollbar-gutter: stable; }
 .message-content { padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-4); min-height: 100%; }
 .turn { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
 /* 条目容器：只有实时新增的条目带 data-enter="live"，历史快照与切换会话渲染时没有该标记。

@@ -259,7 +259,8 @@ animations: {
 </div>
 ```
 
-- 基座只保证：槽位存在、`pointer-events: none`、`overflow: hidden`、`z-index: 0`（内容层 `.messages` 是 `z-index: 1`）。
+- 基座只保证：槽位存在、`pointer-events: none`、`overflow: hidden`、`z-index: -1`，并给 `.chat-area` 加 `isolation: isolate` 把这个负层级关在聊天区内（否则它会钻到 `#screen-chat` 底色之下）。
+- **不要给 `.messages` 抬 `z-index`**。`.composer` 带 `backdrop-filter`，本身是层叠上下文，`.ct-pop` 的 `z-index: 40` 只在其内部有效；`.messages` 一旦有正 `z-index`，输入区弹层就会被聊天内容盖住，模型列表直接点不到。`test/react-frontend-browser.mjs` 钉住了这条。
 - 主题激活方式只有一句：`[data-theme-plugin="ID"] .theme-backdrop { display: block; }`，然后自己给五层定位、尺寸、配色、动效。
 - 五层是**约定而非枚举**：用不到几层就写 `display: none`，多余装饰请复用既有层，不要往槽位里塞节点。
 
