@@ -61,11 +61,18 @@ export function Composer({sessionFile}:{sessionFile:string}){
     const timer=setTimeout(()=>{setAdvMounted(false);setAdvClosing(false);},motionTokens().exit);
     return()=>clearTimeout(timer);
   },[showAdv,advMounted]);
+  // 点弹层以外的任何地方都收起（含输入框和工具行）：判据是"点在不在 .ct-pop 里"，
+  // 而不是"点在不在输入区里"——后者会让点输入框时弹层赖着不走。
   useEffect(()=>{
-    const outside=(event:PointerEvent)=>{if(event.target instanceof Node&&!root.current?.contains(event.target))close();};
+    const outside=(event:PointerEvent)=>{
+      const target=event.target;
+      if(!popup||!(target instanceof Element))return;
+      if(target.closest(".ct-pop"))return;
+      close();
+    };
     document.addEventListener("pointerdown",outside);
     return()=>document.removeEventListener("pointerdown",outside);
-  },[close]);
+  },[close,popup]);
   // 全局快捷键（暂停 / 权限轮换 / 计划模式 / 刷新）全部来自可配置绑定表，键位在设置页改。
   // 挂在 document 上：焦点在输入框里也要能按。发送类绑定留在输入框里处理。
   useEffect(()=>{

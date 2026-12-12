@@ -77,6 +77,25 @@ describe("生成中发送", () => {
   });
 });
 
+describe("点弹层外面收起", () => {
+  test("点输入框也收起弹层（不只在聊天空白处才收）", async () => {
+    const input=setup();
+    fireEvent.click(document.querySelector("#btn-model")!);
+    expect(document.querySelector("#model-pop")).not.toBeNull();
+    fireEvent.pointerDown(input);
+    expect(document.querySelector("#model-pop")?.classList.contains("closing")).toBe(true);
+    await waitFor(()=>expect(document.querySelector("#model-pop")).toBeNull());
+  });
+
+  test("点弹层内部不收起", () => {
+    setup();
+    fireEvent.click(document.querySelector("#btn-model")!);
+    const pop=document.querySelector("#model-pop")!;
+    fireEvent.pointerDown(pop);
+    expect(pop.classList.contains("closing")).toBe(false);
+  });
+});
+
 describe("Esc 暂停", () => {
   test("生成中按 Esc 发 abort", () => {
     setup(true);
