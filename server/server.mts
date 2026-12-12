@@ -1064,8 +1064,14 @@ function withStatus(list: any[]) {
 		}
 
 		if (req.method === "GET" && url.pathname === "/api/sessions-all") {
-			const sessions = await SessionManager.listAll();
-			return sendJson(res, 200, { sessions: withStatus(sessions) });
+			// limit 只截返回条数，不减少磁盘扫描；侧栏「最近会话」只要最近几条，
+			// 不带 limit 时仍然是全量（老客户端行为不变）。
+			const raw = Number(url.searchParams.get("limit"));
+			const limit = Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), 500) : 0;
+			const all = await SessionManager.listAll();
+			if (!limit || all.length <= limit) return sendJson(res, 200, { sessions: withStatus(all) });
+			const recent = [...all].sort((a, b) => Date.parse(b.modified) - Date.parse(a.modified)).slice(0, limit);
+			return sendJson(res, 200, { sessions: withStatus(recent) });
 		}
 
 		if (req.method === "POST" && url.pathname === "/api/open") {

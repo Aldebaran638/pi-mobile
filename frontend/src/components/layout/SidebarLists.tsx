@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {api,navigate,recents} from "../../store/runtime";
 import {setAlias,useAliasesStore} from "../../store/aliases";
 import {useChatStore,useNavigationStore} from "../../store/stores";
@@ -9,6 +9,8 @@ import {Icon} from "../common/Icon";
 
 // 侧栏三段：活跃目录（可起别名）、当前目录的会话、最近会话（跨目录）。
 export const RECENT_SESSION_LIMIT = 5;
+// 跨目录会话列表要扫盘，慢的时候给个明确说法，别让用户对着空白猜。
+const SLOW_AFTER_MS = 6000;
 const fullPathKey = "pi-sidebar-full-path";
 
 function readFullPath() {
@@ -52,12 +54,39 @@ function RecentSessionRow({row}: {row: SessionRow}) {
 
 export function RecentSessions() {
   const revision = useNavigationStore(s => s.listRevision);
-  const loader = useCallback((signal: AbortSignal) => api.sessions(undefined, signal), []);
-  const {data, loading} = useRequest(loader, revision);
+  const [retry, setRetry] = useState(0);
+  const [slow, setSlow] = useState(false);
+  // 跨目录列表要扫盘，卡住时给个明确的超时错误，而不是永远"正在加载"
+  const loader = useCallback((signal: AbortSignal) => new Promise<{sessions:SessionRow[]}>((resolve, reject) => {
+    const controller = new AbortController();
+    const forward = () => controller.abort();
+    signal.addEventListener("abort", forward);
+    const timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error("会话列表加载超时（会话很多时会慢一些）"));
+    }, 15000);
+    api.sessions(undefined, controller.signal, RECENT_SESSION_LIMIT * 2)
+      .then(data => { clearTimeout(timer); resolve(data); }, error => { clearTimeout(timer); reject(error); })
+      .finally(() => signal.removeEventListener("abort", forward));
+  }), []);
+  const {data, error, loading} = useRequest(loader, revision + retry);
   const rows = [...(data?.sessions ?? [])].sort((a, b) => Date.parse(b.modified) - Date.parse(a.modified)).slice(0, RECENT_SESSION_LIMIT);
+  // 超过 SLOW_AFTER_MS 还没回来就把"正在加载"换成明确的慢提示
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    clearTimeout(timer.current);
+    if (!loading) { setSlow(false); return; }
+    setSlow(false);
+    timer.current = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    return () => clearTimeout(timer.current);
+  }, [loading]);
   return <Section title="最近会话">
-    {loading && !rows.length && <p className="muted sidebar-note">正在加载…</p>}
-    {!loading && !rows.length && <p className="muted sidebar-note">还没有会话。</p>}
+    {loading && !rows.length && <p className="muted sidebar-note">{slow ? "会话列表还在加载（会话很多时会慢一些）…" : "正在加载…"}</p>}
+    {!loading && error && <div className="sidebar-note sidebar-error" role="alert">
+      <span>加载失败：{error}</span>
+      <button className="ui-btn" onClick={() => setRetry(n => n + 1)}>重试</button>
+    </div>}
+    {!loading && !error && !rows.length && <p className="muted sidebar-note">还没有会话。</p>}
     <div className="row-list">{rows.map(row => <RecentSessionRow key={row.path} row={row}/>)}</div>
   </Section>;
 }

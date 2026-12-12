@@ -8,8 +8,9 @@ const rows:SessionRow[]=Array.from({length:8},(_,i)=>({
   path:`/s/${i}.jsonl`,id:`id${i}`,cwd:i<4?"/repo/alpha":"/repo/beta",name:`会话${i}`,created:"2026-01-01T00:00:00Z",
   modified:`2026-01-0${8-i}T00:00:00Z`,messageCount:i,firstMessage:`内容${i}`,allMessagesText:"",open:false,running:false,interrupted:false,
 }));
+let sessionsImpl:()=>Promise<{sessions:SessionRow[]}> = async()=>({sessions:rows});
 vi.mock("../src/store/runtime",()=>({
-  api:{sessions:async()=>({sessions:rows}),fileUrl:()=>""},
+  api:{sessions:()=>sessionsImpl(),fileUrl:()=>""},
   navigate:(route:unknown)=>sent.push({type:"navigate",route}),
   recents:()=>["/repo/alpha","/repo/beta/long-name"],
   send:(message:unknown)=>{sent.push(message);return true;},
@@ -18,7 +19,12 @@ vi.mock("../src/store/runtime",()=>({
 const {dirLabel,RecentDirs,RecentSessions}=await import("../src/components/layout/SidebarLists");
 const {applyRemoteAliases}=await import("../src/store/aliases");
 
-beforeEach(()=>{sent.length=0;applyRemoteAliases({});try{localStorage.clear();}catch{/* 忽略 */}});
+beforeEach(()=>{
+  sent.length=0;
+  applyRemoteAliases({});
+  sessionsImpl=async()=>({sessions:rows});
+  try{localStorage.clear();}catch{/* 忽略 */}
+});
 afterEach(cleanup);
 
 describe("dirLabel", () => {
@@ -75,5 +81,25 @@ describe("最近会话", () => {
     await waitFor(()=>expect(container.querySelector(".session-row")).not.toBeNull());
     fireEvent.click(container.querySelector(".session-row")!);
     expect(sent.at(-1)).toEqual({type:"navigate",route:{screen:"chat",target:{cwd:"/repo/alpha",sessionFile:"/s/0.jsonl"}}});
+  });
+});
+
+describe("最近会话的异常态", () => {
+  test("拉取失败时显示失败原因和重试按钮，而不是空白", async () => {
+    sessionsImpl=async()=>{throw new Error("网络断了");};
+    const {container}=render(<RecentSessions/>);
+    await waitFor(()=>expect(container.querySelector(".sidebar-error")).not.toBeNull());
+    expect(container.querySelector(".sidebar-error")?.textContent).toContain("网络断了");
+    expect(container.querySelector(".sidebar-error button")?.textContent).toBe("重试");
+  });
+
+  test("点重试会重新请求", async () => {
+    let calls=0;
+    sessionsImpl=async()=>{calls+=1;if(calls===1)throw new Error("第一次失败");return {sessions:rows};};
+    const {container}=render(<RecentSessions/>);
+    await waitFor(()=>expect(container.querySelector(".sidebar-error")).not.toBeNull());
+    fireEvent.click(container.querySelector(".sidebar-error button")!);
+    await waitFor(()=>expect(container.querySelectorAll(".session-row")).toHaveLength(5));
+    expect(container.querySelector(".sidebar-error")).toBeNull();
   });
 });

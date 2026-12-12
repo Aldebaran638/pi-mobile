@@ -6,7 +6,7 @@ export class ApiError extends Error {
 }
 
 export function createApi(getToken: () => string, request: typeof fetch = (...args) => fetch(...args)) {
-  const query = (path: string, values: Record<string,string>) => `${path}?${new URLSearchParams(values)}`;
+  const query = (path: string, values: Record<string,string> = {}) => `${path}?${new URLSearchParams(values)}`;
   async function json<S extends z.ZodType>(url: string, schema: S, options: {body?:unknown; signal?:AbortSignal} = {}): Promise<z.infer<S>> {
     const headers = new Headers();
     const token = getToken();
@@ -27,7 +27,8 @@ export function createApi(getToken: () => string, request: typeof fetch = (...ar
   }
   return {
     browse: (path: string, signal?:AbortSignal) => json(query("/api/browse", {path}),browseSchema,{signal}),
-    sessions: (cwd?:string, signal?:AbortSignal) => json(cwd ? query("/api/sessions",{cwd}) : "/api/sessions-all",sessionsSchema,{signal}),
+    // limit 只有跨目录查询用得上：侧栏「最近会话」只要最近几条，老服务端会忽略它
+    sessions: (cwd?:string, signal?:AbortSignal, limit?:number) => json(cwd ? query("/api/sessions",{cwd}) : query("/api/sessions-all",limit?{limit:String(limit)}:undefined),sessionsSchema,{signal}),
     state: (sessionFile?:string,signal?:AbortSignal) => json(sessionFile?query("/api/state",{sessionFile}):"/api/state",stateSchema,{signal}),
     open: (cwd:string, sessionFile?:string, signal?:AbortSignal) => json("/api/open",stateSchema.extend({ok:z.literal(true)}),{body:{cwd,sessionFile},signal}),
     close: () => json("/api/close",z.object({ok:z.literal(true)}),{body:{}}),
