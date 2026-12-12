@@ -22,6 +22,12 @@
 .composer { flex: none; background: var(--surface-0); position: relative; padding-bottom: var(--safe-b); animation: composer-in var(--dur-enter) var(--ease-out-soft) backwards; }
 .composer-inner { position: relative; padding-inline: var(--sp-3); }
 .composer-main,.composer-adv,.composer-tools { display: flex; align-items: center; min-width: 0; }
+/* 高级操作行（刷新/压缩/转向/排队）：整行从 0 高度长出来，消失时缩回去再卸载 */
+@keyframes adv-in { from { max-height: 0; opacity: 0; transform: translateY(8px); } to { max-height: 44px; opacity: 1; transform: none; } }
+@keyframes adv-out { from { max-height: 44px; opacity: 1; transform: none; } to { max-height: 0; opacity: 0; transform: translateY(8px); } }
+.composer-adv { overflow: hidden; }
+.composer-adv.in { animation: adv-in var(--dur-enter) var(--ease-out-soft) both; }
+.composer-adv.out { animation: adv-out var(--dur-exit) var(--ease-std) both; pointer-events: none; }
 .composer-main { gap: var(--sp-1); }
 .composer-main textarea { flex: 1; min-width: 0; padding: var(--sp-2) var(--sp-3); min-height: 44px; max-height: 130px; resize: none; field-sizing: content; border: 1px solid var(--border); border-radius: var(--radius); background: var(--input-bg); caret-color: var(--caret); }
 .composer-main textarea:focus { border-color: var(--border-hover); outline: none; }
@@ -114,4 +120,4 @@
 @media (max-width: 580px) { .ct-caption { max-width: 80px; } }
 @media (max-width: 400px) { .ct-btn { min-width: 36px; } .ct-caption { display: none; } #model-btn-label { display: block; max-width: 70px; } }
 @media (hover: hover) { .model-row:hover,.popover-row:hover { background: var(--surface-3); } }
-@media (prefers-reduced-motion: reduce) { .effort > svg { transition: none; } .ct-pop, .queue-pop, .drop-veil { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .effort > svg { transition: none; } .ct-pop, .queue-pop, .drop-veil, .composer-adv, .composer { animation: none; } }

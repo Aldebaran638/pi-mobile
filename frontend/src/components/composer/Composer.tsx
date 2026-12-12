@@ -36,6 +36,17 @@ export function Composer({sessionFile}:{sessionFile:string}){
     const old=readDraft(sessionFile);setDraft(sessionFile,{files:[...old.files,...newFiles]});
   }),[sessionFile]);
   const dragging=useDragDropFiles(add);
+  // 刷新/压缩/转向/排队这一行按需出现，出现和消失都走动画（和聊天区同一套入场节奏）
+  const showAdv=busy||!!session?.drift||(session?.contextUsage?.percent??0)>75;
+  const [advMounted,setAdvMounted]=useState(showAdv);
+  const [advClosing,setAdvClosing]=useState(false);
+  useEffect(()=>{
+    if(showAdv){setAdvMounted(true);setAdvClosing(false);return;}
+    if(!advMounted)return;
+    setAdvClosing(true);
+    const timer=setTimeout(()=>{setAdvMounted(false);setAdvClosing(false);},motionTokens().exit);
+    return()=>clearTimeout(timer);
+  },[showAdv,advMounted]);
   useEffect(()=>{
     const outside=(event:PointerEvent)=>{if(event.target instanceof Node&&!root.current?.contains(event.target))close();};
     document.addEventListener("pointerdown",outside);
@@ -83,7 +94,7 @@ export function Composer({sessionFile}:{sessionFile:string}){
   return <footer className={`composer mode-${draft.bang}`} ref={root}>
     <div className="composer-inner read-width">
       <QueueDock queue={chat.queue}/>
-      {(busy||session?.drift||(session?.contextUsage?.percent??0)>75)&&<div className="composer-adv" id="composer-adv">
+      {advMounted&&<div className={`composer-adv ${advClosing?"out":"in"}`} id="composer-adv" aria-hidden={advClosing||undefined}>
         <button className={`adv-btn${session?.drift?" drift":""}`} id="btn-refresh" title="从会话文件刷新状态 (Alt+R)" aria-label="刷新" onClick={refreshSession}><Icon slot="refresh"/></button>
         <button className={`adv-btn${session?.compacting?" busy":""}`} id="btn-compact" title="压缩上下文" aria-label="压缩上下文" onClick={()=>send({type:session?.compacting?"abort":"compact"})}><Icon slot="compact"/></button>
         {chat.streaming&&<><button className="adv-btn" id="btn-steer" aria-label="转向当前回合" title="插入当前回合 (Ctrl+Shift+Enter)" disabled={!ready} onClick={()=>submitPrompt(sessionFile,"steer")}><Icon slot="steer"/></button><button className="adv-btn" id="btn-queue" aria-label="排队为跟进消息" title="排队为跟进消息 (Ctrl+Enter)" disabled={!ready} onClick={()=>submitPrompt(sessionFile,"followUp")}><Icon slot="queue"/></button></>}

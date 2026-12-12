@@ -141,3 +141,14 @@ describe("全局快捷键", () => {
     expect(sent).toEqual([{type:"refresh"}]);
   });
 });
+
+describe("高级操作行动效", () => {
+  test("生成中出现时挂 in，结束后挂 out 并在一段动画后卸载", async () => {
+    const input=setup(true);
+    expect(document.querySelector(".composer-adv")?.classList.contains("in")).toBe(true);
+    useChatStore.setState(s=>({session:{...s.session!,streaming:false,compacting:false},bashRunning:false,chat:{...s.chat,streaming:false}}));
+    await waitFor(()=>expect(document.querySelector(".composer-adv")?.classList.contains("out")).toBe(true));
+    await waitFor(()=>expect(document.querySelector(".composer-adv")).toBeNull());
+    expect(input).toBeTruthy();
+  });
+});
