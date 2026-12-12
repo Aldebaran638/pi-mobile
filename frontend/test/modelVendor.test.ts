@@ -1,6 +1,6 @@
 // 供应商识别：本地代理名（Cockpit-GPT / qwen-lan）也要落到对应厂家的图标。
 import {describe,expect,test} from "vitest";
-import {resolveVendor,vendorArtName,vendorNames} from "../src/domain/modelVendor";
+import {resolveModelVendor,resolveVendor,vendorArtName,vendorNames} from "../src/domain/modelVendor";
 
 describe("resolveVendor", () => {
   test("provider 自己的名字优先", () => {
@@ -34,5 +34,26 @@ describe("resolveVendor", () => {
       expect(vendorNames[vendor].length).toBeGreaterThan(0);
       expect(vendorArtName(vendor).length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("resolveModelVendor（图标跟着模型走）", () => {
+  test("代理供应商下的别家模型用模型自己的图标", () => {
+    expect(resolveModelVendor({provider:"qwen-token-plan-individual-cn",name:"DeepSeek V4.1 Flash 1017",id:"deepseek-v4.1-flash-1017"})).toBe("deepseek");
+    expect(resolveModelVendor({provider:"qwen-token-plan-individual-cn",name:"GLM-5.3",id:"glm-5.3"})).toBe("glm");
+    expect(resolveModelVendor({provider:"qwen-lan",name:"Qwen3.8 27B 内网",id:"qwen3.8-27b"})).toBe("qwen");
+  });
+
+  test("Cockpit 这类代理名靠模型名定厂家", () => {
+    expect(resolveModelVendor({provider:"Cockpit-GPT",name:"GPT-6.3 Astra (Cockpit)",id:"gpt-6.3-astra"})).toBe("openai");
+  });
+
+  test("模型名认不出来才退回 provider", () => {
+    expect(resolveModelVendor({provider:"deepseek",name:"某未知模型",id:"mystery-1"})).toBe("deepseek");
+    expect(resolveModelVendor({provider:"local",name:"某未知模型"})).toBeUndefined();
+  });
+
+  test("provider 维度的解析保持只看供应商名", () => {
+    expect(resolveVendor("qwen-token-plan-individual-cn")).toBe("qwen");
   });
 });

@@ -50,13 +50,22 @@ const rules: {vendor: Vendor; pattern: RegExp}[] = [
   {vendor: "meta", pattern: /\bmeta\b|llama|mixtral|mistral/},
 ];
 
-// provider 单独先判（供应商名最可信），剩下的再拼上模型名与 id 一起判。
-export function resolveVendor(provider: string, ...rest: string[]): Vendor | undefined {
-  const providerText = provider.toLowerCase();
-  for (const {vendor, pattern} of rules) if (pattern.test(providerText)) return vendor;
-  const text = [provider, ...rest].join(" ").toLowerCase();
-  for (const {vendor, pattern} of rules) if (pattern.test(text)) return vendor;
+function match(text: string): Vendor | undefined {
+  const value = text.toLowerCase();
+  for (const {vendor, pattern} of rules) if (pattern.test(value)) return vendor;
   return undefined;
+}
+
+// 供应商维度：只看 provider 名（列表分组标题用）。
+export function resolveVendor(provider: string, ...rest: string[]): Vendor | undefined {
+  return match(provider) ?? match([provider, ...rest].join(" "));
+}
+
+// 模型维度：模型自己的名字/id 优先，认不出来才退回 provider。
+// 同一个 provider 下面挂着别家的模型（比如百炼代理下的 DeepSeek、GLM）时，
+// 图标要跟着模型走，而不是显示代理方的图标。
+export function resolveModelVendor(model: {provider: string; id?: string; name?: string}): Vendor | undefined {
+  return match([model.name ?? "", model.id ?? ""].join(" ")) ?? match(model.provider);
 }
 
 export function vendorArtName(vendor: Vendor): string {

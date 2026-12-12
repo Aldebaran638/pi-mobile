@@ -99,7 +99,8 @@
 .model-group > summary .provider-id { flex: 1; min-width: 0; font-size: .68rem; font-family: var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .model-group > summary small { flex: none; font-size: .68rem; color: var(--muted); padding: 0 var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius-pill); }
 /* 模型行：缩进到供应商名下面，字号比供应商标签大 */
-.model-group .model-row { padding-inline-start: var(--sp-6); font-size: .9rem; }
+.model-group .model-row { padding-inline-start: var(--sp-5); font-size: .9rem; gap: var(--sp-2); }
+.model-group .model-row .ic, .model-group .model-row .vendor-mark { opacity: .75; }
 .vendor-mark { display: inline-block; flex: none; width: 20px; height: 20px; background: currentColor; mask-repeat: no-repeat; mask-position: center; mask-size: contain; }
 .effort { width: 20px; height: 20px; display: grid; place-items: center; }
 .effort > svg { grid-area: 1/1; opacity: 0; transition: opacity var(--dur-fast); }
