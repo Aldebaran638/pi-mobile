@@ -28,8 +28,7 @@
 .file-dl { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--accent); }
 /* 消息操作条：复制 / 重试 / 详情。默认很淡，桌面端悬停才完全显形 */
 .msg-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin-top: var(--sp-1); opacity: .5; transition: opacity var(--dur-micro) var(--ease-std); }
-.msg-user .msg-tools { justify-content: flex-end; }
-.msg-tool { min-height: 26px; min-width: 26px; padding: 2px; color: var(--muted); }
+.msg-tools .msg-tool { min-height: 32px; min-width: 32px; padding: var(--sp-1); color: var(--muted); }
 .msg-tool:disabled { opacity: .4; }
 .msg-detail { flex-basis: 100%; display: grid; grid-template-rows: 0fr; overflow: hidden; transition: grid-template-rows var(--dur-enter) var(--ease-std), opacity var(--dur-enter) var(--ease-std); opacity: 0; }
 .msg-detail[data-open] { grid-template-rows: 1fr; opacity: 1; }

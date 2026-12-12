@@ -65,9 +65,9 @@ export function MessageActions({text,timestamp,meta,attachments,retryFrom}:Props
     ];
   })();
   return <div className="msg-tools">
-    <button type="button" className="msg-tool icon-btn" aria-label="复制这条消息" title="复制" onClick={copy}><Icon slot="ui.copy" size={15}/></button>
-    {retryFrom?.trim()&&<button type="button" className="msg-tool icon-btn" aria-label="重试这一轮" title={busy?"等这一轮结束再重试":"把这轮的输入再发一次"} disabled={!online||busy} onClick={retry}><Icon slot="refresh" size={15}/></button>}
-    <button type="button" className="msg-tool icon-btn" aria-expanded={open} aria-label="消息详情" title="详情" onClick={()=>setOpen(!open)}><Icon slot="ui.info" size={15}/></button>
+    <button type="button" className="msg-tool icon-btn" aria-label="复制这条消息" title="复制" onClick={copy}><Icon slot="ui.copy" size={18}/></button>
+    {retryFrom?.trim()&&<button type="button" className="msg-tool icon-btn" aria-label="重试这一轮" title={busy?"等这一轮结束再重试":"把这轮的输入再发一次"} disabled={!online||busy} onClick={retry}><Icon slot="refresh" size={18}/></button>}
+    <button type="button" className="msg-tool icon-btn" aria-expanded={open} aria-label="消息详情" title="详情" onClick={()=>setOpen(!open)}><Icon slot="ui.info" size={18}/></button>
     <div className="msg-detail" data-open={open?"":undefined} aria-hidden={!open}>
       <div className="msg-detail-inner">
         {rows.length?rows.map(row=><div className="msg-detail-row" key={row.label}><span>{row.label}</span><b>{row.value}</b></div>):<p className="muted">这条消息没有更多信息。</p>}

@@ -13,7 +13,7 @@ function Node({item,sessionFile,retry,retryFrom}:{item:FlowNode;sessionFile:stri
       <MarkdownView source={item.text} sessionFile={sessionFile}/>
       {!item.streaming&&<MessageActions text={item.text} timestamp={item.timestamp} meta={item.meta} retryFrom={retryFrom}/>}
     </article>;
-    case "user":return <UserMessage item={item} sessionFile={sessionFile} retryFrom={retryFrom}/>;
+    case "user":return <UserMessage item={item} sessionFile={sessionFile}/>;
     case "thinking":return <ThinkingBlock {...item} sessionFile={sessionFile}/>;
     case "tool":return <ToolCard tool={item}/>;
     case "bash":return <BashCard item={item}/>;

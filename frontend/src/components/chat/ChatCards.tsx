@@ -7,15 +7,13 @@ import {useChatStore} from "../../store/stores";
 import {FileLink, ImageButton, MarkdownView} from "../common/MarkdownView";
 import {Icon} from "../common/Icon";
 import {Disclosure} from "../common/Disclosure";
-import {MessageActions} from "./MessageActions";
 
-export function UserMessage({item,sessionFile,retryFrom}:{item:Extract<ChatItem,{kind:"user"}>;sessionFile:string;retryFrom?:string}){
+export function UserMessage({item,sessionFile}:{item:Extract<ChatItem,{kind:"user"}>;sessionFile:string}){
   const data=splitUploadNotes(item.text);
   return <article className="msg-user" aria-label="用户消息">
     {data.text&&<div className="user-text">{data.text}</div>}
     {item.images.map((image,i)=><ImageButton key={i} src={`data:${/^image\/(png|jpeg|gif|webp|avif|bmp)$/i.test(image.mimeType)?image.mimeType:"image/png"};base64,${image.data}`} alt={`附件图片 ${i+1}`}/>)}
     {data.files.map((file,i)=><FileLink key={i} path={`uploads/${file}`} sessionFile={sessionFile}>{file}</FileLink>)}
-    <MessageActions text={data.text||item.text} timestamp={item.timestamp} attachments={item.images.length+data.files.length} retryFrom={retryFrom}/>
   </article>;
 }
 export function ThinkingBlock({text,streaming,memory,sessionFile}:{text:string;streaming:boolean;memory:string;sessionFile:string}){
