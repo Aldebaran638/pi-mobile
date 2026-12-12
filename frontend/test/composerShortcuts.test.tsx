@@ -1,0 +1,96 @@
+// 输入框快捷键：开头 ! 切指令模式、生成中 Ctrl+Enter 排队 / Ctrl+Shift+Enter 插入、
+// Shift+Tab 轮权限、Alt+P 切计划模式。
+import {cleanup,fireEvent,render} from "@testing-library/react";
+import {afterEach,beforeEach,describe,expect,test,vi} from "vitest";
+
+const sent:unknown[]=[];
+vi.mock("../src/store/runtime",()=>({
+  send:(message:unknown)=>{sent.push(message);return true;},
+  submitPrompt:(_file:string,queue?:"steer"|"followUp")=>{sent.push({type:"prompt",queue});},
+  refreshSession:()=>{},
+  api:{fileUrl:()=>""},
+}));
+
+const {Composer}=await import("../src/components/composer/Composer");
+const {setDraft,useAuthStore,useChatStore,useComposerStore}=await import("../src/store/stores");
+
+const file="/tmp/session.jsonl";
+const draft=()=>useComposerStore.getState().drafts[file]!;
+const session=(busy:boolean,permissionMode:"strict"|"ask"|"allow"="ask")=>({
+  open:true,sessionTitle:"t",streaming:busy,compacting:false,model:null,permissionMode,contextUsage:null,drift:false,
+});
+function setup(busy=false,text=""){
+  setDraft(file,{text,files:[],bang:0});
+  useChatStore.setState({session:session(busy),chat:{items:[],queue:{steering:[],followUp:[]},streaming:false,serial:0}});
+  const {container}=render(<Composer sessionFile={file}/>);
+  return container.querySelector<HTMLTextAreaElement>("#chat-input")!;
+}
+const press=(el:Element,key:string,options:Record<string,unknown>={})=>fireEvent.keyDown(el,{key,...options});
+
+beforeEach(()=>{sent.length=0;useAuthStore.setState({connection:"online"});useChatStore.setState({bashRunning:false,plan:false});});
+afterEach(cleanup);
+
+describe("指令模式", () => {
+  test("光标在最前面时按 ! 依次切到 1、2、0，且不插入字符", () => {
+    const input=setup();
+    input.focus();input.setSelectionRange(0,0);
+    press(input,"!");
+    expect(draft().bang).toBe(1);
+    press(input,"!");
+    expect(draft().bang).toBe(2);
+    press(input,"!");
+    expect(draft().bang).toBe(0);
+    expect(draft().text).toBe("");
+  });
+
+  test("光标不在最前面时 ! 是普通字符", () => {
+    const input=setup(false,"hi");
+    input.focus();input.setSelectionRange(2,2);
+    press(input,"!");
+    expect(draft().bang).toBe(0);
+  });
+});
+
+describe("生成中发送", () => {
+  test("Ctrl+Enter 排进队列", () => {
+    const input=setup(true,"再来一条");
+    press(input,"Enter",{ctrlKey:true});
+    expect(sent).toEqual([{type:"prompt",queue:"followUp"}]);
+  });
+
+  test("Ctrl+Shift+Enter 插入当前回合", () => {
+    const input=setup(true,"插一条");
+    press(input,"Enter",{ctrlKey:true,shiftKey:true});
+    expect(sent).toEqual([{type:"prompt",queue:"steer"}]);
+  });
+
+  test("空闲时 Ctrl+Enter 是普通发送", () => {
+    const input=setup(false,"你好");
+    press(input,"Enter",{ctrlKey:true});
+    expect(sent).toEqual([{type:"prompt",queue:undefined}]);
+  });
+
+  test("生成中内容为空时不发", () => {
+    const input=setup(true,"");
+    press(input,"Enter",{ctrlKey:true});
+    expect(sent).toEqual([]);
+  });
+});
+
+describe("全局快捷键", () => {
+  test("Shift+Tab 在三种权限模式间轮换", () => {
+    useChatStore.setState(s=>({session:{...s.session!,permissionMode:"ask"}}));
+    setup();
+    press(document.body,"Tab",{shiftKey:true});
+    expect(sent).toEqual([{type:"permission-mode",mode:"allow"}]);
+    useChatStore.setState(s=>({session:{...s.session!,permissionMode:"allow"}}));
+    press(document.body,"Tab",{shiftKey:true});
+    expect(sent.at(-1)).toEqual({type:"permission-mode",mode:"strict"});
+  });
+
+  test("Alt+P 切计划模式", () => {
+    setup();
+    press(document.body,"p",{altKey:true});
+    expect(sent).toEqual([{type:"plan-mode"}]);
+  });
+});
