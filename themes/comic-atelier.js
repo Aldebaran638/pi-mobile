@@ -783,6 +783,10 @@
 				border: 1.5px solid var(--border);
 				box-shadow: 2.5px 2.5px 0 var(--border);
 			}
+			[data-theme-plugin="${ID}"] .q-head {
+				border: 1.5px dashed var(--border);
+				background: var(--surface-2);
+			}
 			[data-theme-plugin="${ID}"] .queue-banner,
 			[data-theme-plugin="${ID}"] .shell-bar {
 				background: var(--surface-2);

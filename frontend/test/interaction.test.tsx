@@ -1,7 +1,7 @@
 import {cleanup,fireEvent,render,screen} from "@testing-library/react";
 import {afterEach,expect,test,vi} from "vitest";
 import {PendingDialog} from "../src/components/overlays/PendingDialog";
-import {QueueDock} from "../src/components/composer/Popups";
+import {QueueDock} from "../src/components/composer/QueueDock";
 import {bootTheme,hideTheme,restoreThemes,themeEngine} from "../src/theme/themeEngine";
 import {clearDraft,readDraft,setDraft,useOverlayStore} from "../src/store/stores";
 import {send} from "../src/store/runtime";
@@ -20,9 +20,12 @@ test("question submits multi-select and custom draft to the originating dialog",
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 test("queue renders only in the dock, with steering before follow-up",()=>{
-  render(<QueueDock queue={{steering:["steering"],followUp:["follow"]}}/>);
-  fireEvent.click(screen.getByRole("button",{name:/2 条排队/}));
-  expect(document.querySelector("#queue-pop")?.textContent).toBe("steeringfollow");
+  const item=(id:string,text:string)=>({id,text,files:[]});
+  render(<QueueDock queue={{steering:[item("s1","steering")],followUp:[item("f1","follow")]}} sessionFile="/a.jsonl"/>);
+  fireEvent.click(screen.getByRole("button",{name:/排队消息 2 条/}));
+  // 每条既有折叠单行、也有展开后的完整正文（默认收起，两段文本都在 DOM 里）
+  expect(document.querySelectorAll("#queue-body .q-slot")).toHaveLength(2);
+  expect(document.querySelectorAll("#queue-body .q-slot")[0]?.getAttribute("data-id")).toBe("s1");
 });
 test("draft and bang mode are isolated per session",()=>{
   setDraft("draft-a",{text:"A",bang:2});setDraft("draft-b",{text:"B"});clearDraft("draft-a");

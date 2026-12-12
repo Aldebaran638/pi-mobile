@@ -6,7 +6,8 @@ import {motionTokens} from "../../theme/motionTokens";
 import {send,submitPrompt,refreshSession} from "../../store/runtime";
 import {readDraft,setDraft,useAuthStore,useChatStore,useComposerStore,useOverlayStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
-import {ModelsPopup,PermissionPopup,QueueDock,permissionModes,permissionNames} from "./Popups";
+import {ModelsPopup,PermissionPopup,permissionModes,permissionNames} from "./Popups";
+import {QueueDock} from "./QueueDock";
 import {Effort,ThinkPicker,clampLevel,thinkLabel} from "./ThinkPicker";
 import {ModelMark} from "./ModelPicker";
 import {TerminalPanel} from "../overlays/TerminalPanel";
@@ -37,9 +38,18 @@ export function Composer({sessionFile}:{sessionFile:string}){
     const old=readDraft(sessionFile);setDraft(sessionFile,{files:[...old.files,...newFiles]});
   }),[sessionFile]);
   const dragging=useDragDropFiles(add);
-  const terminalId=useOverlayStore(s=>s.terminalId);
-  useEffect(()=>{if(terminalId&&popup==="terminal")close();},[terminalId,popup,close]);
-  const terminalOpen=!!terminalId;
+  // 终端面板自己管开关：从列表弹层选中终端后打开，关闭时先播退场再卸载
+  const [terminalOpen,setTerminalOpen]=useState(false),[terminalClosing,setTerminalClosing]=useState(false);
+  const terminalTimer=useRef<ReturnType<typeof setTimeout>>(undefined);
+  const closeTerminal=useCallback(()=>{
+    setTerminalClosing(true);
+    clearTimeout(terminalTimer.current);
+    terminalTimer.current=setTimeout(()=>{
+      setTerminalOpen(false);setTerminalClosing(false);
+      useOverlayStore.setState({terminalId:undefined,terminalText:""});
+    },motionTokens().exit);
+  },[]);
+  useEffect(()=>()=>clearTimeout(terminalTimer.current),[]);
   // 刷新/压缩/转向/排队这一行按需出现，出现和消失都走动画（和聊天区同一套入场节奏）
   const showAdv=busy||!!session?.drift||(session?.contextUsage?.percent??0)>75;
   const [advMounted,setAdvMounted]=useState(showAdv);
@@ -97,7 +107,7 @@ export function Composer({sessionFile}:{sessionFile:string}){
   if(!draft)return null;
   return <footer className={`composer mode-${draft.bang}`} ref={root}>
     <div className="composer-inner read-width">
-      <QueueDock queue={chat.queue}/>
+      <QueueDock queue={chat.queue} sessionFile={sessionFile}/>
       {advMounted&&<div className={`composer-adv ${advClosing?"out":"in"}`} id="composer-adv" aria-hidden={advClosing||undefined}>
         <button className={`adv-btn${session?.drift?" drift":""}`} id="btn-refresh" title="从会话文件刷新状态 (Alt+R)" aria-label="刷新" onClick={refreshSession}><Icon slot="refresh"/></button>
         <button className={`adv-btn${session?.compacting?" busy":""}`} id="btn-compact" title="压缩上下文" aria-label="压缩上下文" onClick={()=>send({type:session?.compacting?"abort":"compact"})}><Icon slot="compact"/></button>
@@ -108,7 +118,7 @@ export function Composer({sessionFile}:{sessionFile:string}){
       </div>)}</div>}
       <div className="composer-main">
         <div className="ct-cell"><button className="attach-btn" id="btn-attach" aria-label="附加文件" aria-expanded={popup==="files"} onClick={()=>toggle("files")}><Icon slot="ui.attach" size={22}/></button>
-          {popup==="files"&&<div className="ct-pop file-chooser"><button className="popover-row" onClick={()=>{imagePicker.current?.click();close();}}><Icon slot="ui.image"/>图片 · 相机 / 相册</button><button className="popover-row" onClick={()=>{filePicker.current?.click();close();}}><Icon slot="ui.doc"/>浏览设备文件</button></div>}
+          {popup==="files"&&<div className={`ct-pop file-chooser${closing?" closing":""}`}><button className="popover-row" onClick={()=>{imagePicker.current?.click();close();}}><Icon slot="ui.image"/>图片 · 相机 / 相册</button><button className="popover-row" onClick={()=>{filePicker.current?.click();close();}}><Icon slot="ui.doc"/>浏览设备文件</button></div>}
         </div>
         <input ref={imagePicker} type="file" hidden multiple accept="image/*" onChange={event=>{add([...event.target.files??[]]);event.target.value="";}}/>
         <input ref={filePicker} type="file" hidden multiple onChange={event=>{add([...event.target.files??[]]);event.target.value="";}}/>
@@ -133,7 +143,11 @@ export function Composer({sessionFile}:{sessionFile:string}){
       <div className="composer-tools">
         <button className={`ct-btn bang mode-${draft.bang}`} id="btn-bang" aria-label="切换指令模式" title="指令模式：! 输出喂模型 / !! 只记日志" onClick={()=>{update({bang:draft.bang===0?1:draft.bang===1?2:0});input.current?.focus();}}><Icon slot={`bang.m${draft.bang}`}/></button>
         <button className="ct-btn plan-btn" id="btn-plan" aria-label="计划模式" aria-pressed={plan} title="计划模式 (Alt+P)" onClick={()=>send({type:"plan-mode"})}><Icon slot={plan?"ui.planOn":"ui.planOff"}/></button>
-        <div className="ct-cell"><button className="ct-btn" id="btn-terminals" aria-label="持久终端" aria-expanded={popup==="terminal"} onClick={()=>toggle("terminal")}><Icon slot="terminal"/>{terminals.length>0&&<small>{terminals.length}</small>}</button>{popup==="terminal"&&<TerminalPopup closing={closing}/>}</div>
+        <div className="ct-cell"><button className="ct-btn" id="btn-terminals" aria-label="持久终端" aria-expanded={popup==="terminal"} onClick={()=>toggle("terminal")}><Icon slot="terminal"/>{terminals.length>0&&<small>{terminals.length}</small>}</button>{popup==="terminal"&&<TerminalPopup closing={closing} onSelect={id=>{
+            useOverlayStore.setState({terminalId:id,terminalText:""});
+            close();
+            setTerminalOpen(true);
+          }}/>}</div>
         <span className="spacer"/>
         <div className="ct-cell"><button className="ct-btn" id="btn-perm" aria-label="权限模式" aria-expanded={popup==="perm"} title="权限模式 (Shift+Tab 轮换)" onClick={()=>toggle("perm")}><span className="perm-ic"><Icon slot={`permModes.${permission}`} className="ic on"/></span><span className="ct-caption">{permissionNames[permission]}</span></button>{popup==="perm"&&<PermissionPopup current={permission} close={close} closing={closing}/>}</div>
         <div className="ct-cell model-cell"><button className="ct-btn" id="btn-model" aria-label="模型" aria-expanded={popup==="model"} onClick={()=>toggle("model")}><ModelMark model={session?.model}/><span className="ct-caption" id="model-btn-label">{session?.model?.name??"模型"}</span></button>{popup==="model"&&<ModelsPopup closing={closing}/>}</div>
@@ -141,6 +155,6 @@ export function Composer({sessionFile}:{sessionFile:string}){
       </div>
     </div>
     {dragging&&<div className="drop-veil" role="status"><Icon slot="ui.attach"/>松开以添加文件</div>}
-    {terminalOpen&&<TerminalPanel close={()=>useOverlayStore.setState({terminalId:undefined,terminalText:""})}/>}
+    {terminalOpen&&<TerminalPanel closing={terminalClosing} close={closeTerminal}/>}
   </footer>;
 }

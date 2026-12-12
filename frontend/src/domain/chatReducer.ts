@@ -1,5 +1,5 @@
 import type { AgentEvent, Hello, HistoryItem, ServerMessage } from "./protocol";
-import {type Chat, type ChatItem, type Part, emptyChat, historyToItems, number, object, strings, text, toolId} from "./chatModel";
+import {type Chat, type ChatItem, type Part, emptyChat, historyToItems, number, object, queueFrom, text, toolId} from "./chatModel";
 import {agentItem, contentParts, toolOutput} from "./agentMessages";
 
 type BashFrame = Extract<ServerMessage,{type:"bash_start"|"bash_chunk"|"bash_result"}>;
@@ -95,7 +95,7 @@ function onEvent(chat:Chat,event:AgentEvent):Chat {
     }
     case "message_update":return delta(chat,event);
     case "tool_execution_start":case "tool_execution_update":case "tool_execution_end":return toolEvent(chat,event);
-    case "queue_update":return {...chat,queue:{steering:strings(event.steering),followUp:strings(event.followUp)}};
+    case "queue_update":return {...chat,queue:queueFrom(event)};
     case "compaction_end":{
       const result=object(event.result);
       return typeof result?.summary==="string" && !event.aborted && !event.errorMessage ? incoming(chat,{kind:"compaction",id:nextId(chat),summary:result.summary,tokensBefore:number(result.tokensBefore),enter:"live"}) : chat;
@@ -121,7 +121,7 @@ export function chatReducer(chat:Chat,action:ChatAction):Chat {
       const {hello}=action;
       const restored=hello.history===null?chat:extend(emptyChat(),hello.history);
       // 队列只靠 queue_update 事件增量更新，刷新后要由 hello 的快照补回来
-      const base={...restored,streaming:hello.state.streaming,queue:hello.queue?{steering:[...hello.queue.steering],followUp:[...hello.queue.followUp]}:chat.queue};
+      const base={...restored,streaming:hello.state.streaming,queue:hello.queue?queueFrom(hello.queue):chat.queue};
       if(!hello.liveTail)return base;
       const id=nextId(base);
       return {...put(base,{id,kind:"assistant",parts:hello.liveTail.parts.map((p,i)=>({...p,contentIndex:p.contentIndex??i})),timestamp:hello.liveTail.timestamp,isStreaming:true}),activeAssistant:id};

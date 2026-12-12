@@ -34,13 +34,18 @@ export const historyItemSchema = z.discriminatedUnion("kind", [
   z.object({...base,kind:z.literal("deferred"),itemKind:str,bytes:num,toolName:str.optional(),text:str.optional(),summary:str.optional(),tokensBefore:num.optional(),customType:str.optional(),parts:z.array(partSchema).optional(),command:str.optional(),exitCode:num.nullish(),tone:str.optional(),model:str.optional(),provider:str.optional()}),
 ]);
 export type HistoryItem = z.infer<typeof historyItemSchema>;
+export const queueFileSchema = z.object({name:str,mime:str.optional(),isImage:bool.optional(),path:str.optional(),size:num.optional()});
+export const queueItemSchema = z.object({id:str,text:str,files:z.array(queueFileSchema)});
 export const versionSchema = z.object({count:num,tailId:str.nullable(),format:str.optional()});
 export const cursorSchema = z.object({sessionFile:str.optional(),before:str.nullable(),total:num});
 export const historyPageSchema = z.object({history:z.array(historyItemSchema),historyPage:cursorSchema});
 export type HistoryCursor = z.infer<typeof cursorSchema>;
 export const helloSchema = z.object({type:z.literal("hello"),dev:bool,state:stateSchema,history:z.array(historyItemSchema).nullable(),
   models:z.array(modelSchema),historyVersion:versionSchema,historyPage:cursorSchema.optional(),requestId:str.optional(),
-  queue:z.object({steering:z.array(str),followUp:z.array(str)}).optional(),
+  queue:z.object({
+    steering:z.array(str),followUp:z.array(str),
+    steeringItems:z.array(queueItemSchema).optional(),followUpItems:z.array(queueItemSchema).optional(),
+  }).optional(),
   liveTail:z.object({kind:z.literal("assistant"),parts:z.array(partSchema),streaming:z.literal(true),timestamp:num.optional()}).optional(),
 });
 export type Hello = z.infer<typeof helloSchema>;

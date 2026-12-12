@@ -1,0 +1,106 @@
+// 输入区的排队面板：纯图标语言 + 单条展开完整正文与附件。
+// 结构对齐 ProcessBox：外层 0fr→1fr 长出，条目各自可展开，左侧一条引导线。
+import {useEffect,useRef,useState} from "react";
+import type {Queue,QueueAttachment,QueueItem} from "../../domain/chatModel";
+import {api} from "../../store/runtime";
+import {useOverlayStore} from "../../store/stores";
+import {motionTokens} from "../../theme/motionTokens";
+import {Icon} from "../common/Icon";
+
+type Kind="steering"|"followUp";
+type Row={kind:Kind; item:QueueItem};
+
+function rowsOf(queue:Queue):Row[] {
+  return [
+    ...queue.steering.map(item=>({kind:"steering" as const,item})),
+    ...queue.followUp.map(item=>({kind:"followUp" as const,item})),
+  ];
+}
+
+// 新条目走入场、被消费的条目先挂着播退场，--dur-exit 后再从 DOM 移除。
+function useSlots(rows:Row[]){
+  const [slots,setSlots]=useState<{row:Row;leaving?:boolean}[]>(()=>rows.map(row=>({row})));
+  const timer=useRef<ReturnType<typeof setTimeout>>(undefined);
+  const key=rows.map(row=>row.item.id).join("|");
+  useEffect(()=>{
+    const next=new Set(rows.map(row=>row.item.id));
+    setSlots(current=>{
+      const merged:{row:Row;leaving?:boolean}[]=rows.map(row=>({row}));
+      for(const slot of current)if(!next.has(slot.row.item.id))merged.push({row:slot.row,leaving:true});
+      return merged;
+    });
+    clearTimeout(timer.current);
+    timer.current=setTimeout(()=>setSlots(current=>current.filter(slot=>!slot.leaving)),motionTokens().exit);
+    return()=>clearTimeout(timer.current);
+  },[key]);
+  return slots;
+}
+
+function size(bytes?:number){
+  if(!bytes||bytes<0)return "";
+  if(bytes<1024)return `${bytes} B`;
+  if(bytes<1024*1024)return `${(bytes/1024).toFixed(bytes<10240?1:0)} KB`;
+  return `${(bytes/1024/1024).toFixed(1)} MB`;
+}
+
+function Attachment({file,sessionFile}:{file:QueueAttachment;sessionFile:string}){
+  const src=file.path?api.fileUrl(file.path,sessionFile):undefined;
+  if(file.isImage&&src)return <button type="button" className="q-thumb" onClick={()=>useOverlayStore.setState({image:{src,alt:file.name}})} aria-label={`查看图片 ${file.name}`}>
+    <img loading="lazy" src={src} alt={file.name}/>
+  </button>;
+  return <span className="q-file"><Icon slot={`file.${/\.(png|jpe?g|gif|webp|avif)$/i.test(file.name)?"image":"generic"}`} size={16}/><span>{file.name}</span>{size(file.size)&&<small>{size(file.size)}</small>}</span>;
+}
+
+function Row({kind,item,sessionFile}:{kind:Kind;item:QueueItem;sessionFile:string}){
+  const [open,setOpen]=useState(false);
+  const images=item.files.filter(file=>file.isImage);
+  const docs=item.files.filter(file=>!file.isImage);
+  const line=item.text.replace(/\s+/g," ").trim()||(images.length?"（图片）":"（空消息）");
+  return <div className={`q-slot${open?" open":""}`} data-id={item.id}>
+    <button type="button" className="q-item-head" aria-expanded={open} onClick={()=>setOpen(!open)}>
+      <span className={`q-mark ${kind==="steering"?"s":"f"}`}><Icon slot={kind==="steering"?"steer":"queue"} size={13}/></span>
+      <span className="q-text">{line}</span>
+      {images.length>0&&<span className="q-att"><Icon slot="ui.image" size={13}/><i>{images.length}</i></span>}
+      {docs.length>0&&<span className="q-att"><Icon slot="ui.doc" size={13}/><i>{docs.length}</i></span>}
+      <Icon slot="ui.arrowDown" size={14} className="q-caret"/>
+    </button>
+    <div className="q-item-body"><div className="q-item-inner">
+      <p className="q-full">{item.text||line}</p>
+      {item.files.length>0&&<div className="q-files">{item.files.map((file,index)=><Attachment key={`${file.name}-${index}`} file={file} sessionFile={sessionFile}/>)}</div>}
+    </div></div>
+  </div>;
+}
+
+export function QueueDock({queue,sessionFile}:{queue:Queue;sessionFile:string}){
+  const rows=rowsOf(queue);
+  const slots=useSlots(rows);
+  const [open,setOpen]=useState(false);
+  const [present,setPresent]=useState(rows.length>0);
+  const dock=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    if(rows.length){setPresent(true);return;}
+    const timer=setTimeout(()=>setPresent(false),motionTokens().exit);
+    return()=>clearTimeout(timer);
+  },[rows.length]);
+  useEffect(()=>{
+    const onDown=(event:PointerEvent)=>{if(event.target instanceof Node&&!dock.current?.contains(event.target))setOpen(false);};
+    document.addEventListener("pointerdown",onDown);
+    return()=>document.removeEventListener("pointerdown",onDown);
+  },[]);
+  if(!present)return null;
+  const steering=queue.steering.length, followUp=queue.followUp.length;
+  const first=rows[0]?.item.text.replace(/\s+/g," ").trim()||"（空消息）";
+  const live=slots.filter(slot=>!slot.leaving);
+  return <div id="queue-dock" className={`queue-dock${open?" open":""}${live.length?"":" empty"}`} ref={dock}>
+    <button type="button" className="q-head" aria-expanded={open} aria-controls="queue-body" aria-label={`排队消息 ${steering+followUp} 条：转向 ${steering}，跟进 ${followUp}`}
+      title={`排队消息：转向 ${steering} · 跟进 ${followUp}`} onClick={()=>setOpen(!open)}>
+      {steering>0&&<span className="q-badge s" aria-hidden="true"><Icon slot="steer" size={13}/><b>{steering}</b></span>}
+      {followUp>0&&<span className="q-badge f" aria-hidden="true"><Icon slot="queue" size={13}/><b>{followUp}</b></span>}
+      <span className="q-preview">{first}</span>
+      <Icon slot="ui.arrowDown" size={14} className="q-caret"/>
+    </button>
+    <div id="queue-body" className="q-body" aria-hidden={!open}><div className="q-inner">
+      {slots.map(({row,leaving})=><div key={row.item.id} className={`q-wrap${leaving?" leaving":""}`}><Row kind={row.kind} item={row.item} sessionFile={sessionFile}/></div>)}
+    </div></div>
+  </div>;
+}

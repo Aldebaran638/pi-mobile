@@ -942,17 +942,35 @@
 				border-bottom: 1px solid var(--accent);
 				box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 			}
-			/* v2.3 排队 dock（输入区上沿胶囊与浮层，收起态保持零边框） */
-			[data-theme-plugin="${ID}"] .queue-pill {
+			/* 排队面板：暗钢条 + 荧光青徽章（.q-head / .q-body / .q-item-*） */
+			[data-theme-plugin="${ID}"] .q-head {
 				background: var(--surface-2);
-				border: 1px solid var(--accent);
+				border: 1px solid var(--border);
 				font-family: ui-monospace, "SF Mono", Menlo, monospace;
 				letter-spacing: 0.03em;
 			}
-			[data-theme-plugin="${ID}"] .queue-pop.open {
+			[data-theme-plugin="${ID}"] .queue-dock.open .q-head {
+				border-color: var(--accent);
+			}
+			[data-theme-plugin="${ID}"] .q-badge {
+				border-radius: 0;
+			}
+			[data-theme-plugin="${ID}"] .q-mark {
+				border-radius: 2px;
+				border: 1px solid currentColor;
+			}
+			[data-theme-plugin="${ID}"] .q-inner {
+				border-left-color: var(--border);
+			}
+			[data-theme-plugin="${ID}"] .queue-dock.open .q-inner {
+				border-left-color: var(--accent);
+				box-shadow: inset 2px 0 6px -2px var(--accent-soft);
+			}
+			[data-theme-plugin="${ID}"] .q-full {
+				color: var(--text);
+			}
+			[data-theme-plugin="${ID}"][data-theme="light"] .q-head {
 				background: var(--surface-1);
-				border: 1px solid var(--accent);
-				box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.55);
 			}
 			/* v2.3 计划卡（裸板块 + 荧光青左轨）与后台终端弹层 */
 			[data-theme-plugin="${ID}"] details.plan-card[open] .plan-body {

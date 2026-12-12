@@ -111,6 +111,9 @@ const FILE_SEND_INSTRUCTION = [
 // Session state
 // ---------------------------------------------------------------------------
 let modelRuntime: Awaited<ReturnType<typeof ModelRuntime.create>> | undefined;
+type QueueFilePayload = { name: string; mime?: string; isImage?: boolean; path?: string; size?: number };
+type QueueItemPayload = { id: string; text: string; files: QueueFilePayload[] };
+
 interface SessionEntry {
 	session: AgentSession;
 	sm: InstanceType<typeof SessionManager>;
@@ -123,12 +126,31 @@ interface SessionEntry {
 	streaming: boolean;
 	compacting: boolean;
 	// 最后一次 queue_update 的快照。刷新/重连时 hello 要把它带上，否则队列气泡
-	// 要等到下一次队列变化才会重新出现。
+	// 要等到下一次队列变化才会重新出现。*Items 是带附件的结构化版本。
 	queue?: { steering: string[]; followUp: string[] };
+	queueItems?: { steering: QueueItemPayload[]; followUp: QueueItemPayload[] };
+	// 入队时记下的原始正文与附件元数据，queue_update 只有正文，靠它把附件配回去。
+	queueMeta?: { text: string; files: QueueFilePayload[] }[];
 	// 交互协作(选择题/计划模式/后台shell/工具权限)编排器。attach 后把 pi 的
 	// setInteractiveHooks 接上, UI 调用经 MobileUIContext 桥到手机 WebSocket。
 	collab?: MobileCollaboration;
 }
+// queue_update 只带正文；把入队时记下的附件按正文配回去，并按当前队列修剪记录。
+// 同一段正文可能被排多次，所以按顺序逐个领走。
+function attachQueueMeta(entry: SessionEntry): { steering: QueueItemPayload[]; followUp: QueueItemPayload[] } {
+	const pool = (entry.queueMeta ?? []).map((meta, index) => ({ ...meta, index, used: false }));
+	const take = (text: string, seq: number): QueueItemPayload => {
+		const found = pool.find((meta) => !meta.used && meta.text === text.trim());
+		if (found) found.used = true;
+		return { id: `q${seq}:${found ? found.index : "x"}`, text, files: found?.files ?? [] };
+	};
+	const steering = (entry.queue?.steering ?? []).map((text, index) => take(text, index));
+	const followUp = (entry.queue?.followUp ?? []).map((text, index) => take(text, steering.length + index));
+	// 只有被当前队列用到的记录留着，消费掉的自然清空
+	entry.queueMeta = pool.filter((meta) => meta.used).map(({ text, files }) => ({ text, files }));
+	return { steering, followUp };
+}
+
 // All live sessions, keyed by sessionFile path. Multiple can coexist; a
 // background session keeps its turn running even while it is not viewed.
 const sessions = new Map<string, SessionEntry>();
@@ -500,6 +522,10 @@ async function openSession(targetCwd: string, sessionFile?: string, forceNew = f
 		if (event.type === "queue_update") {
 			const { steering, followUp } = event as { steering: readonly string[]; followUp: readonly string[] };
 			entry.queue = { steering: [...steering], followUp: [...followUp] };
+			const attached = attachQueueMeta(entry);
+			entry.queueItems = { steering: attached.steering, followUp: attached.followUp };
+			// 广播的事件也带上结构化条目，客户端不必等下一次快照
+			event = { ...event, steeringItems: attached.steering, followUpItems: attached.followUp } as typeof event;
 		}
 		// 事件全量广播但带 sessionFile 标签; 客户端按自己在哪个会话过滤。
 		// (不依赖服务端 viewedKey 簿记 —— 重连/刷新后 viewedKey 未建立会导致冻结)
@@ -678,7 +704,11 @@ async function helloPayload(clientVersion?: { count: number; tailId: string | nu
 	const plan = ve?.collab?.getPlanState();
 	return { type: "hello", dev: process.env.DEV === "1", state: { ...snapshot, planActive:plan?.active, planMarkdown:plan?.planMarkdown }, ...page,
 		history: fresh ? null : page.history, historyVersion: version, models,
-		queue: ve?.queue ?? { steering: [], followUp: [] },
+		queue: {
+			...(ve?.queue ?? { steering: [], followUp: [] }),
+			steeringItems: ve?.queueItems?.steering ?? [],
+			followUpItems: ve?.queueItems?.followUp ?? [],
+		},
 		...(liveTail ? { liveTail } : {}) };
 }
 
@@ -1190,6 +1220,7 @@ wss.on("connection", (ws, req) => {
 					// ---- 文件上传: 落盘 <cwd>/uploads/, 图片另建 ImageContent 喂视觉模型, 非图片附注让 AI 用 read 读 ----
 					let uploadNotes = "";
 					const images: ImageContent[] = [];
+					const queueFiles: QueueFilePayload[] = [];
 					if (rawFiles.length > 0 && cwd) {
 						const upDir = path.join(cwd, "uploads");
 						try { fs.mkdirSync(upDir, { recursive: true }); } catch {}
@@ -1203,6 +1234,13 @@ wss.on("connection", (ws, req) => {
 								broadcast({ type: "error", message: "上传保存失败: " + name + " (" + (e instanceof Error ? e.message : String(e)) + ")" });
 								continue;
 							}
+							queueFiles.push({
+								name,
+								mime: String(f.mime ?? "application/octet-stream"),
+								isImage: f.isImage === true,
+								path: path.join("uploads", name),
+								size: Buffer.byteLength(data, "base64"),
+							});
 							if (f.isImage === true) {
 								images.push({ type: "image", data, mimeType: String(f.mime ?? "image/png") });
 							} else {
@@ -1217,6 +1255,11 @@ wss.on("connection", (ws, req) => {
 					if (!finalText.trim()) break;
 					const streaming = session.isStreaming;
 					const behavior = streaming ? (msg.queue === "followUp" ? "followUp" : "steer") : undefined;
+					if (behavior) {
+						// 排队时记下附件：queue_update 只带正文，靠这里按正文配回去
+						const owner = session.sessionFile ? sessions.get(session.sessionFile) : undefined;
+						if (owner) owner.queueMeta = [...(owner.queueMeta ?? []), { text: text.trim(), files: queueFiles }];
+					}
 					broadcast({ type: "user_prompt", text, queued: behavior });
 					try {
 						await session.prompt(finalText, { ...(behavior ? { streamingBehavior: behavior } : {}), ...(images.length > 0 ? { images } : {}) });

@@ -15,9 +15,13 @@ export type ChatItem = Item & (
   | {kind:"deferred";wire:Extract<HistoryItem,{kind:"deferred"}>}
 );
 export type Tool = Extract<ChatItem,{kind:"tool"}>;
+// 排队消息：服务端尽量给结构化条目（带附件），旧服务端只给纯字符串，两种都要吃。
+export type QueueAttachment = {name:string; mime?:string; isImage?:boolean; path?:string; size?:number};
+export type QueueItem = {id:string; text:string; files:QueueAttachment[]};
+export type Queue = {steering:QueueItem[]; followUp:QueueItem[]};
 export type Chat = {
   items:ChatItem[]; serial:number; activeAssistant?:string; streaming:boolean;
-  queue:{steering:string[]; followUp:string[]}; retry?:{attempt:number;maxAttempts:number};
+  queue:Queue; retry?:{attempt:number;maxAttempts:number};
 };
 export const emptyChat = ():Chat => ({items:[],serial:0,streaming:false,queue:{steering:[],followUp:[]}});
 export const toolId = (id:string) => `tool:${id}`;
@@ -25,6 +29,38 @@ export const object = (value:unknown):Record<string,unknown>|undefined =>
   value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string,unknown> : undefined;
 export const text = (value:unknown):string => typeof value === "string" ? value : "";
 export const strings = (value:unknown):string[] => Array.isArray(value) ? value.filter((part):part is string=>typeof part==="string") : [];
+function queueAttachment(value:unknown):QueueAttachment|undefined {
+  const raw=object(value);
+  const name=text(raw?.name);
+  if(!raw||!name)return undefined;
+  return {
+    name,
+    ...(typeof raw.mime==="string"?{mime:raw.mime}:{}),
+    ...(raw.isImage===true?{isImage:true}:{}),
+    ...(typeof raw.path==="string"?{path:raw.path}:{}),
+    ...(typeof raw.size==="number"?{size:raw.size}:{}),
+  };
+}
+// 纯字符串是老格式；结构化条目带 text/files/id。
+export function queueItems(value:unknown):QueueItem[] {
+  if(!Array.isArray(value))return [];
+  return value.flatMap((entry,index)=>{
+    if(typeof entry==="string")return [{id:`legacy:${index}`,text:entry,files:[]}];
+    const raw=object(entry);
+    if(!raw)return [];
+    const itemText=text(raw.text);
+    const files=Array.isArray(raw.files)?raw.files.flatMap(file=>{const parsed=queueAttachment(file);return parsed?[parsed]:[];}):[];
+    return [{id:typeof raw.id==="string"&&raw.id?raw.id:`legacy:${index}`,text:itemText,files}];
+  });
+}
+// 队列快照：优先结构化条目（steeringItems/followUpItems），没有就退回字符串数组。
+export function queueFrom(value:unknown):Queue {
+  const raw=object(value)??{};
+  return {
+    steering:queueItems(raw.steeringItems??raw.steering),
+    followUp:queueItems(raw.followUpItems??raw.followUp),
+  };
+}
 export const number = (value:unknown):number|undefined => typeof value==="number" && Number.isFinite(value) ? value : undefined;
 export function contentText(value:unknown) {
   if (typeof value==="string") return value;
