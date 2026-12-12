@@ -52,3 +52,22 @@ describe("仓库内主题插件",()=>{
     expect(document.documentElement.dataset.themePlugin).toBe("deep-blue");
   });
 });
+describe("过程块图标动效槽", () => {
+  test("默认挂 theme-default-process-motion，主题给了 processIconRunning 就不挂", () => {
+    bootTheme();
+    themeEngine.use("deep-blue",false);
+    expect(document.documentElement.classList.contains("theme-default-process-motion")).toBe(true);
+    expect(themeEngine.register({id:"motion-probe",name:"motion probe",icons:{},animations:{
+      processIconRunning:".process-box.active .process-toggle .ic { animation: spin 1s linear infinite; }",
+    }})).toBe(true);
+    themeEngine.use("motion-probe",false);
+    expect(document.documentElement.classList.contains("theme-default-process-motion")).toBe(false);
+    expect(document.getElementById("pi-theme-runtime")?.textContent).toContain("spin 1s linear infinite");
+  });
+
+  test("processIconRunning 是已知槽位，不再被当成非标准动效", () => {
+    const result=validate({id:"motion-warn",name:"motion warn",icons:{},animations:{processIconRunning:".x{opacity:1}"}});
+    expect(result.valid).toBe(true);
+    expect(result.warnings).toEqual([]);
+  });
+});

@@ -260,7 +260,8 @@
 				planOff: '<rect x="3.5" y="4" width="17" height="16" fill="none" stroke="currentColor" stroke-width="1.5"/><polyline points="7.5,12 10.5,15 16.5,9" fill="none" stroke="currentColor" stroke-width="1.8"/>',
 				planOn: '<polygon points="12,3 20,7 20,17 12,21 4,17 4,7" fill="none" stroke="var(--red)" stroke-width="1.5"/><rect x="9" y="11" width="6" height="5" fill="var(--red)" stroke="none" opacity="0.85"/><path d="M10.2 11V9.3a1.8 1.8 0 0 1 3.6 0V11" fill="none" stroke="var(--red)" stroke-width="1.5"/>',
 				// v2.3 过程展示框缩略图标：冷战叠层微缩档案卡（24×24 极简硬棱）
-				process: '<polygon points="3.5,5.5 14.5,5.5 16.5,7.5 20.5,7.5 20.5,10.5 3.5,10.5" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="3.5" y1="14.2" x2="20.5" y2="14.2" stroke="currentColor" stroke-width="1.6"/><line x1="3.5" y1="18.2" x2="16.5" y2="18.2" stroke="currentColor" stroke-width="1.6"/><rect x="18" y="17.2" width="2.5" height="2" fill="currentColor" stroke="none"/>',
+				// 过程块：方角步骤时间轴（竖轴 + 三个方节点 + 递减文本行），比原来的"文件夹"更贴语义
+				process: '<line x1="5.4" y1="4.4" x2="5.4" y2="19.6" stroke="currentColor" stroke-width="1.5"/><rect class="tno-step" x="3.6" y="4.1" width="3.6" height="3.6" fill="currentColor" stroke="none"/><rect class="tno-step" x="4.1" y="10.2" width="2.6" height="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><rect class="tno-step" x="4.1" y="16.3" width="2.6" height="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="10.6" y1="5.9" x2="20.2" y2="5.9" stroke="currentColor" stroke-width="1.5"/><line x1="10.6" y1="11.5" x2="17.6" y2="11.5" stroke="currentColor" stroke-width="1.5"/><line x1="10.6" y1="17.6" x2="15.2" y2="17.6" stroke="currentColor" stroke-width="1.5"/>',
 				// v2.3 工具执行三态标记（成功战术勾 / 失败核警叉 / 运行示波雷达扫描）
 				toolOk: '<polyline points="4.5,12.5 9.5,17.5 19.5,6.5" fill="none" stroke="currentColor" stroke-width="2.1"/><polyline points="3.5,7 3.5,3.5 7,3.5" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.65"/><polyline points="17,20.5 20.5,20.5 20.5,17" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.65"/>',
 				toolError: '<line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" stroke-width="2.1"/><line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" stroke-width="2.1"/><polyline points="3.5,7 3.5,3.5 7,3.5" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.7"/><polyline points="17,20.5 20.5,20.5 20.5,17" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.7"/>',
@@ -272,6 +273,25 @@
 			},
 		},
 		animations: {
+			// 0. 过程块图标：回合进行中三个步骤节点依次硬切点亮（CRT 扫描步进，不用缓动）
+			processIconRunning: `
+				[data-theme-plugin="${ID}"] .process-box.active .process-toggle {
+					color: var(--accent);
+				}
+				[data-theme-plugin="${ID}"] .process-box.active .process-toggle .ic .tno-step {
+					animation: tno-process-step 1.5s steps(1, end) infinite;
+				}
+				[data-theme-plugin="${ID}"] .process-box.active .process-toggle .ic .tno-step:nth-of-type(2) {
+					animation-delay: 0.5s;
+				}
+				[data-theme-plugin="${ID}"] .process-box.active .process-toggle .ic .tno-step:nth-of-type(3) {
+					animation-delay: 1s;
+				}
+				@keyframes tno-process-step {
+					0%, 100% { opacity: 0.35; }
+					33% { opacity: 1; }
+				}
+			`,
 			// 1. 思考图标：神经突触脉冲流 + 节点级联点亮
 			thinkingIcon: `
 				details.thinking.streaming summary .tri {

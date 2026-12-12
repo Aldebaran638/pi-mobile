@@ -76,7 +76,7 @@ export const DEFAULT_THEME = {
       "arrowLeft": "<path d=\"M19 12H5\"/><path d=\"m11 18-6-6 6-6\"/>",
       "arrowDown": "<path d=\"M12 5v14\"/><path d=\"m18 13-6 6-6-6\"/>",
       "moreV": "<circle cx=\"12\" cy=\"5.2\" r=\"1.7\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"12\" cy=\"12\" r=\"1.7\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"12\" cy=\"18.8\" r=\"1.7\" fill=\"currentColor\" stroke=\"none\"/>",
-      "process": "<path d=\"M12 4.2 3.6 8.6 12 13l8.4-4.4L12 4.2Z\"/><path d=\"m3.6 12.6 8.4 4.4 8.4-4.4\"/><path d=\"m3.6 16.6 8.4 4.4 8.4-4.4\"/>",
+      "process": "<path d=\"M5.4 4.6v14.8\"/><circle cx=\"5.4\" cy=\"5.6\" r=\"1.9\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"5.4\" cy=\"12\" r=\"1.6\"/><circle cx=\"5.4\" cy=\"18.4\" r=\"1.6\"/><path d=\"M10.4 5.6H19M10.4 12h6.8M10.4 18.4h4.6\"/>",
       "attach": "<path d=\"m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48\"/>",
       "image": "<rect x=\"3\" y=\"4.5\" width=\"18\" height=\"15\" rx=\"2.5\"/><circle cx=\"8.5\" cy=\"9.5\" r=\"1.7\"/><path d=\"m5 17.5 4.5-4.5 3.5 3.5 2.5-2.5 3.5 3.5\"/>",
       "doc": "<path d=\"M14 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z\"/><path d=\"M14 4.5V9h4.5\"/><path d=\"M9 13h6M9 16.5h4\"/>",

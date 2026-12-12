@@ -107,3 +107,12 @@ test("随过程块一起挂载的节点不叠加入场动画，之后追加的�
   expect(slots[0]?.getAttribute("data-enter")).toBeNull();
   expect(slots[1]?.getAttribute("data-enter")).toBe("live");
 });
+describe("活跃态", () => {
+  test("回合未结束时过程块带 active，收工后去掉", () => {
+    const holdAnchor=vi.fn(()=>()=>{});
+    const {rerender,container}=render(<MessageList chat={chatWithTools(true)} sessionFile="/s.jsonl" holdAnchor={holdAnchor}/>);
+    expect(container.querySelector(".process-box")?.classList.contains("active")).toBe(true);
+    rerender(<MessageList chat={chatWithTools(false)} sessionFile="/s.jsonl" holdAnchor={holdAnchor}/>);
+    expect(container.querySelector(".process-box")?.classList.contains("active")).toBe(false);
+  });
+});

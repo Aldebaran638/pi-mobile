@@ -94,7 +94,7 @@ window.PiThemeEngine.register({
 | **计划模式双态** | `icons.ui.planOff` / `icons.ui.planOn` | 计划模式关闭（默认列表勾）/ 开启（默认只读锁）双态图标 |
 | **指令三态** | `icons.bang.m0` / `m1` / `m2` | 输入区左上角感叹号按钮（普通 `>_` / `!` / `!!`） |
 | **输入区操作** | `icons.refresh` / `compact` / `steer` / `queue` / `send` / `stop` / `terminal` / `perm` / `model` | 输入区上下两排与主行全部操作图标 |
-| **通用 UI** | `icons.ui.{arrowLeft, arrowDown, moreV, process, attach, image, doc, plus, x, sun, moon}` | 顶栏、附件、菜单与日/夜间切换图标。其中 `process` 是**过程展示框**那一行唯一的缩略图标（整个按钮无文字标签、无右侧箭头），未提供时回退到深蓝底座默认值；默认是 24 视图盒的「层叠面」线稿，表示一条用户消息下逐层堆叠的过程节点 |
+| **通用 UI** | `icons.ui.{arrowLeft, arrowDown, moreV, process, attach, image, doc, plus, x, sun, moon}` | 顶栏、附件、菜单与日/夜间切换图标。其中 `process` 是**过程展示框**那一行唯一的缩略图标（整个按钮只有它 + `×N` 计数，无文字标签、无右侧箭头），未提供时回退到深蓝底座默认值；默认是 24 视图盒的「步骤时间轴」线稿（竖轴 + 三个节点 + 递减文本行），读作"这一轮的过程记录"；回合进行中的动效见 `animations.processIconRunning` |
 | **工具执行状态** | `icons.ui.toolOk` / `toolError` / `toolRunning` | 工具行右侧的执行情况标记：成功勾、失败叉、运行点。`toolOk` / `toolError` 给 24 视图盒内层图形（核心包成 15px 描边 `svg.ic`）；`toolRunning` 给**整段标记**，默认 `<span class="pulse"></span>` 呼吸点，可换成 `<svg>…</svg>`（扫描线、沙漏、自转环等）。已渲染的工具行由 `applyThemeIcons()` 按 `data-tool-status` 原地热替换 |
 | **文件类型** | `icons.file.{image, code, data, database, archive, audio, video, word, sheet, slides, pdf, text, font, exec, generic}` | 附件与助手文件卡片的扩展名图标 |
 | **模型厂家** | `icons.models.{openai, anthropic, google, deepseek, kimi, nvidia, perplexity, minimax, qwen, glm}` | 模型列表与当前模型按钮中的矢量厂家图标 |
@@ -107,6 +107,7 @@ window.PiThemeEngine.register({
 | `thinkingIcon` | `details.thinking.streaming summary .tri` | **流式「思考中…」左侧图标**的独立动态效果 |
 | `thinkingLabel` | `details.thinking.streaming summary .tlabel` | **流式「思考中…」文字**的独立动态效果 |
 | `thinkingToggle` | `details.thinking summary .tri` / `[open]` | **静态「思考」块点击展开/收起时**左侧图标的动态效果（默认顺时针旋转 90°） |
+| `processIconRunning` | `.process-box.active .process-toggle .ic` | **回合进行中**过程块图标（`icons.ui.process`）的动效。`.process-box.active` 在回合未结束时存在，`agent_settled` 后自动摘掉。默认实现是三步节点依次亮起；主题给了这个槽位就完全接管，基座不再挂 `theme-default-process-motion` |
 | `toolIconRunning` | `details.tool-exec.running summary .ic` | **工具调用执行中**左侧工具图标动效 |
 | `toolIconDone` | `details.tool-exec.ok / .error summary .ic` | **工具调用完成/失败**左侧工具图标动效 |
 | `toolPulse` | `.status .pulse` / `.tm-item.running .st` | 工具右侧运行点与终端运行点脉冲动效 |
@@ -212,11 +213,25 @@ tokens: {
 | `.node-slot` / `.node-inner` | 过程节点的动画槽与真实挂载点；主题样式请写在 `details.thinking` / `details.tool-exec` / `details.compaction-card` / `details.plan-card` 等既有选择器上 |
 | `.process-window` | 节点区：左竖线与缩进**恒常存在**（避免展开时位移），展开态只把竖线换成 `--accent` |
 | `.process-box.expanded` | 用户手动展开；展开**不改变任何元素位置**（按钮不动、节点不右跳） |
+| `.process-box.active` | 回合还在进行。主题可把它当状态钩子（图标动效、计数高亮、扫描线等） |
 | `.process-box.done` | 回合已结束，节点全部上移收起，只剩那一行按钮 |
 
 ### 2. 可替换的部分
 
-- **图标**：`icons.ui.process`（24 视图盒内层线稿）。这是过程块唯一的视觉标识，应做得极简；未定义时回退到深蓝底座的「层叠面」。
+- **图标**：`icons.ui.process`（24 视图盒内层线稿）。这是过程块唯一的视觉标识，应做得极简；未定义时回退到深蓝底座的「步骤时间轴」（竖轴 + 三个节点 + 递减文本行）。
+- **活跃动效**：`animations.processIconRunning`，选择器 `.process-box.active .process-toggle .ic`。回合未结束时基座会挂 `.process-box.active`，`agent_settled` 后摘掉。基座默认实现是图标子元素依次亮起（`theme-default-process-motion`），主题只要提供了这个槽位就完全接管，例如 TNO 用 `steps(1, end)` 让三个方节点硬切点亮：
+
+```js
+animations: {
+  processIconRunning: `
+    .process-box.active .process-toggle { color: var(--accent); }
+    .process-box.active .process-toggle .ic .tno-step { animation: tno-process-step 1.5s steps(1, end) infinite; }
+    @keyframes tno-process-step { 0%,100% { opacity: .35; } 33% { opacity: 1; } }
+  `,
+}
+```
+
+  动效只在 `.active` 时播，收工后不再耗帧；`prefers-reduced-motion: reduce` 下基座默认动效自动关闭。
 - **外观**：`.process-box` 本身**无背景、无边框、无内边距**，只为不打断正文阅读节奏。主题若要加装饰，请只在 `.process-window` / `.process-box.expanded` / `.process-toggle` 上做，并遵守 `@media (hover: hover)` 悬停红线与去气泡化原则；**任何装饰都不得让展开/收起产生位移**。
 - **节点样式**：思考块、工具行、压缩卡、计划卡在框内的紧凑几何（`padding: 4px 0` / `min-height: 36px` / `gap: 6px`）由核心给出；主题可覆写，但不得改变「节点默认收起、点击展开」的行为。
 

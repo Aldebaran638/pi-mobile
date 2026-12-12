@@ -13,7 +13,7 @@ const schema={version:"2.1",tokens:{
   common:["--radius-sm","--radius","--radius-md","--radius-lg","--radius-pill"],
   scrollbar:["--scrollbar-size","--scrollbar-gap","--scrollbar-radius","--scrollbar-thumb","--scrollbar-thumb-hover","--scrollbar-track"]},
   iconGroups:Object.keys(DEFAULT_THEME.icons),uiIconSlots:Object.keys(DEFAULT_THEME.icons.ui),
-  animationSlots:["fabIdle","fabWaiting","fabThinking","fabGenerating","fabTool","toolIconRunning","toolIconDone","toolPulse","thinkingIcon","thinkingLabel","thinkingToggle","effortTransition","permTransition","compactBusy","sendReady","fabClick"],
+  animationSlots:["fabIdle","fabWaiting","fabThinking","fabGenerating","fabTool","toolIconRunning","toolIconDone","toolPulse","thinkingIcon","thinkingLabel","thinkingToggle","processIconRunning","effortTransition","permTransition","compactBusy","sendReady","fabClick"],
   piMotion:{damp:"number",states:["space","thinking","tool","loading"],onClick:"(cur,state) => impulse"},
   widgetSlots:["thinkSelector"],thinkSelectorPresets:presets,
 };
@@ -63,6 +63,7 @@ function apply(active:ThemePlugin,mode:Tone){
   for(const [key,value] of Object.entries(values))root.style.setProperty(key,value);
   root.dataset.theme=mode;root.dataset.themePlugin=active.id;
   root.classList.toggle("theme-default-tool-motion",!active.animations?.toolIconRunning);
+  root.classList.toggle("theme-default-process-motion",!active.animations?.processIconRunning);
   if(!style){style=document.createElement("style");style.id="pi-theme-runtime";document.head.append(style);}
   style.textContent=[active.css,...Object.values(active.animations??{})].filter(Boolean).join("\n");
 }

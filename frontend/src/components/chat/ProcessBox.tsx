@@ -43,7 +43,8 @@ export function ProcessBox({children,nodes,id,settled,holdAnchor}:{children:Reac
   },[mode,nodes.length]);
   // .evicted = 不在可见窗口里：滚筒模式是上面被裁掉的旧行，收起态是全部
   const clipped=mode==="drum"?Math.max(0,nodes.length-WINDOW_ROWS):mode==="closed"?nodes.length:0;
-  return <div className={`process-box${open?" expanded":""}${settled?" done":""}`} data-mode={mode}>
+  // active = 这个回合还在跑：图标动效与主题样式都挂在这个状态上（主题动效槽 processIconRunning）
+  return <div className={`process-box${open?" expanded":""}${settled?" done":""}${settled?"":" active"}`} data-mode={mode}>
     <button className="process-toggle icon-btn" aria-expanded={open} aria-controls={id} aria-label={`过程 · ${nodes.length} 项`} onClick={event=>{
       anchor.current=holdAnchor(event.currentTarget);setManual(!open);
     }}><Icon slot="ui.process" size={18}/><span>×{nodes.length}</span></button>

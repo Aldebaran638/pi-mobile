@@ -67,6 +67,13 @@ details[data-collapsed] .disclosure-body { grid-template-rows: 0fr; opacity: 0; 
 .pulse, .load-dot { display: inline-block; width: 7px; height: 7px; border-radius: var(--radius-pill); background: currentColor; }
 @keyframes toolRunCycle { 50% { transform: translateY(-2px) rotate(-8deg); } }
 .theme-default-tool-motion .tool-motion { animation: toolRunCycle var(--dur-tool-cycle) var(--ease-std) infinite; }
+/* 活跃过程块的图标：三步依次亮起，表示"记录还在往下长"。
+   主题给了 animations.processIconRunning 就不会挂这个类（见 themeEngine）。 */
+@keyframes processStepLight { 0%, 100% { opacity: .32; } 22% { opacity: 1; } }
+.theme-default-process-motion .process-box.active .process-toggle .ic > * { animation: processStepLight 1.8s var(--ease-std) infinite; }
+.theme-default-process-motion .process-box.active .process-toggle .ic > :nth-child(2) { animation-delay: .18s; }
+.theme-default-process-motion .process-box.active .process-toggle .ic > :nth-child(3) { animation-delay: .36s; }
+.theme-default-process-motion .process-box.active .process-toggle .ic > :nth-child(n+4) { animation-delay: .54s; }
 @keyframes loadingDot { 50% { opacity: .3; } }
 .load-dot { color: var(--accent); animation: loadingDot .8s infinite; }
 .expand-btn { display: inline-flex; align-items: center; gap: var(--sp-1); background: none; border: 0; color: var(--muted); padding: var(--sp-1); }
@@ -92,6 +99,6 @@ details[data-collapsed] .disclosure-body { grid-template-rows: 0fr; opacity: 0; 
 .jump-btn:not([hidden]), #sticky-head:not([hidden]) { animation: float-in var(--dur-enter) var(--ease-out-soft) backwards; }
 @media (hover: hover) { .expand-btn:hover, .tool-exec summary:hover, .thinking summary:hover { color: var(--text); } }
 @media (prefers-reduced-motion: reduce) {
-	.theme-default-tool-motion .tool-motion, .load-dot, .node-slot, .flow-node { animation: none; }
+	.theme-default-tool-motion .tool-motion, .theme-default-process-motion .process-box.active .process-toggle .ic > *, .load-dot, .node-slot, .flow-node { animation: none; }
 	.node-slot, .process-window, .process-track, .process-toggle .ic, .tri, .expand-btn .ic, .jump-btn, #sticky-head, .disclosure-body, .tool-body { transition: none; }
 }
