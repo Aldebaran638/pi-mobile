@@ -120,7 +120,8 @@ export function chatReducer(chat:Chat,action:ChatAction):Chat {
     case "snapshot":{
       const {hello}=action;
       const restored=hello.history===null?chat:extend(emptyChat(),hello.history);
-      const base={...restored,streaming:hello.state.streaming};
+      // 队列只靠 queue_update 事件增量更新，刷新后要由 hello 的快照补回来
+      const base={...restored,streaming:hello.state.streaming,queue:hello.queue?{steering:[...hello.queue.steering],followUp:[...hello.queue.followUp]}:chat.queue};
       if(!hello.liveTail)return base;
       const id=nextId(base);
       return {...put(base,{id,kind:"assistant",parts:hello.liveTail.parts.map((p,i)=>({...p,contentIndex:p.contentIndex??i})),timestamp:hello.liveTail.timestamp,isStreaming:true}),activeAssistant:id};

@@ -40,6 +40,7 @@ export const historyPageSchema = z.object({history:z.array(historyItemSchema),hi
 export type HistoryCursor = z.infer<typeof cursorSchema>;
 export const helloSchema = z.object({type:z.literal("hello"),dev:bool,state:stateSchema,history:z.array(historyItemSchema).nullable(),
   models:z.array(modelSchema),historyVersion:versionSchema,historyPage:cursorSchema.optional(),requestId:str.optional(),
+  queue:z.object({steering:z.array(str),followUp:z.array(str)}).optional(),
   liveTail:z.object({kind:z.literal("assistant"),parts:z.array(partSchema),streaming:z.literal(true),timestamp:num.optional()}).optional(),
 });
 export type Hello = z.infer<typeof helloSchema>;

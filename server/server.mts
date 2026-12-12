@@ -119,6 +119,9 @@ interface SessionEntry {
 	// 驱动会话列表蓝点——turn 和压缩都算"运行中"。
 	streaming: boolean;
 	compacting: boolean;
+	// 最后一次 queue_update 的快照。刷新/重连时 hello 要把它带上，否则队列气泡
+	// 要等到下一次队列变化才会重新出现。
+	queue?: { steering: string[]; followUp: string[] };
 	// 交互协作(选择题/计划模式/后台shell/工具权限)编排器。attach 后把 pi 的
 	// setInteractiveHooks 接上, UI 调用经 MobileUIContext 桥到手机 WebSocket。
 	collab?: MobileCollaboration;
@@ -491,6 +494,10 @@ async function openSession(targetCwd: string, sessionFile?: string, forceNew = f
 				broadcast({ type: "session_status", sessionFile: key, running: false });
 			}
 		}
+		if (event.type === "queue_update") {
+			const { steering, followUp } = event as { steering: readonly string[]; followUp: readonly string[] };
+			entry.queue = { steering: [...steering], followUp: [...followUp] };
+		}
 		// 事件全量广播但带 sessionFile 标签; 客户端按自己在哪个会话过滤。
 		// (不依赖服务端 viewedKey 簿记 —— 重连/刷新后 viewedKey 未建立会导致冻结)
 		broadcast({ type: "event", sessionFile: key, event });
@@ -668,6 +675,7 @@ async function helloPayload(clientVersion?: { count: number; tailId: string | nu
 	const plan = ve?.collab?.getPlanState();
 	return { type: "hello", dev: process.env.DEV === "1", state: { ...snapshot, planActive:plan?.active, planMarkdown:plan?.planMarkdown }, ...page,
 		history: fresh ? null : page.history, historyVersion: version, models,
+		queue: ve?.queue ?? { steering: [], followUp: [] },
 		...(liveTail ? { liveTail } : {}) };
 }
 
