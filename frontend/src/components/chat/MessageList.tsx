@@ -5,11 +5,15 @@ import {MarkdownView} from "../common/MarkdownView";
 import {ProcessBox} from "./ProcessBox";
 import {BashCard,ToolCard} from "./ToolCard";
 import {CustomCard,DeferredCard,RetryCard,SummaryCard,ThinkingBlock,UserMessage} from "./ChatCards";
+import {MessageActions} from "./MessageActions";
 
-function Node({item,sessionFile,retry}:{item:FlowNode;sessionFile:string;retry:Chat["retry"]}){
+function Node({item,sessionFile,retry,retryFrom}:{item:FlowNode;sessionFile:string;retry:Chat["retry"];retryFrom?:string}){
   switch(item.kind){
-    case "body":return <article className={`assistant-bubble${item.streaming?" streaming":""}`}><MarkdownView source={item.text} sessionFile={sessionFile}/></article>;
-    case "user":return <UserMessage item={item} sessionFile={sessionFile}/>;
+    case "body":return <article className={`assistant-bubble${item.streaming?" streaming":""}`}>
+      <MarkdownView source={item.text} sessionFile={sessionFile}/>
+      {!item.streaming&&<MessageActions text={item.text} timestamp={item.timestamp} meta={item.meta} retryFrom={retryFrom}/>}
+    </article>;
+    case "user":return <UserMessage item={item} sessionFile={sessionFile} retryFrom={retryFrom}/>;
     case "thinking":return <ThinkingBlock {...item} sessionFile={sessionFile}/>;
     case "tool":return <ToolCard tool={item}/>;
     case "bash":return <BashCard item={item}/>;
@@ -20,23 +24,38 @@ function Node({item,sessionFile,retry}:{item:FlowNode;sessionFile:string;retry:C
     case "system":return <div className={`sys ${item.tone}`} role="status">{item.tone==="terminal"?<pre>{item.text}</pre>:item.text}</div>;
   }
 }
+// 一轮里用户真正输入的文字；用户消息本身可能是 level 行，所以要跨行记住上一条。
+function userText(node:FlowNode|undefined):string|undefined {
+  return node&&"text" in node&&node.kind==="user"&&node.text.trim()?node.text:undefined;
+}
 export function MessageList({chat,sessionFile,holdAnchor}:{chat:Chat;sessionFile:string;holdAnchor:(el:HTMLElement)=>()=>void}){
   const flow=useMemo(()=>projectFlow(chat.items,chat.streaming),[chat.items,chat.streaming]);
-  const render=(item:FlowNode)=><Node key={item.id} item={item} sessionFile={sessionFile} retry={chat.retry}/>;
+  // 每一行「重试」要重发的内容：该行的用户输入，没有就沿用上一条用户消息
+  const retryByRow=useMemo(()=>{
+    let last:string|undefined;
+    return flow.map(row=>{
+      const own=row.kind==="level"?userText(row.node):row.nodes.map(userText).find(Boolean);
+      if(own)last=own;
+      return last;
+    });
+  },[flow]);
+  // retryFrom：同一轮里用户真正输入的文字（重试就是把这段再发一次）
+  const render=(item:FlowNode,retryFrom?:string)=><Node key={item.id} item={item} sessionFile={sessionFile} retry={chat.retry} retryFrom={retryFrom}/>;
   // data-enter 只落在实时新增的条目上，历史快照与切换会话渲染时没有这个标记，因此不会重播入场动画。
-  const slot=(item:FlowNode)=><div className="flow-node" key={item.id} data-enter={item.enter}>{render(item)}</div>;
-  return <>{flow.map(row=>{
-    if(row.kind==="level")return <div className="flow-node" key={row.id} data-flow data-enter={row.node.enter}>{render(row.node)}</div>;
+  const slot=(item:FlowNode,retryFrom?:string)=><div className="flow-node" key={item.id} data-enter={item.enter}>{render(item,retryFrom)}</div>;
+  return <>{flow.map((row,index)=>{
+    const retryFrom=retryByRow[index];
+    if(row.kind==="level")return <div className="flow-node" key={row.id} data-flow data-enter={row.node.enter}>{render(row.node,retryFrom)}</div>;
     const blocks:{id:string;process:boolean;items:FlowNode[]}[]=[];
     for(const item of row.nodes){
       const prior=blocks.at(-1), process=isProcess(item);
       if(prior&&process&&prior.process)prior.items.push(item);else blocks.push({id:item.id,process,items:[item]});
     }
     return <section className="turn" data-flow key={row.id}>{blocks.map((block,i)=>{
-      if(!block.process)return block.items.map(slot);
+      if(!block.process)return block.items.map(item=>slot(item,retryFrom));
       // 过程块整体也走同一个缓入壳：否则第一帧 .process-toggle 的 34px 会瞬间撑开，块突然跳一下。
       return <div className="flow-node" key={block.id} data-enter={block.items[0]?.enter}>
-        <ProcessBox id={`process:${block.id}`} nodes={block.items} settled={row.settled||i<blocks.length-1} holdAnchor={holdAnchor}>{block.items.map(render)}</ProcessBox>
+        <ProcessBox id={`process:${block.id}`} nodes={block.items} settled={row.settled||i<blocks.length-1} holdAnchor={holdAnchor}>{block.items.map(item=>render(item,retryFrom))}</ProcessBox>
       </div>;
     })}</section>;
   })}</>;

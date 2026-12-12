@@ -6,7 +6,7 @@ export type Part = WirePart;
 interface Item {id:string; timestamp?:number; historyId?:string; enter?:"live"}
 export type ChatItem = Item & (
   | {kind:"user";text:string;images:Image[]}
-  | {kind:"assistant";parts:Part[];isStreaming:boolean;stopReason?:string;errorMessage?:string}
+  | {kind:"assistant";parts:Part[];isStreaming:boolean;stopReason?:string;errorMessage?:string;model?:string;provider?:string;usage?:unknown}
   | {kind:"tool";toolCallId:string;name:string;args:unknown;parentToolCallId?:string;output:string;details?:unknown;status:"running"|"ok"|"error";animate:boolean}
   | {kind:"bash";command:string;output:string;exitCode?:number|null;excluded:boolean;status:"running"|"ok"|"error";cancelled?:boolean;truncated?:boolean}
   | {kind:"compaction"|"branch";summary:string;tokensBefore?:number}
@@ -81,7 +81,7 @@ export function historyToItems(item:HistoryItem):ChatItem[] {
   const base={id:`history:${historyId}`,historyId,timestamp:Number.isFinite(stamp)?stamp:undefined};
   switch(item.kind){
     case "deferred":return [{...base,kind:"deferred",wire:item}];
-    case "assistant":return [{...base,kind:"assistant",parts:item.parts.map((part, i)=>({...part,contentIndex:part.contentIndex ?? i})),isStreaming:false,stopReason:item.stopReason,errorMessage:item.errorMessage}];
+    case "assistant":return [{...base,kind:"assistant",parts:item.parts.map((part, i)=>({...part,contentIndex:part.contentIndex ?? i})),isStreaming:false,stopReason:item.stopReason,errorMessage:item.errorMessage,model:item.model,provider:item.provider,usage:item.usage}];
     case "toolResult":return [{...base,id:toolId(item.toolCallId),kind:"tool",name:item.toolName,args:undefined,toolCallId:item.toolCallId,output:item.text,details:item.details,status:item.isError?"error":"ok",animate:false}];
     case "user":return [{...base,kind:"user",text:unwrapSkill(item.text),images:item.images??[]}];
     case "bash":return [{...base,kind:"bash",command:item.command,output:item.output,exitCode:item.exitCode,excluded:!!item.excluded,status:item.cancelled || typeof item.exitCode==="number"&&item.exitCode!==0?"error":"ok",cancelled:item.cancelled,truncated:item.truncated}];

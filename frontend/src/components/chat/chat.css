@@ -26,6 +26,18 @@
 .image-button { padding: 0; margin: var(--sp-1) 0; border: 0; background: none; display: block; max-width: 100%; cursor: zoom-in; }
 .image-button img { max-width: 100%; max-height: 400px; object-fit: contain; border-radius: var(--radius-sm); }
 .file-dl { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--accent); }
+/* 消息操作条：复制 / 重试 / 详情。默认很淡，桌面端悬停才完全显形 */
+.msg-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin-top: var(--sp-1); opacity: .5; transition: opacity var(--dur-micro) var(--ease-std); }
+.msg-user .msg-tools { justify-content: flex-end; }
+.msg-tool { min-height: 26px; min-width: 26px; padding: 2px; color: var(--muted); }
+.msg-tool:disabled { opacity: .4; }
+.msg-detail { flex-basis: 100%; display: grid; grid-template-rows: 0fr; overflow: hidden; transition: grid-template-rows var(--dur-enter) var(--ease-std), opacity var(--dur-enter) var(--ease-std); opacity: 0; }
+.msg-detail[data-open] { grid-template-rows: 1fr; opacity: 1; }
+.msg-detail-inner { min-height: 0; display: grid; gap: 2px; padding: var(--sp-1) 0; font-size: .74rem; }
+.msg-detail-row { display: flex; gap: var(--sp-2); min-width: 0; }
+.msg-detail-row span { flex: none; color: var(--muted); min-width: 3.5em; }
+.msg-detail-row b { font-weight: 500; color: var(--text); overflow-wrap: anywhere; }
+@media (hover: hover) { .msg-user:hover .msg-tools, .assistant-bubble:hover .msg-tools, .msg-tools:focus-within { opacity: 1; } }
 .process-box { min-width: 0; }
 .process-toggle { margin: 0; justify-content: flex-start; padding-inline: 0 var(--sp-2); min-height: 34px; font-size: .82rem; }
 /* 高度是量出来的像素值，靠过渡从"3 行"长到"全部内容"或缩到 0 */
@@ -100,5 +112,5 @@ details[data-collapsed] .disclosure-body { grid-template-rows: 0fr; opacity: 0; 
 @media (hover: hover) { .expand-btn:hover, .tool-exec summary:hover, .thinking summary:hover { color: var(--text); } }
 @media (prefers-reduced-motion: reduce) {
 	.theme-default-tool-motion .tool-motion, .theme-default-process-motion .process-box.active .process-toggle .ic > *, .load-dot, .node-slot, .flow-node { animation: none; }
-	.node-slot, .process-window, .process-track, .process-toggle .ic, .tri, .expand-btn .ic, .jump-btn, #sticky-head, .disclosure-body, .tool-body { transition: none; }
+	.node-slot, .process-window, .process-track, .process-toggle .ic, .tri, .expand-btn .ic, .jump-btn, #sticky-head, .disclosure-body, .tool-body, .msg-tools, .msg-detail { transition: none; }
 }
