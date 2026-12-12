@@ -1,6 +1,7 @@
 import {chatReducer} from "../domain/chatReducer";
 import type {ServerMessage} from "../domain/protocol";
 import {notify,useChatStore,useNavigationStore,useOverlayStore} from "./stores";
+import {applyRemoteBindings} from "./shortcuts";
 
 export function updateChat(action:Parameters<typeof chatReducer>[1]) {
   useChatStore.setState(state=>({chat:chatReducer(state.chat,action)}));
@@ -20,6 +21,7 @@ export function receive(message:ServerMessage) {
   }
   if(scope && scope!==session?.sessionFile)return;
   switch(message.type){
+    case "shortcuts":applyRemoteBindings(message.bindings);break;
     case "models":useChatStore.setState({models:message.models});break;
     case "state":if(session?.sessionFile&&message.sessionFile===session.sessionFile)useChatStore.setState({session:message});break;
     case "event":{

@@ -96,6 +96,8 @@ function acceptHello(message:Hello,target:Target){
 }
 function syncHello(message:Hello){
   useAuthStore.setState({dev:message.dev});
+  // hello 说明 socket 已连通：先要一次快捷键绑定（#/settings 这类不建会话的页面也靠它）
+  ws.send({type:"shortcuts-get"});
   const snapshot=targetOf(message.state);
   if(!bootHello){
     bootHello=true;

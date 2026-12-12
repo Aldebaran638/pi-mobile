@@ -27,3 +27,6 @@ prompts/**
 # Personal APKs contain the paired server token; never publish them.
 web/pimobile.apk
 frontend/public/pimobile.apk
+
+# 快捷键绑定（本地配置，由设置页写入项目目录）
+shortcuts.json

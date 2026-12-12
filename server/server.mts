@@ -22,6 +22,7 @@ import { MobileCollaboration } from "./collaboration.mts";
 import { configureModelNetwork } from "./model-network.mts";
 import { getThemePack, parseThemePackRequest, prepareThemePack } from "./theme-pack.mts";
 import { selectWebDirectory } from "./web-directory.mts";
+import { ShortcutStore } from "./shortcuts.mts";
 
 configureModelNetwork();
 
@@ -73,6 +74,8 @@ const HOST = process.env.PI_MOBILE_HOST || "0.0.0.0";
 const ROOT_DIR = path.join(import.meta.dirname, "..");
 const WEB_DIR = selectWebDirectory(ROOT_DIR, process.env.PI_MOBILE_WEB);
 const THEMES_DIR = path.join(ROOT_DIR, "themes"); // 主题/素材包目录(独立于前端构建产物, 需单独路由)
+// 快捷键绑定存项目目录下的 shortcuts.json，手改也能生效（重启后读回）。
+const shortcuts = new ShortcutStore(path.join(ROOT_DIR, "shortcuts.json"));
 const TOKEN_DIR = path.join(os.homedir(), ".pi-mobile");
 const TOKEN_FILE = path.join(TOKEN_DIR, "token");
 const NO_AUTH = process.env.PI_MOBILE_NO_AUTH === "1";
@@ -1441,6 +1444,19 @@ wss.on("connection", (ws, req) => {
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
 					try { await collab.reviewPlan(); }
 					catch (e) { ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) })); }
+					break;
+				}
+				// ---- 快捷键绑定（存 shortcuts.json）----
+				case "shortcuts-get": {
+					ws.send(JSON.stringify({ type: "shortcuts", bindings: shortcuts.current, requestId }));
+					break;
+				}
+				case "shortcuts-set": {
+					try {
+						broadcast({ type: "shortcuts", bindings: shortcuts.save(msg.bindings) });
+					} catch (e) {
+						ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) }));
+					}
 					break;
 				}
 				// ---- 工具权限模式 ----

@@ -1,10 +1,10 @@
 // 快捷键绑定：解析/格式化/匹配、默认值合并、冲突检测。
-import {beforeEach,describe,expect,test} from "vitest";
-import {bindingFromEvent,conflicting,defaultBindings,formatBinding,loadBindings,matchShortcut,matches,parseBinding,resetBindings,saveBindings} from "../src/domain/shortcuts";
+import {describe,expect,test} from "vitest";
+import {bindingFromEvent,conflicting,defaultBindings,formatBinding,matchShortcut,matches,normalizeBindings,parseBinding} from "../src/domain/shortcuts";
 
 const key=(key:string,mods:Partial<{ctrlKey:boolean;metaKey:boolean;altKey:boolean;shiftKey:boolean}>={})=>({key,ctrlKey:false,metaKey:false,altKey:false,shiftKey:false,...mods});
 
-beforeEach(()=>{resetBindings();});
+
 
 describe("解析与格式化", () => {
   test("修饰键 + 主键", () => {
@@ -54,23 +54,19 @@ describe("匹配", () => {
   });
 });
 
-describe("存取", () => {
-  test("没存过就是默认值", () => {
-    expect(loadBindings()).toEqual(defaultBindings);
+describe("归一化（来自 shortcuts.json 的内容属于信任边界）", () => {
+  test("缺省或非对象时回落默认值", () => {
+    expect(normalizeBindings(undefined)).toEqual(defaultBindings);
+    expect(normalizeBindings(null)).toEqual(defaultBindings);
+    expect(normalizeBindings("Alt+K")).toEqual(defaultBindings);
   });
 
-  test("只认合法的已存值，其余回落默认", () => {
-    saveBindings({...defaultBindings,togglePlan:"Alt+K",abort:"Hyper+Q"});
-    const loaded=loadBindings();
-    expect(loaded.togglePlan).toBe("Alt+K");
-    expect(loaded.abort).toBe(defaultBindings.abort);
-  });
-
-  test("恢复默认清掉存储", () => {
-    saveBindings({...defaultBindings,refresh:"Alt+Y"});
-    expect(loadBindings().refresh).toBe("Alt+Y");
-    resetBindings();
-    expect(loadBindings().refresh).toBe(defaultBindings.refresh);
+  test("只收已知键与合法绑定串，其余忽略", () => {
+    const result=normalizeBindings({togglePlan:"Alt+K",abort:"Hyper+Q",unknown:"Alt+Z",refresh:42});
+    expect(result.togglePlan).toBe("Alt+K");
+    expect(result.abort).toBe(defaultBindings.abort);
+    expect(result.refresh).toBe(defaultBindings.refresh);
+    expect(Object.keys(result).sort()).toEqual(Object.keys(defaultBindings).sort());
   });
 });
 

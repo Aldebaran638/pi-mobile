@@ -1,4 +1,5 @@
-// 可配置快捷键：解析 "Ctrl+Shift+Enter" 这类绑定串，和键盘事件比对，读写 localStorage。
+// 可配置快捷键：解析 "Ctrl+Shift+Enter" 这类绑定串、和键盘事件比对、校验与合并。
+// 真正的存取在 store/shortcuts.ts（服务端 shortcuts.json + WS 同步），这里保持纯函数。
 export type ShortcutId = "abort" | "cyclePermission" | "togglePlan" | "refresh" | "queueSend" | "steerSend";
 export type Binding = {key: string; ctrl: boolean; alt: boolean; shift: boolean};
 export type Bindings = Record<ShortcutId, string>;
@@ -23,7 +24,6 @@ export const defaultBindings: Bindings = {
   steerSend: "Ctrl+Shift+Enter",
 };
 
-const storageKey = "pi-shortcuts";
 const modifierNames = new Set(["ctrl", "control", "meta", "cmd", "command", "alt", "shift"]);
 
 // macOS 上用户按的是 ⌘，绑定时统一写成 Ctrl；比对时两者等价。
@@ -51,7 +51,7 @@ export function formatBinding(binding: Binding): string {
 // 从键盘事件取出规范化绑定串；只按修饰键本身时返回 null（录制中要忽略）。
 export function bindingFromEvent(event: KeyLike): string | null {
   const key = event.key.toLowerCase();
-  if (["control", "alt", "shift", "meta", "os"].includes(key)) return null;
+  if (modifierNames.has(key) || ["os"].includes(key)) return null;
   return formatBinding({key, ctrl: event.ctrlKey || event.metaKey, alt: event.altKey, shift: event.shiftKey});
 }
 
@@ -76,29 +76,17 @@ export function matchShortcut(event: KeyLike, bindings: Bindings, ids: ShortcutI
   return best;
 }
 
-export function loadBindings(): Bindings {
-  try {
-    const raw: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "null");
-    if (!raw || typeof raw !== "object") return {...defaultBindings};
-    const merged = {...defaultBindings};
-    for (const {id} of shortcutMeta) {
-      const value = (raw as Record<string, unknown>)[id];
-      if (typeof value === "string" && parseBinding(value)) merged[id] = value;
-    }
-    return merged;
-  } catch { return {...defaultBindings}; }
+// 只收白名单键与合法绑定串，其余回退默认值：文件是人为可编辑的，属于信任边界。
+export function normalizeBindings(raw: unknown): Bindings {
+  const source = raw && typeof raw === "object" ? raw as Record<string, unknown> : undefined;
+  const out: Bindings = {...defaultBindings};
+  for (const {id} of shortcutMeta) {
+    const value = source?.[id];
+    if (typeof value === "string" && parseBinding(value)) out[id] = value;
+  }
+  return out;
 }
 
-export function saveBindings(bindings: Bindings) {
-  try { localStorage.setItem(storageKey, JSON.stringify(bindings)); } catch {/* 存储不可用时只影响下次打开。 */}
-}
-
-export function resetBindings(): Bindings {
-  try { localStorage.removeItem(storageKey); } catch {/* 同上。 */}
-  return {...defaultBindings};
-}
-
-// 返回被两个以上动作占用的绑定串（规范化后比对，避免 "Alt+P" 与 "alt+p" 各占一份）。
 export function conflicting(bindings: Bindings): string[] {
   const seen = new Map<string, ShortcutId>();
   const out: string[] = [];

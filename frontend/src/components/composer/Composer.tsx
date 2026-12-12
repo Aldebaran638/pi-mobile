@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {encodeAttachments,useDragDropFiles} from "../../hooks/useDragDropFiles";
-import {loadBindings,matchShortcut,type Bindings,type ShortcutId} from "../../domain/shortcuts";
+import {matchShortcut,type ShortcutId} from "../../domain/shortcuts";
+import {bindings as currentBindings} from "../../store/shortcuts";
 import {motionTokens} from "../../theme/motionTokens";
 import {send,submitPrompt,refreshSession} from "../../store/runtime";
 import {readDraft,setDraft,useAuthStore,useChatStore,useComposerStore,useOverlayStore} from "../../store/stores";
@@ -23,7 +24,6 @@ export function Composer({sessionFile}:{sessionFile:string}){
     exitTimer.current=setTimeout(()=>{setPopup(undefined);setClosing(false);},motionTokens().exit);
   },[]);
   useEffect(()=>()=>clearTimeout(exitTimer.current),[]);
-  const [bindings]=useState<Bindings>(()=>loadBindings());
   const draft=useComposerStore(s=>s.drafts[sessionFile]);
   const session=useChatStore(s=>s.session),chat=useChatStore(s=>s.chat),plan=useChatStore(s=>s.plan);
   const bangRunning=useChatStore(s=>s.bashRunning),connection=useAuthStore(s=>s.connection),terminals=useOverlayStore(s=>s.terminals);
@@ -66,7 +66,7 @@ export function Composer({sessionFile}:{sessionFile:string}){
       if(editing)return;
       // Esc 关弹层是通用约定，不跟暂停绑定联动
       if(event.key==="Escape"&&popup){close();return;}
-      const id=matchShortcut(event,loadBindings(),global);
+      const id=matchShortcut(event,currentBindings(),global);
       if(!id)return;
       const overlay=useOverlayStore.getState();
       const live=useChatStore.getState();
@@ -120,7 +120,7 @@ export function Composer({sessionFile}:{sessionFile:string}){
               event.preventDefault();update({bang:draft.bang===0?1:draft.bang===1?2:0});return;
             }
             if(event.nativeEvent.isComposing)return;
-            const send=matchShortcut(event,bindings,["steerSend","queueSend"]);
+            const send=matchShortcut(event,currentBindings(),["steerSend","queueSend"]);
             if(!send)return;
             event.preventDefault();
             if(!available||!ready)return;
