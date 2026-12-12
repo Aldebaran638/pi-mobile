@@ -31,8 +31,14 @@ export function dirLabel(cwd: string, aliases: Record<string, string>, fullPath:
 }
 
 // 三段都能折叠：折叠状态按 key 记在本地，刷新后保持。右侧的开关（别名/完整路径）不受折叠影响。
+// 没存过时只展开「最近会话」，另外两段收起，抽屉一打开就是一屏内容。
+const DEFAULT_OPEN = new Set(["recent"]);
 function readOpen(key: string): boolean {
-  try { return localStorage.getItem(`pi-sidebar-open:${key}`) !== "0"; } catch { return true; }
+  try {
+    const saved = localStorage.getItem(`pi-sidebar-open:${key}`);
+    if (saved !== null) return saved !== "0";
+  } catch { /* 存储不可用就用默认值。 */ }
+  return DEFAULT_OPEN.has(key);
 }
 function Section({title, action, children, name}: {title: string; action?: React.ReactNode; children: React.ReactNode; name: string}) {
   const [open, setOpen] = useState(() => readOpen(name));

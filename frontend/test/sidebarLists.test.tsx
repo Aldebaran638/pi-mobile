@@ -114,12 +114,17 @@ describe("侧栏顺序", () => {
 });
 
 describe("板块折叠", () => {
+  test("没有缓存时只展开最近会话，另外两段收起", () => {
+    const {container}=render(<SidebarLists cwd="/repo/alpha"/>);
+    expect([...container.querySelectorAll(".sidebar-section")].map(section=>section.classList.contains("open")))
+      .toEqual([true,false,false]);
+  });
+
   test("点标题折叠，正文收成 0fr，再点恢复", () => {
     const {container}=render(<SidebarLists cwd="/repo/alpha"/>);
-    const section=container.querySelectorAll(".sidebar-section")[1]!;
+    const section=container.querySelectorAll(".sidebar-section")[0]!;
     const toggle=section.querySelector<HTMLButtonElement>(".sidebar-section-toggle")!;
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(section.classList.contains("open")).toBe(true);
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(section.classList.contains("open")).toBe(false);
@@ -136,11 +141,13 @@ describe("板块折叠", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
   });
 
-  test("活跃目录折叠时右侧的显示方式开关仍可点", () => {
+  test("活跃目录默认收起，但右侧的显示方式开关仍可点", () => {
     const {container}=render(<SidebarLists cwd="/repo/alpha"/>);
     const section=container.querySelectorAll(".sidebar-section")[1]!;
-    fireEvent.click(section.querySelector(".sidebar-section-toggle")!);
     expect(section.classList.contains("open")).toBe(false);
     expect(section.querySelector(".sidebar-seg button")).not.toBeNull();
+    const full=section.querySelectorAll<HTMLButtonElement>(".sidebar-seg button")[1]!;
+    fireEvent.click(full);
+    expect(full.getAttribute("aria-pressed")).toBe("true");
   });
 });
