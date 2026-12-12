@@ -60,11 +60,11 @@
 	width: fit-content;
 	max-width: min(440px, calc(100vw - 24px));
 	max-height: min(56dvh, 480px);
-	overflow: auto;
-	padding: var(--sp-2);
-	background: var(--surface-2);
+	overflow: hidden;                                    /* 滚动交给 .pop-body，头部固定 */
+	padding: 0;
+	background: var(--code-bg);                          /* 和代码块同一套底色 */
 	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
+	border-radius: var(--radius-sm);
 	box-shadow: var(--shadow-up);
 	transform: translateX(-50%);
 	transform-origin: 50% calc(100% + var(--sp-2));
@@ -93,7 +93,9 @@
 .term-row small { color: var(--muted); font-size: .72rem; white-space: nowrap; }
 .ct-pop-term .term-start { display: grid; gap: var(--sp-2); margin-top: var(--sp-1); }
 .file-chooser { min-width: 232px; }
-.pop-title { margin: var(--sp-1) var(--sp-2); color: var(--muted); }
+/* 头部照抄代码块的标题条：surface-2 底 + 下边框 + muted 小字 */
+.pop-title { display: flex; align-items: center; gap: var(--sp-1); margin: 0; padding: var(--sp-1) var(--sp-2); background: var(--surface-2); border-bottom: 1px solid var(--border); color: var(--muted); font-size: .74rem; letter-spacing: .04em; }
+.pop-body { display: grid; gap: 2px; min-height: 0; max-height: min(52dvh, 440px); overflow: auto; padding: var(--sp-2); }
 .popover-row,.model-row { min-height: 36px; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2); border: 0; background: none; text-align: left; border-radius: var(--radius-sm); }
 .model-row,.popover-row { width: 100%; }.model-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .model-row[aria-pressed="true"],.popover-row[aria-pressed="true"] { color: var(--accent); background: var(--accent-bg); }

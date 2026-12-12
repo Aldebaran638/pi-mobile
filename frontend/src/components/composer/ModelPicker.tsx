@@ -37,7 +37,8 @@ export function ModelPicker({closing}:{closing?:boolean}={}){
     const list=new Map<string,Model[]>();for(const model of models){const group=list.get(model.provider)??[];group.push(model);list.set(model.provider,group);}return [...list];
   },[models]);
   return <div className={`ct-pop ct-pop-model${closing?" closing":""}`} id="model-pop" aria-label="模型目录">
-    <p className="pop-title">模型</p>{!groups.length&&<p className="muted">没有可用模型</p>}
+    <p className="pop-title">模型</p>
+    <div className="pop-body">{!groups.length&&<p className="muted">没有可用模型</p>}
     {groups.map(([provider,group])=>{
       const label=providerLabel(provider);
       const isActive=provider===active?.provider;
@@ -49,6 +50,6 @@ export function ModelPicker({closing}:{closing?:boolean}={}){
           return <button className="model-row" key={model.id} type="button" aria-pressed={current} title={model.id} onClick={()=>send({type:"model",provider:model.provider,id:model.id})}><ModelMark model={model} size={16}/><span>{model.name}</span>{current&&<Icon slot="ui.toolOk" size={16}/>}</button>;
         })}
       </Disclosure>;
-    })}
+    })}</div>
   </div>;
 }

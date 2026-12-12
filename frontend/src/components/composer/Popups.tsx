@@ -6,5 +6,8 @@ export const permissionNames:Record<PermissionMode,string>={strict:"严格",ask:
 export const ModelsPopup=ModelPicker;
 export const permissionModes:PermissionMode[]=["strict","ask","allow"];
 export function PermissionPopup({current,close,closing}:{current:PermissionMode;close:()=>void;closing?:boolean}){
-  return <div className={`ct-pop ct-pop-perm${closing?" closing":""}`} id="perm-pop">{permissionModes.map(mode=><button type="button" className="popover-row" aria-pressed={mode===current} onClick={()=>{send({type:"permission-mode",mode});close();}} key={mode}><Icon slot={`permModes.${mode}`}/>{permissionNames[mode]}</button>)}</div>;
+  return <div className={`ct-pop ct-pop-perm${closing?" closing":""}`} id="perm-pop">
+    <p className="pop-title">权限</p>
+    <div className="pop-body">{permissionModes.map(mode=><button type="button" className="popover-row" aria-pressed={mode===current} onClick={()=>{send({type:"permission-mode",mode});close();}} key={mode}><Icon slot={`permModes.${mode}`}/>{permissionNames[mode]}</button>)}</div>
+  </div>;
 }

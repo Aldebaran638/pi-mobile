@@ -904,8 +904,26 @@
 			[data-theme-plugin="${ID}"] .composer-main textarea:focus {
 				border-color: var(--accent);
 			}
-			/* 弹层与底部抽屉：TNO 厚重暗钢外壳 + 青色内屏框 */
-			[data-theme-plugin="${ID}"] .ct-pop,
+			/* 输入区弹层：和代码块同一套语言（无外描边、头部一条淡青底、底部分隔线） */
+			[data-theme-plugin="${ID}"] .ct-pop {
+				background: var(--surface-1);
+				border: 1px solid var(--border);
+				outline: 0;
+				box-shadow: var(--shadow-up);
+			}
+			[data-theme-plugin="${ID}"] .ct-pop > .pop-title {
+				background: rgba(84, 220, 211, 0.075);
+				color: var(--muted);
+				border-bottom: 1px solid rgba(84, 220, 211, 0.24);
+			}
+			[data-theme-plugin="${ID}"][data-theme="light"] .ct-pop {
+				background: var(--surface-1);
+			}
+			[data-theme-plugin="${ID}"][data-theme="light"] .ct-pop > .pop-title {
+				background: rgba(12, 109, 104, 0.075);
+				border-bottom: 1px solid rgba(12, 109, 104, 0.24);
+			}
+			/* 其它浮层保持原来的暗钢外壳 */
 			[data-theme-plugin="${ID}"] .pending-dialog,
 			[data-theme-plugin="${ID}"] .menu-panel {
 				background: var(--surface-2);

@@ -66,13 +66,13 @@ export function ThinkPicker({level,model,close,closing}:{level:string;model?:Mod
   const current=[preview,level].find(value=>value&&permitted.includes(value))??permitted[0]??"off";
   const actualIndex=Math.max(0,permitted.indexOf(current));
   return <div className={`ct-pop ct-pop-think${closing?" closing":""}`} id="think-pop"><p className="pop-title">思考强度 · <span className="tsl-cur">{thinkLabel(current)}</span></p>
-    {typeof widget==="object"?<div ref={ref}/>:<div className={`think-widget think-${widget}`}>
+    <div className="pop-body">{typeof widget==="object"?<div ref={ref}/>:<div className={`think-widget think-${widget}`}>
       {widget==="slider"&&permitted.length>1&&<input aria-label="思考强度" className="tsl-track" type="range" min={0} max={permitted.length-1} value={actualIndex}
         onChange={event=>{const index=Number(event.target.value);if(event.nativeEvent instanceof KeyboardEvent)commit(index);else setPreview(permitted[index]);}}
         onPointerUp={event=>commit(Number(event.currentTarget.value))} onPointerCancel={()=>setPreview(undefined)}
         onKeyUp={event=>{if(["ArrowLeft","ArrowDown","ArrowRight","ArrowUp","Home","End"].includes(event.key))commit(Number(event.currentTarget.value));}}/>}
       <div className="think-stops">{permitted.map((value,index)=><button type="button" className="tsl-stop" key={value} style={{"--level-color":theme.icons?.effortColors?.[tier(value)]??`var(--effort-${tier(value)})`,"--level-height":`${8+index*3}px`} as CSSProperties}
         onClick={()=>commit(index)} aria-pressed={value===current} aria-label={thinkLabel(value)}><i/><span>{thinkLabel(value)}</span></button>)}</div>
-    </div>}
+    </div>}</div>
   </div>;
 }
