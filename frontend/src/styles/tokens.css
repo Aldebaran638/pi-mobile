@@ -111,8 +111,21 @@
 	--ease-std: cubic-bezier(0.4, 0, 0.2, 1);
 	--ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 
+	/* 毛玻璃：桌面真模糊，触屏设备整套关掉 —— backdrop-filter 会在背后每一帧变化时
+	   重新采样，手机 GPU 上表现为频闪（流式输出、抽屉滑动、弹层展开都会触发） */
+	--glass-filter: blur(22px) saturate(1.15);
+	--glass-bg: color-mix(in srgb, var(--surface-2) 88%, transparent);
+
 	--safe-b: env(safe-area-inset-bottom, 0px);
 	--safe-t: env(safe-area-inset-top, 0px);
+}
+
+/* 触屏/无悬停设备：关掉模糊，靠提高底色不透明度保住可读性与层次感 */
+@media (hover: none) and (pointer: coarse) {
+	:root {
+		--glass-filter: none;
+		--glass-bg: color-mix(in srgb, var(--surface-2) 97%, transparent);
+	}
 }
 
 /* 日间模式：柔白微灰（仅覆写令牌，所有组件自动换肤） */

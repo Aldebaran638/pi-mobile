@@ -80,6 +80,7 @@ window.PiThemeEngine.register({
 | **主题色与光标** | `tokens.dark` / `light` | `--accent` / `--accent-strong` / `--pi-spark` / `--accent-bg` / `--accent-ink` / `--accent-soft` / `--caret` | 主强调色、滑块渐变起点、π 微光、选中淡底、实心面文字、柔光外环与**输入框光标颜色（`caret-color`）** |
 | **中性表面（可选）** | `tokens.dark` / `light` | `--surface-0` ~ `--surface-3`、`--border`、`--border-hover`、`--text`、`--muted`、`--user-bg`、`--code-bg` | 4 档画布/面板底色、描边、文字与代码块底色（如 TNO 的暗青 CRT 表面与日间机密档案纸） |
 | **功能语义色（慎改）** | `tokens.dark` / `light` | `--green` / `--red` / `--yellow` 及对应 `-bg` / `-soft` / `--red-ink` | 成功、错误/停止、警示/`!!` 本地模式 |
+| **毛玻璃（形态，可选）** | `tokens.common` | `--glass-filter` / `--glass-bg` | 输入区弹层等玻璃面的模糊与底色。基座在 `@media (hover: none) and (pointer: coarse)` 下把 `--glass-filter` 置为 `none`、把 `--glass-bg` 提到 97% —— 触屏设备一律不跑模糊。**主题要玻璃请引用这两个令牌，不要写死 `blur()`**，否则手机上收不到这个保护 |
 
 ### 2. 图标槽位（`icons`）
 
@@ -282,6 +283,8 @@ animations: {
 - 平铺周期必须和 `mask-size` 一致，且远/近互质；图层要向下溢出整整一个周期（`bottom: -560px` / `-680px`），否则无限滚动会露底边。
 - 不滚动时基座没有任何回调在跑（没有 `requestAnimationFrame`）；`prefers-reduced-motion: reduce` 或槽位 `display: none` 时三个变量全部缺省——所以主题里每个 `var()` 都要给兜底值，并额外写一条 `reduce` 规则关掉自己的动画。
 - 常驻动画请只动 `opacity`，别动 `filter`：`filter` 会迫使压在上面的毛玻璃（顶栏/输入区/弹层都有 `backdrop-filter`）每帧重新采样。
+- **别给大面积图层加 `mix-blend-mode`**：混合会把整组拉进离屏缓冲重新栅格化，聊天区一直在动，手机上就是频闪。颗粒层 TNO 现在只用低不透明度噪点，不混合。
+- **常驻动画在触屏设备上默认别挂**：`@media (hover: hover)` 包住它。触屏背后每动一层，压在上面的玻璃就得重新采样。
 - 主题侧禁止用 `scroll` 事件自己做视差，滚动只有一处真相。
 
 ### 3. 单套矢量、双意呈现（TNO 的做法）

@@ -64,9 +64,9 @@
 	padding: 0;
 	/* 毛玻璃：半透明表面 + 背景模糊，先用不透明值兜底，支持 color-mix 时再变透 */
 	background: var(--surface-2);
-	background: color-mix(in srgb, var(--surface-2) 88%, transparent);
-	backdrop-filter: blur(22px) saturate(1.15);
-	-webkit-backdrop-filter: blur(22px) saturate(1.15);
+	background: var(--glass-bg);
+	backdrop-filter: var(--glass-filter);
+	-webkit-backdrop-filter: var(--glass-filter);
 	border: 1px solid var(--border);
 	border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
 	border-radius: var(--radius);

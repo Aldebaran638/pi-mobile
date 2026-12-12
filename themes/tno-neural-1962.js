@@ -906,15 +906,15 @@
 			}
 			/* 输入区弹层：和顶栏/输入区一样的毛玻璃，去掉厚重外壳与内屏描边 */
 			[data-theme-plugin="${ID}"] .ct-pop {
-				background: rgba(6, 15, 18, 0.9);
-				backdrop-filter: blur(20px) saturate(1.1);
-				-webkit-backdrop-filter: blur(20px) saturate(1.1);
+				background: var(--surface-2);
+				background: var(--glass-bg);
+				backdrop-filter: var(--glass-filter);
+				-webkit-backdrop-filter: var(--glass-filter);
 				border: 1px solid rgba(84, 220, 211, 0.16);
 				outline: 0;
 				box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
 			}
 			[data-theme-plugin="${ID}"][data-theme="light"] .ct-pop {
-				background: rgba(236, 230, 214, 0.93);
 				border-color: rgba(12, 109, 104, 0.18);
 				box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
 			}
@@ -1101,6 +1101,19 @@
 				border-top: 1px solid rgba(84, 220, 211, 0.15);
 				box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 			}
+			/* 触屏设备：常驻玻璃全部关掉，靠不透明度保住层次 —— 背后每一帧变化都要
+			   重新采样模糊，手机 GPU 上就是频闪（流式输出、抽屉、弹层展开都触发） */
+			@media (hover: none) and (pointer: coarse) {
+				[data-theme-plugin="${ID}"] .topbar.chat-top,
+				[data-theme-plugin="${ID}"] .composer {
+					backdrop-filter: none;
+					-webkit-backdrop-filter: none;
+				}
+				[data-theme-plugin="${ID}"] .topbar.chat-top { background: rgba(6, 15, 18, 0.97); }
+				[data-theme-plugin="${ID}"] .composer { background: rgba(6, 15, 18, 0.98); }
+				[data-theme-plugin="${ID}"][data-theme="light"] .topbar.chat-top,
+				[data-theme-plugin="${ID}"][data-theme="light"] .composer { background: rgba(236, 230, 214, 0.98); }
+			}
 			[data-theme-plugin="${ID}"] .composer-main textarea {
 				border: 1px solid rgba(84, 220, 211, 0.16);
 				background: rgba(4, 11, 13, 0.72);
@@ -1139,13 +1152,13 @@
 			[data-theme-plugin="${ID}"] .theme-bg-far {
 				top: 0; left: 0; right: 0; bottom: -560px;
 				transform: translate3d(0, var(--bg-px-far, 0px), 0);
-								background: linear-gradient(135deg, #d8fbf8 0%, #7cece4 48%, #f6d598 100%);
+				background: linear-gradient(135deg, #d8fbf8 0%, #7cece4 48%, #f6d598 100%);
 				opacity: 0.85;
 				-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560' viewBox='0 0 560 560'%3E%3Cg fill='none' stroke='%23fff'%3E%3Cpath d='M0 140 C 90 48, 185 48, 280 140 S 470 232, 560 140' stroke-width='0.85' stroke-opacity='0.24'/%3E%3Cpath d='M0 410 C 110 350, 210 475, 320 405 S 465 340, 560 410' stroke-width='0.75' stroke-opacity='0.18' stroke-dasharray='4 7'/%3E%3Cpath d='M280 0 V560 M0 280 H560' stroke-width='0.6' stroke-opacity='0.09' stroke-dasharray='2 10'/%3E%3Cpath d='M138 72 L280 140 L422 208' stroke-width='0.7' stroke-opacity='0.14'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='34' cy='42' r='0.85' fill-opacity='0.55'/%3E%3Ccircle cx='138' cy='72' r='1.35' fill-opacity='0.82'/%3E%3Ccircle cx='280' cy='140' r='1.2' fill-opacity='0.72'/%3E%3Ccircle cx='422' cy='208' r='1.3' fill-opacity='0.80'/%3E%3Ccircle cx='520' cy='84' r='0.8' fill-opacity='0.48'/%3E%3Ccircle cx='78' cy='218' r='0.9' fill-opacity='0.52'/%3E%3Ccircle cx='196' cy='256' r='0.75' fill-opacity='0.42'/%3E%3Ccircle cx='366' cy='294' r='1.05' fill-opacity='0.62'/%3E%3Ccircle cx='492' cy='248' r='0.85' fill-opacity='0.50'/%3E%3Ccircle cx='112' cy='382' r='1.25' fill-opacity='0.76'/%3E%3Ccircle cx='248' cy='434' r='0.95' fill-opacity='0.58'/%3E%3Ccircle cx='320' cy='405' r='1.35' fill-opacity='0.82'/%3E%3Ccircle cx='468' cy='372' r='1.1' fill-opacity='0.68'/%3E%3Ccircle cx='64' cy='506' r='0.8' fill-opacity='0.46'/%3E%3Ccircle cx='216' cy='524' r='0.9' fill-opacity='0.54'/%3E%3Ccircle cx='408' cy='512' r='1.0' fill-opacity='0.60'/%3E%3C/g%3E%3C/svg%3E");
 				mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560' viewBox='0 0 560 560'%3E%3Cg fill='none' stroke='%23fff'%3E%3Cpath d='M0 140 C 90 48, 185 48, 280 140 S 470 232, 560 140' stroke-width='0.85' stroke-opacity='0.24'/%3E%3Cpath d='M0 410 C 110 350, 210 475, 320 405 S 465 340, 560 410' stroke-width='0.75' stroke-opacity='0.18' stroke-dasharray='4 7'/%3E%3Cpath d='M280 0 V560 M0 280 H560' stroke-width='0.6' stroke-opacity='0.09' stroke-dasharray='2 10'/%3E%3Cpath d='M138 72 L280 140 L422 208' stroke-width='0.7' stroke-opacity='0.14'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='34' cy='42' r='0.85' fill-opacity='0.55'/%3E%3Ccircle cx='138' cy='72' r='1.35' fill-opacity='0.82'/%3E%3Ccircle cx='280' cy='140' r='1.2' fill-opacity='0.72'/%3E%3Ccircle cx='422' cy='208' r='1.3' fill-opacity='0.80'/%3E%3Ccircle cx='520' cy='84' r='0.8' fill-opacity='0.48'/%3E%3Ccircle cx='78' cy='218' r='0.9' fill-opacity='0.52'/%3E%3Ccircle cx='196' cy='256' r='0.75' fill-opacity='0.42'/%3E%3Ccircle cx='366' cy='294' r='1.05' fill-opacity='0.62'/%3E%3Ccircle cx='492' cy='248' r='0.85' fill-opacity='0.50'/%3E%3Ccircle cx='112' cy='382' r='1.25' fill-opacity='0.76'/%3E%3Ccircle cx='248' cy='434' r='0.95' fill-opacity='0.58'/%3E%3Ccircle cx='320' cy='405' r='1.35' fill-opacity='0.82'/%3E%3Ccircle cx='468' cy='372' r='1.1' fill-opacity='0.68'/%3E%3Ccircle cx='64' cy='506' r='0.8' fill-opacity='0.46'/%3E%3Ccircle cx='216' cy='524' r='0.9' fill-opacity='0.54'/%3E%3Ccircle cx='408' cy='512' r='1.0' fill-opacity='0.60'/%3E%3C/g%3E%3C/svg%3E");
 				-webkit-mask-size: 560px 560px; mask-size: 560px 560px;
 				-webkit-mask-repeat: repeat; mask-repeat: repeat;
-				animation: tno-bg-breathe-far 14s ease-in-out infinite;
+
 			}
 			/* 近景：平滑二次弧 + 带 + 十字星芒的极值点，680 平铺 */
 			[data-theme-plugin="${ID}"] .theme-bg-near {
@@ -1178,18 +1191,21 @@
 				inset: 0;
 				background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
 				background-size: 180px 180px;
-				opacity: 0.05;
-				mix-blend-mode: overlay;
+				opacity: 0.04;
 			}
 			[data-theme-plugin="${ID}"] .theme-bg-vignette {
 				inset: 0;
 				background: radial-gradient(circle at 50% 45%, transparent 58%, rgba(0, 0, 0, 0.36) 100%);
 			}
-			[data-theme-plugin="${ID}"][data-theme="light"] .theme-bg-grain { opacity: 0.07; mix-blend-mode: multiply; }
+			[data-theme-plugin="${ID}"][data-theme="light"] .theme-bg-grain { opacity: 0.05; }
 			[data-theme-plugin="${ID}"][data-theme="light"] .theme-bg-vignette {
 				background: radial-gradient(circle at 50% 45%, transparent 58%, rgba(90, 74, 42, 0.14) 100%);
 			}
-			/* 呼吸只用 opacity：filter 会迫使压在它上面的毛玻璃每帧重新采样 */
+			/* 呼吸只动 opacity（filter 会迫使压在它上面的毛玻璃每帧重新采样），
+			   而且只在有悬停能力的设备上挂上：触屏设备背后常驻一层动，玻璃就得反复重采样 */
+			@media (hover: hover) {
+				[data-theme-plugin="${ID}"] .theme-bg-far { animation: tno-bg-breathe-far 14s ease-in-out infinite; }
+			}
 			@keyframes tno-bg-breathe-far { 0%, 100% { opacity: 0.78; } 50% { opacity: 0.9; } }
 							/* 近景不呼吸：两层常驻动画在手机上是白烧合成 */
 			@media (prefers-reduced-motion: reduce) {
