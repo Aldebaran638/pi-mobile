@@ -83,3 +83,17 @@ describe("指令模式图标的配色", () => {
     }
   });
 });
+
+describe("聊天背景槽位", () => {
+  // 单套矢量是硬约束：亮色只换填充与反色，不允许再养一套壁纸。
+  test("TNO 激活 .theme-backdrop，暗亮共用同一套遮罩", () => {
+    const css=(load("tno-neural-1962") as {css?:string}).css??"";
+    expect(css).toMatch(/\.theme-backdrop\s*\{[^}]*display:\s*block/);
+    const masks=css.match(/mask-image:\s*url\("data:image\/svg\+xml,[^"]*"\)/g)??[];
+    expect(masks).toHaveLength(4); // 远/近两层，各写 -webkit- 与标准一次
+    expect(new Set(masks.map(entry=>entry.slice(entry.indexOf("data:"))))).toHaveLength(2);
+    expect(css).not.toMatch(/\[data-theme="light"\][^{]*\{[^}]*mask-image/);
+    expect(css).toMatch(/\[data-theme="light"\][^{]*\.theme-bg-base[^{]*\{[^}]*invert\(1\) hue-rotate\(175deg\)/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce[\s\S]*\.theme-bg-near[^{]*\{[^}]*animation:\s*none/);
+  });
+});

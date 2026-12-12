@@ -756,30 +756,8 @@
 				font-variant-numeric: tabular-nums;
 				letter-spacing: 0.015em;
 			}
-			/* 原版 TNO 示波器方格网格底纹 + CRT 极细扫描线（仅暗色模式，不遮挡交互） */
-			[data-theme-plugin="${ID}"]:not([data-theme="light"]) #screen-chat {
-				background-color: var(--surface-0);
-				background-image:
-					linear-gradient(rgba(84, 220, 211, 0.045) 1px, transparent 1px),
-					linear-gradient(90deg, rgba(84, 220, 211, 0.045) 1px, transparent 1px);
-				background-size: 24px 24px;
-			}
-			[data-theme-plugin="${ID}"]:not([data-theme="light"]) #screen-chat::after {
-				content: "";
-				position: fixed;
-				inset: 0;
-				pointer-events: none;
-				z-index: 90;
-				background:
-					repeating-linear-gradient(
-						0deg,
-						rgba(0, 0, 0, 0) 0px,
-						rgba(0, 0, 0, 0) 2px,
-						rgba(0, 0, 0, 0.14) 2px,
-						rgba(0, 0, 0, 0.14) 3px
-					),
-					radial-gradient(circle at 50% 45%, transparent 62%, rgba(0, 0, 0, 0.38) 100%);
-			}
+			/* 聊天画布只留实色底：星轨/函数壁纸交给 .theme-backdrop 图层，避免和槽位抢绘制 */
+			[data-theme-plugin="${ID}"] #screen-chat { background-color: var(--surface-0); }
 			/* 厚重暗钢铸铁机箱顶栏（TNO 标志性炭灰金属壳 + 内凹绿/青 CRT 屏幕） */
 			[data-theme-plugin="${ID}"] .topbar.chat-top {
 				background: linear-gradient(180deg, var(--surface-3) 0%, var(--surface-2) 100%);
@@ -792,7 +770,7 @@
 				letter-spacing: 0.06em;
 				text-transform: uppercase;
 			}
-			/* 上下文占用条：TNO 标志性斜纹/锯齿核战备刻度条 */
+			/* 权限三格：主色薄玻璃，和弹层同一套质感 */
 			[data-theme-plugin="${ID}"] .perm-option {
 				background:
 					linear-gradient(180deg, rgba(84, 220, 211, 0.12) 0%, rgba(84, 220, 211, 0.02) 72%),
@@ -1138,16 +1116,85 @@
 				border-color: rgba(12, 109, 104, 0.18);
 				box-shadow: none;
 			}
-			/* 画布：顶部青光晕 + 点阵网格 + 柔和暗角 */
-			[data-theme-plugin="${ID}"]:not([data-theme="light"]) #screen-chat {
-				background-color: var(--surface-0);
+			/* ===== 聊天壁纸：单套矢量 · 暗色深空星轨 / 亮色数学函数 =====
+			   同一套内联 SVG 只写一次，当 mask-image 用：暗色铺冷青→暖白星光渐层，
+			   读起来是星轨；亮色不换图，只把填充改成深青墨水并给底层加 invert+hue-rotate，
+			   同一批曲线立刻变成档案纸上的函数图。位移量由 useBackdropParallax 写进 --bg-px-*。 */
+			[data-theme-plugin="${ID}"] .theme-backdrop { display: block; }
+			/* 底层：深空星云光晕 + 边缘天球弧线与四角星座（正文区留白），亮色只反色不重画 */
+			[data-theme-plugin="${ID}"] .theme-bg-base {
+				inset: -48px 0;
+				transform: translate3d(0, var(--bg-px-base, 0px), 0);
+				will-change: transform;
 				background-image:
-					radial-gradient(ellipse at 50% 0%, rgba(84, 220, 211, 0.065) 0%, transparent 56%),
-					radial-gradient(rgba(84, 220, 211, 0.13) 1px, transparent 1px);
-				background-size: 100% 100%, 22px 22px;
+					radial-gradient(ellipse 62% 46% at 18% 12%, rgba(32, 118, 146, 0.22) 0%, transparent 70%),
+					radial-gradient(ellipse 48% 38% at 82% 26%, rgba(84, 220, 211, 0.12) 0%, transparent 72%),
+					radial-gradient(ellipse 72% 55% at 50% 98%, rgba(28, 66, 128, 0.20) 0%, transparent 74%),
+					url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800' viewBox='0 0 1200 800'%3E%3Cg fill='none' stroke='%2354dcd3'%3E%3Cpath d='M-60 132 C 250 44, 640 22, 1260 92' stroke-width='1.1' stroke-opacity='0.15'/%3E%3Cpath d='M-60 74 C 280 -6, 660 -22, 1260 40' stroke-width='0.8' stroke-opacity='0.09'/%3E%3Cpath d='M-60 706 C 250 648, 640 634, 1260 690' stroke-width='1.05' stroke-opacity='0.13'/%3E%3Cpath d='M152 -60 C 300 210, 330 470, 250 860' stroke-width='0.9' stroke-opacity='0.11'/%3E%3Cpath d='M1046 -60 C 962 250, 998 486, 1128 860' stroke-width='0.9' stroke-opacity='0.11'/%3E%3C/g%3E%3Cg fill='none' stroke='%23d8fbf8' stroke-width='0.8'%3E%3Cpath d='M64 96 L136 58 L204 104 L158 172 L78 156 Z' stroke-opacity='0.13'/%3E%3Cpath d='M998 74 L1062 112 L1136 80 L1112 152 L1030 154 Z' stroke-opacity='0.12'/%3E%3Cpath d='M86 640 L152 602 L216 650 L170 716 L94 700 Z' stroke-opacity='0.11'/%3E%3Cpath d='M990 646 L1054 610 L1128 654 L1082 722 L1006 706 Z' stroke-opacity='0.12'/%3E%3C/g%3E%3Cg fill='%23f6d598'%3E%3Ccircle cx='136' cy='58' r='1.5' fill-opacity='0.50'/%3E%3Ccircle cx='204' cy='104' r='1.1' fill-opacity='0.40'/%3E%3Ccircle cx='1062' cy='112' r='1.4' fill-opacity='0.45'/%3E%3Ccircle cx='1136' cy='80' r='1.0' fill-opacity='0.38'/%3E%3Ccircle cx='152' cy='602' r='1.3' fill-opacity='0.42'/%3E%3Ccircle cx='1054' cy='610' r='1.4' fill-opacity='0.44'/%3E%3C/g%3E%3C/svg%3E");
+				background-repeat: no-repeat;
+				background-size: 100% 100%, 100% 100%, 100% 100%, cover;
+				background-position: center;
 			}
-			[data-theme-plugin="${ID}"]:not([data-theme="light"]) #screen-chat::after {
-				background: radial-gradient(circle at 50% 45%, transparent 68%, rgba(0, 0, 0, 0.26) 100%);
+			/* 远景：正弦曲线 + 虚线二次波 + 极淡坐标轴 + 函数点，560 平铺 */
+			[data-theme-plugin="${ID}"] .theme-bg-far {
+				top: 0; left: 0; right: 0; bottom: -560px;
+				transform: translate3d(0, var(--bg-px-far, 0px), 0);
+				will-change: transform, opacity;
+				background: linear-gradient(135deg, #d8fbf8 0%, #7cece4 48%, #f6d598 100%);
+				opacity: 0.85;
+				-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560' viewBox='0 0 560 560'%3E%3Cg fill='none' stroke='%23fff'%3E%3Cpath d='M0 140 C 90 48, 185 48, 280 140 S 470 232, 560 140' stroke-width='0.85' stroke-opacity='0.24'/%3E%3Cpath d='M0 410 C 110 350, 210 475, 320 405 S 465 340, 560 410' stroke-width='0.75' stroke-opacity='0.18' stroke-dasharray='4 7'/%3E%3Cpath d='M280 0 V560 M0 280 H560' stroke-width='0.6' stroke-opacity='0.09' stroke-dasharray='2 10'/%3E%3Cpath d='M138 72 L280 140 L422 208' stroke-width='0.7' stroke-opacity='0.14'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='34' cy='42' r='0.85' fill-opacity='0.55'/%3E%3Ccircle cx='138' cy='72' r='1.35' fill-opacity='0.82'/%3E%3Ccircle cx='280' cy='140' r='1.2' fill-opacity='0.72'/%3E%3Ccircle cx='422' cy='208' r='1.3' fill-opacity='0.80'/%3E%3Ccircle cx='520' cy='84' r='0.8' fill-opacity='0.48'/%3E%3Ccircle cx='78' cy='218' r='0.9' fill-opacity='0.52'/%3E%3Ccircle cx='196' cy='256' r='0.75' fill-opacity='0.42'/%3E%3Ccircle cx='366' cy='294' r='1.05' fill-opacity='0.62'/%3E%3Ccircle cx='492' cy='248' r='0.85' fill-opacity='0.50'/%3E%3Ccircle cx='112' cy='382' r='1.25' fill-opacity='0.76'/%3E%3Ccircle cx='248' cy='434' r='0.95' fill-opacity='0.58'/%3E%3Ccircle cx='320' cy='405' r='1.35' fill-opacity='0.82'/%3E%3Ccircle cx='468' cy='372' r='1.1' fill-opacity='0.68'/%3E%3Ccircle cx='64' cy='506' r='0.8' fill-opacity='0.46'/%3E%3Ccircle cx='216' cy='524' r='0.9' fill-opacity='0.54'/%3E%3Ccircle cx='408' cy='512' r='1.0' fill-opacity='0.60'/%3E%3C/g%3E%3C/svg%3E");
+				mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560' viewBox='0 0 560 560'%3E%3Cg fill='none' stroke='%23fff'%3E%3Cpath d='M0 140 C 90 48, 185 48, 280 140 S 470 232, 560 140' stroke-width='0.85' stroke-opacity='0.24'/%3E%3Cpath d='M0 410 C 110 350, 210 475, 320 405 S 465 340, 560 410' stroke-width='0.75' stroke-opacity='0.18' stroke-dasharray='4 7'/%3E%3Cpath d='M280 0 V560 M0 280 H560' stroke-width='0.6' stroke-opacity='0.09' stroke-dasharray='2 10'/%3E%3Cpath d='M138 72 L280 140 L422 208' stroke-width='0.7' stroke-opacity='0.14'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='34' cy='42' r='0.85' fill-opacity='0.55'/%3E%3Ccircle cx='138' cy='72' r='1.35' fill-opacity='0.82'/%3E%3Ccircle cx='280' cy='140' r='1.2' fill-opacity='0.72'/%3E%3Ccircle cx='422' cy='208' r='1.3' fill-opacity='0.80'/%3E%3Ccircle cx='520' cy='84' r='0.8' fill-opacity='0.48'/%3E%3Ccircle cx='78' cy='218' r='0.9' fill-opacity='0.52'/%3E%3Ccircle cx='196' cy='256' r='0.75' fill-opacity='0.42'/%3E%3Ccircle cx='366' cy='294' r='1.05' fill-opacity='0.62'/%3E%3Ccircle cx='492' cy='248' r='0.85' fill-opacity='0.50'/%3E%3Ccircle cx='112' cy='382' r='1.25' fill-opacity='0.76'/%3E%3Ccircle cx='248' cy='434' r='0.95' fill-opacity='0.58'/%3E%3Ccircle cx='320' cy='405' r='1.35' fill-opacity='0.82'/%3E%3Ccircle cx='468' cy='372' r='1.1' fill-opacity='0.68'/%3E%3Ccircle cx='64' cy='506' r='0.8' fill-opacity='0.46'/%3E%3Ccircle cx='216' cy='524' r='0.9' fill-opacity='0.54'/%3E%3Ccircle cx='408' cy='512' r='1.0' fill-opacity='0.60'/%3E%3C/g%3E%3C/svg%3E");
+				-webkit-mask-size: 560px 560px; mask-size: 560px 560px;
+				-webkit-mask-repeat: repeat; mask-repeat: repeat;
+				animation: tno-bg-breathe-far 14s ease-in-out infinite;
+			}
+			/* 近景：平滑二次弧 + 带 + 十字星芒的极值点，680 平铺；泛光量让快速滚动时星光稍亮 */
+			[data-theme-plugin="${ID}"] .theme-bg-near {
+				top: 0; left: 0; right: 0; bottom: -680px;
+				transform: translate3d(0, var(--bg-px-near, 0px), 0);
+				will-change: transform, opacity;
+				background: radial-gradient(circle at 28% 32%, #8ef5ee 0%, #ecfcfb 46%, #ffd89b 100%);
+				opacity: calc(0.88 + var(--bg-scroll-glow, 0));
+				-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='680' height='680' viewBox='0 0 680 680'%3E%3Cg fill='none' stroke='%23fff'%3E%3Cpath d='M 44 260 Q 170 90, 340 210 T 636 160' stroke-width='0.85' stroke-opacity='0.22'/%3E%3Cpath d='M 96 540 Q 260 440, 420 520 T 620 460' stroke-width='0.75' stroke-opacity='0.16' stroke-dasharray='3 8'/%3E%3Cpath d='M486 102v20M476 112h20' stroke-width='0.75' stroke-opacity='0.52'/%3E%3Cpath d='M148 248v16M140 256h16' stroke-width='0.7' stroke-opacity='0.46'/%3E%3Cpath d='M252 489v18M243 498h18' stroke-width='0.7' stroke-opacity='0.48'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='96' cy='84' r='1.4' fill-opacity='0.84'/%3E%3Ccircle cx='284' cy='56' r='1.15' fill-opacity='0.70'/%3E%3Ccircle cx='486' cy='112' r='1.7' fill-opacity='0.94'/%3E%3Ccircle cx='612' cy='198' r='1.25' fill-opacity='0.74'/%3E%3Ccircle cx='148' cy='256' r='1.55' fill-opacity='0.88'/%3E%3Ccircle cx='340' cy='210' r='1.4' fill-opacity='0.84'/%3E%3Ccircle cx='544' cy='346' r='1.3' fill-opacity='0.78'/%3E%3Ccircle cx='78' cy='442' r='1.2' fill-opacity='0.72'/%3E%3Ccircle cx='252' cy='498' r='1.65' fill-opacity='0.92'/%3E%3Ccircle cx='420' cy='520' r='1.35' fill-opacity='0.82'/%3E%3Ccircle cx='604' cy='592' r='1.45' fill-opacity='0.84'/%3E%3Ccircle cx='178' cy='626' r='1.1' fill-opacity='0.64'/%3E%3C/g%3E%3C/svg%3E");
+				mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='680' height='680' viewBox='0 0 680 680'%3E%3Cg fill='none' stroke='%23fff'%3E%3Cpath d='M 44 260 Q 170 90, 340 210 T 636 160' stroke-width='0.85' stroke-opacity='0.22'/%3E%3Cpath d='M 96 540 Q 260 440, 420 520 T 620 460' stroke-width='0.75' stroke-opacity='0.16' stroke-dasharray='3 8'/%3E%3Cpath d='M486 102v20M476 112h20' stroke-width='0.75' stroke-opacity='0.52'/%3E%3Cpath d='M148 248v16M140 256h16' stroke-width='0.7' stroke-opacity='0.46'/%3E%3Cpath d='M252 489v18M243 498h18' stroke-width='0.7' stroke-opacity='0.48'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='96' cy='84' r='1.4' fill-opacity='0.84'/%3E%3Ccircle cx='284' cy='56' r='1.15' fill-opacity='0.70'/%3E%3Ccircle cx='486' cy='112' r='1.7' fill-opacity='0.94'/%3E%3Ccircle cx='612' cy='198' r='1.25' fill-opacity='0.74'/%3E%3Ccircle cx='148' cy='256' r='1.55' fill-opacity='0.88'/%3E%3Ccircle cx='340' cy='210' r='1.4' fill-opacity='0.84'/%3E%3Ccircle cx='544' cy='346' r='1.3' fill-opacity='0.78'/%3E%3Ccircle cx='78' cy='442' r='1.2' fill-opacity='0.72'/%3E%3Ccircle cx='252' cy='498' r='1.65' fill-opacity='0.92'/%3E%3Ccircle cx='420' cy='520' r='1.35' fill-opacity='0.82'/%3E%3Ccircle cx='604' cy='592' r='1.45' fill-opacity='0.84'/%3E%3Ccircle cx='178' cy='626' r='1.1' fill-opacity='0.64'/%3E%3C/g%3E%3C/svg%3E");
+				-webkit-mask-size: 680px 680px; mask-size: 680px 680px;
+				-webkit-mask-repeat: repeat; mask-repeat: repeat;
+				animation: tno-bg-breathe-near 9.5s ease-in-out infinite;
+			}
+			/* 亮色：同一套遮罩，只换填充为深青墨水并降透明度；底层光晕反色成档案纸底 */
+			[data-theme-plugin="${ID}"][data-theme="light"] .theme-bg-base {
+				filter: invert(1) hue-rotate(175deg) saturate(0.75) opacity(0.55);
+			}
+			[data-theme-plugin="${ID}"][data-theme="light"] .theme-bg-far {
+				background: linear-gradient(135deg, #0b5c58 0%, #1d4c63 100%);
+				opacity: 0.52;
+			}
+			[data-theme-plugin="${ID}"][data-theme="light"] .theme-bg-near {
+				background: #0c6d68;
+				opacity: calc(0.52 + var(--bg-scroll-glow, 0) * 0.4);
+			}
+			/* 微颗粒 + 暗角：暗色 overlay 提亮噪点，亮色 multiply 压成纸纹 */
+			[data-theme-plugin="${ID}"] .theme-bg-grain {
+				inset: 0;
+				background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+				background-size: 180px 180px;
+				opacity: 0.05;
+				mix-blend-mode: overlay;
+			}
+			[data-theme-plugin="${ID}"] .theme-bg-vignette {
+				inset: 0;
+				background: radial-gradient(circle at 50% 45%, transparent 58%, rgba(0, 0, 0, 0.36) 100%);
+			}
+			[data-theme-plugin="${ID}"][data-theme="light"] .theme-bg-grain { opacity: 0.07; mix-blend-mode: multiply; }
+			[data-theme-plugin="${ID}"][data-theme="light"] .theme-bg-vignette {
+				background: radial-gradient(circle at 50% 45%, transparent 58%, rgba(90, 74, 42, 0.14) 100%);
+			}
+			@keyframes tno-bg-breathe-far { 0%, 100% { filter: brightness(0.94); } 50% { filter: brightness(1.06); } }
+			@keyframes tno-bg-breathe-near { 0%, 100% { filter: brightness(0.97); } 50% { filter: brightness(1.12); } }
+			@media (prefers-reduced-motion: reduce) {
+				[data-theme-plugin="${ID}"] .theme-bg-base,
+				[data-theme-plugin="${ID}"] .theme-bg-far,
+				[data-theme-plugin="${ID}"] .theme-bg-near { transform: none; animation: none; }
 			}
 			/* 上下文条：圆筒 + 渐变 + 微光 */
 			[data-theme-plugin="${ID}"] .ctx-bar {
