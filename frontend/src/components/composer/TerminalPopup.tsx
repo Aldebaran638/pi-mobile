@@ -10,7 +10,6 @@ export function TerminalPopup({closing,onSelect}:{closing?:boolean;onSelect:(id:
   const [starting,setStarting]=useState(false);
   useEffect(()=>{send({type:"terminals"});},[]);
   return <div className={`ct-pop ct-pop-term${closing?" closing":""}`} id="term-pop" aria-label="后台终端列表">
-    <p className="pop-title">后台终端</p>
     {!terminals.length&&<p className="muted tm-empty">没有后台终端</p>}
     {terminals.map(item=><button type="button" className="popover-row term-row" key={item.id} onClick={()=>onSelect(item.id)}><i className={`row-dot ${item.commandState==="running"?"live":"idle"}`}/><span className="term-name">{item.name}</span><small>{item.state==="exited"?`退出 ${item.exitCode??""}`:item.commandState==="running"?"运行中":"空闲"}</small><Icon slot="ui.arrowRight" size={16}/></button>)}
     {starting?<form className="term-start" onSubmit={event=>{

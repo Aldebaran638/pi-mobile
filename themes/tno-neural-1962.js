@@ -904,24 +904,19 @@
 			[data-theme-plugin="${ID}"] .composer-main textarea:focus {
 				border-color: var(--accent);
 			}
-			/* 输入区弹层：和代码块同一套语言（无外描边、头部一条淡青底、底部分隔线） */
+			/* 输入区弹层：和顶栏/输入区一样的毛玻璃，去掉厚重外壳与内屏描边 */
 			[data-theme-plugin="${ID}"] .ct-pop {
-				background: var(--surface-1);
-				border: 1px solid var(--border);
+				background: rgba(6, 15, 18, 0.84);
+				backdrop-filter: blur(20px) saturate(1.1);
+				-webkit-backdrop-filter: blur(20px) saturate(1.1);
+				border: 1px solid rgba(84, 220, 211, 0.16);
 				outline: 0;
-				box-shadow: var(--shadow-up);
-			}
-			[data-theme-plugin="${ID}"] .ct-pop > .pop-title {
-				background: rgba(84, 220, 211, 0.075);
-				color: var(--muted);
-				border-bottom: 1px solid rgba(84, 220, 211, 0.24);
+				box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
 			}
 			[data-theme-plugin="${ID}"][data-theme="light"] .ct-pop {
-				background: var(--surface-1);
-			}
-			[data-theme-plugin="${ID}"][data-theme="light"] .ct-pop > .pop-title {
-				background: rgba(12, 109, 104, 0.075);
-				border-bottom: 1px solid rgba(12, 109, 104, 0.24);
+				background: rgba(236, 230, 214, 0.88);
+				border-color: rgba(12, 109, 104, 0.18);
+				box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
 			}
 			/* 其它浮层保持原来的暗钢外壳 */
 			[data-theme-plugin="${ID}"] .pending-dialog,

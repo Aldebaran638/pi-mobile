@@ -37,7 +37,6 @@ export function ModelPicker({closing}:{closing?:boolean}={}){
     const list=new Map<string,Model[]>();for(const model of models){const group=list.get(model.provider)??[];group.push(model);list.set(model.provider,group);}return [...list];
   },[models]);
   return <div className={`ct-pop ct-pop-model${closing?" closing":""}`} id="model-pop" aria-label="模型目录">
-    <p className="pop-title">模型</p>
     <div className="pop-body">{!groups.length&&<p className="muted">没有可用模型</p>}
     {groups.map(([provider,group])=>{
       const label=providerLabel(provider);
