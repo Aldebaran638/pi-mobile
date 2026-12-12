@@ -1147,12 +1147,12 @@
 				-webkit-mask-repeat: repeat; mask-repeat: repeat;
 				animation: tno-bg-breathe-far 14s ease-in-out infinite;
 			}
-			/* 近景：平滑二次弧 + 带 + 十字星芒的极值点，680 平铺；泛光量让快速滚动时星光稍亮 */
+			/* 近景：平滑二次弧 + 带 + 十字星芒的极值点，680 平铺 */
 			[data-theme-plugin="${ID}"] .theme-bg-near {
 				top: 0; left: 0; right: 0; bottom: -680px;
 				transform: translate3d(0, var(--bg-px-near, 0px), 0);
 								background: radial-gradient(circle at 28% 32%, #8ef5ee 0%, #ecfcfb 46%, #ffd89b 100%);
-				opacity: calc(0.88 + var(--bg-scroll-glow, 0));
+				opacity: 0.88;
 				-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='680' height='680' viewBox='0 0 680 680'%3E%3Cg fill='none' stroke='%23fff'%3E%3Cpath d='M 44 260 Q 170 90, 340 210 T 636 160' stroke-width='0.85' stroke-opacity='0.22'/%3E%3Cpath d='M 96 540 Q 260 440, 420 520 T 620 460' stroke-width='0.75' stroke-opacity='0.16' stroke-dasharray='3 8'/%3E%3Cpath d='M486 102v20M476 112h20' stroke-width='0.75' stroke-opacity='0.52'/%3E%3Cpath d='M148 248v16M140 256h16' stroke-width='0.7' stroke-opacity='0.46'/%3E%3Cpath d='M252 489v18M243 498h18' stroke-width='0.7' stroke-opacity='0.48'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='96' cy='84' r='1.4' fill-opacity='0.84'/%3E%3Ccircle cx='284' cy='56' r='1.15' fill-opacity='0.70'/%3E%3Ccircle cx='486' cy='112' r='1.7' fill-opacity='0.94'/%3E%3Ccircle cx='612' cy='198' r='1.25' fill-opacity='0.74'/%3E%3Ccircle cx='148' cy='256' r='1.55' fill-opacity='0.88'/%3E%3Ccircle cx='340' cy='210' r='1.4' fill-opacity='0.84'/%3E%3Ccircle cx='544' cy='346' r='1.3' fill-opacity='0.78'/%3E%3Ccircle cx='78' cy='442' r='1.2' fill-opacity='0.72'/%3E%3Ccircle cx='252' cy='498' r='1.65' fill-opacity='0.92'/%3E%3Ccircle cx='420' cy='520' r='1.35' fill-opacity='0.82'/%3E%3Ccircle cx='604' cy='592' r='1.45' fill-opacity='0.84'/%3E%3Ccircle cx='178' cy='626' r='1.1' fill-opacity='0.64'/%3E%3C/g%3E%3C/svg%3E");
 				mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='680' height='680' viewBox='0 0 680 680'%3E%3Cg fill='none' stroke='%23fff'%3E%3Cpath d='M 44 260 Q 170 90, 340 210 T 636 160' stroke-width='0.85' stroke-opacity='0.22'/%3E%3Cpath d='M 96 540 Q 260 440, 420 520 T 620 460' stroke-width='0.75' stroke-opacity='0.16' stroke-dasharray='3 8'/%3E%3Cpath d='M486 102v20M476 112h20' stroke-width='0.75' stroke-opacity='0.52'/%3E%3Cpath d='M148 248v16M140 256h16' stroke-width='0.7' stroke-opacity='0.46'/%3E%3Cpath d='M252 489v18M243 498h18' stroke-width='0.7' stroke-opacity='0.48'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='96' cy='84' r='1.4' fill-opacity='0.84'/%3E%3Ccircle cx='284' cy='56' r='1.15' fill-opacity='0.70'/%3E%3Ccircle cx='486' cy='112' r='1.7' fill-opacity='0.94'/%3E%3Ccircle cx='612' cy='198' r='1.25' fill-opacity='0.74'/%3E%3Ccircle cx='148' cy='256' r='1.55' fill-opacity='0.88'/%3E%3Ccircle cx='340' cy='210' r='1.4' fill-opacity='0.84'/%3E%3Ccircle cx='544' cy='346' r='1.3' fill-opacity='0.78'/%3E%3Ccircle cx='78' cy='442' r='1.2' fill-opacity='0.72'/%3E%3Ccircle cx='252' cy='498' r='1.65' fill-opacity='0.92'/%3E%3Ccircle cx='420' cy='520' r='1.35' fill-opacity='0.82'/%3E%3Ccircle cx='604' cy='592' r='1.45' fill-opacity='0.84'/%3E%3Ccircle cx='178' cy='626' r='1.1' fill-opacity='0.64'/%3E%3C/g%3E%3C/svg%3E");
 				-webkit-mask-size: 680px 680px; mask-size: 680px 680px;
@@ -1171,7 +1171,7 @@
 			}
 			[data-theme-plugin="${ID}"][data-theme="light"] .theme-bg-near {
 				background: #0c6d68;
-				opacity: calc(0.52 + var(--bg-scroll-glow, 0) * 0.4);
+				opacity: 0.52;
 			}
 			/* 微颗粒 + 暗角：暗色 overlay 提亮噪点，亮色 multiply 压成纸纹 */
 			[data-theme-plugin="${ID}"] .theme-bg-grain {
@@ -1191,7 +1191,7 @@
 			}
 			/* 呼吸只用 opacity：filter 会迫使压在它上面的毛玻璃每帧重新采样 */
 			@keyframes tno-bg-breathe-far { 0%, 100% { opacity: 0.78; } 50% { opacity: 0.9; } }
-							/* 近景不呼吸，只吃 --bg-scroll-glow 的透明度：两层同时常驻动画在手机上是白烧合成 */
+							/* 近景不呼吸：两层常驻动画在手机上是白烧合成 */
 			@media (prefers-reduced-motion: reduce) {
 				[data-theme-plugin="${ID}"] .theme-bg-base,
 				[data-theme-plugin="${ID}"] .theme-bg-far,

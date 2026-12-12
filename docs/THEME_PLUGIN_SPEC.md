@@ -259,27 +259,29 @@ animations: {
 </div>
 ```
 
-- 基座只保证：槽位存在、`pointer-events: none`、`overflow: hidden`、`z-index: -1`，并给 `.chat-area` 加 `isolation: isolate` 把这个负层级关在聊天区内（否则它会钻到 `#screen-chat` 底色之下）。
-- **不要给 `.messages` 抬 `z-index`**。`.composer` 带 `backdrop-filter`，本身是层叠上下文，`.ct-pop` 的 `z-index: 40` 只在其内部有效；`.messages` 一旦有正 `z-index`，输入区弹层就会被聊天内容盖住，模型列表直接点不到。`test/react-frontend-browser.mjs` 钉住了这条。
+- 基座只保证：槽位存在、`pointer-events: none`、`overflow: hidden`，且排在内容层之前。压层**只靠 DOM 顺序**：槽位与 `.messages` 都是 `z-index: auto`，`.messages` 额外带 `position: relative`。
+- **两个坑都踩过，别再写**：
+  - 给 `.messages` 正 `z-index` —— `.composer` 带 `backdrop-filter`，本身是层叠上下文，`.ct-pop` 的 `z-index: 40` 出不去，输入区弹层会被聊天内容盖住（模型列表点不到）。
+  - 给槽位负 `z-index` + `.chat-area { isolation: isolate }` —— 那会把 `.chat-area` 变成隔离合成组，输入区高度一变（队列面板展开/收起）整组重新栅格化，手机上表现为屏幕狂闪。
 - 主题激活方式只有一句：`[data-theme-plugin="ID"] .theme-backdrop { display: block; }`，然后自己给五层定位、尺寸、配色、动效。
 - 五层是**约定而非枚举**：用不到几层就写 `display: none`，多余装饰请复用既有层，不要往槽位里塞节点。
 
 ### 2. 视差变量（基座写入，主题只读）
 
-`useBackdropParallax` 监听滚动，只往槽位根节点写四个自定义属性：
+`useBackdropParallax` 监听滚动，把 `scrollTop` **直接**映射成三个位移变量写进槽位根节点。没有 `requestAnimationFrame`，没有阻尼、缓动或限速：滚得快背景就走得多，手感跟手。
 
 | 变量 | 含义 | 用法 |
 | :--- | :--- | :--- |
-| `--bg-px-base` | 底层正弦漂移（±26px） | `transform: translate3d(0, var(--bg-px-base, 0px), 0)` |
-| `--bg-px-far` | 远景位移，负值，周期 560 | 同上，配 `mask-size: 560px 560px` |
-| `--bg-px-near` | 近景位移，负值，周期 680 | 同上，配 `mask-size: 680px 680px` |
-| `--bg-scroll-glow` | 滚动速度换算的泛光量，0～0.09 | `opacity: calc(0.88 + var(--bg-scroll-glow, 0))` |
+| `--bg-px-base` | 底层正弦漂移（±26px，随滚动位置） | `transform: translate3d(0, var(--bg-px-base, 0px), 0)` |
+| `--bg-px-far` | 远景位移 = `-scrollTop × 0.055`，周期 560 | 同上，配 `mask-size: 560px 560px` |
+| `--bg-px-near` | 近景位移 = `-scrollTop × 0.12`，周期 680 | 同上，配 `mask-size: 680px 680px` |
 
 约束（基座已实现，主题不得假设更强）：
 
-- 位移**只允许走 `transform` 与 `opacity`**，不得用 `top`/`background-position` 逐帧改动，那会触发布局与重绘。
+- 位移**只允许走 `transform`**，不得用 `top`/`background-position` 逐帧改动，那会触发布局与重绘。
 - 平铺周期必须和 `mask-size` 一致，且远/近互质；图层要向下溢出整整一个周期（`bottom: -560px` / `-680px`），否则无限滚动会露底边。
-- 停稳后基座停止 `requestAnimationFrame`，静止时不占 CPU；`prefers-reduced-motion: reduce` 下基座根本不跑，四个变量全部缺省——所以主题里每个 `var()` 都要给兜底值，并额外写一条 `reduce` 规则关掉自己的呼吸动画。
+- 不滚动时基座没有任何回调在跑（没有 `requestAnimationFrame`）；`prefers-reduced-motion: reduce` 或槽位 `display: none` 时三个变量全部缺省——所以主题里每个 `var()` 都要给兜底值，并额外写一条 `reduce` 规则关掉自己的动画。
+- 常驻动画请只动 `opacity`，别动 `filter`：`filter` 会迫使压在上面的毛玻璃（顶栏/输入区/弹层都有 `backdrop-filter`）每帧重新采样。
 - 主题侧禁止用 `scroll` 事件自己做视差，滚动只有一处真相。
 
 ### 3. 单套矢量、双意呈现（TNO 的做法）

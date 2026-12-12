@@ -1,6 +1,5 @@
-// 背景视差回归：槽位未激活/系统要求减少动效时零帧零写入；激活后位移只走 CSS 变量、
-// 单次大跳跃被压平、每帧步长有上限、无限滚动不越界也不增节点、停稳后 rAF 归零。
-// 另测 ChatFlow 挂出的槽位结构，那是主题插件 CSS 依赖的契约。
+// 背景视差回归：滚动位置直接映射成位移（无阻尼、无 rAF），未激活或减少动效时一个变量都不写，
+// 平铺永远收在周期内且不增节点。另测 ChatFlow 挂出的槽位结构，那是主题插件 CSS 依赖的契约。
 import {useRef} from "react";
 import {act,cleanup,fireEvent,render,screen} from "@testing-library/react";
 import {afterEach,beforeEach,expect,test,vi} from "vitest";
@@ -8,7 +7,7 @@ import {useBackdropParallax} from "../src/hooks/useBackdropParallax";
 import {ChatFlow} from "../src/components/chat/ChatFlow";
 
 beforeEach(()=>{
-  // jsdom 不供 matchMedia，真浏览器一律有；这里只扮“允许动效”，单独用例里再揉掉。
+  // jsdom 不供 matchMedia，真浏览器一律有；这里只扮"允许动效"，单独用例里再揉掉。
   vi.stubGlobal("matchMedia",(query:string)=>({matches:false,media:query,addEventListener(){},removeEventListener(){},onchange:null}));
   vi.stubGlobal("requestAnimationFrame",(fn:FrameRequestCallback)=>setTimeout(()=>fn(performance.now()),16));
   vi.stubGlobal("cancelAnimationFrame",clearTimeout);
@@ -22,73 +21,53 @@ function Harness(){
   return <><div data-testid="scroller" ref={scroller}/><div data-testid="backdrop" ref={backdrop}/></>;
 }
 const view=()=>screen.getByTestId("scroller"),layer=()=>screen.getByTestId("backdrop");
-const px=(name:string)=>Number.parseFloat(layer().style.getPropertyValue(name));
-// 只跑一帧
-const frame=()=>act(()=>{vi.advanceTimersByTime(16);});
-// 跑到落定
-const settle=()=>act(()=>{vi.advanceTimersByTime(4000);});
+const px=(name:string)=>layer().style.getPropertyValue(name);
+const scrollTo=(top:number)=>{view().scrollTop=top;fireEvent.scroll(view());};
 
-test("槽位未激活（display:none）时不写变量也不起帧",()=>{
+test("槽位未激活（display:none）时一个变量都不写",()=>{
   render(<Harness/>);
   layer().style.display="none";
-  view().scrollTop=1200;
-  fireEvent.scroll(view());
-  settle();
-  expect(layer().style.getPropertyValue("--bg-px-near")).toBe("");
+  scrollTo(1200);
+  expect(px("--bg-px-near")).toBe("");
   expect(vi.getTimerCount()).toBe(0);
 });
 
 test("prefers-reduced-motion 下完全静止",()=>{
-  vi.stubGlobal("matchMedia",(query:string)=>({matches:true,media:query,addEventListener(){},removeEventListener(){},onchange:null}));  render(<Harness/>);
-  view().scrollTop=900;
-  fireEvent.scroll(view());
-  settle();
-  expect(layer().style.getPropertyValue("--bg-px-far")).toBe("");
+  vi.stubGlobal("matchMedia",(query:string)=>({matches:true,media:query,addEventListener(){},removeEventListener(){},onchange:null}));
+  render(<Harness/>);
+  scrollTo(900);
+  expect(px("--bg-px-far")).toBe("");
+});
+
+test("位移就是滚动位置的直接映射：滚得越多走得越多，且从不回写 scrollTop",()=>{
+  render(<Harness/>);
+  scrollTo(1000);
+  // 1000 × 0.055 = 55，1000 × 0.12 = 120，底层 sin(1000 × 0.0014) × 26
+  expect(px("--bg-px-far")).toBe("-55.00px");
+  expect(px("--bg-px-near")).toBe("-120.00px");
+  expect(px("--bg-px-base")).toBe(`${(Math.sin(1.4)*26).toFixed(2)}px`);
+  expect(view().scrollTop).toBe(1000);
+  scrollTo(2000);
+  expect(px("--bg-px-near")).toBe("-240.00px"); // 两倍滚动 = 两倍位移，没有任何压平
+});
+
+test("没有任何 rAF：滚动只写样式，不留待执行的帧回调",()=>{
+  render(<Harness/>);
+  for(const top of [120,480,1500,900])scrollTo(top);
   expect(vi.getTimerCount()).toBe(0);
-});
-
-test("滚动只写位移变量：远景慢于近景成景深，且从不回写 scrollTop",()=>{
-  render(<Harness/>);
-  view().scrollTop=600;
-  fireEvent.scroll(view());
-  settle();
-  expect(view().scrollTop).toBe(600);
-  const far=Math.abs(px("--bg-px-far")),near=Math.abs(px("--bg-px-near"));
-  expect(far).toBeGreaterThan(0);
-  expect(near).toBeGreaterThan(far);
-  expect(px("--bg-scroll-glow")).toBeLessThanOrEqual(0.09);
-});
-
-test("流式刷屏：每帧位移有上限，再快也只是匀速缓行",()=>{
-  render(<Harness/>);
-  fireEvent.scroll(view());settle();
-  const before=px("--bg-px-near");
-  // 20 次各 4000px 的跳跃，tanh 压平后仍攒出约 1360 的目标位移
-  for(let index=1;index<=20;index++){view().scrollTop=index*4000;fireEvent.scroll(view());}
-  frame();
-  expect(Math.abs(px("--bg-px-near")-before)).toBeLessThanOrEqual(11*0.12+0.01);
 });
 
 test("无限滚动：位移收在平铺周期内，节点数零增长",()=>{
   render(<Harness/>);
   for(let index=1;index<=300;index++){
-    view().scrollTop=index*700;
-    fireEvent.scroll(view());
-    frame();
+    scrollTo(index*700);
+    const far=Number.parseFloat(px("--bg-px-far")),near=Number.parseFloat(px("--bg-px-near"));
+    expect(far).toBeGreaterThan(-560);
+    expect(far).toBeLessThanOrEqual(0);
+    expect(near).toBeGreaterThan(-680);
+    expect(near).toBeLessThanOrEqual(0);
   }
-  expect(px("--bg-px-far")).toBeGreaterThan(-560);
-  expect(px("--bg-px-far")).toBeLessThanOrEqual(0);
-  expect(px("--bg-px-near")).toBeGreaterThan(-680);
-  expect(px("--bg-px-near")).toBeLessThanOrEqual(0);
   expect(layer().childElementCount).toBe(0);
-});
-
-test("停稳后自动休眠，rAF 归零",()=>{
-  render(<Harness/>);
-  view().scrollTop=1500;
-  fireEvent.scroll(view());
-  settle();
-  expect(vi.getTimerCount()).toBe(0);
 });
 
 test("ChatFlow 挂出五层槽位，且排在内容层之前",()=>{
