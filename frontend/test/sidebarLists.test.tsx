@@ -16,7 +16,7 @@ vi.mock("../src/store/runtime",()=>({
   send:(message:unknown)=>{sent.push(message);return true;},
 }));
 
-const {dirLabel,RecentDirs,RecentSessions}=await import("../src/components/layout/SidebarLists");
+const {dirLabel,RecentDirs,RecentSessions,SidebarLists}=await import("../src/components/layout/SidebarLists");
 const {applyRemoteAliases}=await import("../src/store/aliases");
 
 beforeEach(()=>{
@@ -101,5 +101,14 @@ describe("最近会话的异常态", () => {
     fireEvent.click(container.querySelector(".sidebar-error button")!);
     await waitFor(()=>expect(container.querySelectorAll(".session-row")).toHaveLength(5));
     expect(container.querySelector(".sidebar-error")).toBeNull();
+  });
+});
+
+describe("侧栏顺序", () => {
+  test("最近会话排在最上面，其次活跃目录，最后当前目录", async () => {
+    const {container}=render(<SidebarLists cwd="/repo/alpha"/>);
+    await waitFor(()=>expect(container.querySelectorAll(".sidebar-section").length).toBe(3));
+    expect([...container.querySelectorAll(".sidebar-section-head span:first-child")].map(el=>el.textContent))
+      .toEqual(["最近会话","活跃目录","当前目录 · alpha"]);
   });
 });

@@ -7,7 +7,7 @@ import type {SessionRow} from "../../domain/protocol";
 import {SessionList} from "../../screens/NavigationScreens";
 import {Icon} from "../common/Icon";
 
-// 侧栏三段：活跃目录（可起别名）、当前目录的会话、最近会话（跨目录）。
+// 侧栏三段（自上而下）：最近会话（跨目录）、活跃目录（可起别名）、当前目录的会话。
 export const RECENT_SESSION_LIMIT = 5;
 // 跨目录会话列表要扫盘，慢的时候给个明确说法，别让用户对着空白猜。
 const SLOW_AFTER_MS = 6000;
@@ -132,10 +132,10 @@ export function RecentDirs({current}: {current?: string}) {
 export function SidebarLists({cwd}: {cwd?: string}) {
   const aliases = useAliasesStore(s => s.aliases);
   return <div className="sidebar-lists">
+    <RecentSessions/>
     <RecentDirs current={cwd}/>
     {cwd && <Section title={`当前目录 · ${dirLabel(cwd, aliases, false)}`}>
       <SessionList cwd={cwd} compact/>
     </Section>}
-    <RecentSessions/>
   </div>;
 }
