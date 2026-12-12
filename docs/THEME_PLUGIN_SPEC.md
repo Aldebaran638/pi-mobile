@@ -238,3 +238,51 @@ animations: {
 ### 3. 不可替换的部分
 
 - 滑动窗口（流式期间只露最近 3 个节点）、入场与上移淡出的 0fr/1fr 槽位动画、展开/收起的独立性、`agent_settled` 后自动收起、`prefers-reduced-motion: reduce` 下零过渡——这些是引擎行为，不提供动效槽位，也不接受主题接管。
+
+---
+
+## 七、聊天背景槽位（`.theme-backdrop`）
+
+聊天区留了一层**空背景容器**给主题当壁纸。基座不给它任何视觉，主题不激活时它 `display: none`，零渲染零开销。
+
+### 1. 结构（只读契约）
+
+`ChatFlow` 在内容层之前挂出固定五层，顺序即景深顺序：
+
+```html
+<div class="theme-backdrop" aria-hidden="true">
+  <span class="theme-bg-base"/>     <!-- 最远：星云/纸底 -->
+  <span class="theme-bg-far"/>      <!-- 远景图案 -->
+  <span class="theme-bg-near"/>     <!-- 近景图案 -->
+  <span class="theme-bg-grain"/>    <!-- 微颗粒 -->
+  <span class="theme-bg-vignette"/> <!-- 暗角 -->
+</div>
+```
+
+- 基座只保证：槽位存在、`pointer-events: none`、`overflow: hidden`、`z-index: 0`（内容层 `.messages` 是 `z-index: 1`）。
+- 主题激活方式只有一句：`[data-theme-plugin="ID"] .theme-backdrop { display: block; }`，然后自己给五层定位、尺寸、配色、动效。
+- 五层是**约定而非枚举**：用不到几层就写 `display: none`，多余装饰请复用既有层，不要往槽位里塞节点。
+
+### 2. 视差变量（基座写入，主题只读）
+
+`useBackdropParallax` 监听滚动，只往槽位根节点写四个自定义属性：
+
+| 变量 | 含义 | 用法 |
+| :--- | :--- | :--- |
+| `--bg-px-base` | 底层正弦漂移（±26px） | `transform: translate3d(0, var(--bg-px-base, 0px), 0)` |
+| `--bg-px-far` | 远景位移，负值，周期 560 | 同上，配 `mask-size: 560px 560px` |
+| `--bg-px-near` | 近景位移，负值，周期 680 | 同上，配 `mask-size: 680px 680px` |
+| `--bg-scroll-glow` | 滚动速度换算的泛光量，0～0.09 | `opacity: calc(0.88 + var(--bg-scroll-glow, 0))` |
+
+约束（基座已实现，主题不得假设更强）：
+
+- 位移**只允许走 `transform` 与 `opacity`**，不得用 `top`/`background-position` 逐帧改动，那会触发布局与重绘。
+- 平铺周期必须和 `mask-size` 一致，且远/近互质；图层要向下溢出整整一个周期（`bottom: -560px` / `-680px`），否则无限滚动会露底边。
+- 停稳后基座停止 `requestAnimationFrame`，静止时不占 CPU；`prefers-reduced-motion: reduce` 下基座根本不跑，四个变量全部缺省——所以主题里每个 `var()` 都要给兜底值，并额外写一条 `reduce` 规则关掉自己的呼吸动画。
+- 主题侧禁止用 `scroll` 事件自己做视差，滚动只有一处真相。
+
+### 3. 单套矢量、双意呈现（TNO 的做法）
+
+同一套内联 SVG 当 `mask-image`（同时写 `-webkit-mask-image`）用，**暗亮不换图，只换填充**：暗色铺冷青→暖白星光渐层，读作深空星轨；亮色把填充换成深青墨水、降透明度，并给底层加 `filter: invert(1) hue-rotate(175deg) saturate(0.75) opacity(0.55)`，同一批曲线立刻变成档案纸上的数学函数图。曲线、虚线坐标轴、`+` 十字极值点一次写好，两套语义共享，不存在第二份资源。
+
+`frontend/test/themeEngine.test.ts` 会守住这条：遮罩 `data:` 载荷去重后必须只有 2 个（远/近各一），且亮色规则里不得再出现 `mask-image`。
