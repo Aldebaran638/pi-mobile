@@ -74,6 +74,14 @@
 	--radius-lg:   20px;
 	--radius-pill: 999px;
 
+	/* ⑥ 滚动条：粗细、圆角、滑块与轨道配色（主题插件可整组覆写，见 docs/THEME_PLUGIN_SPEC.md） */
+	--scrollbar-size:        11px;  /* 轨道粗细；横向滚动条用同一数值作高度 */
+	--scrollbar-gap:         3px;   /* 滑块与轨道之间留的透明缝，实际可见粗细 = size - 2*gap */
+	--scrollbar-radius:      var(--radius-pill);
+	--scrollbar-thumb:       var(--border-hover);
+	--scrollbar-thumb-hover: var(--accent);
+	--scrollbar-track:       transparent;
+
 	/* ⑤ 阴影、遮罩、层级与动效 */
 	--shadow-sm:      0 4px 14px rgba(0, 0, 0, 0.34);
 	--shadow-md:      0 8px 24px rgba(0, 0, 0, 0.42);

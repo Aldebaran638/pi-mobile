@@ -76,6 +76,7 @@ window.PiThemeEngine.register({
 | 分组 | 所属层级 | 可替换 CSS 变量 | 用途说明 |
 | :--- | :--- | :--- | :--- |
 | **几何圆角（形态）** | `tokens.common` | `--radius-sm` / `--radius` / `--radius-md` / `--radius-lg` / `--radius-pill` | 统一控制全站按钮、代码块、消息条、输入框、弹层、抽屉与进度条圆角（如全设 `0px` 实现锐角直角风格） |
+| **滚动条（形态与配色）** | `tokens.common` / `dark` / `light` | `--scrollbar-size` / `--scrollbar-gap` / `--scrollbar-radius` / `--scrollbar-thumb` / `--scrollbar-thumb-hover` / `--scrollbar-track` | 全站滚动条粗细、圆角、滑块与轨道颜色；详见第 5 节 |
 | **主题色与光标** | `tokens.dark` / `light` | `--accent` / `--accent-strong` / `--pi-spark` / `--accent-bg` / `--accent-ink` / `--accent-soft` / `--caret` | 主强调色、滑块渐变起点、π 微光、选中淡底、实心面文字、柔光外环与**输入框光标颜色（`caret-color`）** |
 | **中性表面（可选）** | `tokens.dark` / `light` | `--surface-0` ~ `--surface-3`、`--border`、`--border-hover`、`--text`、`--muted`、`--user-bg`、`--code-bg` | 4 档画布/面板底色、描边、文字与代码块底色（如 TNO 的暗青 CRT 表面与日间机密档案纸） |
 | **功能语义色（慎改）** | `tokens.dark` / `light` | `--green` / `--red` / `--yellow` 及对应 `-bg` / `-soft` / `--red-ink` | 成功、错误/停止、警示/`!!` 本地模式 |
@@ -121,6 +122,41 @@ window.PiThemeEngine.register({
 - `piMotion.damp`：正数，控制 `π` **多个形态之间切换的阻尼速度**（默认 `12`；数值越大如 `24~26` 切换越凌厉机械，越小越柔和弹性）。
 - `piMotion.states.{space, thinking, tool, loading}(t, defaultVal)`：返回 `{ sx, sy, rot, lw, spark }`，控制**每个形态内部的连续运动轨迹**。
 - `piMotion.onClick(cur, state)`：返回点击瞬间的物理冲击向量 `{ sx, sy, rot, lw, spark }`，随即由阻尼引擎自然回弹。
+
+---
+
+### 5. 滚动条槽位（`tokens.common` / `tokens.dark` / `tokens.light`）
+
+全站滚动条（消息列表、代码块、表格、抽屉、终端、主题网格预览…）都由六个令牌驱动，主题插件覆写这六个变量即可换肤，**不需要写任何 `::-webkit-scrollbar` 规则**。
+
+| 令牌 | 默认值 | 说明 |
+| :--- | :--- | :--- |
+| `--scrollbar-size` | `11px` | 轨道粗细；横向滚动条用同一数值作为高度 |
+| `--scrollbar-gap` | `3px` | 滑块与轨道之间留的透明缝，实际可见粗细 = `size - 2 * gap` |
+| `--scrollbar-radius` | `var(--radius-pill)` | 滑块圆角。主题把 `--radius-pill` 设成 `0px` 时这里自动变方角，也可单独覆写 |
+| `--scrollbar-thumb` | `var(--border-hover)` | 滑块常态颜色 |
+| `--scrollbar-thumb-hover` | `var(--accent)` | 悬停/拖动中的滑块颜色 |
+| `--scrollbar-track` | `transparent` | 轨道底色（可用半透明色做"凹槽"效果） |
+
+实现约定（引擎侧，主题只需知道能用）：
+
+- Chromium 走 `::-webkit-scrollbar` 系列伪元素，滑块用 `border: var(--scrollbar-gap) solid transparent` + `background-clip: padding-box` 做出内缩缝，因此圆角和内缩同时成立。
+- 没有 `::-webkit-scrollbar` 的引擎（Firefox）走标准属性 `scrollbar-width: thin` + `scrollbar-color`，此时只有颜色可换、圆角与内缩不生效。两套机制用 `@supports not selector(::-webkit-scrollbar)` 隔开，不会互相覆盖。
+- 这是**全局元素级**样式，主题如果还想做特殊效果（斜纹滑块、发光轨道、扫描线），可以继续在自己的 `css` 里写更具体的选择器（如 `.codeblock pre::-webkit-scrollbar-thumb`），但要注意 `:hover` 必须写在 `@media (hover: hover)` 内（架构红线），且不得引入裸色值以外的横滚布局改动。
+
+```js
+tokens: {
+  common: {
+    // TNO 风格：方角细杆 + 悬停转电光青
+    "--scrollbar-size": "10px",
+    "--scrollbar-gap": "2px",
+    "--scrollbar-radius": "0px",
+    "--scrollbar-thumb": "var(--border-hover)",
+    "--scrollbar-thumb-hover": "var(--accent)",
+    "--scrollbar-track": "transparent",
+  }
+}
+```
 
 ---
 

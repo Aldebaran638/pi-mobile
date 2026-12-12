@@ -36,6 +36,13 @@
 		swatch: "#54dcd3",
 		tokens: {
 			common: {
+				// 滚动条：方角细杆，与机箱倒角一致（悬停转电光青）
+				"--scrollbar-size": "10px",
+				"--scrollbar-gap": "2px",
+				"--scrollbar-radius": "0px",
+				"--scrollbar-thumb-hover": "var(--accent)",
+				"--scrollbar-track": "transparent",
+
 				"--radius-sm": "0px",
 				"--radius": "0px",
 				"--radius-md": "0px",
@@ -43,6 +50,8 @@
 				"--radius-pill": "0px",
 			},
 			dark: {
+				// 滚动条滑块：主色的低透明度版，悬停再转实心主色
+				"--scrollbar-thumb": "rgba(84, 220, 211, 0.34)",
 				// 原版 TNO 三色荧光管体系：电光青主色 + 荧光薄荷绿状态 + 复古珊瑚红警示
 				"--accent": "#54dcd3",
 				"--accent-strong": "#229c94",
@@ -73,6 +82,7 @@
 				"--yellow-soft": "rgba(242, 196, 90, 0.18)",
 			},
 			light: {
+				"--scrollbar-thumb": "rgba(12, 109, 104, 0.34)",
 				// 1962 解密档案纸模式
 				"--accent": "#0c6d68",
 				"--accent-strong": "#074f4b",

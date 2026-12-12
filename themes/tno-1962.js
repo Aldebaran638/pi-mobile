@@ -8,6 +8,13 @@
 			swatch: "#34f5e6",
 			tokens: {
 				common: {
+				// 滚动条：方角细杆，与机箱倒角一致（悬停转电光青）
+				"--scrollbar-size": "10px",
+				"--scrollbar-gap": "2px",
+				"--scrollbar-radius": "0px",
+				"--scrollbar-thumb-hover": "var(--accent)",
+				"--scrollbar-track": "transparent",
+
 					"--radius-sm": "0px",
 					"--radius": "0px",
 					"--radius-md": "0px",
@@ -15,6 +22,8 @@
 					"--radius-pill": "0px"
 				},
 				dark: {
+				// 滚动条滑块：主色的低透明度版，悬停再转实心主色
+				"--scrollbar-thumb": "rgba(52, 245, 230, 0.34)",
 					/* TNO 经典 EGA/CRT 荧光青 + 深冷青墨黑 */
 					"--accent": "#34f5e6",
 					"--accent-strong": "#12b8aa",
@@ -43,6 +52,7 @@
 					"--red-ink": "#ff9ea8"
 				},
 				light: {
+				"--scrollbar-thumb": "rgba(11, 110, 106, 0.34)",
 					/* 日间模式：TNO 事件窗口「冷战机密档案纸（Classified Dossier）」风格 */
 					"--accent": "#0b6e6a",
 					"--accent-strong": "#074f4c",

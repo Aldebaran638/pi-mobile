@@ -32,6 +32,13 @@
 		swatch: "#ff7849",
 		tokens: {
 			common: {
+				// 滚动条：圆头马克笔笔触，悬停转柿橘主色
+				"--scrollbar-size": "12px",
+				"--scrollbar-gap": "3px",
+				"--scrollbar-radius": "999px",
+				"--scrollbar-thumb-hover": "var(--accent)",
+				"--scrollbar-track": "transparent",
+
 				"--radius-sm": "7px",
 				"--radius": "12px",
 				"--radius-md": "16px",
@@ -39,6 +46,8 @@
 				"--radius-pill": "999px"
 			},
 			dark: {
+				// 滚动条滑块：主色的低透明度版，悬停再转实心主色
+				"--scrollbar-thumb": "rgba(255, 120, 73, 0.35)",
 				/* 午夜版画室：中性深岩灰画桌 + 柿橘马克笔主色 + 松石青微光 + 姜黄蜡笔光标 */
 				"--accent": "#ff7849",
 				"--accent-strong": "#f25c2a",
@@ -70,6 +79,7 @@
 				"--yellow-soft": "rgba(246, 196, 69, 0.18)"
 			},
 			light: {
+				"--scrollbar-thumb": "rgba(194, 62, 19, 0.32)",
 				/* 晨光画册：原浆暖白棉纸 + 柿红朱砂主色 + 钴蓝墨滴微光 + 炭墨线条 */
 				"--accent": "#c23e13",
 				"--accent-strong": "#9e300c",
