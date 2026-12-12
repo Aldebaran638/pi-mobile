@@ -64,7 +64,7 @@
 	padding: 0;
 	/* 毛玻璃：半透明表面 + 背景模糊，先用不透明值兜底，支持 color-mix 时再变透 */
 	background: var(--surface-2);
-	background: color-mix(in srgb, var(--surface-2) 80%, transparent);
+	background: color-mix(in srgb, var(--surface-2) 88%, transparent);
 	backdrop-filter: blur(22px) saturate(1.15);
 	-webkit-backdrop-filter: blur(22px) saturate(1.15);
 	border: 1px solid var(--border);
@@ -87,7 +87,12 @@
 	to { opacity: 0; transform: translate(-50%, 14px) scale(.98); }
 }
 /* 三个弹层的宽度按内容定：权限只有三档，思考强度的游标尺需要横向空间 */
-.ct-pop-perm { min-width: 216px; }
+.ct-pop-perm { min-width: 0; }
+/* 权限：三个横向毛玻璃格子，图标在上、文字在下 */
+.ct-pop-perm .pop-body { display: flex; gap: var(--sp-2); padding: var(--sp-2); }
+.perm-option { flex: 1 1 0; min-width: 74px; flex-direction: column; justify-content: center; gap: var(--sp-1); padding: var(--sp-2) var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
+.perm-option span { font-size: .78rem; }
+.perm-option[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
 .ct-pop-think { width: fit-content; min-width: min(340px, calc(100vw - 24px)); }
 .ct-pop-model { width: min(420px, calc(100vw - 24px)); }
 .ct-pop-term { width: min(360px, calc(100vw - 24px)); }
@@ -177,7 +182,8 @@
 @media (max-width: 580px) { .ct-caption { max-width: 80px; } }
 @media (max-width: 400px) { .ct-btn { min-width: 36px; } .ct-caption { display: none; } }
 @media (hover: hover) {
-	.model-row:hover,.popover-row:hover { background: var(--surface-3); }
+	.model-row:hover, .popover-row:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+	.perm-option:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
 	.q-head:hover, .q-item-head:hover { color: var(--accent); }
 	.q-thumb:hover { border-color: var(--accent); }
 }

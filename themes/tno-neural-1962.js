@@ -793,6 +793,19 @@
 				text-transform: uppercase;
 			}
 			/* 上下文占用条：TNO 标志性斜纹/锯齿核战备刻度条 */
+			[data-theme-plugin="${ID}"] .perm-option {
+				background: rgba(84, 220, 211, 0.06);
+				border-color: rgba(84, 220, 211, 0.18);
+			}
+			[data-theme-plugin="${ID}"] .perm-option[aria-pressed="true"] {
+				background: var(--accent-bg);
+				border-color: var(--accent);
+				color: var(--accent);
+			}
+			[data-theme-plugin="${ID}"][data-theme="light"] .perm-option {
+				background: rgba(12, 109, 104, 0.06);
+				border-color: rgba(12, 109, 104, 0.18);
+			}
 			[data-theme-plugin="${ID}"] .ctx-bar {
 				height: 8px;
 				border-radius: 999px;
@@ -906,7 +919,7 @@
 			}
 			/* 输入区弹层：和顶栏/输入区一样的毛玻璃，去掉厚重外壳与内屏描边 */
 			[data-theme-plugin="${ID}"] .ct-pop {
-				background: rgba(6, 15, 18, 0.84);
+				background: rgba(6, 15, 18, 0.9);
 				backdrop-filter: blur(20px) saturate(1.1);
 				-webkit-backdrop-filter: blur(20px) saturate(1.1);
 				border: 1px solid rgba(84, 220, 211, 0.16);
@@ -914,7 +927,7 @@
 				box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
 			}
 			[data-theme-plugin="${ID}"][data-theme="light"] .ct-pop {
-				background: rgba(236, 230, 214, 0.88);
+				background: rgba(236, 230, 214, 0.93);
 				border-color: rgba(12, 109, 104, 0.18);
 				box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
 			}
