@@ -9,6 +9,7 @@ import {ModelsPopup,PermissionPopup,QueueDock,permissionModes,permissionNames} f
 import {Effort,ThinkPicker,clampLevel,thinkLabel} from "./ThinkPicker";
 import {ModelMark} from "./ModelPicker";
 import {TerminalPanel} from "../overlays/TerminalPanel";
+import {TerminalPopup} from "./TerminalPopup";
 import "./composer.css";
 
 type Popup="files"|"model"|"perm"|"think"|"terminal";
@@ -36,6 +37,9 @@ export function Composer({sessionFile}:{sessionFile:string}){
     const old=readDraft(sessionFile);setDraft(sessionFile,{files:[...old.files,...newFiles]});
   }),[sessionFile]);
   const dragging=useDragDropFiles(add);
+  const terminalId=useOverlayStore(s=>s.terminalId);
+  useEffect(()=>{if(terminalId&&popup==="terminal")close();},[terminalId,popup,close]);
+  const terminalOpen=!!terminalId;
   // 刷新/压缩/转向/排队这一行按需出现，出现和消失都走动画（和聊天区同一套入场节奏）
   const showAdv=busy||!!session?.drift||(session?.contextUsage?.percent??0)>75;
   const [advMounted,setAdvMounted]=useState(showAdv);
@@ -129,7 +133,7 @@ export function Composer({sessionFile}:{sessionFile:string}){
       <div className="composer-tools">
         <button className={`ct-btn bang mode-${draft.bang}`} id="btn-bang" aria-label="切换指令模式" title="指令模式：! 输出喂模型 / !! 只记日志" onClick={()=>{update({bang:draft.bang===0?1:draft.bang===1?2:0});input.current?.focus();}}><Icon slot={`bang.m${draft.bang}`}/></button>
         <button className="ct-btn plan-btn" id="btn-plan" aria-label="计划模式" aria-pressed={plan} title="计划模式 (Alt+P)" onClick={()=>send({type:"plan-mode"})}><Icon slot={plan?"ui.planOn":"ui.planOff"}/></button>
-        <button className="ct-btn" id="btn-terminals" aria-label="持久终端" aria-expanded={popup==="terminal"} onClick={()=>toggle("terminal")}><Icon slot="terminal"/>{terminals.length>0&&<small>{terminals.length}</small>}</button>
+        <div className="ct-cell"><button className="ct-btn" id="btn-terminals" aria-label="持久终端" aria-expanded={popup==="terminal"} onClick={()=>toggle("terminal")}><Icon slot="terminal"/>{terminals.length>0&&<small>{terminals.length}</small>}</button>{popup==="terminal"&&<TerminalPopup closing={closing}/>}</div>
         <span className="spacer"/>
         <div className="ct-cell"><button className="ct-btn" id="btn-perm" aria-label="权限模式" aria-expanded={popup==="perm"} title="权限模式 (Shift+Tab 轮换)" onClick={()=>toggle("perm")}><span className="perm-ic"><Icon slot={`permModes.${permission}`} className="ic on"/></span><span className="ct-caption">{permissionNames[permission]}</span></button>{popup==="perm"&&<PermissionPopup current={permission} close={close} closing={closing}/>}</div>
         <div className="ct-cell model-cell"><button className="ct-btn" id="btn-model" aria-label="模型" aria-expanded={popup==="model"} onClick={()=>toggle("model")}><ModelMark model={session?.model}/><span className="ct-caption" id="model-btn-label">{session?.model?.name??"模型"}</span></button>{popup==="model"&&<ModelsPopup closing={closing}/>}</div>
@@ -137,6 +141,6 @@ export function Composer({sessionFile}:{sessionFile:string}){
       </div>
     </div>
     {dragging&&<div className="drop-veil" role="status"><Icon slot="ui.attach"/>松开以添加文件</div>}
-    {popup==="terminal"&&<TerminalPanel close={close}/>}
+    {terminalOpen&&<TerminalPanel close={()=>useOverlayStore.setState({terminalId:undefined,terminalText:""})}/>}
   </footer>;
 }

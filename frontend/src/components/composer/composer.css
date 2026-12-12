@@ -77,6 +77,13 @@
 .ct-pop-perm { min-width: 216px; }
 .ct-pop-think { width: fit-content; min-width: min(340px, calc(100vw - 24px)); }
 .ct-pop-model { width: min(420px, calc(100vw - 24px)); }
+.ct-pop-term { width: min(360px, calc(100vw - 24px)); }
+.tm-empty { margin: var(--sp-1) var(--sp-2); font-size: .82rem; }
+/* 终端行：名称占满，状态小字靠右，箭头提示"进去" */
+.term-row { gap: var(--sp-2); }
+.term-row .term-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.term-row small { color: var(--muted); font-size: .72rem; white-space: nowrap; }
+.ct-pop-term .term-start { display: grid; gap: var(--sp-2); margin-top: var(--sp-1); }
 .file-chooser { min-width: 232px; }
 .pop-title { margin: var(--sp-1) var(--sp-2); color: var(--muted); }
 .popover-row,.model-row { min-height: 36px; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2); border: 0; background: none; text-align: left; border-radius: var(--radius-sm); }
