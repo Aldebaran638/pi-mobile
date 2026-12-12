@@ -33,6 +33,7 @@ export function ShellNav({children}:{children?:ReactNode}){
       <button onClick={()=>navigate({screen:"browse"})}><Icon slot="ui.folder"/>选择工作目录</button>
       <button onClick={()=>navigate({screen:"sessions"})}><Icon slot="ui.chat"/>全部历史会话</button>
       <button onClick={()=>navigate({screen:"ports"})}><Icon slot="ui.ports"/>端口转发</button>
+      <button onClick={()=>navigate({screen:"settings"})}><Icon slot="ui.moreV"/>设置</button>
     </div>
     <div className="sidebar-body">{children}{!!recents().length&&<details className="sidebar-recents" open={!children}><summary>最近目录</summary><div className="sidebar-links">{recents().map(cwd=><button key={cwd} title={cwd} onClick={()=>navigate({screen:"sessions",cwd})}><Icon slot="ui.folder"/><span>{cwd}</span></button>)}</div></details>}</div>
   </>;

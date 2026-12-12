@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {encodeAttachments,useDragDropFiles} from "../../hooks/useDragDropFiles";
+import {loadBindings,matchShortcut,type Bindings,type ShortcutId} from "../../domain/shortcuts";
 import {send,submitPrompt,refreshSession} from "../../store/runtime";
 import {readDraft,setDraft,useAuthStore,useChatStore,useComposerStore,useOverlayStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
@@ -12,6 +13,7 @@ import "./composer.css";
 type Popup="files"|"model"|"perm"|"think"|"terminal";
 export function Composer({sessionFile}:{sessionFile:string}){
   const [popup,setPopup]=useState<Popup>(), close=useCallback(()=>setPopup(undefined),[]);
+  const [bindings]=useState<Bindings>(()=>loadBindings());
   const draft=useComposerStore(s=>s.drafts[sessionFile]);
   const session=useChatStore(s=>s.session),chat=useChatStore(s=>s.chat),plan=useChatStore(s=>s.plan);
   const bangRunning=useChatStore(s=>s.bashRunning),connection=useAuthStore(s=>s.connection),terminals=useOverlayStore(s=>s.terminals);
@@ -26,45 +28,41 @@ export function Composer({sessionFile}:{sessionFile:string}){
   }),[sessionFile]);
   const dragging=useDragDropFiles(add);
   useEffect(()=>{
-    // Esc：先关弹层；没有弹层就暂停当前回合（点停止按钮的等价物）。
-    // 在别的输入框里按 Esc（改标题、弹层里的输入）不算暂停。
-    const escape=(event:KeyboardEvent)=>{
-      if(event.key!=="Escape")return;
+    const outside=(event:PointerEvent)=>{if(event.target instanceof Node&&!root.current?.contains(event.target))close();};
+    document.addEventListener("pointerdown",outside);
+    return()=>document.removeEventListener("pointerdown",outside);
+  },[close]);
+  // 全局快捷键（暂停 / 权限轮换 / 计划模式 / 刷新）全部来自可配置绑定表，键位在设置页改。
+  // 挂在 document 上：焦点在输入框里也要能按。发送类绑定留在输入框里处理。
+  useEffect(()=>{
+    const global:ShortcutId[]=["abort","cyclePermission","togglePlan","refresh"];
+    const keys=(event:KeyboardEvent)=>{
       const target=event.target;
       const editing=target instanceof HTMLElement&&target.id!=="chat-input"&&(target.tagName==="INPUT"||target.tagName==="TEXTAREA"||target.isContentEditable);
       if(editing)return;
-      if(popup){close();return;}
+      // Esc 关弹层是通用约定，不跟暂停绑定联动
+      if(event.key==="Escape"&&popup){close();return;}
+      const id=matchShortcut(event,loadBindings(),global);
+      if(!id)return;
       const overlay=useOverlayStore.getState();
-      if(overlay.dialog||overlay.image)return;
       const live=useChatStore.getState();
-      if(!(live.bashRunning||live.chat.streaming||live.session?.streaming||live.session?.compacting))return;
-      send({type:live.bashRunning?"bash_abort":"abort"});
-    };
-    const outside=(event:PointerEvent)=>{if(event.target instanceof Node&&!root.current?.contains(event.target))close();};
-    document.addEventListener("keydown",escape);document.addEventListener("pointerdown",outside);
-    return()=>{document.removeEventListener("keydown",escape);document.removeEventListener("pointerdown",outside);};
-  },[close,popup]);
-  // Shift+Tab 轮换权限模式，Alt+P 切计划模式，Alt+R 从会话文件刷新状态。
-  // 挂在 document 上：焦点在输入框里也要能按。
-  useEffect(()=>{
-    const keys=(event:KeyboardEvent)=>{
-      if(event.key==="Tab"&&event.shiftKey&&!event.altKey&&!event.ctrlKey&&!event.metaKey){
-        event.preventDefault();
-        const current=useChatStore.getState().session?.permissionMode??"ask";
+      if(id==="abort"){
+        if(overlay.dialog||overlay.image)return;
+        if(!(live.bashRunning||live.chat.streaming||live.session?.streaming||live.session?.compacting))return;
+        event.preventDefault();send({type:live.bashRunning?"bash_abort":"abort"});return;
+      }
+      event.preventDefault();
+      if(id==="cyclePermission"){
+        const current=live.session?.permissionMode??"ask";
         const index=permissionModes.indexOf(current);
-        send({type:"permission-mode",mode:permissionModes[(index+1)%permissionModes.length]??"ask"});
-        return;
+        send({type:"permission-mode",mode:permissionModes[(index+1)%permissionModes.length]??"ask"});return;
       }
-      if(event.altKey&&!event.ctrlKey&&!event.metaKey&&(event.key==="p"||event.key==="P")){
-        event.preventDefault();send({type:"plan-mode"});return;
-      }
-      if(event.altKey&&!event.ctrlKey&&!event.metaKey&&(event.key==="r"||event.key==="R")){
-        event.preventDefault();refreshSession();
-      }
+      if(id==="togglePlan"){send({type:"plan-mode"});return;}
+      refreshSession();
     };
     document.addEventListener("keydown",keys);
     return()=>document.removeEventListener("keydown",keys);
-  },[]);
+  },[close,popup]);
   const toggle=(name:Popup)=>{
     if(popup!==name&&name==="model")send({type:"model-catalog"});
     setPopup(popup===name?undefined:name);
@@ -95,11 +93,13 @@ export function Composer({sessionFile}:{sessionFile:string}){
             if(event.key==="!"&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&input.current?.selectionStart===0&&input.current.selectionEnd===0){
               event.preventDefault();update({bang:draft.bang===0?1:draft.bang===1?2:0});return;
             }
-            if(event.key!=="Enter"||!(event.ctrlKey||event.metaKey)||event.nativeEvent.isComposing)return;
+            if(event.nativeEvent.isComposing)return;
+            const send=matchShortcut(event,bindings,["steerSend","queueSend"]);
+            if(!send)return;
             event.preventDefault();
             if(!available||!ready)return;
-            // 生成中：默认排进队列（跟进消息），按住 Shift 改成插入当前回合（转向）
-            if(busy)submitPrompt(sessionFile,event.shiftKey?"steer":"followUp");
+            // 生成中：排队发送绑到 followUp，插入当前回合绑到 steer；空闲时两者都是普通发送
+            if(busy)submitPrompt(sessionFile,send==="steerSend"?"steer":"followUp");
             else submitPrompt(sessionFile);
           }}/>
         <button id="btn-send" className={`send-btn${busy?" is-stop":ready?" ready":""}`} aria-label={bangRunning?"停止指令":session?.compacting?"取消压缩":busy?"停止生成":"发送"} disabled={!available||!busy&&!ready} onClick={sendOrStop}><Icon slot={busy?"stop":"send"} size={22}/></button>

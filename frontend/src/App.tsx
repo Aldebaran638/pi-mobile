@@ -4,6 +4,7 @@ import {ImageLightbox} from "./components/overlays/ImageLightbox";
 import {SessionMenu} from "./components/overlays/SessionMenu";
 import {BrowseScreen,HomeScreen,PortsScreen,SessionList,SessionsScreen,TokenScreen} from "./screens/NavigationScreens";
 import {ChatScreen} from "./screens/ChatScreen";
+import {SettingsScreen} from "./screens/SettingsScreen";
 import {navigate} from "./store/runtime";
 import {useAuthStore,useChatStore,useNavigationStore,useOverlayStore} from "./store/stores";
 import {Icon} from "./components/common/Icon";
@@ -20,7 +21,7 @@ export function App() {
   return <AppShell sidebar={<ShellNav>{cwd&&<SessionList cwd={cwd} compact/>}</ShellNav>}>
     {!chatVisible&&<header className="topbar"><NavToggle/>{route.screen!=="home"&&<button className="icon-btn" aria-label="返回主页" onClick={()=>navigate({screen:"home"})}><Icon slot="ui.arrowLeft"/></button>}<strong>π Mobile</strong><span className="spacer"/><button className="icon-btn" aria-label="主题与设置" onClick={()=>setSettings(true)}><Icon slot="ui.moreV"/></button><Appearance/></header>}
     {route.screen==="chat"?chatVisible?<ChatScreen key={route.target.sessionFile} sessionFile={route.target.sessionFile}/>:<main className="page read-width" role="status">{problem??"正在同步会话…"}{problem&&<p><button className="ui-btn" onClick={()=>navigate(route)}>重试</button></p>}</main>:
-      route.screen==="browse"?<BrowseScreen cwd={route.cwd}/>:route.screen==="sessions"?<SessionsScreen cwd={route.cwd}/>:route.screen==="ports"?<PortsScreen/>:<HomeScreen/>}
+      route.screen==="browse"?<BrowseScreen cwd={route.cwd}/>:route.screen==="sessions"?<SessionsScreen cwd={route.cwd}/>:route.screen==="ports"?<PortsScreen/>:route.screen==="settings"?<SettingsScreen/>:<HomeScreen/>}
     {settings&&<SessionMenu close={()=>setSettings(false)}/>}
     <ImageLightbox/>{overlay&&<div id="toast" role="status" className="toast">{overlay}</div>}
     {uiStatus&&<div className="ui-status" role="status">{uiStatus}</div>}

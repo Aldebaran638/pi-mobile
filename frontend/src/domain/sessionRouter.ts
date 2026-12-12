@@ -1,6 +1,6 @@
 export type Target = {cwd:string;sessionFile:string};
 export type Route = {screen:"chat"; target:Target}
-  | {screen:"home"|"token"|"ports"} | {screen:"sessions"|"browse"; cwd?:string};
+  | {screen:"home"|"token"|"ports"|"settings"} | {screen:"sessions"|"browse"; cwd?:string};
 const lastKey="pi-mobile-last-session";
 export const TOKEN_KEY="pi-mobile-token";
 type StoragePort=Pick<Storage,"getItem"|"setItem"|"removeItem">;
@@ -11,7 +11,7 @@ export function parseRoute(url:URL):Route|undefined {
   const cwd=query.get("cwd")||undefined;
   const file=query.get("session");
   if(room==="/chat")return cwd&&file?{screen:"chat",target:{cwd,sessionFile:file}}:undefined;
-  if(room==="/home"||room==="/token"||room==="/ports")return {screen:room.slice(1) as "home"|"token"|"ports"};
+  if(room==="/home"||room==="/token"||room==="/ports"||room==="/settings")return {screen:room.slice(1) as "home"|"token"|"ports"|"settings"};
   if(room==="/sessions"||room==="/browse")return {screen:room==="/sessions"?"sessions":"browse",cwd};
   return undefined;
 }

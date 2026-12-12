@@ -1,0 +1,75 @@
+import {useEffect,useRef,useState} from "react";
+import {bindingFromEvent,conflicting,defaultBindings,loadBindings,resetBindings,saveBindings,shortcutMeta,type Bindings,type ShortcutId} from "../domain/shortcuts";
+import {navigate} from "../store/runtime";
+import {Icon} from "../components/common/Icon";
+import "./settings.css";
+
+// 快捷键录制：按下组合键即写入；Esc 取消，单独按修饰键不算。和别的动作撞了就不收，提示是谁占着。
+function useRecorder(bindings:Bindings,setBindings:(next:Bindings)=>void){
+  const [recording,setRecording]=useState<ShortcutId>();
+  const [problem,setProblem]=useState<string>();
+  const live=useRef({bindings,setBindings});
+  live.current={bindings,setBindings};
+  useEffect(()=>{
+    if(!recording)return;
+    const onKey=(event:KeyboardEvent)=>{
+      event.preventDefault();
+      event.stopPropagation();
+      if(event.key==="Escape"&&!event.ctrlKey&&!event.altKey&&!event.shiftKey&&!event.metaKey){setRecording(undefined);setProblem(undefined);return;}
+      const value=bindingFromEvent(event);
+      if(!value)return;
+      const owner=shortcutMeta.find(item=>item.id!==recording&&live.current.bindings[item.id]===value);
+      if(owner){setProblem(`${value} 已被「${owner.name}」占用`);return;}
+      const next={...live.current.bindings,[recording]:value};
+      live.current.setBindings(next);
+      saveBindings(next);
+      setProblem(undefined);
+      setRecording(undefined);
+    };
+    document.addEventListener("keydown",onKey,true);
+    return()=>document.removeEventListener("keydown",onKey,true);
+  },[recording]);
+  return {recording,problem,start:(id:ShortcutId)=>{setProblem(undefined);setRecording(id);},cancel:()=>{setRecording(undefined);setProblem(undefined);}};
+}
+
+export function SettingsScreen(){
+  const [bindings,setBindings]=useState<Bindings>(()=>loadBindings());
+  const recorder=useRecorder(bindings,setBindings);
+  const dupes=conflicting(bindings);
+  return <main className="page read-width settings-page">
+    <section className="settings-section">
+      <header className="settings-head">
+        <h2>快捷键</h2>
+        <button className="ui-btn" onClick={()=>{setBindings(resetBindings());recorder.cancel();}}>恢复默认</button>
+      </header>
+      <p className="settings-note">点「录制」后按下想要的组合键。修饰键用 Ctrl / Alt / Shift，Esc 取消录制。Mac 上按 ⌘ 等同于 Ctrl。</p>
+      {dupes.length>0&&<p className="settings-warn" role="status">{dupes.join("、")} 被多个动作占用，后触发的会盖住前一个。</p>}
+      {recorder.problem&&<p className="settings-warn" role="status">{recorder.problem}</p>}
+      <ul className="shortcut-list">
+        {shortcutMeta.map(entry=>{
+          const value=bindings[entry.id];
+          const custom=value!==defaultBindings[entry.id];
+          const active=recorder.recording===entry.id;
+          return <li key={entry.id} className={`shortcut-row${active?" recording":""}`} data-shortcut={entry.id}>
+            <div className="shortcut-copy">
+              <strong>{entry.name}</strong>
+              <small>{entry.hint}</small>
+            </div>
+            <kbd className="shortcut-key" aria-label={`${entry.name} 的当前快捷键`}>{active?"按下组合键…":value}</kbd>
+            <button className="ui-btn shortcut-record" onClick={()=>active?recorder.cancel():recorder.start(entry.id)}>{active?"取消":"录制"}</button>
+            <button className="icon-btn shortcut-reset" aria-label={`恢复 ${entry.name} 的默认快捷键`} title={`恢复默认（${defaultBindings[entry.id]}）`} disabled={!custom} onClick={()=>{
+              const next={...bindings,[entry.id]:defaultBindings[entry.id]};
+              setBindings(next);saveBindings(next);recorder.cancel();
+            }}><Icon slot="refresh" size={16}/></button>
+          </li>;
+        })}
+      </ul>
+      <p className="settings-note">不可配置：输入框最前面按 <kbd>!</kbd> 在指令模式 0/1/2 之间循环；<kbd>Enter</kbd> 换行，发送用上面的快捷键或右下角按钮。</p>
+    </section>
+    <section className="settings-section">
+      <h2>外观</h2>
+      <p className="settings-note">主题在聊天页右上角「⋯」里切换，主题插件可覆写颜色、图标、动效与滚动条。</p>
+      <button className="ui-btn" onClick={()=>navigate({screen:"home"})}>返回主页</button>
+    </section>
+  </main>;
+}

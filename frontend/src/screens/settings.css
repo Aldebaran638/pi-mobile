@@ -1,0 +1,25 @@
+/* 设置页：分区 + 快捷键行 */
+.settings-page { display: grid; align-content: start; gap: var(--sp-5); }
+.settings-section { display: grid; gap: var(--sp-3); }
+.settings-section h2 { margin: 0; font-size: 1rem; }
+.settings-head { display: flex; align-items: center; gap: var(--sp-2); }
+.settings-head h2 { flex: 1; }
+.settings-note { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.6; }
+.settings-note kbd { color: var(--text); }
+.settings-warn { margin: 0; color: var(--yellow); font-size: .82rem; }
+.shortcut-list { display: grid; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
+.shortcut-row { display: grid; grid-template-columns: 1fr auto auto auto; grid-template-areas: "copy key record reset"; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); }
+.shortcut-row.recording { border-color: var(--accent); background: var(--accent-bg); }
+.shortcut-copy { grid-area: copy; display: grid; min-width: 0; }
+.shortcut-copy strong { font-size: .9rem; font-weight: 600; }
+.shortcut-copy small { color: var(--muted); font-size: .74rem; overflow-wrap: anywhere; }
+.shortcut-key { grid-area: key; font-family: var(--mono); font-size: .76rem; color: var(--text); padding: 3px var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); white-space: nowrap; }
+.shortcut-row.recording .shortcut-key { color: var(--accent); border-color: var(--accent); }
+.shortcut-record { grid-area: record; padding: 2px var(--sp-3); font-size: .78rem; white-space: nowrap; }
+.shortcut-reset { grid-area: reset; min-height: 0; min-width: 0; padding: var(--sp-1); }
+.shortcut-reset:disabled { opacity: .3; }
+@media (max-width: 460px) {
+	.shortcut-row { grid-template-columns: auto 1fr auto auto; grid-template-areas: "copy copy copy copy" "key key record reset"; }
+	.shortcut-key { justify-self: start; }
+	.shortcut-record { justify-self: end; }
+}
