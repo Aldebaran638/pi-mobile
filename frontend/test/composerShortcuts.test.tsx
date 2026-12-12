@@ -77,6 +77,45 @@ describe("生成中发送", () => {
   });
 });
 
+describe("Esc 暂停", () => {
+  test("生成中按 Esc 发 abort", () => {
+    setup(true);
+    press(document.body,"Escape");
+    expect(sent).toEqual([{type:"abort"}]);
+  });
+
+  test("bash 指令运行中按 Esc 发 bash_abort", () => {
+    setup();
+    useChatStore.setState({bashRunning:true});
+    press(document.body,"Escape");
+    expect(sent).toEqual([{type:"bash_abort"}]);
+  });
+
+  test("空闲时按 Esc 不发指令", () => {
+    setup(false);
+    press(document.body,"Escape");
+    expect(sent).toEqual([]);
+  });
+
+  test("有弹层时 Esc 只关弹层，不打断回合", () => {
+    const input=setup(true);
+    fireEvent.click(document.querySelector("#btn-perm")!);
+    expect(document.querySelector("#perm-pop")).not.toBeNull();
+    press(input,"Escape");
+    expect(document.querySelector("#perm-pop")).toBeNull();
+    expect(sent).toEqual([]);
+  });
+
+  test("在别的输入框里按 Esc 不打断回合", () => {
+    setup(true);
+    const other=document.createElement("input");
+    document.body.append(other);
+    press(other,"Escape");
+    expect(sent).toEqual([]);
+    other.remove();
+  });
+});
+
 describe("全局快捷键", () => {
   test("Shift+Tab 在三种权限模式间轮换", () => {
     useChatStore.setState(s=>({session:{...s.session!,permissionMode:"ask"}}));

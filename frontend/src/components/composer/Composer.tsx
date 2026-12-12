@@ -26,11 +26,24 @@ export function Composer({sessionFile}:{sessionFile:string}){
   }),[sessionFile]);
   const dragging=useDragDropFiles(add);
   useEffect(()=>{
-    const escape=(event:KeyboardEvent)=>{if(event.key==="Escape")close();};
+    // Esc：先关弹层；没有弹层就暂停当前回合（点停止按钮的等价物）。
+    // 在别的输入框里按 Esc（改标题、弹层里的输入）不算暂停。
+    const escape=(event:KeyboardEvent)=>{
+      if(event.key!=="Escape")return;
+      const target=event.target;
+      const editing=target instanceof HTMLElement&&target.id!=="chat-input"&&(target.tagName==="INPUT"||target.tagName==="TEXTAREA"||target.isContentEditable);
+      if(editing)return;
+      if(popup){close();return;}
+      const overlay=useOverlayStore.getState();
+      if(overlay.dialog||overlay.image)return;
+      const live=useChatStore.getState();
+      if(!(live.bashRunning||live.chat.streaming||live.session?.streaming||live.session?.compacting))return;
+      send({type:live.bashRunning?"bash_abort":"abort"});
+    };
     const outside=(event:PointerEvent)=>{if(event.target instanceof Node&&!root.current?.contains(event.target))close();};
     document.addEventListener("keydown",escape);document.addEventListener("pointerdown",outside);
     return()=>{document.removeEventListener("keydown",escape);document.removeEventListener("pointerdown",outside);};
-  },[close]);
+  },[close,popup]);
   // Shift+Tab 轮换权限模式，Alt+P 切计划模式。挂在 document 上：焦点在输入框里也要能按。
   useEffect(()=>{
     const keys=(event:KeyboardEvent)=>{
