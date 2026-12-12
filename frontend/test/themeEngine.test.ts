@@ -95,5 +95,9 @@ describe("聊天背景槽位", () => {
     expect(css).not.toMatch(/\[data-theme="light"\][^{]*\{[^}]*mask-image/);
     expect(css).toMatch(/\[data-theme="light"\][^{]*\.theme-bg-base[^{]*\{[^}]*invert\(1\) hue-rotate\(175deg\)/);
     expect(css).toMatch(/prefers-reduced-motion: reduce[\s\S]*\.theme-bg-near[^{]*\{[^}]*animation:\s*none/);
+    // 呼吸只许动 opacity：filter 会迫使压在上面的毛玻璃每帧重新采样
+    expect(css).not.toMatch(/@keyframes tno-bg-breathe[^}]*filter:/);
+    // 槽位靠 DOM 顺序压层，主题侧不得再写 z-index（负 z-index + isolation 会让输入区高度一变就整组重新合成）
+    expect(css).not.toMatch(/\.theme-backdrop[^{]*\{[^}]*z-index/);
   });
 });

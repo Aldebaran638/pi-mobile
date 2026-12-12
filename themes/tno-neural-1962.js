@@ -1120,13 +1120,13 @@
 			   同一套内联 SVG 只写一次，当 mask-image 用：暗色铺冷青→暖白星光渐层，
 			   读起来是星轨；亮色不换图，只把填充改成深青墨水并给底层加 invert+hue-rotate，
 			   同一批曲线立刻变成档案纸上的函数图。位移量由 useBackdropParallax 写进 --bg-px-*。 */
+			/* 压层靠 DOM 顺序（槽位在内容之前），这里只负责激活，不要写 z-index */
 			[data-theme-plugin="${ID}"] .theme-backdrop { display: block; }
 			/* 底层：深空星云光晕 + 边缘天球弧线与四角星座（正文区留白），亮色只反色不重画 */
 			[data-theme-plugin="${ID}"] .theme-bg-base {
 				inset: -48px 0;
 				transform: translate3d(0, var(--bg-px-base, 0px), 0);
-				will-change: transform;
-				background-image:
+								background-image:
 					radial-gradient(ellipse 62% 46% at 18% 12%, rgba(32, 118, 146, 0.22) 0%, transparent 70%),
 					radial-gradient(ellipse 48% 38% at 82% 26%, rgba(84, 220, 211, 0.12) 0%, transparent 72%),
 					radial-gradient(ellipse 72% 55% at 50% 98%, rgba(28, 66, 128, 0.20) 0%, transparent 74%),
@@ -1139,8 +1139,7 @@
 			[data-theme-plugin="${ID}"] .theme-bg-far {
 				top: 0; left: 0; right: 0; bottom: -560px;
 				transform: translate3d(0, var(--bg-px-far, 0px), 0);
-				will-change: transform, opacity;
-				background: linear-gradient(135deg, #d8fbf8 0%, #7cece4 48%, #f6d598 100%);
+								background: linear-gradient(135deg, #d8fbf8 0%, #7cece4 48%, #f6d598 100%);
 				opacity: 0.85;
 				-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560' viewBox='0 0 560 560'%3E%3Cg fill='none' stroke='%23fff'%3E%3Cpath d='M0 140 C 90 48, 185 48, 280 140 S 470 232, 560 140' stroke-width='0.85' stroke-opacity='0.24'/%3E%3Cpath d='M0 410 C 110 350, 210 475, 320 405 S 465 340, 560 410' stroke-width='0.75' stroke-opacity='0.18' stroke-dasharray='4 7'/%3E%3Cpath d='M280 0 V560 M0 280 H560' stroke-width='0.6' stroke-opacity='0.09' stroke-dasharray='2 10'/%3E%3Cpath d='M138 72 L280 140 L422 208' stroke-width='0.7' stroke-opacity='0.14'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='34' cy='42' r='0.85' fill-opacity='0.55'/%3E%3Ccircle cx='138' cy='72' r='1.35' fill-opacity='0.82'/%3E%3Ccircle cx='280' cy='140' r='1.2' fill-opacity='0.72'/%3E%3Ccircle cx='422' cy='208' r='1.3' fill-opacity='0.80'/%3E%3Ccircle cx='520' cy='84' r='0.8' fill-opacity='0.48'/%3E%3Ccircle cx='78' cy='218' r='0.9' fill-opacity='0.52'/%3E%3Ccircle cx='196' cy='256' r='0.75' fill-opacity='0.42'/%3E%3Ccircle cx='366' cy='294' r='1.05' fill-opacity='0.62'/%3E%3Ccircle cx='492' cy='248' r='0.85' fill-opacity='0.50'/%3E%3Ccircle cx='112' cy='382' r='1.25' fill-opacity='0.76'/%3E%3Ccircle cx='248' cy='434' r='0.95' fill-opacity='0.58'/%3E%3Ccircle cx='320' cy='405' r='1.35' fill-opacity='0.82'/%3E%3Ccircle cx='468' cy='372' r='1.1' fill-opacity='0.68'/%3E%3Ccircle cx='64' cy='506' r='0.8' fill-opacity='0.46'/%3E%3Ccircle cx='216' cy='524' r='0.9' fill-opacity='0.54'/%3E%3Ccircle cx='408' cy='512' r='1.0' fill-opacity='0.60'/%3E%3C/g%3E%3C/svg%3E");
 				mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='560' viewBox='0 0 560 560'%3E%3Cg fill='none' stroke='%23fff'%3E%3Cpath d='M0 140 C 90 48, 185 48, 280 140 S 470 232, 560 140' stroke-width='0.85' stroke-opacity='0.24'/%3E%3Cpath d='M0 410 C 110 350, 210 475, 320 405 S 465 340, 560 410' stroke-width='0.75' stroke-opacity='0.18' stroke-dasharray='4 7'/%3E%3Cpath d='M280 0 V560 M0 280 H560' stroke-width='0.6' stroke-opacity='0.09' stroke-dasharray='2 10'/%3E%3Cpath d='M138 72 L280 140 L422 208' stroke-width='0.7' stroke-opacity='0.14'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='34' cy='42' r='0.85' fill-opacity='0.55'/%3E%3Ccircle cx='138' cy='72' r='1.35' fill-opacity='0.82'/%3E%3Ccircle cx='280' cy='140' r='1.2' fill-opacity='0.72'/%3E%3Ccircle cx='422' cy='208' r='1.3' fill-opacity='0.80'/%3E%3Ccircle cx='520' cy='84' r='0.8' fill-opacity='0.48'/%3E%3Ccircle cx='78' cy='218' r='0.9' fill-opacity='0.52'/%3E%3Ccircle cx='196' cy='256' r='0.75' fill-opacity='0.42'/%3E%3Ccircle cx='366' cy='294' r='1.05' fill-opacity='0.62'/%3E%3Ccircle cx='492' cy='248' r='0.85' fill-opacity='0.50'/%3E%3Ccircle cx='112' cy='382' r='1.25' fill-opacity='0.76'/%3E%3Ccircle cx='248' cy='434' r='0.95' fill-opacity='0.58'/%3E%3Ccircle cx='320' cy='405' r='1.35' fill-opacity='0.82'/%3E%3Ccircle cx='468' cy='372' r='1.1' fill-opacity='0.68'/%3E%3Ccircle cx='64' cy='506' r='0.8' fill-opacity='0.46'/%3E%3Ccircle cx='216' cy='524' r='0.9' fill-opacity='0.54'/%3E%3Ccircle cx='408' cy='512' r='1.0' fill-opacity='0.60'/%3E%3C/g%3E%3C/svg%3E");
@@ -1152,22 +1151,23 @@
 			[data-theme-plugin="${ID}"] .theme-bg-near {
 				top: 0; left: 0; right: 0; bottom: -680px;
 				transform: translate3d(0, var(--bg-px-near, 0px), 0);
-				will-change: transform, opacity;
-				background: radial-gradient(circle at 28% 32%, #8ef5ee 0%, #ecfcfb 46%, #ffd89b 100%);
+								background: radial-gradient(circle at 28% 32%, #8ef5ee 0%, #ecfcfb 46%, #ffd89b 100%);
 				opacity: calc(0.88 + var(--bg-scroll-glow, 0));
 				-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='680' height='680' viewBox='0 0 680 680'%3E%3Cg fill='none' stroke='%23fff'%3E%3Cpath d='M 44 260 Q 170 90, 340 210 T 636 160' stroke-width='0.85' stroke-opacity='0.22'/%3E%3Cpath d='M 96 540 Q 260 440, 420 520 T 620 460' stroke-width='0.75' stroke-opacity='0.16' stroke-dasharray='3 8'/%3E%3Cpath d='M486 102v20M476 112h20' stroke-width='0.75' stroke-opacity='0.52'/%3E%3Cpath d='M148 248v16M140 256h16' stroke-width='0.7' stroke-opacity='0.46'/%3E%3Cpath d='M252 489v18M243 498h18' stroke-width='0.7' stroke-opacity='0.48'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='96' cy='84' r='1.4' fill-opacity='0.84'/%3E%3Ccircle cx='284' cy='56' r='1.15' fill-opacity='0.70'/%3E%3Ccircle cx='486' cy='112' r='1.7' fill-opacity='0.94'/%3E%3Ccircle cx='612' cy='198' r='1.25' fill-opacity='0.74'/%3E%3Ccircle cx='148' cy='256' r='1.55' fill-opacity='0.88'/%3E%3Ccircle cx='340' cy='210' r='1.4' fill-opacity='0.84'/%3E%3Ccircle cx='544' cy='346' r='1.3' fill-opacity='0.78'/%3E%3Ccircle cx='78' cy='442' r='1.2' fill-opacity='0.72'/%3E%3Ccircle cx='252' cy='498' r='1.65' fill-opacity='0.92'/%3E%3Ccircle cx='420' cy='520' r='1.35' fill-opacity='0.82'/%3E%3Ccircle cx='604' cy='592' r='1.45' fill-opacity='0.84'/%3E%3Ccircle cx='178' cy='626' r='1.1' fill-opacity='0.64'/%3E%3C/g%3E%3C/svg%3E");
 				mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='680' height='680' viewBox='0 0 680 680'%3E%3Cg fill='none' stroke='%23fff'%3E%3Cpath d='M 44 260 Q 170 90, 340 210 T 636 160' stroke-width='0.85' stroke-opacity='0.22'/%3E%3Cpath d='M 96 540 Q 260 440, 420 520 T 620 460' stroke-width='0.75' stroke-opacity='0.16' stroke-dasharray='3 8'/%3E%3Cpath d='M486 102v20M476 112h20' stroke-width='0.75' stroke-opacity='0.52'/%3E%3Cpath d='M148 248v16M140 256h16' stroke-width='0.7' stroke-opacity='0.46'/%3E%3Cpath d='M252 489v18M243 498h18' stroke-width='0.7' stroke-opacity='0.48'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='96' cy='84' r='1.4' fill-opacity='0.84'/%3E%3Ccircle cx='284' cy='56' r='1.15' fill-opacity='0.70'/%3E%3Ccircle cx='486' cy='112' r='1.7' fill-opacity='0.94'/%3E%3Ccircle cx='612' cy='198' r='1.25' fill-opacity='0.74'/%3E%3Ccircle cx='148' cy='256' r='1.55' fill-opacity='0.88'/%3E%3Ccircle cx='340' cy='210' r='1.4' fill-opacity='0.84'/%3E%3Ccircle cx='544' cy='346' r='1.3' fill-opacity='0.78'/%3E%3Ccircle cx='78' cy='442' r='1.2' fill-opacity='0.72'/%3E%3Ccircle cx='252' cy='498' r='1.65' fill-opacity='0.92'/%3E%3Ccircle cx='420' cy='520' r='1.35' fill-opacity='0.82'/%3E%3Ccircle cx='604' cy='592' r='1.45' fill-opacity='0.84'/%3E%3Ccircle cx='178' cy='626' r='1.1' fill-opacity='0.64'/%3E%3C/g%3E%3C/svg%3E");
 				-webkit-mask-size: 680px 680px; mask-size: 680px 680px;
 				-webkit-mask-repeat: repeat; mask-repeat: repeat;
-				animation: tno-bg-breathe-near 9.5s ease-in-out infinite;
+				
 			}
 			/* 亮色：同一套遮罩，只换填充为深青墨水并降透明度；底层光晕反色成档案纸底 */
 			[data-theme-plugin="${ID}"][data-theme="light"] .theme-bg-base {
 				filter: invert(1) hue-rotate(175deg) saturate(0.75) opacity(0.55);
 			}
+			/* 亮色不呼吸：关键帧动的是 opacity，会让上面那套墨水曲线在档案纸上发灰 */
 			[data-theme-plugin="${ID}"][data-theme="light"] .theme-bg-far {
 				background: linear-gradient(135deg, #0b5c58 0%, #1d4c63 100%);
 				opacity: 0.52;
+				animation: none;
 			}
 			[data-theme-plugin="${ID}"][data-theme="light"] .theme-bg-near {
 				background: #0c6d68;
@@ -1189,8 +1189,9 @@
 			[data-theme-plugin="${ID}"][data-theme="light"] .theme-bg-vignette {
 				background: radial-gradient(circle at 50% 45%, transparent 58%, rgba(90, 74, 42, 0.14) 100%);
 			}
-			@keyframes tno-bg-breathe-far { 0%, 100% { filter: brightness(0.94); } 50% { filter: brightness(1.06); } }
-			@keyframes tno-bg-breathe-near { 0%, 100% { filter: brightness(0.97); } 50% { filter: brightness(1.12); } }
+			/* 呼吸只用 opacity：filter 会迫使压在它上面的毛玻璃每帧重新采样 */
+			@keyframes tno-bg-breathe-far { 0%, 100% { opacity: 0.78; } 50% { opacity: 0.9; } }
+							/* 近景不呼吸，只吃 --bg-scroll-glow 的透明度：两层同时常驻动画在手机上是白烧合成 */
 			@media (prefers-reduced-motion: reduce) {
 				[data-theme-plugin="${ID}"] .theme-bg-base,
 				[data-theme-plugin="${ID}"] .theme-bg-far,

@@ -121,15 +121,18 @@ try{
       return !(hit&&row.contains(hit));
     });
     const slot=document.querySelector(".theme-backdrop");
+    const box=slot.getBoundingClientRect();
+    const above=document.elementFromPoint(box.left+box.width/2,box.top+box.height/2)?.closest("#chat-messages")?"messages":"backdrop";
     return {rows:rows.length,blocked:blocked.map(row=>row.textContent.slice(0,24)),
       messagesZ:getComputedStyle(document.querySelector("#chat-messages")).zIndex,
-      slot:getComputedStyle(slot).display,slotZ:getComputedStyle(slot).zIndex};
+      slot:getComputedStyle(slot).display,slotZ:getComputedStyle(slot).zIndex,above};
   });
   assert.equal(stack.blocked.length,0,`弹层被遮挡: ${JSON.stringify(stack)}`);
   assert.ok(stack.rows>0,"模型弹层要有可点的行");
   assert.equal(stack.messagesZ,"auto","聊天内容层不得抬 z-index");
   assert.equal(stack.slot,"block","TNO 应激活背景槽位");
-  assert.equal(stack.slotZ,"-1","背景槽位必须在内容之下");
+  assert.equal(stack.slotZ,"auto","压层靠 DOM 顺序，槽位不得写 z-index");
+  assert.equal(stack.above,"messages","背景槽位必须在消息内容之下");
   await desktop.keyboard.press("Escape");
   await desktop.waitForFunction(()=>!document.querySelector("#model-pop"));
   await desktop.click(".app-sidebar .page-actions .primary");
