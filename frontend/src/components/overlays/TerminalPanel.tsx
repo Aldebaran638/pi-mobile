@@ -1,6 +1,6 @@
 import {useEffect,useState,type FormEvent} from "react";
 import {send} from "../../store/runtime";
-import {useOverlayStore} from "../../store/stores";
+import {notify,useOverlayStore} from "../../store/stores";
 import {useStickToBottom} from "../../hooks/useStickToBottom";
 import {Icon} from "../common/Icon";
 
@@ -58,7 +58,7 @@ export function TerminalPanel({close,closing}:{close:()=>void;closing?:boolean})
   const back=()=>useOverlayStore.setState({terminalId:undefined,terminalText:""});
   const kill=()=>{
     if(!term)return;
-    if(!armed){setArmed(true);return;}
+    if(!armed){setArmed(true);notify("再次点击结束终端");return;}
     send({type:"terminal-close",id:term.id});
     useOverlayStore.setState({terminalId:undefined,terminalText:""});
   };

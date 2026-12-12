@@ -134,7 +134,9 @@
 .queue-dock.open .q-body { grid-template-rows: 1fr; opacity: 1; }
 .q-inner { min-height: 0; margin: var(--sp-1) 0 var(--sp-1) var(--sp-3); padding-left: var(--sp-2); border-left: 1px solid var(--border); transition: border-color var(--dur-enter) var(--ease-std); }
 .queue-dock.open .q-inner { border-left-color: var(--accent); }
-.q-wrap { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--dur-exit) var(--ease-std), opacity var(--dur-exit) var(--ease-std); }
+/* 入场 0fr→1fr（挂载动画），出队 1fr→0fr（transition），都走 --ease-std */
+@keyframes q-slot-in { from { grid-template-rows: 0fr; opacity: 0; } to { grid-template-rows: 1fr; opacity: 1; } }
+.q-wrap { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--dur-exit) var(--ease-std), opacity var(--dur-exit) var(--ease-std); animation: q-slot-in var(--dur-enter) var(--ease-std) backwards; }
 .q-wrap.leaving { grid-template-rows: 0fr; opacity: 0; }
 .q-wrap > .q-slot { min-height: 0; overflow: hidden; }
 .q-item-head { display: flex; align-items: center; gap: var(--sp-1); width: 100%; min-width: 0; padding: var(--sp-1) 0; border: 0; background: none; color: var(--text); text-align: left; }
@@ -166,5 +168,5 @@
 @media (prefers-reduced-motion: reduce) {
 	.effort > svg { transition: none; }
 	.ct-pop, .drop-veil, .composer-adv, .composer { animation: none; }
-	.queue-dock, .q-body, .q-wrap, .q-item-body, .q-caret, .q-inner { transition: none; }
+	.queue-dock, .q-body, .q-wrap, .q-item-body, .q-caret, .q-inner { transition: none; animation: none; }
 }
