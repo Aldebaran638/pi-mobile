@@ -12,7 +12,14 @@
 .sidebar-lists { display: grid; gap: var(--sp-3); padding: var(--sp-2); }
 .sidebar-section { display: grid; gap: var(--sp-1); min-width: 0; }
 .sidebar-section-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2) 0; color: var(--muted); font-size: .74rem; font-weight: 700; letter-spacing: .04em; }
-.sidebar-section-head > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-section-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-1); padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; }
+.sidebar-section-toggle > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-caret { flex: none; transition: transform var(--dur-micro) var(--ease-std); }
+.sidebar-section.open .sidebar-caret { transform: rotate(90deg); }
+/* 折叠：0fr ↔ 1fr，和聊天区的折叠卡同一套 */
+.sidebar-section-body { display: grid; grid-template-rows: 0fr; overflow: hidden; transition: grid-template-rows var(--dur-enter) var(--ease-std), opacity var(--dur-enter) var(--ease-std); opacity: 0; }
+.sidebar-section.open .sidebar-section-body { grid-template-rows: 1fr; opacity: 1; }
+.sidebar-section-inner { min-height: 0; overflow: hidden; }
 .sidebar-note { margin: 0; padding: 0 var(--sp-2); font-size: .78rem; }
 .sidebar-error { display: grid; gap: var(--sp-1); justify-items: start; color: var(--red); }
 .sidebar-error .ui-btn { padding: 2px var(--sp-2); font-size: .74rem; }
@@ -51,6 +58,7 @@
   .drawer-scrim { display: block; position: fixed; inset: 0; z-index: calc(var(--z-overlay) - 1); border: 0; background: var(--overlay-scrim); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--dur-drawer) var(--ease-out-soft), visibility var(--dur-drawer); }
   .drawer-open .drawer-scrim { opacity: 1; visibility: visible; pointer-events: auto; }
 }
-@media (prefers-reduced-motion: reduce) { .app-shell, .app-sidebar, .drawer-scrim { transition: none; } }
+@media (hover: hover) { .sidebar-section-toggle:hover { color: var(--text); } }
+@media (prefers-reduced-motion: reduce) { .app-shell, .app-sidebar, .drawer-scrim, .sidebar-section-body, .sidebar-caret { transition: none; } }
 
 .sidebar-recents > summary { padding: var(--sp-2) var(--sp-3); color: var(--muted); }
