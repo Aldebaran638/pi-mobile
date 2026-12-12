@@ -1,4 +1,5 @@
 import {useMemo} from "react";
+import {Disclosure} from "../common/Disclosure";
 import type {Model} from "../../domain/protocol";
 import {resolveModelVendor,resolveVendor,vendorNames,type Vendor} from "../../domain/modelVendor";
 import {send} from "../../store/runtime";
@@ -16,12 +17,12 @@ const builtinIcons: Record<string, string | undefined> = DEFAULT_THEME.icons.mod
 export function ModelMark({model,variant="model",size=20}:{model?:Model|null;variant?:"model"|"provider";size?:number}){
   const icons=useTheme(s=>s.active.icons?.models);
   const vendor=model?(variant==="provider"?resolveVendor(model.provider,model.name,model.id):resolveModelVendor(model)):undefined;
-  if(!vendor)return <Icon slot="model" size={size}/>;
+  if(!vendor)return <Icon slot="model" size={size} className="ic model-mark"/>;
   const themed=icons?.[vendor];
-  if(themed&&themed!==builtinIcons[vendor])return <Glyph markup={themed} size={size}/>;
+  if(themed&&themed!==builtinIcons[vendor])return <Glyph markup={themed} size={size} className="ic model-mark"/>;
   const builtin=builtinIcons[vendor];
-  if(builtin)return <Glyph markup={builtin} size={size}/>;
-  return <Icon slot="model" size={size}/>;
+  if(builtin)return <Glyph markup={builtin} size={size} className="ic model-mark"/>;
+  return <Icon slot="model" size={size} className="ic model-mark"/>;
 }
 
 // 供应商标题：认识的就给厂家名，再补上原始 id（provier id 往往很长，缩略显示）。
@@ -40,13 +41,14 @@ export function ModelPicker({closing}:{closing?:boolean}={}){
     {groups.map(([provider,group])=>{
       const label=providerLabel(provider);
       const isActive=provider===active?.provider;
-      return <details className="model-group" key={provider} open={isActive||groups.length===1?true:undefined}>
-        <summary className={isActive?"active":""} title={provider}><ModelMark model={group[0]} variant="provider"/><span className="provider-name">{label.vendor??label.raw}</span>{label.vendor&&<span className="provider-id">{label.raw}</span>}<small>{group.length}</small></summary>
+      return <Disclosure key={provider} className="model-group" defaultOpen={isActive||groups.length===1} summary={<>
+        <ModelMark model={group[0]} variant="provider"/><span className="provider-name">{label.vendor??label.raw}</span>{label.vendor&&<span className="provider-id">{label.raw}</span>}<small>{group.length}</small>
+      </>}>
         {group.map(model=>{
           const current=model.id===active?.id&&model.provider===active?.provider;
           return <button className="model-row" key={model.id} type="button" aria-pressed={current} title={model.id} onClick={()=>send({type:"model",provider:model.provider,id:model.id})}><ModelMark model={model} size={16}/><span>{model.name}</span>{current&&<Icon slot="ui.toolOk" size={16}/>}</button>;
         })}
-      </details>;
+      </Disclosure>;
     })}
   </div>;
 }

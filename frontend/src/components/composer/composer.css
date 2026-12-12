@@ -39,6 +39,11 @@
 /* 保持 static：让输入区弹层的 containing block 落到 .composer，才能在聊天栏里居中 */
 .ct-cell { min-width: 0; }
 .ct-caption { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; }
+/* 部分厂家（deepseek / qwen）的图形贴着 24 视口边缘，描边会被 SVG 视口切掉一条边 */
+.model-mark { overflow: visible; }
+/* 模型按钮的文字：宽屏尽量给全名，手机只留图标 */
+#model-btn-label { max-width: min(46vw,260px); }
+@media (max-width: 640px) { #model-btn-label { display: none; } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes rise-in { from { opacity: 0; transform: translateY(var(--sp-1)) scale(.985); } }
 /* 输入区弹层：贴在输入区上沿、在聊天栏内水平居中，从下方抽出来（宽度按各自内容定，见下方各弹层）。
@@ -98,6 +103,7 @@
 .model-group > summary.active .provider-name { color: var(--accent); }
 .model-group > summary .provider-id { flex: 1; min-width: 0; font-size: .68rem; font-family: var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .model-group > summary small { flex: none; font-size: .68rem; color: var(--muted); padding: 0 var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius-pill); }
+.model-group .disclosure-inner { min-height: 0; overflow: hidden; }
 /* 模型行：缩进到供应商名下面，字号比供应商标签大 */
 .model-group .model-row { padding-inline-start: var(--sp-5); font-size: .9rem; gap: var(--sp-2); }
 .model-group .model-row .ic { opacity: .75; }
@@ -159,7 +165,7 @@
 .drop-veil { animation: fade-in var(--dur-fast) var(--ease-out-soft) backwards; pointer-events: none; position: fixed; z-index: var(--z-overlay); display: grid; place-content: center; justify-items: center; inset: 0; background: var(--overlay-scrim); color: var(--text); }
 /* 手机端模型弹层是居中定位（transform 被占用），所以只淡入不位移 */
 @media (max-width: 580px) { .ct-caption { max-width: 80px; } }
-@media (max-width: 400px) { .ct-btn { min-width: 36px; } .ct-caption { display: none; } #model-btn-label { display: block; max-width: 70px; } }
+@media (max-width: 400px) { .ct-btn { min-width: 36px; } .ct-caption { display: none; } }
 @media (hover: hover) {
 	.model-row:hover,.popover-row:hover { background: var(--surface-3); }
 	.q-head:hover, .q-item-head:hover { color: var(--accent); }
