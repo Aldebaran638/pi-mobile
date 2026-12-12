@@ -7,7 +7,7 @@ const sent:unknown[]=[];
 vi.mock("../src/store/runtime",()=>({
   send:(message:unknown)=>{sent.push(message);return true;},
   submitPrompt:(_file:string,queue?:"steer"|"followUp")=>{sent.push({type:"prompt",queue});},
-  refreshSession:()=>{},
+  refreshSession:()=>{sent.push({type:"refresh"});},
   api:{fileUrl:()=>""},
 }));
 
@@ -131,5 +131,11 @@ describe("全局快捷键", () => {
     setup();
     press(document.body,"p",{altKey:true});
     expect(sent).toEqual([{type:"plan-mode"}]);
+  });
+
+  test("Alt+R 从会话文件刷新状态", () => {
+    setup();
+    press(document.body,"r",{altKey:true});
+    expect(sent).toEqual([{type:"refresh"}]);
   });
 });

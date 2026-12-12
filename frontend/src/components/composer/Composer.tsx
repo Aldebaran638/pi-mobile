@@ -44,7 +44,8 @@ export function Composer({sessionFile}:{sessionFile:string}){
     document.addEventListener("keydown",escape);document.addEventListener("pointerdown",outside);
     return()=>{document.removeEventListener("keydown",escape);document.removeEventListener("pointerdown",outside);};
   },[close,popup]);
-  // Shift+Tab 轮换权限模式，Alt+P 切计划模式。挂在 document 上：焦点在输入框里也要能按。
+  // Shift+Tab 轮换权限模式，Alt+P 切计划模式，Alt+R 从会话文件刷新状态。
+  // 挂在 document 上：焦点在输入框里也要能按。
   useEffect(()=>{
     const keys=(event:KeyboardEvent)=>{
       if(event.key==="Tab"&&event.shiftKey&&!event.altKey&&!event.ctrlKey&&!event.metaKey){
@@ -55,7 +56,10 @@ export function Composer({sessionFile}:{sessionFile:string}){
         return;
       }
       if(event.altKey&&!event.ctrlKey&&!event.metaKey&&(event.key==="p"||event.key==="P")){
-        event.preventDefault();send({type:"plan-mode"});
+        event.preventDefault();send({type:"plan-mode"});return;
+      }
+      if(event.altKey&&!event.ctrlKey&&!event.metaKey&&(event.key==="r"||event.key==="R")){
+        event.preventDefault();refreshSession();
       }
     };
     document.addEventListener("keydown",keys);
@@ -71,7 +75,7 @@ export function Composer({sessionFile}:{sessionFile:string}){
     <div className="composer-inner read-width">
       <QueueDock queue={chat.queue}/>
       {(busy||session?.drift||(session?.contextUsage?.percent??0)>75)&&<div className="composer-adv" id="composer-adv">
-        <button className={`adv-btn${session?.drift?" drift":""}`} id="btn-refresh" title="从会话文件刷新状态" aria-label="刷新" onClick={refreshSession}><Icon slot="refresh"/></button>
+        <button className={`adv-btn${session?.drift?" drift":""}`} id="btn-refresh" title="从会话文件刷新状态 (Alt+R)" aria-label="刷新" onClick={refreshSession}><Icon slot="refresh"/></button>
         <button className={`adv-btn${session?.compacting?" busy":""}`} id="btn-compact" title="压缩上下文" aria-label="压缩上下文" onClick={()=>send({type:session?.compacting?"abort":"compact"})}><Icon slot="compact"/></button>
         {chat.streaming&&<><button className="adv-btn" id="btn-steer" aria-label="转向当前回合" title="插入当前回合 (Ctrl+Shift+Enter)" disabled={!ready} onClick={()=>submitPrompt(sessionFile,"steer")}><Icon slot="steer"/></button><button className="adv-btn" id="btn-queue" aria-label="排队为跟进消息" title="排队为跟进消息 (Ctrl+Enter)" disabled={!ready} onClick={()=>submitPrompt(sessionFile,"followUp")}><Icon slot="queue"/></button></>}
       </div>}
