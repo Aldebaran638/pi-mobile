@@ -36,7 +36,7 @@ export function Effort({level}:{level:string}){
   const icons=useTheme(s=>s.active.icons);
   return <span className="effort">{levels.map((value,index)=><Glyph key={value} markup={icons?.effort?.[index]??DEFAULT_THEME.icons.effort[index]??""} stroke={icons?.effortWidths?.[index]??widths[index]} className={tier(level)===index?"ic on":"ic"}/>)}</span>;
 }
-export function ThinkPicker({level,model,close}:{level:string;model?:Model|null;close:()=>void}){
+export function ThinkPicker({level,model,close,closing}:{level:string;model?:Model|null;close:()=>void;closing?:boolean}){
   const theme=useTheme(s=>s.active);
   const widget=theme.widgets?.thinkSelector??"slider";
   const permitted=permittedLevels(model);
@@ -64,7 +64,7 @@ export function ThinkPicker({level,model,close}:{level:string;model?:Model|null;
   },[widget,theme,provider,modelId]);
   const current=[preview,level].find(value=>value&&permitted.includes(value))??permitted[0]??"off";
   const actualIndex=Math.max(0,permitted.indexOf(current));
-  return <div className="ct-pop ct-pop-think" id="think-pop"><p className="pop-title">思考强度 · <span className="tsl-cur">{thinkLabel(current)}</span></p>
+  return <div className={`ct-pop ct-pop-think${closing?" closing":""}`} id="think-pop"><p className="pop-title">思考强度 · <span className="tsl-cur">{thinkLabel(current)}</span></p>
     {typeof widget==="object"?<div ref={ref}/>:<div className={`think-widget think-${widget}`}>
       {widget==="slider"&&permitted.length>1&&<input aria-label="思考强度" className="tsl-track" type="range" min={0} max={permitted.length-1} value={actualIndex}
         onChange={event=>{const index=Number(event.target.value);if(event.nativeEvent instanceof KeyboardEvent)commit(index);else setPreview(permitted[index]);}}

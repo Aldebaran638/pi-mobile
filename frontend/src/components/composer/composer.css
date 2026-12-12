@@ -17,7 +17,9 @@
 @media (max-width: 520px) { .ctx-total { display: none; } }
 .ctx-chip.warn .ctx-fill { background: var(--yellow); }
 .ctx-chip.danger .ctx-fill { background: var(--red); }
-.composer { flex: none; background: var(--surface-0); position: relative; padding-bottom: var(--safe-b); }
+/* 输入区入场：从下往上浮一点，避免整块硬切出现 */
+@keyframes composer-in { from { opacity: 0; transform: translateY(10px); } }
+.composer { flex: none; background: var(--surface-0); position: relative; padding-bottom: var(--safe-b); animation: composer-in var(--dur-enter) var(--ease-out-soft) backwards; }
 .composer-inner { position: relative; padding-inline: var(--sp-3); }
 .composer-main,.composer-adv,.composer-tools { display: flex; align-items: center; min-width: 0; }
 .composer-main { gap: var(--sp-1); }
@@ -28,13 +30,48 @@
 .ct-btn[aria-pressed="true"],.ct-btn[aria-expanded="true"],.send-btn.ready,.bang.mode-1 { color: var(--accent); }
 .send-btn.is-stop { color: var(--red); }
 .bang.mode-2,.adv-btn.drift { color: var(--yellow); }
-.ct-cell { position: relative; min-width: 0; }
+/* 保持 static：让输入区弹层的 containing block 落到 .composer，才能在聊天栏里居中 */
+.ct-cell { min-width: 0; }
 .ct-caption { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes rise-in { from { opacity: 0; transform: translateY(var(--sp-1)) scale(.985); } }
-.ct-pop { animation: rise-in var(--dur-enter) var(--ease-out-soft) backwards; position: absolute; z-index: var(--z-pop); right: 0; bottom: 100%; width: max-content; max-width: min(420px,calc(100vw - 24px)); max-height: min(49dvh,450px); overflow: auto; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-up); padding: var(--sp-2); }
-.ct-pop-model { width: min(420px,calc(100vw - 24px)); }
-.file-chooser { right: auto; left: 0; }
+/* 输入区弹层：贴在输入区上沿、在聊天栏内水平居中，从下方抽出来（宽度按各自内容定，见下方各弹层）。
+   用 absolute 而不是 fixed：containing block 就是 .composer，桌面端有侧栏时居中于聊天栏而不是整窗。 */
+.ct-pop {
+	position: absolute;
+	left: 50%;
+	bottom: 100%;
+	margin-bottom: var(--sp-2);
+	z-index: var(--z-pop);
+	width: fit-content;
+	max-width: min(440px, calc(100vw - 24px));
+	max-height: min(56dvh, 480px);
+	overflow: auto;
+	padding: var(--sp-2);
+	background: var(--surface-2);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	box-shadow: var(--shadow-up);
+	transform: translateX(-50%);
+	transform-origin: 50% calc(100% + var(--sp-2));
+	animation: sheet-rise var(--dur-enter) var(--ease-out-soft) backwards;
+}
+/* 从输入区上沿"拉"出来：位移 + 轻微缩放，起点贴近输入区所以像抽屉 */
+@keyframes sheet-rise {
+	from { opacity: 0; transform: translate(-50%, 22px) scale(.97); }
+	to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+/* 退场：缩回输入区并淡出，比入场快一点 */
+.ct-pop.closing { animation: sheet-fall var(--dur-exit) var(--ease-std) forwards; pointer-events: none; }
+@keyframes sheet-fall {
+	from { opacity: 1; transform: translate(-50%, 0) scale(1); }
+	to { opacity: 0; transform: translate(-50%, 14px) scale(.98); }
+}
+/* 三个弹层的宽度按内容定：权限只有三档，思考强度的游标尺需要横向空间 */
+.ct-pop-perm { min-width: 216px; }
+.ct-pop-think { width: fit-content; min-width: min(340px, calc(100vw - 24px)); }
+.ct-pop-model { width: min(420px, calc(100vw - 24px)); }
+.file-chooser { min-width: 232px; }
 .pop-title { margin: var(--sp-1) var(--sp-2); color: var(--muted); }
 .popover-row,.model-row { min-height: 36px; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2); border: 0; background: none; text-align: left; border-radius: var(--radius-sm); }
 .model-row,.popover-row { width: 100%; }.model-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -74,7 +111,7 @@
 .queue-pop p { display: flex; gap: var(--sp-2); }
 .drop-veil { animation: fade-in var(--dur-fast) var(--ease-out-soft) backwards; pointer-events: none; position: fixed; z-index: var(--z-overlay); display: grid; place-content: center; justify-items: center; inset: 0; background: var(--overlay-scrim); color: var(--text); }
 /* 手机端模型弹层是居中定位（transform 被占用），所以只淡入不位移 */
-@media (max-width: 580px) { .ct-pop-model { animation: fade-in var(--dur-fast) var(--ease-out-soft) backwards; position: fixed; right: 50%; transform: translateX(50%); bottom: calc(var(--safe-b) + 96px); } .ct-caption { max-width: 80px; } }
+@media (max-width: 580px) { .ct-caption { max-width: 80px; } }
 @media (max-width: 400px) { .ct-btn { min-width: 36px; } .ct-caption { display: none; } #model-btn-label { display: block; max-width: 70px; } }
 @media (hover: hover) { .model-row:hover,.popover-row:hover { background: var(--surface-3); } }
 @media (prefers-reduced-motion: reduce) { .effort > svg { transition: none; } .ct-pop, .queue-pop, .drop-veil { animation: none; } }

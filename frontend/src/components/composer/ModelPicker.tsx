@@ -30,12 +30,12 @@ function providerLabel(provider:string){
   return {vendor:vendor?vendorNames[vendor]:undefined,raw:provider};
 }
 
-export function ModelPicker(){
+export function ModelPicker({closing}:{closing?:boolean}={}){
   const models=useChatStore(s=>s.models),active=useChatStore(s=>s.session?.model);
   const groups=useMemo(()=>{
     const list=new Map<string,Model[]>();for(const model of models){const group=list.get(model.provider)??[];group.push(model);list.set(model.provider,group);}return [...list];
   },[models]);
-  return <div className="ct-pop ct-pop-model" id="model-pop" aria-label="模型目录">
+  return <div className={`ct-pop ct-pop-model${closing?" closing":""}`} id="model-pop" aria-label="模型目录">
     <p className="pop-title">模型</p>{!groups.length&&<p className="muted">没有可用模型</p>}
     {groups.map(([provider,group])=>{
       const label=providerLabel(provider);

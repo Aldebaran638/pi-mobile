@@ -7,8 +7,8 @@ import {ModelPicker} from "./ModelPicker";
 export const permissionNames:Record<PermissionMode,string>={strict:"严格",ask:"询问",allow:"放行"};
 export const ModelsPopup=ModelPicker;
 export const permissionModes:PermissionMode[]=["strict","ask","allow"];
-export function PermissionPopup({current,close}:{current:PermissionMode;close:()=>void}){
-  return <div className="ct-pop ct-pop-perm" id="perm-pop">{permissionModes.map(mode=><button type="button" className="popover-row" aria-pressed={mode===current} onClick={()=>{send({type:"permission-mode",mode});close();}} key={mode}><Icon slot={`permModes.${mode}`}/>{permissionNames[mode]}</button>)}</div>;
+export function PermissionPopup({current,close,closing}:{current:PermissionMode;close:()=>void;closing?:boolean}){
+  return <div className={`ct-pop ct-pop-perm${closing?" closing":""}`} id="perm-pop">{permissionModes.map(mode=><button type="button" className="popover-row" aria-pressed={mode===current} onClick={()=>{send({type:"permission-mode",mode});close();}} key={mode}><Icon slot={`permModes.${mode}`}/>{permissionNames[mode]}</button>)}</div>;
 }
 export function QueueDock({queue}:{queue:Chat["queue"]}){
   const [open,setOpen]=useState(false);

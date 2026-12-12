@@ -3,6 +3,9 @@
 .app-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; position: relative; }
 .app-sidebar { min-height: 0; display: flex; flex-direction: column; background: var(--surface-1); border-right: 1px solid var(--border); overflow: hidden; min-width: 0; }
 .sidebar-header, .topbar { display: flex; align-items: center; gap: var(--sp-2); padding: var(--safe-t) var(--sp-4) 0; min-height: calc(54px + var(--safe-t)); background: var(--surface-0); }
+/* 顶栏入场：轻轻从上方落下，和输入区的上浮成对 */
+@keyframes topbar-in { from { opacity: 0; transform: translateY(-6px); } }
+.topbar { animation: topbar-in var(--dur-enter) var(--ease-out-soft) backwards; }
 .sidebar-header { background: var(--surface-1); }
 .sidebar-body { min-height: 0; overflow: auto; flex: 1; padding-bottom: var(--safe-b); }
 .sidebar-links { display: grid; padding: var(--sp-2); }

@@ -1,6 +1,6 @@
 // 输入框快捷键：开头 ! 切指令模式、生成中 Ctrl+Enter 排队 / Ctrl+Shift+Enter 插入、
 // Shift+Tab 轮权限、Alt+P 切计划模式。
-import {cleanup,fireEvent,render} from "@testing-library/react";
+import {cleanup,fireEvent,render,waitFor} from "@testing-library/react";
 import {afterEach,beforeEach,describe,expect,test,vi} from "vitest";
 
 const sent:unknown[]=[];
@@ -97,12 +97,14 @@ describe("Esc 暂停", () => {
     expect(sent).toEqual([]);
   });
 
-  test("有弹层时 Esc 只关弹层，不打断回合", () => {
+  test("有弹层时 Esc 只关弹层，不打断回合", async () => {
     const input=setup(true);
     fireEvent.click(document.querySelector("#btn-perm")!);
     expect(document.querySelector("#perm-pop")).not.toBeNull();
     press(input,"Escape");
-    expect(document.querySelector("#perm-pop")).toBeNull();
+    // 关闭先播退场动画（.closing），--dur-exit 之后才卸载
+    expect(document.querySelector("#perm-pop")?.classList.contains("closing")).toBe(true);
+    await waitFor(()=>expect(document.querySelector("#perm-pop")).toBeNull());
     expect(sent).toEqual([]);
   });
 
