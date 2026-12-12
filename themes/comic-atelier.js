@@ -1,10 +1,10 @@
-// 漫彩画室（Comic Atelier · 浪漫手绘版）— π Mobile 文艺漫画与水彩绘画主题插件
-// 独立重塑全部图标形态、水彩画室色彩、浪漫手绘动效与华尔兹式 π 物理阻尼。
+// 漫彩画室（Comic Atelier · 独立版画手绘版）— π Mobile 艺术漫画与绘画主题插件
+// 彻底摆脱 π 字母与固有动作束缚：以「蘸水笔尖×泼墨弧环」为多态艺术徽标，中性文艺版画配色（柿红×钴蓝×松石×暖棉纸/深岩灰）。
 (() => {
 	const ID = "comic-atelier";
 
-	// 7 档水彩调色盘颜料点（24x24）：空心线稿圆环逐颗绽放为饱满颜料点，满载绽放四角星芒
-	const buildWatercolorEffort = (filled, maxAura) => {
+	// 7 档水彩颜料盒思考强度图标（24x24）：6 颗圆润颜料槽逐颗注满，满载绽放八向放射墨线
+	const buildPaletteEffort = (filled, maxAura) => {
 		const dabs = [
 			[5.8, 9.6], [10.0, 9.6], [14.2, 9.6],
 			[5.8, 14.4], [10.0, 14.4], [14.2, 14.4]
@@ -20,7 +20,7 @@
 			: "";
 		return (
 			aura +
-			'<rect x="2.6" y="5.6" width="15.2" height="12.8" rx="4.2" stroke-width="1.6"/>' +
+			'<rect x="2.6" y="5.6" width="15.2" height="12.8" rx="3.8" stroke-width="1.6"/>' +
 			'<path d="M17.8 9.2c1.9 0 3.2 1.2 3.2 2.8s-1.3 2.8-3.2 2.8" stroke-width="1.5"/>' +
 			circles
 		);
@@ -29,88 +29,94 @@
 	const plugin = {
 		id: ID,
 		name: "漫彩画室",
-		swatch: "#ff6b8b",
+		swatch: "#ff7849",
 		tokens: {
 			common: {
-				"--radius-sm": "8px",
-				"--radius": "14px",
-				"--radius-md": "18px",
-				"--radius-lg": "24px",
+				"--radius-sm": "7px",
+				"--radius": "12px",
+				"--radius-md": "16px",
+				"--radius-lg": "20px",
 				"--radius-pill": "999px"
 			},
 			dark: {
-				/* 星空画室：夜幕靛紫水彩纸 + 珊瑚玫瑰主色 + 柠檬月光微光 */
-				"--accent": "#ff6b8b",
-				"--accent-strong": "#ff4772",
-				"--pi-spark": "#ffe066",
-				"--accent-bg": "#381c2e",
-				"--accent-ink": "#1a0a14",
-				"--accent-soft": "rgba(255, 107, 139, 0.20)",
-				"--caret": "#ffe066",
-				/* 4 档夜色画布表面层级 */
-				"--surface-0": "#141120",
-				"--surface-1": "#1d182e",
-				"--surface-2": "#26203c",
-				"--surface-3": "#332b4f",
-				"--user-bg": "#2e2347",
-				"--code-bg": "#0f0c19",
-				"--border": "#463c6b",
-				"--border-hover": "#ff6b8b",
-				"--text": "#fbf6ef",
-				"--muted": "#b2a6cc",
-				/* 浪漫画材功能语义色（薄荷水彩 / 玫瑰朱砂 / 暖阳蜡笔） */
-				"--green": "#43e0b5",
-				"--red": "#ff5e73",
-				"--yellow": "#ffe066",
-				"--green-bg": "#123029",
-				"--red-bg": "#3a1722",
-				"--yellow-bg": "#352a13",
-				"--red-ink": "#ffc0c9",
-				"--green-soft": "rgba(67, 224, 181, 0.17)",
-				"--yellow-soft": "rgba(255, 224, 102, 0.19)"
+				/* 午夜版画室：中性深岩灰画桌 + 柿橘马克笔主色 + 松石青微光 + 姜黄蜡笔光标 */
+				"--accent": "#ff7849",
+				"--accent-strong": "#f25c2a",
+				"--pi-spark": "#38d9c0",
+				"--accent-bg": "#332018",
+				"--accent-ink": "#180d08",
+				"--accent-soft": "rgba(255, 120, 73, 0.19)",
+				"--caret": "#f6c445",
+				/* 4 档中性深岩灰表面层级 */
+				"--surface-0": "#12151c",
+				"--surface-1": "#1a1e28",
+				"--surface-2": "#232836",
+				"--surface-3": "#2e3547",
+				"--user-bg": "#1d2734",
+				"--code-bg": "#0d1016",
+				"--border": "#3b4459",
+				"--border-hover": "#ff7849",
+				"--text": "#f5f2eb",
+				"--muted": "#9ea7b8",
+				/* 多彩画材功能语义色（松石绿 / 朱砂红 / 姜黄蜡笔） */
+				"--green": "#38d9a9",
+				"--red": "#ff5a52",
+				"--yellow": "#f6c445",
+				"--green-bg": "#122d27",
+				"--red-bg": "#361918",
+				"--yellow-bg": "#332912",
+				"--red-ink": "#ffb8b3",
+				"--green-soft": "rgba(56, 217, 169, 0.16)",
+				"--yellow-soft": "rgba(246, 196, 69, 0.18)"
 			},
 			light: {
-				/* 晨光手账：柔暖奶油棉纸 + 玫瑰绯红马克笔 + 暖杏水彩底 */
-				"--accent": "#d62d54",
-				"--accent-strong": "#b51b3f",
-				"--pi-spark": "#f59e0b",
-				"--accent-bg": "#ffe6ec",
+				/* 晨光画册：原浆暖白棉纸 + 柿红朱砂主色 + 钴蓝墨滴微光 + 炭墨线条 */
+				"--accent": "#c23e13",
+				"--accent-strong": "#9e300c",
+				"--pi-spark": "#2563eb",
+				"--accent-bg": "#fceae2",
 				"--accent-ink": "#fffdf9",
-				"--accent-soft": "rgba(214, 45, 84, 0.14)",
-				"--caret": "#d62d54",
-				/* 4 档奶油速写纸表面层级 */
-				"--surface-0": "#fdf8ef",
-				"--surface-1": "#f6ede0",
-				"--surface-2": "#fffefa",
-				"--surface-3": "#ece0cc",
-				"--user-bg": "#fff0d6",
-				"--code-bg": "#f7f0e4",
-				"--border": "#cdbba2",
-				"--border-hover": "#d62d54",
-				"--text": "#21192b",
-				"--muted": "#645873",
-				/* 日间高对比度画材语义色（WCAG AA+） */
-				"--green": "#0c8a6c",
-				"--red": "#c81d42",
-				"--yellow": "#985900",
-				"--green-bg": "#dcf6ef",
-				"--red-bg": "#fde4ea",
-				"--yellow-bg": "#fff0cc",
-				"--red-ink": "#9c1432",
-				"--green-soft": "rgba(12, 138, 108, 0.13)",
-				"--yellow-soft": "rgba(152, 89, 0, 0.14)"
+				"--accent-soft": "rgba(217, 78, 31, 0.13)",
+				"--caret": "#c23e13",
+				/* 4 档温暖棉纸表面层级 */
+				"--surface-0": "#faf6ee",
+				"--surface-1": "#f2eadc",
+				"--surface-2": "#fffdf9",
+				"--surface-3": "#e5dac7",
+				"--user-bg": "#edf2ea",
+				"--code-bg": "#f4ede0",
+				"--border": "#c4b9a6",
+				"--border-hover": "#c23e13",
+				"--text": "#1c2026",
+				"--muted": "#56606e",
+				/* 日间高对比度版画语义色（WCAG AA+） */
+				"--green": "#0b755a",
+				"--red": "#c42828",
+				"--yellow": "#9a6300",
+				"--green-bg": "#ddf4ec",
+				"--red-bg": "#fbe5e5",
+				"--yellow-bg": "#fbf0cf",
+				"--red-ink": "#961c1c",
+				"--green-soft": "rgba(14, 133, 103, 0.13)",
+				"--yellow-soft": "rgba(154, 99, 0, 0.14)"
 			}
 		},
 		icons: {
-			/* 浪漫花体蘸水笔手绘 π：丝带飘逸顶弧 + 舞动花体笔锋 + 漂浮四芒星花与小月牙（48x48） */
+			/* 彻底告别 π 字母：分层「斜跃蘸水钢笔尖 × 泼墨飞白圆弧 × 飞溅墨滴」多态徽标（48x48） */
 			pi:
-				'<path d="M37.5 6.8 Q38.5 10.4 42.1 11.4 Q38.5 12.4 37.5 16 Q36.5 12.4 32.9 11.4 Q36.5 10.4 37.5 6.8 Z" fill="currentColor" stroke="none" opacity="0.9"/>' +
-				'<circle cx="9.6" cy="9.8" r="2.1" fill="currentColor" stroke="none" opacity="0.45"/>' +
-				'<circle cx="40.2" cy="36.6" r="1.7" fill="currentColor" stroke="none" opacity="0.55"/>' +
-				'<path d="M6.8 33.5 C8.5 39.2 13.5 42.2 19.2 41.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2.5 3.2" opacity="0.48" data-fixed-stroke="1"/>' +
-				'<path data-pi-stroke="1" d="M8.5 19.2 C13.5 11.2 26.8 11.8 34.8 15.8 C37.2 17 39.5 15.6 40.6 13.4 M19.6 15.4 C17.8 23.8 16.2 31.6 12.6 36.8 C11.4 38.4 9.5 38.2 9 36.8 M29.2 15.4 C27.8 24.6 28.4 33.8 33.8 36.6 C36.2 37.8 38.4 36.6 39.2 34.4" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>',
+				'<path class="ca-arc" data-pi-stroke="1" d="M11.5 34.5 C6.5 26 9.5 13 19.5 9.2 C29.2 5.6 39.2 11.4 40.6 21.4 C41.8 29.8 36 37.8 27.6 39.6" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="98" stroke-dashoffset="0" opacity="0.88"/>' +
+				'<g class="ca-nib">' +
+					'<path d="M16.5 31.5 L20.8 18.6 L33.8 14.2 L29.4 27.2 Z" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" data-fixed-stroke="1"/>' +
+					'<path d="M33.8 14.2 L24.6 23.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" data-fixed-stroke="1"/>' +
+					'<circle cx="23.4" cy="24.6" r="2.1" fill="currentColor" stroke="none"/>' +
+					'<path d="M14.2 33.8 L17.6 30.4" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" data-fixed-stroke="1"/>' +
+				'</g>' +
+				'<circle class="ca-drop ca-drop-1" cx="38.2" cy="9.6" r="2.3" fill="currentColor" stroke="none" opacity="0.9"/>' +
+				'<circle class="ca-drop ca-drop-2" cx="10.2" cy="14.2" r="1.6" fill="currentColor" stroke="none" opacity="0.62"/>' +
+				'<circle class="ca-drop ca-drop-3" cx="21.4" cy="40.8" r="1.4" fill="currentColor" stroke="none" opacity="0.56"/>' +
+				'<path class="ca-spark-star" d="M35.5 34.2 L37.2 37.6 L40.6 39.2 L37.2 40.8 L35.5 44.2 L33.8 40.8 L30.4 39.2 L33.8 37.6 Z" fill="currentColor" stroke="none" opacity="0.78"/>',
 
-			/* 破茧成蝶思考图标（20x20）：收起时化为饱满丝绒蚕茧，展开时破茧化蝶展翅绽放，流式思考时蝶舞翩飞 */
+			/* 破茧成蝶思考图标（20x20）：收起为饱满手绘蚕茧，展开破茧化为版画风折纸蝴蝶，流式思考翩飞 */
 			thinking:
 				'<g class="cocoon" opacity="0">' +
 					'<path d="M10 2.8v2.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' +
@@ -118,83 +124,70 @@
 					'<path d="M6.2 8.8 Q10 10.4 13.8 8.8 M5.7 11.6 Q10 13.2 14.3 11.6 M6.6 14.4 Q10 15.6 13.4 14.4" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" opacity="0.72"/>' +
 				'</g>' +
 				'<g class="butterfly">' +
-					'<path class="wing-l" d="M9.6 10.6 C6.8 6.2 2.2 5.4 2.2 9.2 C2.2 11.6 5.2 12.2 7.4 11.8 C4.6 12.8 3.6 15.6 5.8 16.6 C7.6 17.4 9.2 14.8 9.6 12.6 Z" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>' +
-					'<path class="wing-r" d="M10.4 10.6 C13.2 6.2 17.8 5.4 17.8 9.2 C17.8 11.6 14.8 12.2 12.6 11.8 C15.4 12.8 16.4 15.6 14.2 16.6 C12.4 17.4 10.8 14.8 10.4 12.6 Z" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>' +
+					'<path class="wing-l" d="M9.6 10.6 C6.8 6.2 2.2 5.4 2.2 9.2 C2.2 11.6 5.2 12.2 7.4 11.8 C4.6 12.8 3.6 15.6 5.8 16.6 C7.6 17.4 9.2 14.8 9.6 12.6 Z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>' +
+					'<path class="wing-r" d="M10.4 10.6 C13.2 6.2 17.8 5.4 17.8 9.2 C17.8 11.6 14.8 12.2 12.6 11.8 C15.4 12.8 16.4 15.6 14.2 16.6 C12.4 17.4 10.8 14.8 10.4 12.6 Z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>' +
 					'<path class="bf-body" d="M10 6.8v7.6M10 7.2 C9 5.4 8 4.8 7.2 4.6 M10 7.2 C11 5.4 12 4.8 12.8 4.6" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>' +
 					'<circle class="pollen p1" cx="5.2" cy="3.6" r="0.95" fill="currentColor" stroke="none"/>' +
 					'<circle class="pollen p2" cx="14.8" cy="3.6" r="0.95" fill="currentColor" stroke="none"/>' +
 				'</g>',
 
-			/* 指令三态：羽毛蘸水笔波浪线 / 毛笔挥洒星芒叹号 / 双笔触浪漫跳动叹号 */
+			/* 指令三态：钢笔速写线 / 漫画大叹号+冲击线 / 双笔触跳动叹号 */
 			bang: {
-				m0: '<path d="M19.5 4.5c-4.5.4-8.8 3.2-11.2 7.4L5 18.8l6.9-3.3c4.2-2.4 7-6.7 7.6-11z"/><path d="M5 18.8c3.2-1.2 6.8-.2 9.2 1.2M11.2 12.8 14.5 9.5"/>',
-				m1: '<path d="M11.6 4.2 C13.2 4 13.6 9.5 12.6 14.2 H10.8 C10.4 9.5 10.6 4.4 11.6 4.2 Z" fill="currentColor" stroke="none"/><circle cx="11.7" cy="18.2" r="2.1" fill="currentColor" stroke="none"/><path d="M17.4 5.2 Q18 7.2 20 7.8 Q18 8.4 17.4 10.4 Q16.8 8.4 14.8 7.8 Q16.8 7.2 17.4 5.2 Z" fill="currentColor" stroke="none" opacity="0.8"/>',
+				m0: '<path d="M4.5 16.5 13.8 7.2a1.8 1.8 0 0 1 2.5 2.5L7 19l-3.2.7z"/><path d="M12.2 8.8 14.7 11.3"/><path d="M12.5 18.5h7"/>',
+				m1: '<path d="M11.6 4.2 C13.2 4 13.6 9.5 12.6 14.2 H10.8 C10.4 9.5 10.6 4.4 11.6 4.2 Z" fill="currentColor" stroke="none"/><circle cx="11.7" cy="18.2" r="2.1" fill="currentColor" stroke="none"/><path d="M16.8 6.4 19.2 4.8M17.4 10.6h2.4" stroke-width="1.7" opacity="0.78"/>',
 				m2: '<path d="M8.2 4.6 C9.5 4.4 9.8 9.2 9 13.6 H7.4 C7.1 9.2 7.3 4.8 8.2 4.6 Z" fill="currentColor" stroke="none"/><circle cx="8.2" cy="17.8" r="1.8" fill="currentColor" stroke="none"/><path d="M15.4 4.2 C16.8 4 17.2 8.8 16.2 13.4 H14.6 C14.3 8.8 14.5 4.4 15.4 4.2 Z" fill="currentColor" stroke="none"/><circle cx="15.4" cy="17.8" r="1.8" fill="currentColor" stroke="none"/>'
 			},
 
-			/* 浪漫手绘输入区操作图标 */
-			refresh: '<path d="M19.4 10.8A7.6 7.6 0 1 0 17.8 16.8"/><path d="M19.8 4.8v6h-6"/><path d="M12 9.4 Q12.6 11.4 14.6 12 Q12.6 12.6 12 14.6 Q11.4 12.6 9.4 12 Q11.4 11.4 12 9.4 Z" fill="currentColor" stroke="none"/>',
-			/* 四角折纸画框裁切（压缩上下文） */
+			/* 输入区画材操作图标 */
+			refresh: '<path d="M19.4 10.8A7.6 7.6 0 1 0 17.8 16.8"/><path d="M19.8 4.8v6h-6"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
 			compact: '<path class="c-tl" d="M9.4 4.4v3.2a1.8 1.8 0 0 1-1.8 1.8H4.4"/><path class="c-tr" d="M19.6 9.4h-3.2a1.8 1.8 0 0 1-1.8-1.8V4.4"/><path class="c-br" d="M14.6 19.6v-3.2a1.8 1.8 0 0 1 1.8-1.8h3.2"/><path class="c-bl" d="M4.4 14.6h3.2a1.8 1.8 0 0 1 1.8 1.8v3.2"/><path d="M12 9.8 L14.2 12 L12 14.2 L9.8 12 Z" fill="currentColor" stroke="none"/>',
-			/* 流星彗尾笔触（转向） */
-			steer: '<path d="M17.2 4.2 Q17.9 7.2 20.8 7.9 Q17.9 8.6 17.2 11.6 Q16.5 8.6 13.6 7.9 Q16.5 7.2 17.2 4.2 Z" fill="currentColor" stroke="none"/><path d="M13.5 11.5 C10.2 14.2 7.4 16.6 3.8 19.2"/><path d="M10.4 10.2 C8.2 12 6.2 13.6 4 15" opacity="0.65"/><path d="M14.8 15.2 C12.6 17 10.8 18.4 8.6 20" opacity="0.65"/>',
-			/* 叠放明信片队列 */
+			steer: '<path d="M13.6 2.8 5.2 13h5.6l-1.3 8.2L18.8 11h-5.6z"/><path d="M4.2 6.5h3.2M16.8 17.5h3" stroke-width="1.6" opacity="0.72"/>',
 			queue: '<rect x="3.4" y="4.2" width="11.2" height="5.2" rx="1.8"/><rect x="3.4" y="11.4" width="11.2" height="5.2" rx="1.8"/><path d="M5.5 19.4h7.2"/><path d="M17.8 12.8v6.8M14.4 16.2h6.8"/>',
-			/* 折纸信笺纸飞机发送图标（浪漫起飞！） */
 			send: '<path d="M20.4 3.8 3.6 10.4l6.4 2.8 2.8 6.4z"/><path d="M20.4 3.8 10 13.2"/><path d="M4.2 19.2c1.4-1.2 2.8-1.2 4-.4" opacity="0.65"/>',
-			/* 斜放双段美术橡皮擦 + 橡皮屑（停止） */
 			stop: '<path d="M6.4 14.8 13.6 7.6a2.4 2.4 0 0 1 3.4 0l2.2 2.2a2.4 2.4 0 0 1 0 3.4L12.6 19.8H7.8l-1.4-1.4a2.5 2.5 0 0 1 0-3.6z" fill="currentColor" stroke="none"/><path d="M10.2 11l4.8 4.8" stroke="var(--surface-0)" stroke-width="1.8"/><circle cx="17.8" cy="19.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="20.4" cy="17.8" r="0.8" fill="currentColor" stroke="none"/>',
-			/* 速写本画框终端 */
-			terminal: '<rect x="3.2" y="4.4" width="17.6" height="15.2" rx="3.8"/><path d="m7.2 9.6 3.6 2.6-3.6 2.6"/><path d="M12.6 15h4.2"/>',
+			terminal: '<rect x="3.2" y="4.4" width="17.6" height="15.2" rx="3.4"/><path d="m7.2 9.6 3.6 2.6-3.6 2.6"/><path d="M12.6 15h4.2"/>',
 			perm: '<path d="M12 2.8c3 2.2 5.4 2.6 7 3v5.4c0 4.6-3 8.1-7 9.6-4-1.5-7-5-7-9.6V5.8c1.6-.4 4-.8 7-3z"/>',
-			/* 三态火漆 / 漫话 / 展翅星芒权限盾 */
 			permModes: {
-				strict: '<path d="M12 2.8c3 2.2 5.4 2.6 7 3v5.4c0 4.6-3 8.1-7 9.6-4-1.5-7-5-7-9.6V5.8c1.6-.4 4-.8 7-3z"/><circle cx="12" cy="12.2" r="2.7"/><path d="M12 10.6v3.2M10.4 12.2h3.2" stroke-width="1.5"/>',
+				strict: '<path d="M12 2.8c3 2.2 5.4 2.6 7 3v5.4c0 4.6-3 8.1-7 9.6-4-1.5-7-5-7-9.6V5.8c1.6-.4 4-.8 7-3z"/><rect x="9.1" y="10.8" width="5.8" height="4.5" rx="1.2"/><path d="M10.4 10.8V9.2a1.6 1.6 0 0 1 3.2 0v1.6"/>',
 				ask: '<path d="M12 2.8c3 2.2 5.4 2.6 7 3v5.4c0 4.6-3 8.1-7 9.6-4-1.5-7-5-7-9.6V5.8c1.6-.4 4-.8 7-3z"/><path d="M10.1 9.5a2 2 0 0 1 3.7.7c0 1.2-1.8 1.5-1.8 2.4"/><circle cx="12" cy="15.4" r="1.05" fill="currentColor" stroke="none"/>',
-				allow: '<path d="M12 2.8c3 2.2 5.4 2.6 7 3v5.4c0 4.6-3 8.1-7 9.6-4-1.5-7-5-7-9.6V5.8c1.6-.4 4-.8 7-3z" opacity="0.46"/><path d="M12 7.2 Q12.8 10.6 16.2 11.4 Q12.8 12.2 12 15.6 Q11.2 12.2 7.8 11.4 Q11.2 10.6 12 7.2 Z" fill="currentColor" stroke="none"/>'
+				allow: '<path d="M12 2.8c3 2.2 5.4 2.6 7 3v5.4c0 4.6-3 8.1-7 9.6-4-1.5-7-5-7-9.6V5.8c1.6-.4 4-.8 7-3z" opacity="0.46"/><path d="M13.1 7.2 9.1 12.6h2.9l-.9 4.5 4-5.4h-2.9z"/>'
 			},
-			/* 穿插画笔的浪漫调色盘模型图标 */
 			model: '<path d="M12 3.4a8.6 8.6 0 1 0 0 17.2c1.6 0 2.5-.9 2.5-2.1 0-.6-.2-1.1-.5-1.5-.3-.4-.4-.9-.1-1.3.3-.4.9-.6 1.6-.6h1.6A3.9 3.9 0 0 0 21 11.2C21 6.9 17 3.4 12 3.4z"/><circle cx="8.2" cy="10.2" r="1.25" fill="currentColor" stroke="none"/><circle cx="11.8" cy="7.6" r="1.25" fill="currentColor" stroke="none"/><circle cx="15.7" cy="9.6" r="1.25" fill="currentColor" stroke="none"/><circle cx="8.8" cy="14.4" r="1.25" fill="currentColor" stroke="none"/>',
 
-			/* 7 档绽放水彩调色盘 */
+			/* 7 档水彩调色盒 */
 			effort: [
-				buildWatercolorEffort(0, false),
-				buildWatercolorEffort(1, false),
-				buildWatercolorEffort(2, false),
-				buildWatercolorEffort(3, false),
-				buildWatercolorEffort(4, false),
-				buildWatercolorEffort(5, false),
-				buildWatercolorEffort(6, true)
+				buildPaletteEffort(0, false),
+				buildPaletteEffort(1, false),
+				buildPaletteEffort(2, false),
+				buildPaletteEffort(3, false),
+				buildPaletteEffort(4, false),
+				buildPaletteEffort(5, false),
+				buildPaletteEffort(6, true)
 			],
 
-			/* 14 个浪漫手绘通用 UI 图标 */
+			/* 18 个通用 UI 图标（含新版 themeDelete / toolOk / toolError / toolRunning） */
 			ui: {
-				arrowLeft: '<path d="M19 12 C14.5 11.5 9.5 11.8 5.4 12"/><path d="M11.2 6.2 C9 8.4 7.2 10.2 5.4 12 C7.2 13.8 9 15.6 11.2 17.8"/>',
+				arrowLeft: '<path d="M19 12 C14.5 11.6 9.5 11.8 5.4 12"/><path d="M11.2 6.2 C9 8.4 7.2 10.2 5.4 12 C7.2 13.8 9 15.6 11.2 17.8"/>',
 				arrowDown: '<path d="M12 5 C11.6 9.5 11.8 14.2 12 18.6"/><path d="M6.2 12.8 C8.4 15 10.2 16.8 12 18.6 C13.8 16.8 15.6 15 17.8 12.8"/>',
 				moreV: '<path d="M12 3.8 L13.8 5.6 L12 7.4 L10.2 5.6 Z" fill="currentColor" stroke="none"/><path d="M12 10.2 L13.8 12 L12 13.8 L10.2 12 Z" fill="currentColor" stroke="none"/><path d="M12 16.6 L13.8 18.4 L12 20.2 L10.2 18.4 Z" fill="currentColor" stroke="none"/>',
 				attach: '<path d="m20.8 11.2-8.8 8.8a5.6 5.6 0 0 1-8-8l8.4-8.4a3.8 3.8 0 1 1 5.4 5.4l-8.2 8.2a1.9 1.9 0 0 1-2.7-2.7l7.8-7.8"/>',
-				image: '<rect x="3" y="4.5" width="18" height="15" rx="3.4"/><circle cx="8.5" cy="9.4" r="1.7" fill="currentColor" stroke="none"/><path d="m4.8 17.2 4.6-4.4 3.4 3.2 2.4-2.3 3.9 3.5"/>',
-				doc: '<path d="M14 4H7.2a2.4 2.4 0 0 0-2.4 2.4v11.2A2.4 2.4 0 0 0 7.2 20h9.6a2.4 2.4 0 0 0 2.4-2.4V9z"/><path d="M14 4v5h5.2"/><path d="M8.4 13.2c1.2-.8 2.4.8 3.6 0s2.4.8 3.4 0"/><path d="M8.4 16.5h5"/>',
-				/* 丝带书签插画手账（计划模式关 / 丝带锁态） */
-				planOff: '<rect x="3.6" y="4.2" width="16.8" height="15.6" rx="3"/><path d="M3.6 10.4h16.8M10.4 4.2v15.6"/><path d="M14.5 13.5l1.5 1.5 2.4-2.6" stroke-width="1.7"/>',
-				planOn: '<rect x="5" y="10.5" width="14" height="9.5" rx="3"/><path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7"/><path d="M12 13.4 Q12.5 14.8 13.8 15.2 Q12.5 15.6 12 17 Q11.5 15.6 10.2 15.2 Q11.5 14.8 12 13.4 Z" fill="currentColor" stroke="none"/>',
+				image: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.5" cy="9.4" r="1.7" fill="currentColor" stroke="none"/><path d="m4.8 17.2 4.6-4.4 3.4 3.2 2.4-2.3 3.9 3.5"/>',
+				doc: '<path d="M14 4H7.2a2.2 2.2 0 0 0-2.2 2.2v11.6A2.2 2.2 0 0 0 7.2 20h9.6a2.2 2.2 0 0 0 2.2-2.2V9z"/><path d="M14 4v5h5.2"/><path d="M8.4 13.2c1.2-.8 2.4.8 3.6 0s2.4.8 3.4 0"/><path d="M8.4 16.5h5"/>',
+				planOff: '<rect x="3.6" y="4.2" width="16.8" height="15.6" rx="2.8"/><path d="M3.6 10.4h16.8M10.4 4.2v15.6"/><path d="M14.5 13.5l1.5 1.5 2.4-2.6" stroke-width="1.7"/>',
+				planOn: '<rect x="5" y="10.5" width="14" height="9.5" rx="2.6"/><path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7"/><circle cx="12" cy="15.2" r="1.4" fill="currentColor" stroke="none"/>',
 				plus: '<path d="M12 5v14M5 12h14"/>',
 				x: '<path d="M6.2 6.2 17.8 17.8M17.8 6.2 6.2 17.8"/>',
-				/* 绘本暖阳 & 挂星弯月 */
 				sun: '<circle cx="12" cy="12" r="4.1"/><path d="M12 2.2v2.4M12 19.4v2.4M2.2 12h2.4M19.4 12h2.4M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/>',
-				moon: '<path d="M19.5 14.8A7.6 7.6 0 1 1 9.2 4.5 6.1 6.1 0 0 0 19.5 14.8z"/><path d="M17.6 3.6 Q18.1 5.4 19.9 5.9 Q18.1 6.4 17.6 8.2 Q17.1 6.4 15.3 5.9 Q17.1 5.4 17.6 3.6 Z" fill="currentColor" stroke="none"/>',
-				/* 主题菜单独立槽位：飘逸画笔（编辑）& 绽放星花加号（新建） */
-				themeEdit: '<path d="M18.6 4.2a2.2 2.2 0 0 1 1.2 3.1l-6.4 7.4-3.6-3.6 7.4-6.4a2.2 2.2 0 0 1 1.4-.5z"/><path d="M9.8 11.1c-2.6.6-4.2 2.4-4.2 4.8 0 1.3-.8 2.4-1.8 3 1.9.8 4.6.8 6.4-.6 1.5-1.1 2.1-2.6 2.1-4.4"/>',
-				themeAdd: '<path d="M12 3.2 Q13.1 8.8 18.8 10 Q13.1 11.2 12 16.8 Q10.9 11.2 5.2 10 Q10.9 8.8 12 3.2 Z" opacity="0.35"/><path d="M12 6.8v10.4M6.8 12h10.4"/>',
-				/* 新增槽位：右划删除废纸篓（24x24 线稿） */
+				moon: '<path d="M19.5 14.8A7.6 7.6 0 1 1 9.2 4.5 6.1 6.1 0 0 0 19.5 14.8z"/><path d="M17.5 4.2v3M16 5.7h3" stroke-width="1.5"/>',
+				themeEdit: '<path d="M4.2 19.8 6 14.4 15.6 4.8a2 2 0 0 1 2.8 0l.8.8a2 2 0 0 1 0 2.8L9.6 18z"/><path d="M13.8 6.6 17.4 10.2"/><path d="M6 14.4 9.6 18"/>',
+				themeAdd: '<circle cx="12" cy="12" r="8.5" stroke-dasharray="4 2.2"/><path d="M12 7.8v8.4M7.8 12h8.4"/>',
 				themeDelete: '<path d="M4.5 7.2h15"/><path d="M9.4 7.2V5.2a1.4 1.4 0 0 1 1.4-1.4h2.4a1.4 1.4 0 0 1 1.4 1.4v2"/><path d="M6.8 7.2 7.8 18.6a1.8 1.8 0 0 0 1.8 1.6h4.8a1.8 1.8 0 0 0 1.8-1.6l1-11.4"/><path d="M10.4 10.6c.2 2 .2 3.8 0 5.6M13.6 10.6c-.2 2-.2 3.8 0 5.6"/>',
-				/* 新增槽位：工具行右侧执行状态（手绘花体对勾+星点 / 蜡笔叉号+墨点 / 旋转折纸风车整段 SVG） */
-				toolOk: '<path d="M4.8 13.4 C7.2 15.8 8.8 17.2 9.6 18 C12.4 13.8 15.6 9.8 19.4 6.2"/><path d="M18.6 14.4 Q19 15.6 20.2 16 Q19 16.4 18.6 17.6 Q18.2 16.4 17 16 Q18.2 15.6 18.6 14.4 Z" fill="currentColor" stroke="none"/>',
+				toolOk: '<path d="M4.8 13.4 C7.2 15.8 8.8 17.2 9.6 18 C12.4 13.8 15.6 9.8 19.4 6.2"/><circle cx="19.2" cy="16.2" r="1.2" fill="currentColor" stroke="none"/>',
 				toolError: '<path d="M6.2 6.4 C9.8 10 14.2 14.2 17.8 17.8"/><path d="M17.8 6.4 C14.2 10 9.8 14.2 6.2 17.8"/><circle cx="19.2" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.8" cy="12" r="1.1" fill="currentColor" stroke="none"/>',
-				toolRunning: '<svg class="ic ca-run-wheel" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12 C12 7.5 14.8 4.2 18.2 5.4 C16.4 8.6 14.6 10.6 12 12 Z" fill="currentColor" fill-opacity="0.28"/><path d="M12 12 C16.5 12 19.8 14.8 18.6 18.2 C15.4 16.4 13.4 14.6 12 12 Z" fill="currentColor" fill-opacity="0.28"/><path d="M12 12 C12 16.5 9.2 19.8 5.8 18.6 C7.6 15.4 9.4 13.4 12 12 Z" fill="currentColor" fill-opacity="0.28"/><path d="M12 12 C7.5 12 4.2 9.2 5.4 5.8 C8.6 7.6 10.6 9.4 12 12 Z" fill="currentColor" fill-opacity="0.28"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg>'
+				toolRunning: '<svg class="ic ca-run-wheel" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12 C12 7.5 14.8 4.2 18.2 5.4 C16.4 8.6 14.6 10.6 12 12 Z" fill="currentColor" fill-opacity="0.26"/><path d="M12 12 C16.5 12 19.8 14.8 18.6 18.2 C15.4 16.4 13.4 14.6 12 12 Z" fill="currentColor" fill-opacity="0.26"/><path d="M12 12 C12 16.5 9.2 19.8 5.8 18.6 C7.6 15.4 9.4 13.4 12 12 Z" fill="currentColor" fill-opacity="0.26"/><path d="M12 12 C7.5 12 4.2 9.2 5.4 5.8 C8.6 7.6 10.6 9.4 12 12 Z" fill="currentColor" fill-opacity="0.26"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg>'
 			},
 
-			/* 8 类浪漫画室工具调用图标（带独立笔身 .pen-body 与实时墨迹 .ink-line / 指针分层，运行态真正落笔绘线） */
+			/* 8 类画室工具调用图标（笔身 .pen-body + 实时墨迹 .ink-line / 指针分层） */
 			tool: {
 				bash: '<g class="pen-body"><path d="M5.5 16.8 7.2 12 15.2 4a2.1 2.1 0 0 1 3 3l-8 8z"/><path d="M13 6.2 16 9.2"/></g><path class="ink-line" d="M4.2 20.2 Q9 18.4 13 20.2 T20.5 19.6" stroke-dasharray="18" stroke-dashoffset="0"/>',
 				read: '<path d="M12 6.5C10.1 5.1 7.6 4.5 4.2 4.5v13.2c3.4 0 5.9.6 7.8 2 1.9-1.4 4.4-2 7.8-2V4.5c-3.4 0-5.9.6-7.8 2z"/><path d="M12 6.5v13.2"/><path class="page-ribbon" d="M15.2 4.6v5.8l1.4-1.3 1.4 1.3V4.6"/>',
@@ -206,36 +199,36 @@
 				default: '<g class="pen-body"><path d="M18.6 4.2a2.2 2.2 0 0 1 1.2 3.1l-6.2 7.2-3.4-3.4 7.2-6.2a2.2 2.2 0 0 1 1.2-.7z"/><path d="M10.2 11.1c-2.6.6-4.2 2.3-4.2 4.7 0 1.3-.8 2.4-1.8 3 1.8.8 4.4.8 6.2-.5 1.5-1.1 2.2-2.7 2.2-4.5"/></g><path class="ink-line" d="M5 20.6 Q12 18.6 19.5 20.4" stroke-dasharray="16" stroke-dashoffset="0"/>'
 			},
 
-			/* 15 类绘本与画室风格文件图标 */
+			/* 15 类版画与画室风格文件图标 */
 			file: {
-				image: '<rect x="3" y="4.5" width="18" height="15" rx="3.2"/><circle cx="8.4" cy="9.2" r="1.7" fill="currentColor" stroke="none"/><path d="m4.5 17.5 4.8-4.6 3.4 3.2 2.6-2.4 4.2 3.8"/>',
-				code: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9 9.5 6.5 12 9 14.5M15 9.5l2.5 2.5-2.5 2.5M12.8 8.8l-1.6 6.4"/>',
+				image: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.4" cy="9.2" r="1.7" fill="currentColor" stroke="none"/><path d="m4.5 17.5 4.8-4.6 3.4 3.2 2.6-2.4 4.2 3.8"/>',
+				code: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.8"/><path d="M9 9.5 6.5 12 9 14.5M15 9.5l2.5 2.5-2.5 2.5M12.8 8.8l-1.6 6.4"/>',
 				data: '<path d="M9.2 5C7.2 5 7.4 7.8 7.4 9.3S6.8 12 5 12c1.8 0 2.4 1.2 2.4 2.7S7.2 19 9.2 19"/><path d="M14.8 5c2 0 1.8 2.8 1.8 4.3s.6 2.7 2.4 2.7c-1.8 0-2.4 1.2-2.4 2.7S16.8 19 14.8 19"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
 				database: '<ellipse cx="12" cy="6.2" rx="7" ry="2.6"/><path d="M5 6.2v11.6c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V6.2"/><path d="M5 12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6"/><circle cx="9.2" cy="15.4" r="0.9" fill="currentColor" stroke="none"/>',
-				archive: '<rect x="4" y="4.5" width="16" height="15" rx="3.2"/><path d="M4 10h16"/><path d="M10.5 7.2h3M12 10v5.5"/><circle cx="12" cy="14.8" r="1.7" fill="currentColor" stroke="none"/>',
+				archive: '<rect x="4" y="4.5" width="16" height="15" rx="3"/><path d="M4 10h16"/><path d="M10.5 7.2h3M12 10v5.5"/><circle cx="12" cy="14.8" r="1.7" fill="currentColor" stroke="none"/>',
 				audio: '<circle cx="8.2" cy="17.2" r="2.6"/><path d="M10.8 17.2V6.2l7.2-1.8v9.8"/><circle cx="15.4" cy="14.2" r="2.2"/>',
-				video: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 5v14M17 5v14"/><path d="m10.6 9.6 4.2 2.4-4.2 2.4z" fill="currentColor" stroke="none"/>',
+				video: '<rect x="3" y="5" width="18" height="14" rx="2.8"/><path d="M7 5v14M17 5v14"/><path d="m10.6 9.6 4.2 2.4-4.2 2.4z" fill="currentColor" stroke="none"/>',
 				word: '<path d="M14 4H6.8a2.2 2.2 0 0 0-2.2 2.2v11.6A2.2 2.2 0 0 0 6.8 20h10.4a2.2 2.2 0 0 0 2.2-2.2V9z"/><path d="M14 4v5h5.4"/><path d="m8.2 12 1.4 4.5 1.6-3.8 1.6 3.8 1.4-4.5"/>',
-				sheet: '<rect x="4" y="4.5" width="16" height="15" rx="2.8"/><path d="M4 9.5h16M4 14.5h16M9.5 4.5v15M14.5 4.5v15"/>',
-				slides: '<rect x="3.5" y="4" width="17" height="11.5" rx="2.6"/><path d="M12 15.5v4.5M8 20l4-4.5 4 4.5"/><path d="M7.5 11.8l2.6-2.8 2.4 2 3.2-3.4"/>',
-				pdf: '<path d="M14 4H6.8a2.2 2.2 0 0 0-2.2 2.2v11.6A2.2 2.2 0 0 0 6.8 20h10.4a2.2 2.2 0 0 0 2.2-2.2V9z"/><path d="M14 4v5h5.4"/><circle cx="12" cy="14.4" r="2.3" fill="currentColor" stroke="none"/>',
+				sheet: '<rect x="4" y="4.5" width="16" height="15" rx="2.6"/><path d="M4 9.5h16M4 14.5h16M9.5 4.5v15M14.5 4.5v15"/>',
+				slides: '<rect x="3.5" y="4" width="17" height="11.5" rx="2.4"/><path d="M12 15.5v4.5M8 20l4-4.5 4 4.5"/><path d="M7.5 11.8l2.6-2.8 2.4 2 3.2-3.4"/>',
+				pdf: '<path d="M14 4H6.8a2.2 2.2 0 0 0-2.2 2.2v11.6A2.2 2.2 0 0 0 6.8 20h10.4a2.2 2.2 0 0 0 2.2-2.2V9z"/><path d="M14 4v5h5.4"/><rect x="7.6" y="12.4" width="8.8" height="4" rx="1" fill="currentColor" stroke="none"/>',
 				text: '<path d="M14 4H6.8a2.2 2.2 0 0 0-2.2 2.2v11.6A2.2 2.2 0 0 0 6.8 20h10.4a2.2 2.2 0 0 0 2.2-2.2V9z"/><path d="M14 4v5h5.4"/><path d="M8.2 13c1.3-.7 2.5.7 3.8 0s2.5.7 3.6 0M8.2 16.4h5.6"/>',
 				font: '<path d="M5.5 18.8 12 4.8l6.5 14"/><path d="M8.2 14h7.6"/><path d="M4.5 18.8h3.5M16 18.8h3.5"/>',
 				exec: '<circle cx="12" cy="12" r="3.4"/><path d="M12 3.2v2.8M12 18v2.8M3.2 12H6M18 12h2.8M5.8 5.8l2 2M16.2 16.2l2 2M18.2 5.8l-2 2M7.8 16.2l-2 2"/>',
 				generic: '<path d="M14 4H6.8a2.2 2.2 0 0 0-2.2 2.2v11.6A2.2 2.2 0 0 0 6.8 20h10.4a2.2 2.2 0 0 0 2.2-2.2V9z"/><path d="M14 4v5h5.4"/><path d="M9.8 11.4a2.2 2.2 0 0 1 4.2.8c0 1.2-2 1.5-2 2.5"/><circle cx="12" cy="17.2" r="1" fill="currentColor" stroke="none"/>'
 			}
 		},
-		/* 16 / 16 独立重塑的浪漫绘画动效（云端华尔兹 / 双色孔版重影 / 星花绽放 / 挥毫画弧 / 折纸飞舞） */
+		/* 16 / 16 全量原创动效（零闪烁、尊重 prefers-reduced-motion） */
 		animations: {
 			fabIdle: `
 				#chat-fab.st-idle svg {
-					animation: ca-waltz-drift 4.8s ease-in-out infinite;
+					animation: ca-atelier-drift 4.6s ease-in-out infinite;
 				}
-				@keyframes ca-waltz-drift {
+				@keyframes ca-atelier-drift {
 					0%, 100% { transform: translate(0, 0) rotate(0deg); }
-					25% { transform: translate(1.8px, -2.6px) rotate(2.5deg); }
-					50% { transform: translate(0, -3.6px) rotate(0deg); }
-					75% { transform: translate(-1.8px, -1.8px) rotate(-2.5deg); }
+					25% { transform: translate(1.6px, -2.4px) rotate(3deg); }
+					50% { transform: translate(0, -3.2px) rotate(0deg); }
+					75% { transform: translate(-1.6px, -1.6px) rotate(-3deg); }
 				}
 				@media (prefers-reduced-motion: reduce) {
 					#chat-fab.st-idle svg { animation: none; }
@@ -243,10 +236,10 @@
 			`,
 			fabWaiting: `
 				#chat-fab.st-waiting svg {
-					transform-origin: 50% 18%;
-					animation: ca-curtsy-sway 2.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+					transform-origin: 50% 20%;
+					animation: ca-pendulum-sway 2.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 				}
-				@keyframes ca-curtsy-sway {
+				@keyframes ca-pendulum-sway {
 					0%, 100% { transform: rotate(-7deg) translateY(0); }
 					50% { transform: rotate(7deg) translateY(-1.5px); }
 				}
@@ -256,16 +249,16 @@
 			`,
 			fabThinking: `
 				#chat-fab.st-thinking svg {
-					filter: drop-shadow(2px 2px 0 var(--yellow)) drop-shadow(-1.5px -1px 0 var(--border));
+					filter: drop-shadow(2px 2px 0 var(--pi-spark)) drop-shadow(-1.5px -1px 0 var(--border));
 				}
 			`,
 			fabGenerating: `
 				#chat-fab.st-generating svg {
-					animation: ca-brush-glide 1.7s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+					animation: ca-brush-glide 1.5s cubic-bezier(0.37, 0, 0.63, 1) infinite;
 				}
 				@keyframes ca-brush-glide {
-					0%, 100% { transform: translate(-2.2px, 0.8px) rotate(-5deg) scale(1.02, 0.98); }
-					50% { transform: translate(2.2px, -1.6px) rotate(5deg) scale(0.98, 1.03); }
+					0%, 100% { transform: translate(-2.2px, 0.8px) rotate(-6deg) scale(1.03, 0.97); }
+					50% { transform: translate(2.2px, -1.6px) rotate(6deg) scale(0.97, 1.03); }
 				}
 				@media (prefers-reduced-motion: reduce) {
 					#chat-fab.st-generating svg { animation: none; }
@@ -274,11 +267,11 @@
 			fabTool: `
 				#chat-fab.st-tool svg {
 					filter: drop-shadow(2px 2px 0 var(--green)) drop-shadow(-1.5px 1px 0 var(--border));
-					animation: ca-tool-hop 1.2s ease-in-out infinite;
+					animation: ca-tool-hop 1.15s ease-in-out infinite;
 				}
 				@keyframes ca-tool-hop {
-					0%, 100% { transform: translateY(0) rotate(-3deg); }
-					45% { transform: translateY(-2.8px) rotate(4deg); }
+					0%, 100% { transform: translateY(0) rotate(-4deg); }
+					45% { transform: translateY(-2.8px) rotate(5deg); }
 				}
 				@media (prefers-reduced-motion: reduce) {
 					#chat-fab.st-tool svg { animation: none; }
@@ -339,7 +332,6 @@
 					details.thinking.streaming summary .tlabel { animation: none; }
 				}
 			`,
-			/* 破茧成蝶切换动效：未展开时显示饱满圆润的蚕茧，展开或流式思考时破茧化蝶振翅绽放 */
 			thinkingToggle: `
 				details.thinking summary .tri {
 					transform: none;
@@ -360,7 +352,6 @@
 					transform: translateY(2px) scale(0.5);
 					transition: opacity 0.3s ease, transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
 				}
-				/* 未展开且非流式：饱满温暖的丝绒蚕茧，蝴蝶隐于茧中 */
 				details.thinking:not([open]):not(.streaming) summary .tri .cocoon {
 					opacity: 1;
 					transform: scale(1);
@@ -369,7 +360,6 @@
 					opacity: 0;
 					transform: scale(0.35);
 				}
-				/* 展开或流式思考：蚕茧消融，蝴蝶破茧而出、双翅舒展、花粉轻扬 */
 				details.thinking[open] summary .tri,
 				details.thinking.streaming summary .tri {
 					transform: translateY(-1px) scale(1.08);
@@ -387,11 +377,11 @@
 				}
 				details.thinking[open] summary .tri .wing-l {
 					transform: scaleX(1.06) rotate(-8deg);
-					fill-opacity: 0.4;
+					fill-opacity: 0.38;
 				}
 				details.thinking[open] summary .tri .wing-r {
 					transform: scaleX(1.06) rotate(8deg);
-					fill-opacity: 0.4;
+					fill-opacity: 0.38;
 				}
 				details.thinking[open] summary .tri .pollen {
 					opacity: 0.95;
@@ -406,7 +396,6 @@
 					details.thinking summary .tri .pollen { transition: none; }
 				}
 			`,
-			/* 工具执行不再左右摇摆！笔尖沿纸面从左向右连笔运笔，下方墨迹实时一笔绘出，提笔回锋再写 */
 			toolIconRunning: `
 				details.tool-exec.running summary .ic {
 					color: var(--accent);
@@ -421,7 +410,7 @@
 				}
 				details.tool-exec.running summary .ic .compass-needle {
 					transform-origin: 12px 12px;
-					animation: ca-compass-seek 1.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+					animation: ca-compass-seek 1.4s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
 				}
 				details.tool-exec.running summary .ic .page-ribbon {
 					transform-origin: 16.6px 4.6px;
@@ -555,68 +544,127 @@
 			`,
 			fabClick: `
 				#chat-fab.pi-tap svg {
-					animation: ca-ribbon-spin 0.46s cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+					overflow: visible;
 				}
-				@keyframes ca-ribbon-spin {
-					0%   { transform: scale(1) rotate(0deg); }
-					28%  { transform: scale(1.24, 0.78) rotate(-14deg); }
-					62%  { transform: scale(0.92, 1.14) rotate(12deg); }
-					100% { transform: scale(1) rotate(0deg); }
+				#chat-fab.pi-tap svg .ca-nib {
+					transform-origin: 24px 24px;
+					animation: ca-nib-flick 0.46s cubic-bezier(0.22, 1, 0.36, 1) 1;
+				}
+				#chat-fab.pi-tap svg .ca-arc {
+					transform-origin: 24px 24px;
+					animation: ca-arc-whip 0.46s cubic-bezier(0.22, 1, 0.36, 1) 1;
+				}
+				#chat-fab.pi-tap svg .ca-drop-1 {
+					transform-origin: 38.2px 9.6px;
+					animation: ca-splatter-1 0.46s cubic-bezier(0.16, 1, 0.3, 1) 1;
+				}
+				#chat-fab.pi-tap svg .ca-drop-2 {
+					transform-origin: 10.2px 14.2px;
+					animation: ca-splatter-2 0.46s cubic-bezier(0.16, 1, 0.3, 1) 1;
+				}
+				#chat-fab.pi-tap svg .ca-drop-3 {
+					transform-origin: 21.4px 40.8px;
+					animation: ca-splatter-3 0.46s cubic-bezier(0.16, 1, 0.3, 1) 1;
+				}
+				#chat-fab.pi-tap svg .ca-spark-star {
+					transform-origin: 35.5px 39.2px;
+					animation: ca-star-burst 0.46s cubic-bezier(0.22, 1, 0.36, 1) 1;
+				}
+				@keyframes ca-nib-flick {
+					0%   { transform: translate(0, 0) rotate(0deg) scale(1); }
+					22%  { transform: translate(-4px, 4.2px) rotate(-20deg) scale(0.90); }
+					58%  { transform: translate(2.6px, -3px) rotate(14deg) scale(1.12); }
+					100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+				}
+				@keyframes ca-arc-whip {
+					0%   { stroke-dashoffset: 96; transform: scale(0.84) rotate(-28deg); opacity: 0.45; }
+					55%  { stroke-dashoffset: 0; transform: scale(1.08) rotate(8deg); opacity: 1; }
+					100% { stroke-dashoffset: 0; transform: scale(1) rotate(0deg); opacity: 0.88; }
+				}
+				@keyframes ca-splatter-1 {
+					0%   { transform: translate(-8px, 6px) scale(0.25); opacity: 0.2; }
+					48%  { transform: translate(4.8px, -4.5px) scale(1.48); opacity: 1; }
+					100% { transform: translate(0, 0) scale(1); opacity: 0.9; }
+				}
+				@keyframes ca-splatter-2 {
+					0%   { transform: translate(7px, 5px) scale(0.25); opacity: 0.2; }
+					52%  { transform: translate(-4.5px, -3.6px) scale(1.42); opacity: 1; }
+					100% { transform: translate(0, 0) scale(1); opacity: 0.62; }
+				}
+				@keyframes ca-splatter-3 {
+					0%   { transform: translate(3px, -7px) scale(0.25); opacity: 0.2; }
+					56%  { transform: translate(-2.6px, 4.4px) scale(1.45); opacity: 1; }
+					100% { transform: translate(0, 0) scale(1); opacity: 0.56; }
+				}
+				@keyframes ca-star-burst {
+					0%   { transform: scale(0.35) rotate(0deg); opacity: 0.3; }
+					52%  { transform: scale(1.52) rotate(90deg); opacity: 1; }
+					100% { transform: scale(1) rotate(90deg); opacity: 0.78; }
 				}
 				@media (prefers-reduced-motion: reduce) {
-					#chat-fab.pi-tap svg { animation: none; }
+					#chat-fab.pi-tap svg .ca-nib,
+					#chat-fab.pi-tap svg .ca-arc,
+					#chat-fab.pi-tap svg .ca-drop-1,
+					#chat-fab.pi-tap svg .ca-drop-2,
+					#chat-fab.pi-tap svg .ca-drop-3,
+					#chat-fab.pi-tap svg .ca-spark-star { animation: none; }
 				}
 			`
 		},
 		piMotion: {
-			/* 丝滑梦幻的水彩华尔兹弹性阻尼（摆脱传统机械缩放） */
-			damp: 8.5,
+			/* 灵动舒展的画笔泼墨弹性阻尼 */
+			damp: 9,
 			states: {
-				/* 华尔兹起舞：双频黄金节拍舒展 + 指挥棒式优雅倾仰 + 笔锋蘸墨呼吸 */
+				/* 笔尖蓄墨旋舞：黄金双频轻盈舒展 + 弧环呼吸 */
 				thinking: (t) => {
-					const w1 = Math.sin(t * 2.7);
-					const w2 = Math.cos(t * 4.3);
+					const w1 = Math.sin(t * 2.8);
+					const w2 = Math.cos(t * 4.4);
 					return {
-						sx: 1 + w1 * 0.13 + w2 * 0.04,
-						sy: 1 - w1 * 0.10 + Math.sin(t * 5.4) * 0.04,
-						rot: Math.sin(t * 2.1) * 0.17,
-						lw: 4.4 + (0.5 + 0.5 * w1) * 1.1,
+						sx: 1 + w1 * 0.12 + w2 * 0.04,
+						sy: 1 - w1 * 0.09 + Math.sin(t * 5.2) * 0.04,
+						rot: Math.sin(t * 2.2) * 0.19,
+						lw: 3.4 + (0.5 + 0.5 * w1) * 1.2,
 						spark: 0.35 + 0.6 * (0.5 + 0.5 * Math.sin(t * 3.8))
 					};
 				},
-				/* 挥毫落墨：三拍绘画运笔（落笔压锋 → 舒展滑行 → 提笔飞白） */
+				/* 挥毫泼墨：落笔压锋 → 滑行起势 → 提笔飞白 */
 				tool: (t) => {
 					const beat = Math.sin(t * 5.6);
 					const lift = Math.cos(t * 2.8);
 					return {
 						sx: 1 + beat * 0.10,
 						sy: 1 - beat * 0.09,
-						rot: beat * 0.24 + lift * 0.06,
-						lw: 4.1 + (0.5 + 0.5 * lift) * 1.5,
+						rot: beat * 0.25 + lift * 0.06,
+						lw: 3.2 + (0.5 + 0.5 * lift) * 1.4,
 						spark: 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(t * 5.6), 2)
 					};
 				},
-				/* 水彩涟漪：柔和抒情钟摆 + 笔锋晕染 */
+				/* 墨韵涟漪：舒缓摆动与线宽律动 */
 				loading: (t) => {
 					const r = Math.sin(t * 3.4);
 					return {
-						sx: 1 + r * 0.09,
-						sy: 1 - r * 0.08,
-						rot: Math.cos(t * 2.4) * 0.14,
-						lw: 4.5 + Math.sin(t * 4.2) * 1.15,
+						sx: 1 + r * 0.08,
+						sy: 1 - r * 0.07,
+						rot: Math.cos(t * 2.4) * 0.15,
+						lw: 3.5 + Math.sin(t * 4.2) * 1.0,
 						spark: 0.4 + 0.35 * Math.sin(t * 4.2)
 					};
 				}
 			},
-			/* 点击触发浪漫旋转飞墨弹跳 */
-			onClick: () => ({ sx: 1.30, sy: 0.72, rot: -0.28, lw: 6.0, spark: 1.0 })
+			/* 点击触发「落笔甩墨」：连点时左右交替挥锋，配合分层 SVG 飞溅动画 */
+			onClick: (cur) => ({
+				sx: 1.12,
+				sy: 0.90,
+				rot: cur && cur.rot < -0.04 ? 0.28 : -0.32,
+				lw: 4.9,
+				spark: 1.0
+			})
 		},
 		css: `
-			/* 漫彩画室 · 浪漫手绘版：水彩晕染底纸 + 孔版网点 + 彩虹笔触彩带 + 双色重影漫画框 */
+			/* 漫彩画室 · 中性版画手绘版：孔版网点画纸 + 单色柿红墨线装帧 + 双层硬边墨影（零彩虹条） */
 			[data-theme-plugin="${ID}"] body {
 				letter-spacing: 0.012em;
 			}
-			/* 轻柔水彩角落晕染 + 细腻孔版印刷网点（零外链、不遮挡文字与交互） */
 			[data-theme-plugin="${ID}"] #screen-chat::before {
 				content: "";
 				position: fixed;
@@ -624,43 +672,26 @@
 				pointer-events: none;
 				z-index: 0;
 				background-image:
-					radial-gradient(circle at 12% 14%, var(--accent-soft) 0%, transparent 42%),
-					radial-gradient(circle at 88% 82%, var(--yellow-soft) 0%, transparent 45%),
-					radial-gradient(circle at 84% 20%, var(--green-soft) 0%, transparent 38%),
+					radial-gradient(circle at 12% 10%, var(--accent-soft) 0%, transparent 36%),
 					radial-gradient(var(--border) 0.85px, transparent 0.85px);
-				background-size: 100% 100%, 100% 100%, 100% 100%, 20px 20px;
-				opacity: 0.42;
+				background-size: 100% 100%, 20px 20px;
+				opacity: 0.34;
 			}
 			[data-theme-plugin="${ID}"][data-theme="light"] #screen-chat::before {
-				opacity: 0.56;
+				opacity: 0.44;
 			}
-			/* 顶栏：浪漫画室手账顶栏 + 四色水彩渐变丝带 */
+			/* 顶栏：画册双线墨边装帧（干净利落，无彩虹条） */
 			[data-theme-plugin="${ID}"] .topbar.chat-top {
 				background: var(--surface-2);
 				border-bottom: 2px solid var(--border);
+				box-shadow: 0 2px 0 var(--surface-1);
 				position: relative;
-			}
-			[data-theme-plugin="${ID}"] .topbar.chat-top::after {
-				content: "";
-				position: absolute;
-				left: 0;
-				right: 0;
-				bottom: -2px;
-				height: 3.5px;
-				pointer-events: none;
-				background: linear-gradient(
-					90deg,
-					var(--accent) 0%,
-					var(--pi-spark) 34%,
-					var(--green) 68%,
-					var(--accent-strong) 100%
-				);
 			}
 			[data-theme-plugin="${ID}"] .chat-title {
 				font-weight: 800;
 				letter-spacing: 0.025em;
 			}
-			/* 上下文进度条：流动水彩彩虹笔触条 */
+			/* 上下文进度条：克制单色墨水笔触条 */
 			[data-theme-plugin="${ID}"] .ctx-bar {
 				height: 6.5px;
 				border-radius: 999px;
@@ -670,19 +701,19 @@
 			}
 			[data-theme-plugin="${ID}"] .ctx-fill {
 				border-radius: inherit;
-				background: linear-gradient(90deg, var(--accent), var(--pi-spark), var(--green));
+				background: var(--accent);
 			}
 			[data-theme-plugin="${ID}"] .ctx-chip.warn .ctx-fill {
-				background: linear-gradient(90deg, var(--yellow), var(--pi-spark));
+				background: var(--yellow);
 			}
 			[data-theme-plugin="${ID}"] .ctx-chip.danger .ctx-fill {
-				background: linear-gradient(90deg, var(--red), var(--accent-strong));
+				background: var(--red);
 			}
 			[data-theme-plugin="${ID}"] .ctx-label {
 				font-weight: 700;
 				color: var(--accent);
 			}
-			/* 用户消息：浪漫手账贴纸对白框 + 双层孔版柔和硬影 */
+			/* 用户消息：清爽鼠尾草/岩青版画对白框 + 双层硬边墨影 */
 			[data-theme-plugin="${ID}"] .msg-user {
 				background: var(--user-bg);
 				border: 1.5px solid var(--border);
@@ -723,13 +754,13 @@
 			[data-theme-plugin="${ID}"] .md td {
 				border-bottom: 1px dashed var(--border);
 			}
-			/* 代码块：画室画框装帧 + 纸胶带风顶栏 */
+			/* 代码块：漫画画框装帧 + 浅彩顶栏 */
 			[data-theme-plugin="${ID}"] .codeblock {
 				border: 1.5px solid var(--border);
 				box-shadow: 3px 3px 0 var(--accent-soft), 4px 4px 0 var(--border);
 			}
 			[data-theme-plugin="${ID}"] .codeblock-head {
-				background: linear-gradient(90deg, var(--accent-bg), var(--surface-2));
+				background: var(--surface-2);
 				border-bottom: 1.5px dashed var(--border);
 				color: var(--accent);
 				font-weight: 700;
@@ -747,7 +778,7 @@
 				background: var(--surface-2);
 				border-bottom: 1.5px dashed var(--border);
 			}
-			/* 思考块 & 工具卡：水彩铅笔虚线边栏 */
+			/* 思考块 & 工具卡：铅笔虚线边栏 */
 			[data-theme-plugin="${ID}"] details.thinking summary .tlabel,
 			[data-theme-plugin="${ID}"] .tool-label {
 				font-weight: 700;
@@ -758,7 +789,12 @@
 			[data-theme-plugin="${ID}"] .tool-body {
 				border-left: 2.5px solid var(--green);
 			}
-			/* 底部输入区：画室调色台底栏（严格遵守去气泡化，图标按钮无外框底色） */
+			/* 长工具输出展开按钮（无底色无边框，贴合版画质感） */
+			[data-theme-plugin="${ID}"] .expand-btn {
+				font-weight: 700;
+				letter-spacing: 0.02em;
+			}
+			/* 底部输入区：画室调色台底栏（严格去气泡化） */
 			[data-theme-plugin="${ID}"] .composer {
 				background: var(--surface-2);
 				border-top: 2px solid var(--border);
@@ -770,7 +806,7 @@
 			[data-theme-plugin="${ID}"] .composer-main textarea:focus {
 				border-color: var(--border-hover);
 			}
-			/* 弹层与菜单抽屉：浪漫绘本卡片双层墨影 */
+			/* 弹层与菜单抽屉：版画卡片双层墨影 */
 			[data-theme-plugin="${ID}"] .ct-pop,
 			[data-theme-plugin="${ID}"] .pending-dialog,
 			[data-theme-plugin="${ID}"] .menu-panel {
@@ -778,11 +814,11 @@
 				box-shadow: 4px 4px 0 var(--accent-soft), 5px 5px 0 var(--border);
 			}
 			[data-theme-plugin="${ID}"] .menu-handle {
-				width: 48px;
+				width: 44px;
 				height: 4px;
-				background: linear-gradient(90deg, var(--accent), var(--pi-spark), var(--green));
+				background: var(--border);
 			}
-			/* 思考强度滑块：柔和彩条滑槽与圆润颜料滴滑块 */
+			/* 思考强度滑块：多彩滑槽与圆润颜料滴滑块 */
 			[data-theme-plugin="${ID}"] .tsl-track {
 				background: var(--surface-0);
 				border: 1.5px solid var(--border);
@@ -791,11 +827,6 @@
 				background: var(--accent);
 				border: 2px solid var(--surface-2);
 				box-shadow: 0 2px 0 var(--border);
-			}
-			/* 长工具输出展开按钮（无底色无边框，贴合手账质感） */
-			[data-theme-plugin="${ID}"] .expand-btn {
-				font-weight: 700;
-				letter-spacing: 0.02em;
 			}
 			/* 所有悬停严格限定在支持 hover 的设备上 */
 			@media (hover: hover) {
