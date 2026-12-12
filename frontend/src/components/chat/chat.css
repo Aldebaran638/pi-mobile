@@ -82,7 +82,8 @@ details[data-collapsed] .disclosure-body { grid-template-rows: 0fr; opacity: 0; 
 .msg-error { color: var(--red); overflow-wrap: anywhere; }
 /* 与 reset 的 .icon-btn 同优先级会被它后加载的 color: var(--muted) 盖掉，这里显式加高一级 */
 .chat-fab.icon-btn { align-self: flex-start; color: var(--accent); }
-#sticky-head { position: absolute; inset: 0 0 auto; max-width: var(--read-width); width: 100%; margin-inline: auto; background: var(--surface-0); border: 0; color: var(--text); text-align: left; padding-inline: var(--sp-4); z-index: var(--z-banner); }
+/* 吸顶头是 role=button：点它能回滚到上一条提问，或把正在吸顶的思考/压缩板块收回 */
+#sticky-head { cursor: pointer; position: absolute; inset: 0 0 auto; max-width: var(--read-width); width: 100%; margin-inline: auto; background: var(--surface-0); border: 0; color: var(--text); text-align: left; padding-inline: var(--sp-4); z-index: var(--z-banner); }
 #sticky-head .sticky-clone { pointer-events: none; }
 .su-text { display: block; padding-block: var(--sp-2); color: var(--muted); text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
 .jump-btn.icon-btn { position: absolute; top: calc(var(--sticky-h, 0px) + var(--sp-2)); right: var(--sp-3); color: var(--accent); z-index: var(--z-banner); }
