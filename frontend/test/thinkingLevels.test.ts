@@ -6,9 +6,14 @@ vi.mock("../src/store/runtime",()=>({send:vi.fn(()=>true),api:{fileUrl:()=>""}})
 const {clampLevel,permittedLevels}=await import("../src/components/composer/ThinkPicker");
 
 describe("permittedLevels", () => {
-  it("模型未知时只给关闭，不猜它能思考", () => {
-    expect(permittedLevels(undefined)).toEqual(["off"]);
-    expect(permittedLevels(null)).toEqual(["off"]);
+  it("模型未知（还没加载）时给默认档位，不因为缺字段就当成不能思考", () => {
+    expect(permittedLevels(undefined)).toEqual(["off","minimal","low","medium","high"]);
+    expect(permittedLevels(null)).toEqual(["off","minimal","low","medium","high"]);
+  });
+
+  it("本地 provider 的模型常常没有 reasoning 字段，缺字段按能思考处理", () => {
+    expect(permittedLevels({provider:"qwen-token-plan-individual-cn",id:"deepseek-v4.1-flash-1017",name:"DeepSeek V4.1 Flash 1017"}))
+      .toEqual(["off","minimal","low","medium","high"]);
   });
 
   it("非推理模型只有关闭", () => {
@@ -29,8 +34,10 @@ describe("permittedLevels", () => {
 });
 
 describe("clampLevel", () => {
-  it("当前档位不被支持时退到第一个可用档", () => {
+  it("当前档位不被支持时退到最近的可用档", () => {
     expect(clampLevel("high",{provider:"p",id:"m",name:"M",reasoning:false})).toBe("off");
+    // 缺 reasoning 字段时保留原来的档位，不再被砍成"关闭"
+    expect(clampLevel("high",{provider:"p",id:"m",name:"M"})).toBe("high");
     expect(clampLevel("max",{provider:"p",id:"m",name:"M",reasoning:true})).toBe("high");
     expect(clampLevel("low",{provider:"p",id:"m",name:"M",reasoning:true})).toBe("low");
   });

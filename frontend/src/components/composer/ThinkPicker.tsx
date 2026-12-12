@@ -10,12 +10,13 @@ const labels=["关闭","极低","低","中","高","极高","最大"];
 const widths=[1.6,1.8,2,2.4,2.8,3.2,3.6];
 const tier=(level:string)=>Math.max(0,levels.indexOf(level));
 export const thinkLabel=(level:string)=>labels[tier(level)]??"关闭";
-// 与 pi 的 getSupportedThinkingLevels 一致：非推理模型只给"关闭"；thinkingLevelMap 里为 null
-// 的档位不支持；xhigh/max 必须显式映射才出现（没映射的模型根本没有这两档）。
+// 只有明确写了 reasoning:false 才砍到只剩"关闭"。本地/自定义 provider 的模型经常
+// 根本没有 reasoning 字段，缺字段不等于不能思考（按 pi 的型号元数据推导会误判）。
+// thinkingLevelMap 里为 null 的档位不支持；xhigh/max 必须显式映射才出现。
 export function permittedLevels(model?:Model|null){
-  if(!model?.reasoning)return ["off"];
+  if(model?.reasoning===false)return ["off"];
   return levels.filter(value=>{
-    const mapped=model.thinkingLevelMap?.[value];
+    const mapped=model?.thinkingLevelMap?.[value];
     if(mapped===null)return false;
     if(value==="xhigh"||value==="max")return mapped!==undefined;
     return true;
