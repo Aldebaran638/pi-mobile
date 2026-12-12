@@ -5,16 +5,14 @@ import {Icon} from "../common/Icon";
 
 // 终端列表：和模型/思考强度同一个输入区弹层，不压暗背景。
 // 选中某个终端后关闭弹层，由 TerminalPanel 以独立面板接管（那里是真正的操作区）。
-export function TerminalPopup({closing}:{closing?:boolean}){
+export function TerminalPopup({closing,onSelect}:{closing?:boolean;onSelect:(id:string)=>void}){
   const terminals=useOverlayStore(s=>s.terminals);
   const [starting,setStarting]=useState(false);
   useEffect(()=>{send({type:"terminals"});},[]);
   return <div className={`ct-pop ct-pop-term${closing?" closing":""}`} id="term-pop" aria-label="后台终端列表">
     <p className="pop-title">后台终端</p>
     {!terminals.length&&<p className="muted tm-empty">没有后台终端</p>}
-    {terminals.map(item=><button type="button" className="popover-row term-row" key={item.id} onClick={()=>{
-      useOverlayStore.setState({terminalId:item.id,terminalText:""});
-    }}><i className={`row-dot ${item.commandState==="running"?"live":"idle"}`}/><span className="term-name">{item.name}</span><small>{item.state==="exited"?`退出 ${item.exitCode??""}`:item.commandState==="running"?"运行中":"空闲"}</small><Icon slot="ui.arrowRight" size={16}/></button>)}
+    {terminals.map(item=><button type="button" className="popover-row term-row" key={item.id} onClick={()=>onSelect(item.id)}><i className={`row-dot ${item.commandState==="running"?"live":"idle"}`}/><span className="term-name">{item.name}</span><small>{item.state==="exited"?`退出 ${item.exitCode??""}`:item.commandState==="running"?"运行中":"空闲"}</small><Icon slot="ui.arrowRight" size={16}/></button>)}
     {starting?<form className="term-start" onSubmit={event=>{
       event.preventDefault();
       const data=new FormData(event.currentTarget);

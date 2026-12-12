@@ -35,7 +35,23 @@
 .dialog-opt { display: grid; text-align: start; }
 .dialog-opt[aria-pressed="true"] { color: var(--accent); background: var(--accent-bg); }
 .dialog-form { display: grid; gap: var(--sp-2); }
-.term-panel { display: flex; flex-direction: column; width: min(100%,780px); }
+.term-panel { display: flex; flex-direction: column; width: min(100%,780px); overflow: hidden; }
+.term-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* 双页滑轨：200% 宽，每页 50%，translateX 在 0 与 -50% 之间切换 */
+.term-slide { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+.term-pages { display: flex; width: 200%; min-height: 0; transition: transform var(--dur-drawer) var(--ease-out-soft); }
+.term-page { width: 50%; flex: none; min-width: 0; min-height: 340px; display: flex; flex-direction: column; gap: var(--sp-2); }
+/* 信息面板：0fr → 1fr 展开 */
+.tm-info { display: grid; grid-template-rows: 0fr; overflow: hidden; transition: grid-template-rows var(--dur-enter) var(--ease-std), opacity var(--dur-enter) var(--ease-std); opacity: 0; }
+.tm-info.open { grid-template-rows: 1fr; opacity: 1; }
+.tm-info-inner { min-height: 0; display: grid; gap: var(--sp-1); }
+/* 结束终端：首次点击进入待确认态（红），3 秒后自动解除 */
+.term-kill.armed { color: var(--red); background: var(--red-bg); }
+/* 退场：遮罩淡出、面板缩回 */
+.overlay.closing { animation: scrim-out var(--dur-exit) var(--ease-std) forwards; }
+.term-panel.closing { animation: panel-out var(--dur-exit) var(--ease-std) forwards; }
+@keyframes scrim-out { to { opacity: 0; } }
+@keyframes panel-out { to { opacity: 0; transform: translateY(var(--sp-2)) scale(.985); } }
 .tm-list,.term-start,.tm-info { display: grid; gap: var(--sp-2); }
 .tm-body-wrap { min-height: 0; flex: 1; position: relative; }
 .tm-body { background: var(--code-bg); overflow: auto; min-height: 140px; height: min(45dvh,420px); overflow-anchor: none; }
@@ -48,5 +64,7 @@
 .lightbox .icon-btn { position: absolute; top: calc(var(--safe-t) + var(--sp-2)); right: var(--sp-2); color: var(--on-dark); }
 .toast { animation: toast-in var(--dur-enter) var(--ease-out-soft) backwards; position: fixed; z-index: var(--z-toast); bottom: calc(var(--safe-b) + 84px); left: 50%; transform: translateX(-50%); max-width: 90vw; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--surface-3); box-shadow: var(--shadow-sm); pointer-events: none; overflow-wrap: anywhere; }
 .ui-status { position: absolute; bottom: 0; right: var(--sp-2); pointer-events: none; font-size: .72rem; color: var(--muted); }
-@media (prefers-reduced-motion: reduce) { .overlay, .term-panel, .pending-dialog, .lightbox, .toast, .menu-pop { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+	.overlay, .term-panel, .pending-dialog, .lightbox, .toast, .menu-pop, .term-pages, .tm-info { animation: none; transition: none; }
+}
 @media (max-width: 600px) { .overlay { align-items: end; padding: 0; } .term-panel { border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding-bottom: calc(var(--sp-3) + var(--safe-b)); } }
