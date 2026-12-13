@@ -1,7 +1,7 @@
 // 背景视差回归：滚动位置直接映射成位移（无阻尼、无 rAF），未激活或减少动效时一个变量都不写，
 // 平铺永远收在周期内且不增节点。另测 ChatFlow 挂出的槽位结构，那是主题插件 CSS 依赖的契约。
 import {useRef} from "react";
-import {act,cleanup,fireEvent,render,screen} from "@testing-library/react";
+import {cleanup,fireEvent,render,screen} from "@testing-library/react";
 import {afterEach,beforeEach,expect,test,vi} from "vitest";
 import {useBackdropParallax} from "../src/hooks/useBackdropParallax";
 import {ChatFlow} from "../src/components/chat/ChatFlow";
