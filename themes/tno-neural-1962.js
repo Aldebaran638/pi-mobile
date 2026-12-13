@@ -36,17 +36,19 @@
 		swatch: "#54dcd3",
 		tokens: {
 			common: {
-				// 滚动条：方角细杆，与机箱倒角一致（悬停转电光青）
+				// 滚动条：胶囊细杆（悬停转电光青）
 				"--scrollbar-size": "10px",
 				"--scrollbar-gap": "2px",
 				"--scrollbar-radius": "999px",
 				"--scrollbar-thumb-hover": "var(--accent)",
 				"--scrollbar-track": "transparent",
 
-				"--radius-sm": "5px",
-				"--radius": "6px",
-				"--radius-md": "8px",
-				"--radius-lg": "10px",
+				// 机箱面板一律直角：输入框、用户消息、弹层、队列、权限格、
+				// 模型行都走这四个令牌。--radius-pill 保留给圆点、刻度胶囊与滚动条
+				"--radius-sm": "0px",
+				"--radius": "0px",
+				"--radius-md": "0px",
+				"--radius-lg": "0px",
 				"--radius-pill": "999px",
 			},
 			dark: {
@@ -970,7 +972,7 @@
 				border-radius: 0;
 			}
 			[data-theme-plugin="${ID}"] .q-mark {
-				border-radius: 2px;
+				border-radius: 0;
 				border: 1px solid currentColor;
 			}
 			[data-theme-plugin="${ID}"] .q-inner {
