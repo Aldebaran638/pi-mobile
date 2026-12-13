@@ -1109,10 +1109,10 @@
 					backdrop-filter: none;
 					-webkit-backdrop-filter: none;
 				}
-				[data-theme-plugin="${ID}"] .topbar.chat-top { background: rgba(6, 15, 18, 0.97); }
-				[data-theme-plugin="${ID}"] .composer { background: rgba(6, 15, 18, 0.98); }
+				[data-theme-plugin="${ID}"] .topbar.chat-top { background: rgba(6, 15, 18, 0.9); }
+				[data-theme-plugin="${ID}"] .composer { background: rgba(6, 15, 18, 0.92); }
 				[data-theme-plugin="${ID}"][data-theme="light"] .topbar.chat-top,
-				[data-theme-plugin="${ID}"][data-theme="light"] .composer { background: rgba(236, 230, 214, 0.98); }
+				[data-theme-plugin="${ID}"][data-theme="light"] .composer { background: rgba(236, 230, 214, 0.92); }
 			}
 			[data-theme-plugin="${ID}"] .composer-main textarea {
 				border: 1px solid rgba(84, 220, 211, 0.16);

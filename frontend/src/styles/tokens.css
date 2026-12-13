@@ -114,17 +114,19 @@
 	/* 毛玻璃：桌面真模糊，触屏设备整套关掉 —— backdrop-filter 会在背后每一帧变化时
 	   重新采样，手机 GPU 上表现为频闪（流式输出、抽屉滑动、弹层展开都会触发） */
 	--glass-filter: blur(22px) saturate(1.15);
-	--glass-bg: color-mix(in srgb, var(--surface-2) 88%, transparent);
+	--glass-bg: color-mix(in srgb, var(--surface-2) 80%, transparent);
 
 	--safe-b: env(safe-area-inset-bottom, 0px);
 	--safe-t: env(safe-area-inset-top, 0px);
 }
 
-/* 触屏/无悬停设备：关掉模糊，靠提高底色不透明度保住可读性与层次感 */
+/* 触屏/无悬停设备：常驻玻璃（顶栏、输入区）由主题各自关掉 —— 它们压在一直在动的
+   聊天区上，每帧重采样就是频闪来源。弹层是瞬时的、面积也小，只把模糊半径降下来，
+   保住"透过去但看不清"的玻璃感：完全不模糊时背后的正文会直接和列表文字叠在一起。 */
 @media (hover: none) and (pointer: coarse) {
 	:root {
-		--glass-filter: none;
-		--glass-bg: color-mix(in srgb, var(--surface-2) 97%, transparent);
+		--glass-filter: blur(10px);
+		--glass-bg: color-mix(in srgb, var(--surface-2) 88%, transparent);
 	}
 }
 
