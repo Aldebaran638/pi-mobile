@@ -12,6 +12,8 @@ import {Glyph,Icon} from "../common/Icon";
 const builtinIcons: Record<string, string | undefined> = DEFAULT_THEME.icons.models;
 
 // 两档来源：主题给的图标 → 基座内联 SVG。全部厂商都有内联线稿，不再走 PNG 遮罩。
+// Glyph 默认是"线稿图标"的画法（fill:none + stroke:currentColor），而厂家 logo 是实心填充
+// 路径，所以厂家图标一律带 .vendor-svg 把画法翻回来；GLM 这类线稿厂商自带行内 style，优先级更高。
 // variant="provider" 给供应商分组标题用（只看 provider），默认按模型自己判厂家：
 // 百炼代理下的 DeepSeek/GLM 要显示各自的图标，不能显示代理方 Qwen 的。
 export function ModelMark({model,variant="model",size=20}:{model?:Model|null;variant?:"model"|"provider";size?:number}){
@@ -19,9 +21,9 @@ export function ModelMark({model,variant="model",size=20}:{model?:Model|null;var
   const vendor=model?(variant==="provider"?resolveVendor(model.provider,model.name,model.id):resolveModelVendor(model)):undefined;
   if(!vendor)return <Icon slot="model" size={size} className="ic model-mark"/>;
   const themed=icons?.[vendor];
-  if(themed&&themed!==builtinIcons[vendor])return <Glyph markup={themed} size={size} className="ic model-mark"/>;
+  if(themed&&themed!==builtinIcons[vendor])return <Glyph markup={themed} size={size} className="ic model-mark vendor-svg"/>;
   const builtin=builtinIcons[vendor];
-  if(builtin)return <Glyph markup={builtin} size={size} className="ic model-mark"/>;
+  if(builtin)return <Glyph markup={builtin} size={size} className="ic model-mark vendor-svg"/>;
   return <Icon slot="model" size={size} className="ic model-mark"/>;
 }
 

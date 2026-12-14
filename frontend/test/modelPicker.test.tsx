@@ -7,6 +7,7 @@ vi.mock("../src/store/runtime",()=>({send:(message:unknown)=>{sent.push(message)
 
 const {ModelPicker}=await import("../src/components/composer/ModelPicker");
 const {useChatStore}=await import("../src/store/stores");
+const {DEFAULT_THEME}=await import("../src/theme/defaultTheme");
 
 const model=(provider:string,id:string,name:string)=>({provider,id,name});
 const models=[
@@ -48,5 +49,24 @@ describe("模型弹层", () => {
     const {container}=render(<ModelPicker/>);
     expect(container.querySelector(".vendor-mark")).toBeNull();
     expect(container.querySelectorAll(".model-group[open] .model-row svg.model-mark").length).toBe(2);
+  });
+
+  // 回归：Glyph 默认按线稿图标画（fill:none + stroke），厂家 logo 是实心路径，
+  // 不挂 .vendor-svg 就会被描成空心粗线框。GLM 自带行内 style，本来就该保持线框。
+  test("厂家 logo 走 vendor-svg 实心画法，线稿厂家不受影响", () => {
+    const {container}=render(<ModelPicker/>);
+    const marks=[...container.querySelectorAll<SVGElement>(".model-row svg.model-mark, .model-group > summary svg.model-mark")];
+    expect(marks.length).toBeGreaterThan(0);
+    for(const mark of marks)expect(mark.classList.contains("vendor-svg")).toBe(true);
+  });
+});
+
+describe("厂家图标画法", () => {
+  // DEFAULT_THEME.icons.models 里除 glm 之外都是实心路径；glm 自带 fill:none 行内样式。
+  test("实心厂家都带 vendor-svg，glm 保留自带线框样式", () => {
+    const themed=DEFAULT_THEME.icons.models;
+    expect(themed.glm).toMatch(/fill:none/);
+    expect(themed.openai).not.toMatch(/fill:none/);
+    expect(themed.deepseek).not.toMatch(/fill:none/);
   });
 });

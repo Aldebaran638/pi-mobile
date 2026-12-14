@@ -44,6 +44,9 @@
 .ct-caption { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; }
 /* 部分厂家（deepseek / qwen）的图形贴着 24 视口边缘，描边会被 SVG 视口切掉一条边 */
 .model-mark { overflow: visible; }
+/* 厂家 logo 是实心填充路径，而 Glyph 默认按线稿图标画（fill:none + stroke:currentColor），
+   不翻回来就会被描成空心粗线框。带行内 style 的线稿厂商（GLM）优先级更高，不受影响。 */
+.vendor-svg { fill: currentColor; stroke: none; }
 /* 模型按钮的文字：宽屏尽量给全名，手机只留图标 */
 #model-btn-label { max-width: min(46vw,260px); }
 @media (max-width: 640px) { #model-btn-label { display: none; } }
