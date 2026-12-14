@@ -35,13 +35,27 @@ describe("模型弹层", () => {
     expect(groups[0]?.hasAttribute("open")).toBe(false);
   });
 
+  // 回归：目录里后加进来的模型只能排在末尾，按厂家聚拢后新模型要落回自己那一族。
+  test("同供应商下按厂家聚拢，新模型落到同族旁边", () => {
+    useChatStore.setState({models:[
+      {provider:"qwen-token-plan-individual-cn",id:"glm-5.2",name:"GLM-5.2"},
+      {provider:"qwen-token-plan-individual-cn",id:"qwen3.8-flash",name:"Qwen3.8 Flash"},
+      {provider:"qwen-token-plan-individual-cn",id:"deepseek-v4.1-flash",name:"DeepSeek V4.1 Flash"},
+      {provider:"qwen-token-plan-individual-cn",id:"glm-5.4",name:"GLM-5.4"},
+    ],session:{...useChatStore.getState().session!,model:{provider:"qwen-token-plan-individual-cn",id:"glm-5.2",name:"GLM-5.2"}}});
+    const {container}=render(<ModelPicker/>);
+    const rows=[...container.querySelectorAll(".model-group[open] .model-row")].map(row=>row.textContent);
+    expect(rows).toEqual(["DeepSeek V4.1 Flash","GLM-5.2","GLM-5.4","Qwen3.8 Flash"]);
+  });
+
   test("模型行按供应商分组列出，点一行发选择指令", () => {
     const {container}=render(<ModelPicker/>);
     // 收起的分组内容仍在 DOM 里（details 语义），只看展开的那个
     const rows=[...container.querySelectorAll<HTMLButtonElement>(".model-group[open] .model-row")];
-    expect(rows.map(row=>row.textContent)).toEqual(["Qwen3.7 Max","DeepSeek V4.1 Flash 1017"]);
-    expect(rows[1]?.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(rows[0]!);
+    // 同一供应商下按厂家聚拢：DeepSeek 在前、Qwen 在后
+    expect(rows.map(row=>row.textContent)).toEqual(["DeepSeek V4.1 Flash 1017","Qwen3.7 Max"]);
+    expect(rows[0]?.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(rows[1]!);
     expect(sent).toContainEqual({type:"model",provider:"qwen-token-plan-individual-cn",id:"qwen3.7-max"});
   });
 

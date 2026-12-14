@@ -33,10 +33,21 @@ function providerLabel(provider:string){
   return {vendor:vendor?vendorNames[vendor]:undefined,raw:provider};
 }
 
+// 同一个供应商下按厂家聚拢：目录顺序是编译进 pi 的，后加进来的模型（例如刚上线的
+// GLM-5.4）只能排在末尾，落在别的厂家中间。这里按厂家名稳定排序，同厂家内部保留原序，
+// 于是 DeepSeek / GLM / Qwen 各自成块，新模型自然落到自己那一族旁边。
+function groupByVendor(group:Model[]){
+  return group
+    .map((model,index)=>({model,index,vendor:resolveModelVendor(model)??"zz"}))
+    .sort((a,b)=>a.vendor===b.vendor?a.index-b.index:a.vendor<b.vendor?-1:1)
+    .map(entry=>entry.model);
+}
+
 export function ModelPicker({closing}:{closing?:boolean}={}){
   const models=useChatStore(s=>s.models),active=useChatStore(s=>s.session?.model);
   const groups=useMemo(()=>{
-    const list=new Map<string,Model[]>();for(const model of models){const group=list.get(model.provider)??[];group.push(model);list.set(model.provider,group);}return [...list];
+    const list=new Map<string,Model[]>();for(const model of models){const group=list.get(model.provider)??[];group.push(model);list.set(model.provider,group);}
+    return [...list].map(([provider,group]):[string,Model[]]=>[provider,groupByVendor(group)]);
   },[models]);
   return <div className={`ct-pop ct-pop-model${closing?" closing":""}`} id="model-pop" aria-label="模型目录">
     <div className="pop-body">{!groups.length&&<p className="muted">没有可用模型</p>}
