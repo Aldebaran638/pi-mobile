@@ -53,6 +53,8 @@ export function ThinkPicker({level,model,close,closing}:{level:string;model?:Mod
   };
   const customRef=useRef({permitted,level,close,commit});customRef.current={permitted,level,close,commit};
   const provider=model?.provider,modelId=model?.id;
+  // level 也进依赖：档位被服务端改掉（比如 pi 把 off 夹到 low）时，小组件按新值重建一次，
+  // 画布状态跟真实档位一致。拖动期间 level 不变，所以不会重建、不会打断连续生长。
   useEffect(()=>{
     const element=ref.current;
     if(typeof widget!=="object"||!element)return;
@@ -62,7 +64,7 @@ export function ThinkPicker({level,model,close,closing}:{level:string;model?:Mod
       icons:latest.permitted.map(value=>theme.icons?.effort?.[tier(value)]??DEFAULT_THEME.icons.effort[tier(value)]??""),
       onPreview:index=>setPreview(customRef.current.permitted[index]),onCommit:index=>customRef.current.commit(index),onCancel:()=>customRef.current.close()});
     return()=>{cleanup?.();element.replaceChildren();};
-  },[widget,theme,provider,modelId]);
+  },[widget,theme,provider,modelId,level]);
   const current=[preview,level].find(value=>value&&permitted.includes(value))??permitted[0]??"off";
   const actualIndex=Math.max(0,permitted.indexOf(current));
   return <div className={`ct-pop ct-pop-think${closing?" closing":""}`} id="think-pop"><p className="pop-title">思考强度 · <span className="tsl-cur">{thinkLabel(current)}</span></p>

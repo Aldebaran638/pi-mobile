@@ -1,0 +1,105 @@
+// TNO 突触星网思考强度盘：校验插件契约、DOM 结构、单档锁定与清理；
+// 拖动/磁吸的手感在真浏览器里验（jsdom 没有 getTotalLength 与 PointerEvent 合成）。
+import {readFileSync} from "node:fs";
+import path from "node:path";
+import {afterEach,beforeAll,describe,expect,test} from "vitest";
+import {bootTheme,themeEngine} from "../src/theme/themeEngine";
+
+type Ctx = {
+  container: HTMLElement;
+  levels: string[];
+  initialIndex: number;
+  colors: string[];
+  icons: string[];
+  onPreview: (index: number) => void;
+  onCommit: (index: number) => void;
+  onCancel: () => void;
+};
+type Widget = {type: "custom"; render: (ctx: Ctx) => () => void};
+type Plugin = {css?: string; widgets?: {thinkSelector?: Widget}};
+
+const themeDir = path.resolve(process.cwd(), "..", "themes");
+let plugin: Plugin;
+
+function load(): Plugin {
+  const engine = (window as unknown as {PiThemeEngine: {register(plugin: unknown): boolean}}).PiThemeEngine;
+  const captured: unknown[] = [];
+  const register = engine.register;
+  engine.register = function (value: unknown) { captured.push(value); return register.call(this, value); };
+  try { new Function(readFileSync(path.join(themeDir, "tno-neural-1962.js"), "utf8"))(); }
+  finally { engine.register = register; }
+  return captured[0] as Plugin;
+}
+
+function mount(levels: string[], initialIndex = 0) {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const previews: number[] = [], commits: number[] = [];
+  const widget = plugin.widgets!.thinkSelector!;
+  const cleanup = widget.render({
+    container: host, levels, initialIndex,
+    colors: ["#476867", "#2e7f7c", "#54dcd3", "#7ef0e8", "#c9b36b", "#f2c45a", "#eb6b76"].slice(0, levels.length),
+    icons: levels.map(() => ""),
+    onPreview: (index) => previews.push(index), onCommit: (index) => commits.push(index), onCancel: () => {},
+  });
+  return { host, previews, commits, cleanup };
+}
+
+// 用例失败时也要把上一个用例挂上去的 DOM 清掉，否则后面的断言会读到残留
+afterEach(() => { document.body.replaceChildren(); });
+
+beforeAll(() => {
+  bootTheme();
+  plugin = load();
+  themeEngine.use("tno-neural-1962");
+});
+
+describe("TNO 突触星网思考强度盘", () => {
+  test("thinkSelector 换成自定义 render，不再是 vernier", () => {
+    expect(plugin.widgets?.thinkSelector?.type).toBe("custom");
+    expect(typeof plugin.widgets?.thinkSelector?.render).toBe("function");
+  });
+
+  test("七档：逐档一根短杠，26 个节点、46 条发光丝线", () => {
+    const view = mount(["off", "minimal", "low", "medium", "high", "xhigh", "max"], 3);
+    const box = view.host.querySelector(".tno-syn")!;
+    expect(view.host.querySelectorAll(".tno-syn-bar")).toHaveLength(7);
+    expect(view.host.querySelectorAll(".tno-syn-dots i")).toHaveLength(7);
+    expect(view.host.querySelectorAll(".tno-syn-nodes .tno-syn-node")).toHaveLength(25);
+    expect(view.host.querySelectorAll(".tno-syn-lit path")).toHaveLength(46);
+    expect(view.host.querySelectorAll(".tno-syn-net path")).toHaveLength(46);
+    expect(box.querySelectorAll(".tno-syn-cross")).toHaveLength(4); // 5/11/17/22 四个节点带星芒
+    expect(view.host.querySelector(".tno-syn-stage")?.getAttribute("aria-valuenow")).toBe("3");
+    expect(view.host.querySelector(".tno-syn-code")?.textContent).toBe("MED");
+    view.cleanup();
+    expect(view.host.querySelector(".tno-syn")).toBeNull();
+  });
+
+  test("五档：短杠与微点跟着档位数走，浮点进度仍按 6 段映射", () => {
+    const view = mount(["off", "minimal", "low", "medium", "high"], 4);
+    expect(view.host.querySelectorAll(".tno-syn-bar")).toHaveLength(5);
+    expect(view.host.querySelectorAll(".tno-syn-dots i")).toHaveLength(5);
+    expect(view.host.querySelector(".tno-syn-code")?.textContent).toBe("MAX");
+    expect(view.host.querySelector(".tno-syn")?.classList.contains("max")).toBe(true);
+    view.cleanup();
+  });
+
+  test("只有一档时锁死：不挂滑轨、不报提交", () => {
+    const view = mount(["off"], 0);
+    expect(view.host.querySelector(".tno-syn")?.classList.contains("locked")).toBe(true);
+    expect(view.host.querySelector(".tno-syn-stage")?.getAttribute("aria-disabled")).toBe("true");
+    expect(view.host.querySelector(".tno-syn-stage")?.getAttribute("aria-valuemax")).toBe("0");
+    expect(view.commits).toEqual([]);
+    view.cleanup();
+    expect(document.querySelector(".tno-syn")).toBeNull();
+  });
+
+  test("弹层外壳：隐藏中文标题、走玻璃令牌、尖角", () => {
+    const css = plugin.css ?? "";
+    expect(css).toMatch(/\.ct-pop-think\s+\.pop-title\s*\{\s*display:\s*none/);
+    expect(css).toMatch(/\.ct-pop-think\s*\{[^}]*background:\s*var\(--glass-bg\)/);
+    expect(css).toMatch(/\.ct-pop-think\s*\{[^}]*min-width:\s*0/);
+    expect(css).toMatch(/\.tno-syn-bar\.on::before[^{]*\{[^}]*var\(--syn/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce[\s\S]*?\.tno-syn-halo[\s\S]*?animation:\s*none/);
+  });
+});

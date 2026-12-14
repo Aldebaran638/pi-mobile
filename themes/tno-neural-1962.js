@@ -30,6 +30,290 @@
 		return `<polygon points="2.2,6 18.8,6 20.2,7.4 20.2,16.6 18.8,18 2.2,18" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="20.6" y="9.5" width="2" height="5" fill="currentColor" stroke="none"/>${bars}`;
 	};
 
+	// v2.3 思考强度小组件：袖珍「突触星网芯片」调节盘。
+	// 结构一次建好，拖动过程只改 stroke-dashoffset / r / opacity，不重建任何节点；
+	// 指针事件走 setPointerCapture，所以按住往两边甩也不会断触。
+	const SYN_NODES = [
+		[0, 110, 96, 0, 0, false],
+		[1, 134, 78, 1, 2.0, false], [2, 84, 82, 1, 1.9, false], [3, 124, 122, 1, 2.0, false], [4, 92, 118, 1, 1.8, false],
+		[5, 114, 58, 2, 2.2, true], [6, 156, 94, 2, 2.1, false], [7, 62, 104, 2, 2.1, false], [8, 102, 144, 2, 2.0, false],
+		[9, 154, 54, 3, 2.3, false], [10, 74, 50, 3, 2.1, false], [11, 158, 136, 3, 2.2, true], [12, 64, 142, 3, 2.0, false],
+		[13, 184, 74, 4, 2.2, false], [14, 38, 72, 4, 2.2, false], [15, 132, 168, 4, 2.3, false], [16, 94, 26, 4, 2.1, false],
+		[17, 194, 120, 5, 2.4, true], [18, 30, 128, 5, 2.2, false], [19, 178, 30, 5, 2.3, false], [20, 52, 170, 5, 2.1, false],
+		[21, 206, 46, 6, 2.6, false], [22, 18, 32, 6, 2.5, true], [23, 202, 168, 6, 2.6, false], [24, 18, 166, 6, 2.4, false],
+		[25, 138, 15, 6, 2.2, false],
+	];
+	const SYN_EDGES = [
+		[0, 1], [0, 2], [0, 3], [0, 4],
+		[1, 5], [1, 6], [2, 5], [2, 7], [3, 6], [3, 8], [4, 7], [4, 8],
+		[5, 9], [5, 10], [1, 9], [2, 10], [6, 11], [3, 11], [4, 12], [7, 12],
+		[9, 13], [6, 13], [10, 14], [7, 14], [11, 15], [8, 15], [5, 16], [10, 16],
+		[13, 17], [11, 17], [14, 18], [12, 18], [9, 19], [16, 19], [12, 20], [8, 20],
+		[19, 21], [13, 21], [14, 22], [10, 22], [17, 23], [15, 23], [18, 24], [20, 24], [16, 25], [19, 25],
+	];
+	const SYN_CODES = ["OFF", "MIN", "LOW", "MED", "HI", "XH", "MAX"];
+	const SYN_NS = "http://www.w3.org/2000/svg";
+	const synNode = (parent, tag, attrs) => {
+		const el = document.createElementNS(SYN_NS, tag);
+		for (const key of Object.keys(attrs)) el.setAttribute(key, attrs[key]);
+		parent.append(el);
+		return el;
+	};
+	const clamp01 = (value) => (value < 0 ? 0 : value > 1 ? 1 : value);
+
+	function renderSynapse(ctx) {
+		const levels = ctx.levels.length ? ctx.levels : ["off"];
+		// 只有一档（模型不能调思考强度）时不装作有滑轨：所有位移都钉在 0，也不挂拖动事件
+		const maxIdx = Math.max(0, levels.length - 1);
+		const ratioOf = (value) => (maxIdx ? value / maxIdx : 0);
+		const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+		const root = document.createElement("div");
+		root.className = "tno-syn";
+		const stage = document.createElement("div");
+		stage.className = "tno-syn-stage";
+		stage.tabIndex = 0;
+		stage.setAttribute("role", "slider");
+		stage.setAttribute("aria-label", "思考强度");
+		stage.setAttribute("aria-valuemin", "0");
+		stage.setAttribute("aria-valuemax", String(maxIdx));
+		const svg = synNode(stage, "svg", { viewBox: "6 18 208 152", class: "tno-syn-svg", "aria-hidden": "true" });
+		// 四角火控折角线
+		for (const [x, y, sx, sy] of [[12, 24, 1, 1], [208, 24, -1, 1], [12, 164, 1, -1], [208, 164, -1, -1]]) {
+			synNode(svg, "path", {
+				d: `M${x} ${y + 6 * sy} L${x} ${y} L${x + 6 * sx} ${y}`,
+				fill: "none", stroke: "var(--border)", "stroke-width": "1", opacity: "0.55",
+			});
+		}
+		// 底层暗网 + 发光丝线：每条线两笔，底层恒定，上层靠 dashoffset 连续生长
+		const dim = synNode(svg, "g", { class: "tno-syn-net" });
+		const lit = synNode(svg, "g", { class: "tno-syn-lit" });
+		const edges = [];
+		for (const [a, b] of SYN_EDGES) {
+			const na = SYN_NODES[a], nb = SYN_NODES[b];
+			if (!na || !nb) continue;
+			const d = `M${na[1]} ${na[2]} L${nb[1]} ${nb[2]}`;
+			synNode(dim, "path", { d, fill: "none", "stroke-width": "0.7" });
+			const line = synNode(lit, "path", { d, fill: "none", "stroke-width": "0.9" });
+			let len = 0;
+			try { len = line.getTotalLength(); } catch { len = 240; }
+			if (!len) len = 240;
+			line.setAttribute("stroke-dasharray", String(len));
+			line.setAttribute("stroke-dashoffset", String(len));
+			line.setAttribute("opacity", "0");
+			edges.push({ line, len, tier: Math.max(na[3], nb[3]) });
+		}
+		// 节点：暗点打底，亮点随进度绽放，带十字的节点补一根星芒
+		const nodeLayer = synNode(svg, "g", { class: "tno-syn-nodes" });
+		const nodes = [];
+		for (const [id, x, y, tier, r, cross] of SYN_NODES) {
+			if (!id) continue;
+			synNode(nodeLayer, "circle", { cx: x, cy: y, r, class: "tno-syn-pin" });
+			const dot = synNode(nodeLayer, "circle", { cx: x, cy: y, r: 0, class: "tno-syn-node" });
+			let mark = null;
+			if (cross) {
+				mark = synNode(nodeLayer, "path", {
+					d: `M${x - 3.4} ${y} H${x + 3.4} M${x} ${y - 3.4} V${y + 3.4}`,
+					class: "tno-syn-cross", "stroke-width": "0.8", fill: "none", opacity: "0",
+				});
+			}
+			nodes.push({ dot, mark, tier, r });
+		}
+		// 中心倒角八边形 Π 硅晶核 + 径向能量光晕
+		const core = synNode(svg, "g", { class: "tno-syn-core" });
+		synNode(core, "polygon", {
+			points: "99,82 121,82 124,85 124,107 121,110 99,110 96,107 96,85",
+			fill: "currentColor", "fill-opacity": "0.14", stroke: "currentColor", "stroke-width": "1.5",
+		});
+		synNode(core, "path", { d: "M103 87 V105 M103 87 H117 M103 96 H112", fill: "none", stroke: "currentColor", "stroke-width": "1.5" });
+		const halo = synNode(core, "circle", { cx: 110, cy: 96, r: 12, class: "tno-syn-halo" });
+		window.requestAnimationFrame(() => halo.setAttribute("r", "19"));
+		// HUD：左上档位简码，右上等量荧光管微点
+		const code = document.createElement("span");
+		code.className = "tno-syn-code";
+		const dots = document.createElement("span");
+		dots.className = "tno-syn-dots";
+		const pips = [];
+		for (let i = 0; i < levels.length; i++) {
+			const pip = document.createElement("i");
+			dots.append(pip);
+			pips.push(pip);
+		}
+		stage.append(code, dots);
+		// 底边游丝 + 方角游标
+		const wire = document.createElement("div");
+		wire.className = "tno-syn-wire";
+		const cursor = document.createElement("i");
+		wire.append(cursor);
+		stage.append(wire);
+		// 刻度行：每档一根无字方角短杠，点一下直达
+		const detents = document.createElement("div");
+		detents.className = "tno-syn-detents";
+		const bars = [];
+		levels.forEach((level, index) => {
+			const bar = document.createElement("button");
+			bar.type = "button";
+			bar.className = "tno-syn-bar";
+			const label = `思考强度 ${index + 1}/${levels.length}`;
+			bar.setAttribute("aria-label", label);
+			bar.title = label;
+			bar.addEventListener("click", () => commitAt(index));
+			detents.append(bar);
+			bars.push(bar);
+		});
+		root.append(stage, detents);
+		ctx.container.append(root);
+
+		let display = Number.isFinite(ctx.initialIndex) ? ctx.initialIndex : 0;
+		let target = display;
+		let frame = 0;
+		let dragging = false;
+		let moved = false;
+		let startX = 0;
+		let startFloat = 0;
+		let lastIdx = -1;
+		let perStep = 24;
+
+		const nearestOf = (value) => Math.max(0, Math.min(maxIdx, Math.round(value)));
+		const colorOf = (index) => ctx.colors[Math.max(0, Math.min(ctx.colors.length - 1, index))] || "currentColor";
+
+		// 一帧只改属性：丝线按 tier 逐段生长，节点在跨档前 0.35 档开始绽放
+		const paint = (floatIdx) => {
+			const tierProg = maxIdx ? ratioOf(floatIdx) * 6 : 6;
+			const nearest = nearestOf(floatIdx);
+			root.style.setProperty("--syn", colorOf(nearest));
+			root.classList.toggle("max", nearest === maxIdx && maxIdx > 0);
+			for (const edge of edges) {
+				const p = clamp01(tierProg - (edge.tier - 1));
+				edge.line.setAttribute("stroke-dashoffset", String(edge.len * (1 - p)));
+				edge.line.setAttribute("opacity", String(0.12 + 0.88 * p));
+			}
+			for (const node of nodes) {
+				const p = clamp01((tierProg - (node.tier - 0.35)) / 0.35);
+				node.dot.setAttribute("r", (node.r * (0.28 + 0.72 * p)).toFixed(2));
+				node.dot.setAttribute("opacity", String(0.22 + 0.78 * p));
+				node.mark?.setAttribute("opacity", String(p));
+			}
+			const ratio = ratioOf(floatIdx);
+			cursor.style.left = `calc(${(ratio * 100).toFixed(2)}% - 2.5px)`;
+			code.textContent = SYN_CODES[Math.round(ratio * (SYN_CODES.length - 1))] || SYN_CODES[0];
+			pips.forEach((pip, index) => pip.classList.toggle("on", index <= nearest));
+			bars.forEach((bar, index) => bar.classList.toggle("on", index === nearest));
+			stage.setAttribute("aria-valuenow", String(nearest));
+			stage.setAttribute("aria-valuetext", levels[nearest] || "");
+			if (nearest !== lastIdx) {
+				lastIdx = nearest;
+				ctx.onPreview(nearest);
+				if (dragging && typeof navigator.vibrate === "function") navigator.vibrate(6);
+			}
+		};
+
+		const tick = () => {
+			frame = 0;
+			const diff = target - display;
+			const ease = dragging ? 0.36 : 0.22;
+			display += diff * ease;
+			if (Math.abs(target - display) < 0.004) {
+				display = target;
+				paint(display);
+				if (!dragging) ctx.onCommit(nearestOf(display));
+				return;
+			}
+			paint(display);
+			frame = requestAnimationFrame(tick);
+		};
+		const drive = () => { if (!frame) frame = requestAnimationFrame(tick); };
+		const commitAt = (index) => {
+			const next = Math.max(0, Math.min(maxIdx, index));
+			if (reduced) {
+				display = target = next;
+				lastIdx = -1;
+				paint(display);
+				ctx.onCommit(next);
+				return;
+			}
+			target = next;
+			drive();
+		};
+		const stepBy = (delta) => {
+			const from = Math.round(target);
+			const next = Math.max(0, Math.min(maxIdx, from + delta));
+			if (next === from) return;
+			target = next;
+			if (reduced) { display = next; paint(display); ctx.onCommit(next); return; }
+			drive();
+		};
+
+		const onDown = (event) => {
+			if (event.button !== undefined && event.button !== 0) return;
+			dragging = true;
+			moved = false;
+			startX = event.clientX;
+			startFloat = target;
+			perStep = Math.max(14, stage.getBoundingClientRect().width / Math.max(1, maxIdx));
+			try { stage.setPointerCapture(event.pointerId); } catch { /* 合成指针没有活动指针可捕获 */ }
+			if (!frame) { display = target; paint(display); }
+		};
+		const onMove = (event) => {
+			if (!dragging) return;
+			const dx = event.clientX - startX;
+			if (!moved && Math.abs(dx) > 4) moved = true;
+			if (!moved) return;
+			event.preventDefault();
+			target = Math.max(0, Math.min(maxIdx, startFloat + dx / perStep));
+			if (reduced) { display = target; paint(display); return; }
+			drive();
+		};
+		const onUp = (event) => {
+			if (!dragging) return;
+			dragging = false;
+			try { stage.releasePointerCapture(event.pointerId); } catch { /* 同上 */ }
+			if (!moved) {
+				// 轻点：直接落到点击位置的档位
+				const rect = stage.getBoundingClientRect();
+				commitAt(Math.round(((event.clientX - rect.left) / Math.max(1, rect.width)) * maxIdx));
+				return;
+			}
+			target = nearestOf(target);
+			if (reduced) { display = target; paint(display); ctx.onCommit(target); return; }
+			drive();
+		};
+		const onCancelUp = () => { if (dragging) { dragging = false; target = nearestOf(target); drive(); } };
+		const onWheel = (event) => {
+			event.preventDefault();
+			stepBy(event.deltaY > 0 ? 1 : -1);
+		};
+		const onKey = (event) => {
+			if (event.key === "ArrowRight" || event.key === "ArrowUp") { event.preventDefault(); stepBy(1); }
+			else if (event.key === "ArrowLeft" || event.key === "ArrowDown") { event.preventDefault(); stepBy(-1); }
+			else if (event.key === "Escape") { event.preventDefault(); ctx.onCancel(); }
+		};
+		if (maxIdx > 0) {
+			stage.addEventListener("pointerdown", onDown);
+			stage.addEventListener("pointermove", onMove);
+			stage.addEventListener("pointerup", onUp);
+			stage.addEventListener("pointercancel", onCancelUp);
+			stage.addEventListener("wheel", onWheel, { passive: false });
+		} else {
+			root.classList.add("locked");
+			stage.removeAttribute("aria-valuenow");
+			stage.setAttribute("aria-disabled", "true");
+		}
+		stage.addEventListener("keydown", onKey);
+		display = target = Math.max(0, Math.min(maxIdx, display));
+		paint(display);
+
+		return () => {
+			if (frame) cancelAnimationFrame(frame);
+			stage.removeEventListener("pointerdown", onDown);
+			stage.removeEventListener("pointermove", onMove);
+			stage.removeEventListener("pointerup", onUp);
+			stage.removeEventListener("pointercancel", onCancelUp);
+			stage.removeEventListener("wheel", onWheel);
+			stage.removeEventListener("keydown", onKey);
+			root.remove();
+		};
+	}
+
 	const plugin = {
 		id: ID,
 		name: "TNO · 神经核控 1962",
@@ -749,9 +1033,9 @@
 				}
 			`,
 		},
-		// v2.3 思考强度小组件：精密游标刻度尺（冷战示波器/无线电调谐游标）
+		// v2.3 思考强度小组件：袖珍「突触星网芯片」调节盘（星网随档位连续生长）
 		widgets: {
-			thinkSelector: "vernier",
+			thinkSelector: { type: "custom", render: renderSynapse },
 		},
 		css: `
 			[data-theme-plugin="${ID}"] body {
@@ -1230,6 +1514,180 @@
 			}
 			[data-theme-plugin="${ID}"] .ctx-chip.warn .ctx-fill { background: var(--yellow); box-shadow: 0 0 8px rgba(242, 196, 90, 0.4); }
 			[data-theme-plugin="${ID}"] .ctx-chip.danger .ctx-fill { background: var(--red); box-shadow: 0 0 8px rgba(235, 107, 118, 0.45); }
+			/* ===== 思考强度：袖珍「突触星网芯片」调节盘 =====
+			   玻璃 + 尖角沿用当前外壳语言：底色与模糊走 --glass-* 令牌（触屏自动降级），
+			   圆角吃 --radius-sm（本主题为 0）。弹层只留星网画布与一排方角短杠。 */
+			[data-theme-plugin="${ID}"] .ct-pop-think {
+				/* 基座给了 min-width:340px 与 width:fit-content，这里两个都要压掉才收得袖珍 */
+				width: min(176px, 72vw);
+				min-width: 0;
+				padding: 6px;
+				border-radius: var(--radius-sm);
+				border: 1px solid var(--border);
+				background: var(--surface-2);
+				background: var(--glass-bg);
+				backdrop-filter: var(--glass-filter);
+				-webkit-backdrop-filter: var(--glass-filter);
+				box-shadow: 0 14px 32px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+			}
+			[data-theme-plugin="${ID}"][data-theme="light"] .ct-pop-think {
+				box-shadow: 0 12px 26px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+			}
+			[data-theme-plugin="${ID}"] .ct-pop-think .pop-title { display: none; }
+			/* 基座给 .pop-body 12px 内边距，袖珍盘里只留弹层自己的 6px */
+			[data-theme-plugin="${ID}"] .ct-pop-think .pop-body { padding: 0; gap: 0; max-height: none; overflow: visible; }
+			[data-theme-plugin="${ID}"] .tno-syn { display: grid; gap: 5px; }
+			/* 凹陷 CRT 视窗：整个面板就是拖动区 */
+			[data-theme-plugin="${ID}"] .tno-syn-stage {
+				position: relative;
+				border-radius: var(--radius-sm);
+				background: var(--code-bg);
+				border: 1px solid var(--border);
+				box-shadow: inset 0 1px 8px rgba(0, 0, 0, 0.55);
+				overflow: hidden;
+				cursor: grab;
+				touch-action: none;
+				outline: none;
+			}
+			[data-theme-plugin="${ID}"] .tno-syn-stage:active { cursor: grabbing; }
+			[data-theme-plugin="${ID}"] .tno-syn.locked .tno-syn-stage,
+			[data-theme-plugin="${ID}"] .tno-syn.locked .tno-syn-stage:active { cursor: default; }
+			[data-theme-plugin="${ID}"] .tno-syn.locked .tno-syn-wire i { display: none; }
+			[data-theme-plugin="${ID}"] .tno-syn-stage:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft), inset 0 1px 8px rgba(0, 0, 0, 0.55); }
+			[data-theme-plugin="${ID}"][data-theme="light"] .tno-syn-stage {
+				box-shadow: inset 0 1px 4px rgba(24, 24, 21, 0.14);
+			}
+			[data-theme-plugin="${ID}"] .tno-syn-svg { display: block; width: 100%; height: auto; }
+			[data-theme-plugin="${ID}"] .tno-syn-net path { stroke: var(--border); opacity: 0.45; }
+			[data-theme-plugin="${ID}"] .tno-syn-lit path { stroke: var(--syn, var(--accent)); transition: stroke 0.18s var(--ease-std); }
+			[data-theme-plugin="${ID}"] .tno-syn-pin { fill: var(--border); opacity: 0.32; }
+			[data-theme-plugin="${ID}"] .tno-syn-node { fill: var(--syn, var(--accent)); transition: fill 0.18s var(--ease-std); }
+			[data-theme-plugin="${ID}"] .tno-syn-cross { stroke: var(--syn, var(--accent)); }
+			[data-theme-plugin="${ID}"] .tno-syn-core { color: var(--syn, var(--accent)); transition: color 0.18s var(--ease-std); }
+			[data-theme-plugin="${ID}"] .tno-syn-halo {
+				fill: none;
+				stroke: currentColor;
+				stroke-width: 0.6;
+				opacity: 0;
+				animation: tno-syn-halo 2.8s ease-out infinite;
+			}
+			@keyframes tno-syn-halo {
+				0% { opacity: 0.26; transform: scale(0.5); }
+				70% { opacity: 0.04; }
+				100% { opacity: 0; transform: scale(1); }
+			}
+			[data-theme-plugin="${ID}"] .tno-syn-core polygon,
+			[data-theme-plugin="${ID}"] .tno-syn-core path { transition: stroke 0.18s var(--ease-std); }
+			/* HUD：左上档位简码，右上荧光管微点 */
+			[data-theme-plugin="${ID}"] .tno-syn-code {
+				position: absolute;
+				top: 3px;
+				left: 4px;
+				pointer-events: none;
+				color: var(--syn, var(--accent));
+				font: 0.56rem/1 ui-monospace, "SF Mono", Menlo, monospace;
+				letter-spacing: 0.1em;
+			}
+			[data-theme-plugin="${ID}"] .tno-syn-dots {
+				position: absolute;
+				top: 4px;
+				right: 4px;
+				display: flex;
+				gap: 2px;
+				pointer-events: none;
+			}
+			[data-theme-plugin="${ID}"] .tno-syn-dots i {
+				width: 4px;
+				height: 4px;
+				border-radius: 1px;
+				background: var(--border);
+				opacity: 0.6;
+			}
+			[data-theme-plugin="${ID}"] .tno-syn-dots i.on {
+				background: var(--syn, var(--accent));
+				opacity: 1;
+				box-shadow: 0 0 4px var(--syn, var(--accent));
+			}
+			/* 底边游丝 + 5×7 方角游标 */
+			[data-theme-plugin="${ID}"] .tno-syn-wire {
+				position: absolute;
+				inset: auto 0 0;
+				height: 12px;
+				display: flex;
+				align-items: flex-end;
+				padding: 0 4px 3px;
+				background: linear-gradient(180deg, transparent 0%, var(--code-bg) 62%);
+				pointer-events: none;
+			}
+			[data-theme-plugin="${ID}"] .tno-syn-wire::before {
+				content: "";
+				position: absolute;
+				left: 4px;
+				right: 4px;
+				bottom: 4px;
+				height: 2px;
+				background: var(--border);
+				opacity: 0.6;
+			}
+			[data-theme-plugin="${ID}"] .tno-syn-wire i {
+				position: absolute;
+				bottom: 1.5px;
+				left: 0;
+				width: 5px;
+				height: 7px;
+				border-radius: 1px;
+				background: var(--syn, var(--accent));
+				box-shadow: 0 0 6px var(--syn, var(--accent));
+			}
+			/* 刻度行：每档一根无字方角短杠，点一下直达 */
+			[data-theme-plugin="${ID}"] .tno-syn-detents {
+				display: grid;
+				grid-auto-flow: column;
+				grid-auto-columns: 1fr;
+				gap: 2px;
+				justify-items: center;
+			}
+			[data-theme-plugin="${ID}"] .tno-syn-bar {
+				width: 100%;
+				height: 10px;
+				padding: 0;
+				display: grid;
+				place-items: center;
+				border: 0;
+				border-radius: var(--radius-sm);
+				background: none;
+				cursor: pointer;
+			}
+			[data-theme-plugin="${ID}"] .tno-syn-bar::before {
+				content: "";
+				width: 10px;
+				height: 2.5px;
+				border-radius: 1px;
+				background: var(--border);
+				transition: width 0.14s var(--ease-std), height 0.14s var(--ease-std), background 0.14s var(--ease-std);
+			}
+			[data-theme-plugin="${ID}"] .tno-syn-bar.on::before {
+				width: 16px;
+				height: 3px;
+				background: var(--syn, var(--accent));
+				box-shadow: 0 0 6px var(--syn, var(--accent));
+			}
+			@media (hover: hover) {
+				[data-theme-plugin="${ID}"] .tno-syn-bar:hover::before { background: var(--accent); opacity: 0.75; }
+			}
+			/* MAX 档：机箱外框克制地珊瑚红呼吸 */
+			[data-theme-plugin="${ID}"] .tno-syn.max .tno-syn-stage { animation: tno-syn-max 3.2s ease-in-out infinite; }
+			@keyframes tno-syn-max {
+				0%, 100% { box-shadow: inset 0 1px 8px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(235, 107, 118, 0.22); }
+				50% { box-shadow: inset 0 1px 8px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(235, 107, 118, 0.46); }
+			}
+			@media (prefers-reduced-motion: reduce) {
+				[data-theme-plugin="${ID}"] .tno-syn-halo,
+				[data-theme-plugin="${ID}"] .tno-syn.max .tno-syn-stage { animation: none; }
+				[data-theme-plugin="${ID}"] .tno-syn-lit path,
+				[data-theme-plugin="${ID}"] .tno-syn-node,
+				[data-theme-plugin="${ID}"] .tno-syn-bar::before { transition: none; }
+			}
 			@media (prefers-reduced-motion: reduce) {
 				[data-theme-plugin="${ID}"] * {
 					animation-duration: 0.01ms !important;
