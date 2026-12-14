@@ -119,6 +119,9 @@
 	box-shadow: inset 0 0 12px color-mix(in srgb, var(--accent) 18%, transparent), 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 .ct-pop-think { width: fit-content; min-width: min(340px, calc(100vw - 24px)); }
+/* 目录型面板（模型列表、权限）底色再实一档：整屏都是要读的字，
+   背后的聊天内容只该留一层很淡的影子，不能和列表文字抢对比度 */
+.ct-pop-model, .ct-pop-perm { background: var(--glass-bg-firm); }
 .ct-pop-model { width: min(420px, calc(100vw - 24px)); }
 .ct-pop-term { width: min(360px, calc(100vw - 24px)); }
 .tm-empty { margin: var(--sp-1) var(--sp-2); font-size: .82rem; }

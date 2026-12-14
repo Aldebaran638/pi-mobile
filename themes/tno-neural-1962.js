@@ -1200,6 +1200,12 @@
 				outline: 0;
 				box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
 			}
+			/* 目录型面板底色更实一档，背后聊天只留很淡的影子 */
+			[data-theme-plugin="${ID}"] .ct-pop-model,
+			[data-theme-plugin="${ID}"] .ct-pop-perm {
+				background: var(--surface-2);
+				background: var(--glass-bg-firm);
+			}
 			[data-theme-plugin="${ID}"][data-theme="light"] .ct-pop {
 				border-color: rgba(12, 109, 104, 0.18);
 				box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);

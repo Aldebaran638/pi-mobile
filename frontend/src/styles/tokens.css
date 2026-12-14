@@ -115,6 +115,9 @@
 	   重新采样，手机 GPU 上表现为频闪（流式输出、抽屉滑动、弹层展开都会触发） */
 	--glass-filter: blur(22px) saturate(1.15);
 	--glass-bg: color-mix(in srgb, var(--surface-2) 66%, transparent);
+	/* 目录型面板（模型列表、权限）：要读很多行文字，底色更实一档，
+	   背后的聊天内容只留一层很淡的影子 */
+	--glass-bg-firm: color-mix(in srgb, var(--surface-2) 88%, transparent);
 
 	--safe-b: env(safe-area-inset-bottom, 0px);
 	--safe-t: env(safe-area-inset-top, 0px);
@@ -127,6 +130,7 @@
 	:root {
 		--glass-filter: blur(16px) saturate(1.1);
 		--glass-bg: color-mix(in srgb, var(--surface-2) 76%, transparent);
+		--glass-bg-firm: color-mix(in srgb, var(--surface-2) 94%, transparent);
 	}
 }
 
