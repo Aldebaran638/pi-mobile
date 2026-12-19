@@ -25,6 +25,10 @@ export function wireExperimentControl(session: ControlSession, pause: PauseContr
 			pause.captureScene("send", payload);
 			const decision = await pause.awaitResolution("send");
 			if (decision === "stop") throw new Error("实验暂停：已停止向模型发送");
+			// Release sends the held scene, which is the original payload unless it was edited.
+			const held = pause.scene("send");
+			const toSend = held !== undefined ? held : payload;
+			return previousOnPayload ? previousOnPayload(toSend, model) : toSend;
 		}
 		return previousOnPayload ? previousOnPayload(payload, model) : payload;
 	};

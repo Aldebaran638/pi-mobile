@@ -38,6 +38,8 @@ export interface PauseController {
 	captureScene(boundary: PauseBoundary, input: unknown): void;
 	/** The captured input for a boundary: the pending action's input, or the last stopped action's input. */
 	scene(boundary: PauseBoundary): unknown | undefined;
+	/** Replace the held input with a modified version; the next release sends the modified input. */
+	editScene(boundary: PauseBoundary, input: unknown): void;
 	/** Record that a tool side effect has started; it is not auto-retried unless marked done. */
 	markSideEffectStarted(toolCallId: string): void;
 	/** Record that a started side effect finished with a known result, clearing its unknown state. */
@@ -80,6 +82,9 @@ export function createPauseController(): PauseController {
 		},
 		scene(boundary) {
 			return scenes.get(boundary);
+		},
+		editScene(boundary, input) {
+			scenes.set(boundary, input);
 		},
 		markSideEffectStarted(toolCallId) {
 			unknownEffects.add(toolCallId);
