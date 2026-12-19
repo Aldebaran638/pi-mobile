@@ -75,13 +75,21 @@ describe("TNO 突触星网思考强度盘", () => {
     expect(view.host.querySelector(".tno-syn")).toBeNull();
   });
 
-  test("五档：短杠与微点跟着档位数走，浮点进度仍按 6 段映射", () => {
+  test("五档：短杠与微点跟着档位数走，代号按真实档位", () => {
     const view = mount(["off", "minimal", "low", "medium", "high"], 4);
     expect(view.host.querySelectorAll(".tno-syn-bar")).toHaveLength(5);
     expect(view.host.querySelectorAll(".tno-syn-dots i")).toHaveLength(5);
-    expect(view.host.querySelector(".tno-syn-code")?.textContent).toBe("MAX");
+    expect(view.host.querySelector(".tno-syn-code")?.textContent).toBe("HI");
     expect(view.host.querySelector(".tno-syn")?.classList.contains("max")).toBe(true);
     view.cleanup();
+  });
+
+  test("不支持 off/minimal 的模型（Cockpit astra）：最左档是 LOW，不是 OFF", () => {
+    for (const [index, code] of ["LOW", "MED", "HI", "XH", "MAX"].entries()) {
+      const view = mount(["low", "medium", "high", "xhigh", "max"], index);
+      expect(view.host.querySelector(".tno-syn-code")?.textContent).toBe(code);
+      view.cleanup();
+    }
   });
 
   test("只有一档时锁死：不挂滑轨、不报提交", () => {

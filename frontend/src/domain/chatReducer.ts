@@ -76,13 +76,14 @@ function customEntry(chat:Chat,raw:unknown):Chat {
 }
 function onEvent(chat:Chat,event:AgentEvent):Chat {
   switch(event.type){
-    case "agent_start":return {...chat,streaming:true};
+    case "agent_start":return {...chat,streaming:true,pendingUser:undefined};
     case "agent_settled":return {...chat,streaming:false,retry:undefined,activeAssistant:undefined};
     case "message_start":case "message_end":{
       const start=event.type==="message_start";
       const raw=agentItem(nextId(chat),event.message);
       if(!raw)return chat;
       const candidate:ChatItem={...raw,enter:"live"};
+      if(start&&(candidate.kind==="assistant"||candidate.kind==="user"))chat={...chat,pendingUser:undefined};
       if(candidate.kind==="assistant"){
         const existing=current(chat);
         if(start&&existing && (existing.timestamp===candidate.timestamp || existing.timestamp===undefined))return chat;
@@ -121,7 +122,7 @@ export function chatReducer(chat:Chat,action:ChatAction):Chat {
       const {hello}=action;
       const restored=hello.history===null?chat:extend(emptyChat(),hello.history);
       // 队列只靠 queue_update 事件增量更新，刷新后要由 hello 的快照补回来
-      const base={...restored,streaming:hello.state.streaming,queue:hello.queue?queueFrom(hello.queue):chat.queue};
+      const base={...restored,streaming:hello.state.streaming,queue:hello.queue?queueFrom(hello.queue):chat.queue,pendingUser:hello.state.streaming||hello.state.compacting||hello.liveTail?undefined:hello.pendingUser};
       if(!hello.liveTail)return base;
       const id=nextId(base);
       return {...put(base,{id,kind:"assistant",parts:hello.liveTail.parts.map((p,i)=>({...p,contentIndex:p.contentIndex??i})),timestamp:hello.liveTail.timestamp,isStreaming:true}),activeAssistant:id};

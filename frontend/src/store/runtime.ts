@@ -1,9 +1,12 @@
+import {resumeIdeas} from "./ideas";
+import {deliver,receipt,restoreDelivery} from "./delivery";
 import {emptyChat} from "../domain/chatModel";
 import type {ClientMessage, Hello, ServerMessage} from "../domain/protocol";
 import {consumeToken,parseRoute,rememberTarget,restoreRoute,routeHash,targetOf,TOKEN_KEY,type Route,type Target} from "../domain/sessionRouter";
 import {createApi} from "../transport/apiClient";
 import {reportViewing,type AndroidWindow} from "../transport/androidBridge";
 import {createWsClient} from "../transport/wsClient";
+import {isContainerCwd} from "../domain/container";
 import {receive,updateChat} from "./receive";
 import {clearDraft,notify,readDraft,resetSessionOverlay,useAuthStore,useChatStore,useNavigationStore,useOverlayStore} from "./stores";
 
@@ -41,11 +44,17 @@ function startOp(kind:NonNullable<typeof op>["kind"],make:(id:string)=>ClientMes
   if(!ws.send(make(id))){finishOp("会话连接未就绪");return false;}
   return true;
 }
+let reconnectTerminal:{file:string;id:string}|undefined;
 const ws=createWsClient({location,nativeWindow,onConnection:connection=>{
   useAuthStore.setState({connection});
   if(connection!=="online"){
     bootHello=false;
+    useNavigationStore.setState({statuses:{}});
     if(op)finishOp(connection==="unauthorized"?undefined:"连接中断，操作未确认");
+    const id=useOverlayStore.getState().terminalId;
+    const file=useChatStore.getState().session?.sessionFile;
+    if(connection==="offline"&&file&&id)reconnectTerminal={file,id};
+    if(connection==="unauthorized")reconnectTerminal=undefined;
     resetSessionOverlay();
   }
   if(connection==="unauthorized"){
@@ -87,21 +96,32 @@ export function closeSession(){startOp("close",requestId=>({type:"close",request
 function acceptHello(message:Hello,target:Target){
   const current=useChatStore.getState().session;
   if(current?.sessionFile!==target.sessionFile)useChatStore.setState({chat:emptyChat()});
-  useChatStore.setState({session:message.state,cursor:message.historyPage,models:message.models,plan:!!message.state.planActive,planMarkdown:message.state.planMarkdown});
+  useChatStore.setState({session:message.state,board:message.board,taskResult:undefined,cursor:message.historyPage,models:message.models,pendingExecution:!!message.state.pendingExecution,plan:!!message.state.planActive,planMarkdown:message.state.planMarkdown});
+  useOverlayStore.setState({questions:message.questions??[],terminalId:reconnectTerminal?.file===target.sessionFile?reconnectTerminal.id:undefined});
+  reconnectTerminal=undefined;
   updateChat({type:"snapshot",hello:message});
   const navigating=op?.kind==="new";
-  finishOp();desired=target;readDraft(target.sessionFile);rememberTarget(localStorage,target);recent(target.cwd);
-  if(navigating)writeUrl({screen:"chat",target});else showViewing();
+  // 开发容器会话不是本机项目：不进最近项目列表
+  finishOp();desired=target;readDraft(target.sessionFile);rememberTarget(localStorage,target);if(!isContainerCwd(target.cwd))recent(target.cwd);
+  if(navigating){
+    useNavigationStore.setState(s=>({listRevision:s.listRevision+1}));
+    writeUrl({screen:"chat",target});
+  }else showViewing();
+  resumeIdeas(target.sessionFile,send);
+  if(!isContainerCwd(target.cwd))void restoreDelivery(target.sessionFile,send);
   ws.send({type:"terminals"});
 }
 function syncHello(message:Hello){
   useAuthStore.setState({dev:message.dev});
+  // 交付摘要按「消息|路径」存放：旧消息点开时用当时的副本，而不是现在的文件。
+  useChatStore.setState({deliveries:Object.fromEntries((message.deliveries??[]).map(item=>[`${item.messageId}|${item.path}`,item.sha256]))});
   // hello 说明 socket 已连通：先要一次快捷键绑定（#/settings 这类不建会话的页面也靠它）
   ws.send({type:"shortcuts-get"});
   ws.send({type:"aliases-get"});
   const snapshot=targetOf(message.state);
   if(!bootHello){
     bootHello=true;
+    useNavigationStore.setState(s=>({listRevision:s.listRevision+1}));
     const route=restoreRoute(new URL(location.href),localStorage,snapshot);
     if(route.screen==="chat")selectTarget(route.target,true);else writeUrl(route.screen==="token"?{screen:"home"}:route,true);
     return;
@@ -114,13 +134,14 @@ function syncHello(message:Hello){
   acceptHello(message,snapshot);
 }
 function onMessage(message:ServerMessage){
+  if(message.type==="prompt-receipt"){receipt(message);return;}
   if(message.type==="hello"){syncHello(message);return;}
   if(message.type==="closed"){
     if(op?.kind==="refresh")return; // legacy broadcasts closed while rebuilding
     const session=useChatStore.getState().session;
     if(op?.kind==="close"&&(!message.requestId || message.requestId===op.id) || message.sessionFile&&session?.sessionFile===message.sessionFile){
       finishOp();resetTransient();desired=undefined;rememberTarget(localStorage,undefined);
-      useChatStore.setState({chat:emptyChat(),session:undefined,cursor:undefined});writeUrl({screen:"home"});
+      useChatStore.setState({chat:emptyChat(),session:undefined,board:undefined,taskResult:undefined,cursor:undefined});writeUrl({screen:"home"});
     }
     return;
   }
@@ -162,11 +183,40 @@ export function startRuntime(){
     }).catch(()=>{});
   },4000);
 }
+// Only slash commands use the legacy echo, never an ordinary message.
+let pendingPrompt:{sessionFile:string;text:string;timer:ReturnType<typeof setTimeout>}|undefined;
+export function promptAcknowledged(sessionFile:string|undefined,text:string){
+  if(!pendingPrompt)return;
+  if((sessionFile??"")!==pendingPrompt.sessionFile||text!==pendingPrompt.text)return;
+  const file=pendingPrompt.sessionFile;
+  clearTimeout(pendingPrompt.timer);
+  pendingPrompt=undefined;clearDraft(file);useChatStore.setState(s=>({sent:s.sent+1}));
+}
+export function promptRejected(sessionFile:string|undefined,message:string){
+  if(!pendingPrompt)return;
+  if((sessionFile??"")!==pendingPrompt.sessionFile)return;
+  clearTimeout(pendingPrompt.timer);
+  pendingPrompt=undefined;notify(`消息未发送，草稿已保留：${message}`);
+}
 export function submitPrompt(sessionFile:string,queue?:"steer"|"followUp"){
   const draft=readDraft(sessionFile);
   if(!draft.text.trim()&&!draft.files.length)return;
-  if(send({type:"prompt",text:draft.text,files:draft.files,bang:draft.bang,queue})){
-    if(draft.bang||draft.text.trimStart().startsWith("!"))useChatStore.setState({bashRunning:true});
-    clearDraft(sessionFile);useChatStore.setState(s=>({sent:s.sent+1}));
+  // Shell commands answer through the bash stream, not a user_prompt echo.
+  if(draft.bang||draft.text.trimStart().startsWith("!")){
+    if(send({type:"prompt",text:draft.text,files:draft.files,bang:draft.bang,queue})){
+      useChatStore.setState({bashRunning:true});clearDraft(sessionFile);useChatStore.setState(s=>({sent:s.sent+1}));
+    }
+    return;
   }
+  if(!draft.text.trimStart().startsWith("/")){
+    void deliver(sessionFile,send,queue);return;
+  }
+  // No answer at all (network drop, worker restart) must not look like a delivered message.
+  const timer=setTimeout(()=>{
+    if(!pendingPrompt||pendingPrompt.sessionFile!==sessionFile)return;
+    pendingPrompt=undefined;
+    notify("未收到服务端确认，消息可能未发送，草稿已保留。");
+  },10000);
+  pendingPrompt={sessionFile,text:draft.text,timer};
+  if(!send({type:"prompt",text:draft.text,files:draft.files,bang:draft.bang,queue}))pendingPrompt=undefined;
 }

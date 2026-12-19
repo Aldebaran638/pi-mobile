@@ -24,3 +24,12 @@ test("换会话时重建代码块（sessionFile 变了，相对链接要指向�
   rerender(<MarkdownView source={source("x")} sessionFile="/b.jsonl"/>);
   expect(container.querySelector(".codeblock")).not.toBe(before);
 });
+
+test("围栏代码块按语言着色，文本与复制源仍是原文",()=>{
+  const {container}=render(<MarkdownView source={source('const a: number = 1; // note')} sessionFile="/s.jsonl"/>);
+  const pre=container.querySelector(".codeblock pre")!;
+  expect(pre.textContent?.trimEnd()).toBe("const a: number = 1; // note");
+  expect(pre.querySelector(".syn-keyword")?.textContent).toBe("const");
+  expect(pre.querySelector(".syn-comment")?.textContent).toContain("note");
+  expect(container.querySelector(".codeblock-head")?.textContent).toContain("ts");
+});

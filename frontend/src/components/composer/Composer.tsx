@@ -3,6 +3,7 @@ import {encodeAttachments,useDragDropFiles} from "../../hooks/useDragDropFiles";
 import {matchShortcut,type ShortcutId} from "../../domain/shortcuts";
 import {bindings as currentBindings} from "../../store/shortcuts";
 import {motionTokens} from "../../theme/motionTokens";
+import {checkDelivery,discardDelivery,retryDelivery,useDelivery} from "../../store/delivery";
 import {send,submitPrompt,refreshSession} from "../../store/runtime";
 import {readDraft,setDraft,useAuthStore,useChatStore,useComposerStore,useOverlayStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
@@ -25,6 +26,7 @@ export function Composer({sessionFile}:{sessionFile:string}){
     exitTimer.current=setTimeout(()=>{setPopup(undefined);setClosing(false);},motionTokens().exit);
   },[]);
   useEffect(()=>()=>clearTimeout(exitTimer.current),[]);
+  const pending=useDelivery(s=>s[sessionFile]);
   const draft=useComposerStore(s=>s.drafts[sessionFile]);
   const session=useChatStore(s=>s.session),chat=useChatStore(s=>s.chat),plan=useChatStore(s=>s.plan);
   const bangRunning=useChatStore(s=>s.bashRunning),connection=useAuthStore(s=>s.connection),terminals=useOverlayStore(s=>s.terminals);
@@ -114,6 +116,11 @@ export function Composer({sessionFile}:{sessionFile:string}){
   if(!draft)return null;
   return <footer className={`composer mode-${draft.bang}`} ref={root}>
     <div className="composer-inner read-width">
+      {pending&&pending.state!=="saving"&&pending.state!=="sending"&&<div role="status" className="menu-actions">
+        <small className={pending.state==="missing"?"error":""}>{pending.state==="checking"?"正在核对送达状态":pending.state==="missing"?"未查到送达记录":"送达情况未知，原消息已保留"} · {pending.input.text.slice(0,24)}{pending.input.files.length?`（${pending.input.files.length} 个附件）`:""}</small>
+        {pending.state==="unknown"&&<button className="ui-btn" onClick={()=>checkDelivery(sessionFile,send)}>核对状态</button>}
+        {pending.state==="missing"&&<><button className="ui-btn" onClick={()=>retryDelivery(sessionFile,send)}>重试原消息</button><button className="ui-btn" onClick={()=>discardDelivery(sessionFile)}>取消待发</button></>}
+      </div>}
       <QueueDock queue={chat.queue} sessionFile={sessionFile}/>
       {advMounted&&<div className={`composer-adv ${advClosing?"out":"in"}`} id="composer-adv" aria-hidden={advClosing||undefined}>
         <button className={`adv-btn${session?.drift?" drift":""}`} id="btn-refresh" title="从会话文件刷新状态 (Alt+R)" aria-label="刷新" onClick={refreshSession}><Icon slot="refresh"/></button>

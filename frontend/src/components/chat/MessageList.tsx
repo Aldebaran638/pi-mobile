@@ -6,14 +6,16 @@ import {ProcessBox} from "./ProcessBox";
 import {BashCard,ToolCard} from "./ToolCard";
 import {CustomCard,DeferredCard,RetryCard,SummaryCard,ThinkingBlock,UserMessage} from "./ChatCards";
 import {MessageActions} from "./MessageActions";
+import {useChatStore} from "../../store/stores";
 
-function Node({item,sessionFile,retry,retryFrom}:{item:FlowNode;sessionFile:string;retry:Chat["retry"];retryFrom?:string}){
+function Node({item,sessionFile,retry,retryFrom,pendingUser,deliveries}:{item:FlowNode;sessionFile:string;retry:Chat["retry"];retryFrom?:string;pendingUser?:string;deliveries:Record<string,string>}){
+  const deliveryFor=(path:string)=>{const id="historyId" in item?item.historyId:undefined;return deliveries[`${id??item.id}|${path}`];};
   switch(item.kind){
     case "body":return <article className={`assistant-bubble${item.streaming?" streaming":""}`}>
-      <MarkdownView source={item.text} sessionFile={sessionFile}/>
+      <MarkdownView source={item.text} sessionFile={sessionFile} deliveryFor={deliveryFor}/>
       {!item.streaming&&<MessageActions text={item.text} timestamp={item.timestamp} meta={item.meta} retryFrom={retryFrom}/>}
     </article>;
-    case "user":return <UserMessage item={item} sessionFile={sessionFile}/>;
+    case "user":return <UserMessage item={item} sessionFile={sessionFile} pending={!!pendingUser&&item.historyId===pendingUser}/>;
     case "thinking":return <ThinkingBlock {...item} sessionFile={sessionFile}/>;
     case "tool":return <ToolCard tool={item}/>;
     case "bash":return <BashCard item={item}/>;
@@ -40,7 +42,10 @@ export function MessageList({chat,sessionFile,holdAnchor}:{chat:Chat;sessionFile
     });
   },[flow]);
   // retryFrom：同一轮里用户真正输入的文字（重试就是把这段再发一次）
-  const render=(item:FlowNode,retryFrom?:string)=><Node key={item.id} item={item} sessionFile={sessionFile} retry={chat.retry} retryFrom={retryFrom}/>;
+  const latest=flow.at(-1);
+  const retryId=chat.retry&&latest?.kind==="turn"?latest.nodes.find(node=>node.kind==="errors")?.id:undefined;
+  const deliveries=useChatStore(s=>s.deliveries);
+  const render=(item:FlowNode,retryFrom?:string)=><Node key={item.id} item={item} sessionFile={sessionFile} retry={item.id===retryId?chat.retry:undefined} retryFrom={retryFrom} pendingUser={chat.streaming?undefined:chat.pendingUser} deliveries={deliveries}/>;
   // data-enter 只落在实时新增的条目上，历史快照与切换会话渲染时没有这个标记，因此不会重播入场动画。
   const slot=(item:FlowNode,retryFrom?:string)=><div className="flow-node" key={item.id} data-enter={item.enter}>{render(item,retryFrom)}</div>;
   return <>{flow.map((row,index)=>{

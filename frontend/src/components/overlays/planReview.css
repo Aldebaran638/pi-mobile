@@ -1,0 +1,3 @@
+/* Leave room for all three decisions on a phone without enlarging routine questions. */
+.pending-dialog.plan-review { max-height: 68dvh; }
+.pending-dialog.plan-review .modal-header { display: flex; align-items: center; justify-content: space-between; }

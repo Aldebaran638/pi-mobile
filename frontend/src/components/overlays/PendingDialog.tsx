@@ -1,42 +1,106 @@
-import {useState,type FormEvent} from "react";
+import {useRef,useState,type FormEvent} from "react";
 import type {ClientMessage,Dialog,QuestionAnswer} from "../../domain/protocol";
+import {readQuestionInput,saveQuestionInput,type QuestionInput} from "../../store/questionInput";
 import {send} from "../../store/runtime";
-import {useOverlayStore} from "../../store/stores";
+import {useChatStore,useOverlayStore} from "../../store/stores";
+import {clampLevel,permittedLevels,thinkLabel} from "../composer/ThinkPicker";
 import {MarkdownView} from "../common/MarkdownView";
 import {Icon} from "../common/Icon";
+import {PlanGoals} from "./PlanGoals";
+import "./tasks.css";
+import "./planReview.css";
+import {BatchQuestions} from "./BatchQuestions";
+
+function PlanChoices({dialog,respond}:{dialog:Extract<Dialog,{type:"ui-select"}>;respond:(message:ClientMessage)=>void}){
+  const models=useChatStore(s=>s.models);
+  const [key,setKey]=useState(dialog.execution?.model??"");
+  const [level,setLevel]=useState(dialog.execution?.thinkingLevel??"medium");
+  const model=models.find(m=>`${m.provider}/${m.id}`===key);
+  const board=useChatStore(s=>s.board);
+  const draftId=dialog.execution?.draftId;
+  const plan=board?.plan;
+  const thinkingLevel=clampLevel(level,model);
+  if(draftId&&(!plan||plan.id!==draftId||plan.revision!==board?.revision))return <p role="alert">任务表已变化，请关闭后重新核对草稿。</p>;
+  return <>
+    {draftId&&plan&&board&&<div><PlanGoals key={draftId} plan={plan} rows={board.project} sessionFile={dialog.sessionFile??""}/></div>}
+    <label>执行模型 <select className="ui-input" value={key} onChange={e=>setKey(e.target.value)}>
+      {!model&&<option value={key} disabled>请选择可用模型</option>}
+      {models.map(m=>{const id=`${m.provider}/${m.id}`;return <option key={id} value={id}>{m.name} · {m.provider}</option>;})}
+    </select></label>
+    <label>思考强度 <select className="ui-input" value={thinkingLevel} onChange={e=>setLevel(e.target.value)}>
+      {permittedLevels(model).map(value=><option key={value} value={value}>{thinkLabel(value)}</option>)}
+    </select></label>
+    {dialog.options.map((choice,i)=><button key={choice} className={`ui-btn dialog-opt${i===1||choice==="压缩上下文并执行"?" primary":""}`} disabled={(i===1||choice==="压缩上下文并执行")&&!model}
+      onClick={()=>respond((i===1||choice==="压缩上下文并执行")?{type:"ui-select-answer",id:dialog.id,sessionFile:dialog.sessionFile,value:{choice,model:key,thinkingLevel}}:
+        {type:"ui-select-answer",id:dialog.id,sessionFile:dialog.sessionFile,value:choice})}>{draftId||dialog.options.length===4?choice:["留在计划模式","执行计划","继续修改"][i]}</button>)}
+  </>;
+}
 
 function DialogContent({dialog}:{dialog:Dialog}){
   const {id,sessionFile}=dialog;
+  if(dialog.type==="ui-batch")return <BatchQuestions dialog={dialog} sessionFile={sessionFile??""}/>;
   const question=dialog.type==="ui-question"?dialog:undefined;
-  const [answer,setAnswer]=useState(()=>dialog.type==="ui-editor"?dialog.prefill??"":question?.draft?.customAnswer??"");
-  const [choice,setChoice]=useState<number[]>(()=>question?.draft?.selectedOptions??[]);
-  const [own,setOwn]=useState(!!question?.draft?.customAnswer);
-  function respond(message:ClientMessage){if(send(message))useOverlayStore.setState(s=>s.dialog===dialog?{dialog:undefined}:{});}
+  const [restored]=useState(()=>question&&readQuestionInput(question));
+  const [input,setInput]=useState<QuestionInput>(()=>{
+    if(restored)return restored;
+    const saved=question?.draft;
+    const text=saved?.customAnswer||(!question?.options?.length?saved?.text:undefined)||"";
+    return {answer:dialog.type==="ui-editor"?dialog.prefill??"":text,choice:saved?.selectedOptions??[],own:!!text};
+  });
+  const {answer,choice,own}=input;
+  function change(patch:Partial<QuestionInput>){
+    const next={...input,...patch};
+    if(question)saveQuestionInput(question,next);
+    setInput(next);
+  }
+  const sent=useRef(false);
+  function respond(message:ClientMessage){
+    if(sent.current||!send(message))return;
+    sent.current=true;
+    useOverlayStore.setState(s=>s.dialog===dialog?{dialog:undefined}:{});
+  }
   function questionAnswer(status:QuestionAnswer["status"],options=choice){
-    const custom=answer.trim(), labels=options.flatMap(index=>question?.options?.[index]?.label??[]);
+    const reply={type:"ui-question-answer",id,sessionFile} as const;
+    if(status==="cancelled"||status==="skipped"){respond({...reply,answer:{status}});return;}
+    const custom=answer.trim();
+    if(status==="deferred"){
+      respond({...reply,answer:{status,draft:{selectedOptions:options,customAnswer:custom,text:answer}}});
+      return;
+    }
+    // Draft indices are zero-based, but the model receives one-based option numbers.
+    if(!question?.multiSelect){
+      const index=options[0],label=index===undefined?undefined:question?.options?.[index]?.label;
+      respond({...reply,answer:label&&index!==undefined?{status,answer:label,option:index+1}:{status,answer:custom}});
+      return;
+    }
+    const selected=[...options].sort((a,b)=>a-b);
+    const labels=selected.flatMap(index=>question.options?.[index]?.label??[]);
     const text=[...labels,...(custom?[custom]:[])].join("\n");
-    respond({type:"ui-question-answer",id,sessionFile,answer:status==="deferred"?{status,draft:{selectedOptions:options,customAnswer:custom,text}}:{status,answer:text||undefined,options,option:options.length===1?options[0]:undefined,customAnswer:custom||undefined}});
+    respond({...reply,answer:{status,answer:text,options:selected.map(index=>index+1),customAnswer:custom||undefined}});
   }
   const cancel=()=>{
     if(question){questionAnswer("cancelled");return;}
-    respond({type:dialog.type==="ui-select"?"ui-select-answer":dialog.type==="ui-confirm"?"ui-confirm-answer":dialog.type==="ui-editor"?"ui-editor-answer":"ui-input-answer",id,sessionFile});
+    if(dialog.type==="ui-confirm"){respond({type:"ui-confirm-answer",id,sessionFile});return;}
+    respond({type:dialog.type==="ui-select"?"ui-select-answer":dialog.type==="ui-editor"?"ui-editor-answer":"ui-input-answer",id,sessionFile});
   };
   const submit=(event:FormEvent)=>{
     event.preventDefault();
     if(question){if(answer.trim()||choice.length)questionAnswer("answered");}
     else if(dialog.type==="ui-input"||dialog.type==="ui-editor")respond({type:dialog.type==="ui-editor"?"ui-editor-answer":"ui-input-answer",id,sessionFile,value:answer});
   };
-  return <section className="pending-dialog read-width" id="pending-dialog" role="dialog" aria-label="交互问题" onKeyDown={event=>{if(event.key==="Escape")cancel();}}>
+  return <section className={`pending-dialog read-width${dialog.type==="ui-select"&&dialog.execution?.draftId?" plan-review":""}`} id="pending-dialog" role="dialog" aria-label="交互问题" onKeyDown={event=>{if(event.key==="Escape")cancel();}}>
     <header className="modal-header"><strong>{dialog.type==="ui-question"?dialog.question:dialog.title}</strong><span className="spacer"/><button className="icon-btn" aria-label="关闭" onClick={cancel}><Icon slot="ui.x"/></button></header>
     <div className="dialog-body">
-      {dialog.type==="ui-select"&&dialog.options.map((value,i)=><button key={i} className="ui-btn dialog-opt" onClick={()=>respond({type:"ui-select-answer",sessionFile,id,value})}>{value}</button>)}
+      {restored&&<small className="muted" role="status">已恢复本机草稿，尚未提交。</small>}
+      {question?.canDefer&&<small className="muted">后台问题 · 稍后回答会保存草稿。提交或跳过会通知 AI。</small>}
+      {dialog.type==="ui-select"&&(dialog.execution?<PlanChoices dialog={dialog} respond={respond}/>:dialog.options.map((value,i)=><button key={i} className="ui-btn dialog-opt" onClick={()=>respond({type:"ui-select-answer",sessionFile,id,value})}>{value}</button>))}
       {dialog.type==="ui-confirm"&&<><MarkdownView source={dialog.message} sessionFile={sessionFile??""}/><div className="page-actions"><button className="ui-btn primary" onClick={()=>respond({type:"ui-confirm-answer",sessionFile,id,value:true})}>确认</button><button className="ui-btn" onClick={()=>respond({type:"ui-confirm-answer",sessionFile,id,value:false})}>取消</button></div></>}
       {(dialog.type==="ui-input"||dialog.type==="ui-editor"||question)&&<form onSubmit={submit} className="dialog-form">
         {question?.options?.map((option,i)=><button key={i} className="ui-btn dialog-opt" type="button" aria-pressed={choice.includes(i)} onClick={()=>{
-          if(question.multiSelect)setChoice(choice.includes(i)?choice.filter(index=>index!==i):[...choice,i]);else questionAnswer("answered",[i]);
+          if(question.multiSelect)change({choice:choice.includes(i)?choice.filter(index=>index!==i):[...choice,i]});else questionAnswer("answered",[i]);
         }}><strong>{option.label}</strong>{option.description&&<small>{option.description}</small>}</button>)}
-        {question&&!!question.options?.length&&!own&&<button className="ui-btn" type="button" onClick={()=>setOwn(true)}>自定义回答</button>}
-        {dialog.type==="ui-editor"?<textarea rows={6} className="ui-input" aria-label="编辑内容" value={answer} onChange={event=>setAnswer(event.target.value)}/>:(dialog.type==="ui-input"||question&&(!question.options?.length||own))&&<input className="ui-input" aria-label="回答" placeholder={dialog.type==="ui-input"?dialog.placeholder:undefined} value={answer} onChange={event=>setAnswer(event.target.value)}/>}
+        {question&&!!question.options?.length&&!own&&<button className="ui-btn" type="button" onClick={()=>change({own:true})}>自定义回答</button>}
+        {dialog.type==="ui-editor"?<textarea rows={6} className="ui-input" aria-label="编辑内容" value={answer} onChange={event=>change({answer:event.target.value})}/>:(dialog.type==="ui-input"||question&&(!question.options?.length||own))&&<input className="ui-input" aria-label="回答" placeholder={dialog.type==="ui-input"?dialog.placeholder:undefined} value={answer} onChange={event=>change({answer:event.target.value})}/>}
         <div className="page-actions">
           <button className="ui-btn primary" type="submit" disabled={!!question&&!choice.length&&!answer.trim()}>提交</button>
           {question?.canDefer&&<button className="ui-btn" type="button" onClick={()=>questionAnswer("deferred")}>稍后回答</button>}

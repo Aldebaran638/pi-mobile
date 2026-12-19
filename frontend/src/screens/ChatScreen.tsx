@@ -1,15 +1,29 @@
-import {useState,type FormEvent} from "react";
+import {useEffect,useState,type FormEvent} from "react";
 import {navigate,send} from "../store/runtime";
-import {useChatStore} from "../store/stores";
+import {useChatStore,useOverlayStore} from "../store/stores";
+import {QuestionBar,SessionInbox} from "../components/overlays/SessionInbox";
+import {TerminalPanel} from "../components/overlays/TerminalPanel";
 import {Appearance,NavToggle} from "../components/layout/AppShell";
 import {ChatFlow} from "../components/chat/ChatFlow";
+import {TaskModeBar} from "../components/chat/TaskModeBar";
 import {Composer} from "../components/composer/Composer";
 import {PendingDialog} from "../components/overlays/PendingDialog";
+import {TaskPanel} from "../components/overlays/TaskPanel";
 import {SessionMenu} from "../components/overlays/SessionMenu";
 import {Icon} from "../components/common/Icon";
 
 export function ChatScreen({sessionFile}:{sessionFile:string}){
   const session=useChatStore(s=>s.session);
+  const board=useChatStore(s=>s.board);
+  const [panel,setPanel]=useState<"inbox"|"tasks"|"terminal"|undefined>(()=>useOverlayStore.getState().terminalId?"terminal":undefined);
+  const closePanel=()=>setPanel(undefined);
+  // Cards and the inbox can ask for the requirement tree without owning the panel state.
+  const request=useOverlayStore(s=>s.panelRequest);
+  useEffect(()=>{/* The request is consumed once: an old click must not reopen the panel after a remount. */
+    if(request){setPanel(request.panel);useOverlayStore.setState({panelRequest:undefined});}
+  },[request]);
+  // Render from the request directly so the panel appears in the same commit as the click; the effect only clears it.
+  const openPanel=panel??request?.panel;
   const [menu,setMenu]=useState(false),[title,setTitle]=useState<string>();
   const rename=(event:FormEvent)=>{event.preventDefault();if(title?.trim())send({type:"rename",name:title.trim()});setTitle(undefined);};
   const ctx=session?.contextUsage, usage=ctx?.percent;
@@ -25,7 +39,14 @@ export function ChatScreen({sessionFile}:{sessionFile:string}){
       <button className="icon-btn" id="chat-menu" aria-label="会话选项" onClick={()=>setMenu(true)}><Icon slot="ui.moreV"/></button><Appearance/>
     </header>
     {/* key 让会话切换重建 ChatFlow：贴底状态、分页游标、滚动位置全部从干净状态开始 */}
-    <ChatFlow key={sessionFile} sessionFile={sessionFile}/><PendingDialog/><Composer sessionFile={sessionFile}/>
-    {menu&&<SessionMenu close={()=>setMenu(false)} rename={()=>setTitle(session?.sessionTitle??"")}/>}
+    <ChatFlow key={sessionFile} sessionFile={sessionFile}/>
+    {board&&<TaskModeBar board={board} sessionFile={sessionFile} open={()=>setPanel("tasks")}/>}
+    <QuestionBar open={()=>setPanel("inbox")}/><PendingDialog/><Composer sessionFile={sessionFile}/>
+    {menu&&<SessionMenu close={()=>setMenu(false)} rename={()=>setTitle(session?.sessionTitle??"")} tasks={board?()=>setPanel("tasks"):undefined} inbox={()=>setPanel("inbox")} prompts={()=>navigate({screen:"prompts"})} skills={()=>navigate({screen:"skills"})} requests={()=>navigate({screen:"requests"})}/>}
+    {openPanel==="inbox"&&<SessionInbox sessionFile={sessionFile} close={closePanel} tasks={()=>setPanel("tasks")} terminal={id=>{
+      useOverlayStore.setState({terminalId:id,terminalText:""});setPanel("terminal");
+    }}/>}
+    {openPanel==="terminal"&&<TerminalPanel close={()=>{closePanel();useOverlayStore.setState({terminalId:undefined,terminalText:""});}}/>}
+    {openPanel==="tasks"&&board&&<TaskPanel board={board} sessionFile={sessionFile} close={closePanel}/>}
   </section>;
 }

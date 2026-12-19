@@ -29,7 +29,7 @@ export function AppShell({children,sidebar}:{children:ReactNode;sidebar?:ReactNo
   </div>;
 }
 // 侧栏：顶部导航 + 三段列表（活跃目录 / 当前目录的会话 / 最近会话）。
-export function ShellNav({cwd}:{cwd?:string}){
+export function ShellNav({cwd,apps}:{cwd?:string;apps?:ReactNode}){
   return <><header className="sidebar-header"><button className="icon-btn" aria-label="折叠导航" onClick={toggleSidebar}><Icon slot="ui.sidebar"/></button><strong>π Mobile</strong></header>
     <div className="sidebar-links">
       <button onClick={()=>navigate({screen:"browse"})}><Icon slot="ui.folder"/>选择工作目录</button>
@@ -37,6 +37,7 @@ export function ShellNav({cwd}:{cwd?:string}){
       <button onClick={()=>navigate({screen:"ports"})}><Icon slot="ui.ports"/>端口转发</button>
       <button onClick={()=>navigate({screen:"settings"})}><Icon slot="ui.moreV"/>设置</button>
     </div>
+    {apps}
     <div className="sidebar-body"><SidebarLists cwd={cwd}/></div>
   </>;
 }

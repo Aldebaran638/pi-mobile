@@ -4,6 +4,7 @@ import {useAuthStore,useChatStore,useNavigationStore} from "../store/stores";
 import type {SessionRow} from "../domain/protocol";
 import {useRequest} from "../hooks/useRequest";
 import {Icon} from "../components/common/Icon";
+import {SessionMarks} from "../components/common/SessionMarks";
 import "./screens.css";
 
 export function TokenScreen(){
@@ -41,12 +42,12 @@ export function BrowseScreen({cwd}:{cwd?:string}){
   </main>;
 }
 function SessionCard({row,fallback}:{row:SessionRow;fallback?:string}){
-  const running=useNavigationStore(s=>s.statuses[row.path]??row.running);
+  const live=useNavigationStore(s=>s.statuses[row.path]);
   const active=useChatStore(s=>s.session?.sessionFile===row.path);
   const cwd=row.cwd||fallback;
   return <button type="button" className="nav-row session-row" data-path={row.path} aria-current={active?"page":undefined} disabled={!cwd} onClick={()=>cwd&&navigate({screen:"chat",target:{cwd,sessionFile:row.path}})}>
     <Icon slot="ui.chat" size={16}/><span className="session-copy"><strong>{row.name||row.firstMessage.trim().replace(/\s+/g," ")||"新会话"}</strong><small>{row.messageCount} 条消息 · {new Date(row.modified).toLocaleDateString()}</small></span>
-    {(running||row.open)&&<i className={`row-dot ${running?"live":"idle"}`} role="status" aria-label={running?"正在生成":"会话打开中"}/>}{row.interrupted&&!running&&<span className="row-flag">中断</span>}
+    <SessionMarks phase={live?.phase??row.phase??(row.running?"running":row.interrupted?"interrupted":"ended")} pending={live?live.pending:row.pending}/>
   </button>;
 }
 export function SessionList({cwd,compact=false}:{cwd?:string;compact?:boolean}){

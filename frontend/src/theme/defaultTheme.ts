@@ -75,6 +75,7 @@ export const DEFAULT_THEME = {
       "meta": "<path d=\"M3.4 19.5V8.1c0-.6.7-.9 1.1-.5l4.2 4.1c.4.4.4 1 0 1.4l-4.2 4.1c-.4.4-1.1.1-1.1-.5Z\"/><path d=\"M20.6 19.5V8.1c0-.6-.7-.9-1.1-.5l-4.2 4.1c-.4.4-.4 1 0 1.4l4.2 4.1c.4.4 1.1.1 1.1-.5Z\"/><path d=\"M12 14.4 8.6 11a1 1 0 0 0-1.4 0l-.3.3M12 14.4l3.4-3.4a1 1 0 0 1 1.4 0l.3.3\"/>",
     },
     "ui": {
+      "download": "<path d=\"M12 4v10.5\"/><path d=\"m7.2 10.2 4.8 4.8 4.8-4.8\"/><path d=\"M5 19.5h14\"/>",
       "arrowLeft": "<path d=\"M19 12H5\"/><path d=\"m11 18-6-6 6-6\"/>",
       "arrowDown": "<path d=\"M12 5v14\"/><path d=\"m18 13-6 6-6-6\"/>",
       "moreV": "<circle cx=\"12\" cy=\"5.2\" r=\"1.7\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"12\" cy=\"12\" r=\"1.7\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"12\" cy=\"18.8\" r=\"1.7\" fill=\"currentColor\" stroke=\"none\"/>",
@@ -83,6 +84,8 @@ export const DEFAULT_THEME = {
       "image": "<rect x=\"3\" y=\"4.5\" width=\"18\" height=\"15\" rx=\"2.5\"/><circle cx=\"8.5\" cy=\"9.5\" r=\"1.7\"/><path d=\"m5 17.5 4.5-4.5 3.5 3.5 2.5-2.5 3.5 3.5\"/>",
       "doc": "<path d=\"M14 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z\"/><path d=\"M14 4.5V9h4.5\"/><path d=\"M9 13h6M9 16.5h4\"/>",
       "planOff": "<path d=\"M9 5.5h11M9 12h11M9 18.5h11\"/><path d=\"m4 5.5 1.5 1.5L8 4.5\"/><path d=\"m4 12 1.5 1.5L8 11.5\"/><path d=\"m4 18.5 1.5 1.5L8 17.5\"/>",
+      "checklist": "<path d=\"M9 6h11M9 12h11M9 18h11\"/><path d=\"m3.6 5.4 1.3 1.4 2.2-2.4\"/><path d=\"m3.6 11.4 1.3 1.4 2.2-2.4\"/><circle cx=\"5\" cy=\"18\" r=\"1.4\"/>",
+      "loop": "<path d=\"M4 9.5A4.5 4.5 0 0 1 8.5 5H18\"/><path d=\"m15 2.5 3 2.5-3 2.5\"/><path d=\"M20 14.5A4.5 4.5 0 0 1 15.5 19H6\"/><path d=\"m9 21.5-3-2.5 3-2.5\"/>",
       "planOn": "<rect x=\"5.5\" y=\"10.5\" width=\"13\" height=\"9\" rx=\"2\"/><path d=\"M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5\"/><circle cx=\"12\" cy=\"15\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/>",
       "plus": "<path d=\"M12 5.5v13M5.5 12h13\"/>",
       "x": "<path d=\"M6 6l12 12M18 6 6 18\"/>",

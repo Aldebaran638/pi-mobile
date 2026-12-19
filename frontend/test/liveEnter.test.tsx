@@ -40,8 +40,19 @@ test("实时事件新增的消息与工具节点带标记，并渲染成 data-en
   const {container}=renderable(chat);
   expect(container.querySelector(".msg-user")?.closest(".flow-node")?.getAttribute("data-enter")).toBe("live");
   // 过程块整体由外层 flow-node 缓入；随块一起挂载的首个节点不再叠加 node-enter
+  expect(container.querySelector(".pending-badge")).toBeNull();
   expect(container.querySelector(".process-box")?.closest(".flow-node")?.getAttribute("data-enter")).toBe("live");
   expect(container.querySelector(".node-slot")?.getAttribute("data-enter")).toBeNull();
+});
+
+test("未处理只标记明确指定的历史消息，恢复工作后不再出现",()=>{
+  const snapshot=chatReducer(emptyChat(),{type:"snapshot",hello:{...helloWith(history.slice(0,1)),pendingUser:"1"}});
+  const {container,rerender}=renderable(snapshot);
+  expect(container.querySelector(".pending-badge")?.textContent).toContain("尚未处理");
+  const running=chatReducer(snapshot,{type:"event",event:{type:"agent_start"}});
+  const settled=chatReducer(running,{type:"event",event:{type:"agent_settled"}});
+  rerender(<MessageList chat={settled} sessionFile="/s.jsonl" holdAnchor={()=>()=>{}}/>);
+  expect(container.querySelector(".pending-badge")).toBeNull();
 });
 
 test("bash 与 notice 也是实时路径，同样带标记",()=>{
@@ -79,6 +90,20 @@ test("长度上限截断的空回复与警告节点继承实时标记",()=>{
   const chat=chatReducer(emptyChat(),{type:"event",event:{type:"message_end",message:truncated}});
   const nodes=flowNodes(chat);
   expect(nodes.filter(node=>node.enter==="live").length).toBe(2);
+});
+
+test("历史错误按用户输入分轮，只有当前轮收到重试事件才显示次数",()=>{
+  const failure=(id:string):HistoryItem=>({...metadata(id),kind:"assistant",parts:[],stopReason:"error",errorMessage:"Upstream stream disconnected"});
+  const snapshot=chatReducer(emptyChat(),{type:"snapshot",hello:helloWith([
+    {...metadata("1"),kind:"user",text:"第一轮"},failure("2"),failure("3"),
+    {...metadata("4"),kind:"user",text:"继续"},failure("5"),
+  ])});
+  const {container,rerender}=renderable(snapshot);
+  const summaries=()=>Array.from(container.querySelectorAll(".retry-wrap summary"),el=>el.textContent);
+  expect(summaries()).toEqual(["异常记录 2 条","异常记录 1 条"]);
+  const retrying=chatReducer(snapshot,{type:"event",event:{type:"auto_retry_start",attempt:1,maxAttempts:3}});
+  rerender(<MessageList chat={retrying} sessionFile="/s.jsonl" holdAnchor={()=>()=>{}}/>);
+  expect(summaries()).toEqual(["异常记录 2 条","自动重试 1/3"]);
 });
 
 test("重试卡只有一个子节点，能整体走 flow-node 的展开",()=>{

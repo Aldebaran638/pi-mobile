@@ -1,0 +1,99 @@
+// Tools and hooks of the running session: what is registered, where it came from, and on/off per tool.
+import {useCallback,useState} from "react";
+import type {SessionToolsView} from "../domain/apps";
+import {api} from "../store/runtime";
+import {notify,useChatStore} from "../store/stores";
+import {useRequest} from "../hooks/useRequest";
+import "./screens.css";
+
+const EFFECT_LABEL:Record<string,string>={observe:"观察",rewrite:"改写",reject:"拒绝",error:"异常"};
+const BOUNDARY_LABEL:Record<string,string>={input:"输入","session-start":"会话启动",context:"上下文",send:"发送",response:"响应",tool:"工具",end:"结束"};
+const ORIGIN_LABEL:Record<string,string>={builtin:"内置",package:"扩展包",project:"项目扩展"};
+const SOURCE_LABEL:Record<string,string>={user:"个人",project:"项目",temporary:"临时"};
+
+export default function Tools(){
+  const sessionFile=useChatStore(s=>s.session?.sessionFile);
+  const [revision,setRevision]=useState(0);
+  const load=useCallback((signal:AbortSignal)=>api.sessionTools(sessionFile,signal),[sessionFile]);
+  const {data,error,loading}=useRequest<SessionToolsView>(load,revision);
+  const [busy,setBusy]=useState(false);
+  const toggle=async(name:string,active:boolean)=>{
+    if(!sessionFile)return;
+    setBusy(true);
+    try{
+      const result=await api.toolSelection({sessionFile,...(active?{disable:[name]}:{enable:[name]})});
+      setRevision(value=>value+1);
+      const first=result.selection?.rejected?.[0];
+      notify(first?`${first.name}：${first.reason}`:active?`已关闭 ${name}，下一轮生效`:`已开启 ${name}，下一轮生效`);
+    }catch(cause){notify(cause instanceof Error?cause.message:"改工具失败");}
+    finally{setBusy(false);}
+  };
+
+  if(!sessionFile)return <section className="screen tools"><header className="screen-head"><h1>工具与 Hook</h1></header>
+    <p className="muted">先打开一个会话：这里列的是那个会话实际注册的工具。</p></section>;
+
+  return <section className="screen tools">
+    <header className="screen-head">
+      <h1>工具与 Hook</h1>
+      <p>这里是从运行中的会话读到的实际注册情况，不是配置清单。启停只影响这个会话的下一次请求。</p>
+    </header>
+    {error&&<p role="alert" className="error">{error}</p>}
+    {loading&&<p className="muted">正在读取…</p>}
+    {data&&<>
+      <h2>工具</h2>
+      <ul className="prompt-list">
+        {data.tools.map(tool=><li key={tool.name}>
+          <div className="prompt-row">
+            <span className={`prompt-dot ${tool.active?"on":"off"}`} aria-hidden/>
+            <span className="prompt-label">{tool.name}</span>
+            <small className="muted">{tool.builtin?"内置":ORIGIN_LABEL[tool.origin]??tool.origin} · {SOURCE_LABEL[tool.scope]??tool.scope}</small>
+            <button type="button" className="ui-btn" disabled={busy} onClick={()=>void toggle(tool.name,tool.active)}>
+              {tool.active?"关闭":"开启"}
+            </button>
+          </div>
+          <p className="muted prompt-path">{tool.sourcePath}</p>
+        </li>)}
+      </ul>
+      <h2>扩展</h2>
+      <ul className="prompt-list">
+        {data.extensions.length===0&&<li className="muted">这个会话没有加载扩展。</li>}
+        {data.extensions.map(extension=><li key={extension.path}>
+          <div className="prompt-row">
+            <span className="prompt-label">{extension.path.split("/").pop()}</span>
+            <small className="muted">{SOURCE_LABEL[extension.scope]??extension.scope}</small>
+          </div>
+          <p className="muted prompt-path">
+            事件：{extension.events.length?extension.events.join("、"):"未注册任何处理器"}
+            {extension.tools.length?` · 工具：${extension.tools.join("、")}`:""}
+            {extension.commands.length?` · 命令：${extension.commands.join("、")}`:""}
+          </p>
+        </li>)}
+      </ul>
+      {data.errors.length>0&&<><h2>加载失败</h2>
+        <ul className="prompt-list">{data.errors.map(item=><li key={item.path}><p className="error">{item.path}：{item.error}</p></li>)}</ul></>}
+      <h2>最近事件</h2>
+      <p className="muted">会话实际记录的边界事件，最新的在前。没有可订阅来源的边界不会出现在这里。</p>
+      <ul className="prompt-list">
+        {data.events.length===0&&<li className="muted">还没有记录到事件。</li>}
+        {data.events.map((event,index)=><li key={`${event.at}-${index}`}>
+          <div className="prompt-row">
+            <span className="prompt-label">{BOUNDARY_LABEL[event.boundary]??event.boundary}</span>
+            <small className="muted">{EFFECT_LABEL[event.effect]??event.effect} · {event.actor}</small>
+          </div>
+          <p className="muted prompt-path">{new Date(event.at).toLocaleTimeString()} · {event.summary}</p>
+        </li>)}
+      </ul>
+      <h2>Mobile 自己的处理</h2>
+      <p className="muted">这些不是扩展，也不能在这里关掉；写着它们什么时候触发。</p>
+      <ul className="prompt-list">
+        {data.handlers.map(handler=><li key={handler.id}>
+          <div className="prompt-row">
+            <span className="prompt-label">{handler.label}</span>
+            <small className="muted">{handler.timing}</small>
+          </div>
+          <p className="muted prompt-path">{handler.source}</p>
+        </li>)}
+      </ul>
+    </>}
+  </section>;
+}

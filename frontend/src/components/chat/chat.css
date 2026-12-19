@@ -33,6 +33,20 @@
 .codeblock { border-radius: var(--radius-sm); background: var(--code-bg); overflow: hidden; border: 1px solid var(--border); }
 .codeblock-head { display: flex; align-items: center; justify-content: space-between; padding-left: var(--sp-2); color: var(--muted); }
 .codeblock pre { margin: 0; overflow: auto; padding: var(--sp-3); }
+/* 代码块语法着色：一层一个令牌，主题插件覆写 --syn-* 即可整体换色 */
+.syn-comment{color:var(--syn-comment);font-style:italic}
+.syn-string{color:var(--syn-string)}
+.syn-number{color:var(--syn-number)}
+.syn-keyword{color:var(--syn-keyword)}
+.syn-literal{color:var(--syn-literal)}
+.syn-function{color:var(--syn-function)}
+.syn-type{color:var(--syn-type)}
+.syn-property{color:var(--syn-property)}
+.syn-punct{color:var(--syn-punct)}
+.syn-tag{color:var(--syn-tag)}
+.syn-attr{color:var(--syn-attr)}
+.syn-added{color:var(--syn-added)}
+.syn-removed{color:var(--syn-removed)}
 .image-button { padding: 0; margin: var(--sp-1) 0; border: 0; background: none; display: block; max-width: 100%; cursor: zoom-in; }
 .image-button img { max-width: 100%; max-height: 400px; object-fit: contain; border-radius: var(--radius-sm); }
 .file-dl { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--accent); }
@@ -60,8 +74,12 @@
 @keyframes node-enter { from { opacity: 0; transform: translateY(var(--sp-2)); } }
 .node-slot[data-enter="live"] { animation: node-enter var(--dur-enter) var(--ease-out-soft) backwards; }
 .node-inner { min-height: 0; overflow: hidden; }
-.thinking, .tool-exec, .compaction-card, .plan-card, .deferred-card, #history-load-more { min-width: 0; }
-.thinking summary,.tool-exec summary,.compaction-card summary,.plan-card summary { display: flex; align-items: center; gap: var(--sp-2); min-height: 36px; list-style: none; text-align: left; }
+.thinking, .tool-exec, .compaction-card, .plan-card, .deferred-card, .task-update, .auto-reminder, .custom-fold, #history-load-more { min-width: 0; }
+.thinking summary,.tool-exec summary,.compaction-card summary,.plan-card summary,.task-update summary,.auto-reminder summary,.custom-fold summary { display: flex; align-items: center; gap: var(--sp-2); min-height: 36px; list-style: none; text-align: left; }
+.task-update summary,.auto-reminder summary,.custom-fold summary { color: var(--muted); }
+.task-update summary > span,.auto-reminder summary > span { color: var(--text); }
+.custom-fold summary small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.tu-body { padding-left: var(--sp-3); margin-left: var(--sp-2); border-left: 1px solid var(--border); }
 summary { cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
 .thinking summary,.compaction-card summary,.tool-exec summary { color: var(--muted); }
@@ -73,6 +91,13 @@ summary::-webkit-details-marker { display: none; }
 .disclosure-inner { min-height: 0; overflow: hidden; }
 details[data-collapsed] .disclosure-body { grid-template-rows: 0fr; opacity: 0; }
 .thinking-body,.tool-body,.cc-body,.plan-card .md { padding-left: var(--sp-3); margin-left: var(--sp-2); border-left: 1px solid var(--border); }
+/* 任务模式状态条：常驻在输入区上方，只在模式开启时出现 */
+.task-mode-bar { display: flex; align-items: center; gap: var(--sp-1); flex: none; min-height: var(--touch-target); padding: 0 var(--sp-2) 0 0; border-top: 1px solid var(--border); background: var(--accent-bg); color: var(--accent); font-size: .85rem; }
+.task-mode-bar[data-state="paused"] { background: var(--surface-1); color: var(--yellow); }
+.tmb-main { display: flex; align-items: center; gap: var(--sp-2); flex: 1; min-width: 0; min-height: var(--touch-target); padding-inline: var(--sp-4); border: 0; background: none; color: inherit; text-align: left; font: inherit; }
+.tmb-count { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tmb-off { flex: none; min-height: var(--touch-target); padding-inline: var(--sp-2); border: 0; background: none; color: var(--muted); font: inherit; }
+@media (hover: hover) { .tmb-main:hover, .tmb-off:hover { color: var(--text); } }
 .plan-card .md { border-left-color: var(--accent); }
 /* 高度差可能上千像素，用对称缓动；ease-out-soft 前段太陡，看起来像先跳一下 */
 .tool-body { transition: max-height var(--dur-enter) var(--ease-std); }
@@ -123,3 +148,5 @@ details[data-collapsed] .disclosure-body { grid-template-rows: 0fr; opacity: 0; 
 	.theme-default-tool-motion .tool-motion, .theme-default-process-motion .process-box.active .process-toggle .ic > *, .load-dot, .node-slot, .flow-node { animation: none; }
 	.node-slot, .process-window, .process-track, .process-toggle .ic, .tri, .expand-btn .ic, .jump-btn, #sticky-head, .disclosure-body, .tool-body, .msg-tools, .msg-detail { transition: none; }
 }
+/* 已入历史但还没有回答的消息：标明待处理，避免看起来像已经处理过 */
+.pending-badge { display: block; margin-top: var(--sp-1); color: var(--warning, var(--yellow)); font-size: .78rem; }

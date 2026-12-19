@@ -1,0 +1,4 @@
+.gallery-controls { position: absolute; bottom: calc(var(--safe-b) + var(--sp-4)); display: flex; align-items: center; gap: var(--sp-3); background: var(--surface-2); color: var(--text); padding: var(--sp-1); border-radius: var(--radius-pill); }
+.media-preview { display: block; min-width: 0; max-width: 100%; margin-block: var(--sp-2); }
+.media-preview .file-dl { max-width: 100%; overflow-wrap: anywhere; }
+.media-preview .image-button img { display: block; max-height: min(400px, 50dvh); }

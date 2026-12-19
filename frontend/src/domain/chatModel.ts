@@ -20,7 +20,7 @@ export type QueueAttachment = {name:string; mime?:string; isImage?:boolean; path
 export type QueueItem = {id:string; text:string; files:QueueAttachment[]};
 export type Queue = {steering:QueueItem[]; followUp:QueueItem[]};
 export type Chat = {
-  items:ChatItem[]; serial:number; activeAssistant?:string; streaming:boolean;
+  items:ChatItem[]; serial:number; activeAssistant?:string; streaming:boolean; pendingUser?:string;
   queue:Queue; retry?:{attempt:number;maxAttempts:number};
 };
 export const emptyChat = ():Chat => ({items:[],serial:0,streaming:false,queue:{steering:[],followUp:[]}});

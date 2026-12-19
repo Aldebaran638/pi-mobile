@@ -55,7 +55,9 @@ export function projectFlow(items:ChatItem[],streaming:boolean):Flow[]{
         // 错误是重建成同一个 id 的节点：保留已有标记，后续历史条目才不会抹掉首次的入场标记
         const prior=target.nodes.find(node=>node.kind==="errors");
         target.nodes=target.nodes.filter(node=>node.kind!=="errors");
-        target.nodes.push({kind:"errors",id:`${target.id}:errors`,errors,enter:prior?.enter??item.enter});continueTurn=true;
+        target.nodes.push({kind:"errors",id:`${target.id}:errors`,errors,enter:prior?.enter??item.enter});
+        // 自动重试不会追加用户消息。失败后收到新的用户输入，必须另起一轮。
+        continueTurn=false;
       }else if(item.stopReason==="length"){
         if(!target.nodes.length)target.nodes.push({kind:"body",id:`${item.id}:empty`,text:"(空回复)",streaming:false,enter:item.enter,memory:""});
         target.nodes.push({kind:"system",id:`${item.id}:error`,tone:"warn",text:item.errorMessage??"回复因长度上限结束",enter:item.enter});continueTurn=false;

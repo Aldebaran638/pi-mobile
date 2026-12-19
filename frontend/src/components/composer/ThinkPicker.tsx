@@ -13,7 +13,7 @@ export const thinkLabel=(level:string)=>labels[tier(level)]??"关闭";
 // 只有明确写了 reasoning:false 才砍到只剩"关闭"。本地/自定义 provider 的模型经常
 // 根本没有 reasoning 字段，缺字段不等于不能思考（按 pi 的型号元数据推导会误判）。
 // thinkingLevelMap 里为 null 的档位不支持；xhigh/max 必须显式映射才出现。
-export function permittedLevels(model?:Model|null){
+function supportedLevels(model?:Model|null){
   if(model?.reasoning===false)return ["off"];
   return levels.filter(value=>{
     const mapped=model?.thinkingLevelMap?.[value];
@@ -22,16 +22,27 @@ export function permittedLevels(model?:Model|null){
     return true;
   });
 }
-// 当前档位可能来自上一个模型。落在这个模型不支持的档上时，先往高档找、再往低档找，
-// 都不行才退到第一个（与 pi 的 clampThinkingLevel 同一套规则）。
+// 同一请求值只展示一次，优先同名档；供应商自定义值保留第一个可发送的 Pi 档位。
+function representatives(supported:string[],model?:Model|null){
+  const byEffort=new Map<unknown,string>();
+  for(const level of supported){
+    const effort=model?.thinkingLevelMap?.[level]??level;
+    if(!byEffort.has(effort)||effort===level)byEffort.set(effort,level);
+  }
+  return byEffort;
+}
+export function permittedLevels(model?:Model|null){
+  const supported=supportedLevels(model);
+  const selected=new Set(representatives(supported,model).values());
+  return supported.filter(level=>selected.has(level));
+}
+// 先按 Pi 的顺序在原始档位中夹取，再按实际请求值还原显示档位。
 export function clampLevel(level:string,model?:Model|null){
-  const list=permittedLevels(model);
-  if(list.includes(level))return level;
+  const supported=supportedLevels(model);
   const index=levels.indexOf(level);
-  if(index<0)return list[0]??"off";
-  for(let i=index;i<levels.length;i++){const candidate=levels[i];if(candidate&&list.includes(candidate))return candidate;}
-  for(let i=index-1;i>=0;i--){const candidate=levels[i];if(candidate&&list.includes(candidate))return candidate;}
-  return list[0]??"off";
+  const chosen=supported.find(value=>levels.indexOf(value)>=index)??supported.at(-1);
+  if(!chosen)return "off";
+  return representatives(supported,model).get(model?.thinkingLevelMap?.[chosen]??chosen)??chosen;
 }
 export function Effort({level}:{level:string}){
   const icons=useTheme(s=>s.active.icons);

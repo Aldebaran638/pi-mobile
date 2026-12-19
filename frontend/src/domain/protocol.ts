@@ -1,4 +1,5 @@
 import { z } from "zod";
+import {boardSchema,type TaskList,type TaskChange} from "./taskBoard";
 
 const str = z.string();
 const num = z.number();
@@ -11,7 +12,7 @@ export const stateSchema = z.object({
   open:bool, cwd:str.optional(), sessionFile:str.optional(), sessionName:str.optional(), sessionTitle:str,
   streaming:bool, compacting:bool, model:modelSchema.nullable(), thinkingLevel:str.optional(), permissionMode:permissionSchema,
   contextUsage:z.object({tokens:num.nullable(),contextWindow:num,percent:num.nullable()}).nullable(), drift:bool,
-  planActive:bool.optional(), planMarkdown:str.optional(),
+  pendingExecution:bool.optional(), planActive:bool.optional(), planMarkdown:str.optional(),
 });
 export type SessionState = z.infer<typeof stateSchema>;
 export const imageSchema = z.object({data:str,mimeType:str});
@@ -40,24 +41,37 @@ export const versionSchema = z.object({count:num,tailId:str.nullable(),format:st
 export const cursorSchema = z.object({sessionFile:str.optional(),before:str.nullable(),total:num});
 export const historyPageSchema = z.object({history:z.array(historyItemSchema),historyPage:cursorSchema});
 export type HistoryCursor = z.infer<typeof cursorSchema>;
+// Three run states only: running (a turn or a compaction), ended (the last turn finished on its
+// own), interrupted (it was cut off). "What waits on the user" is a separate count, not a state.
+export const phaseSchema = z.enum(["running","ended","interrupted"]);
+export type SessionPhase = z.infer<typeof phaseSchema>;
+export const pendingSchema = z.object({questions:num,dialogs:num,queue:num,blocked:num,reviews:num.optional()});
+export type SessionPending = z.infer<typeof pendingSchema>;
+export const sessionStatusSchema = z.object({phase:phaseSchema,running:bool,pending:pendingSchema.optional()});
+const questionsSchema=z.array(z.object({id:str.min(1),question:str,deferred:bool,batch:str.optional()}));
+export type BackgroundQuestion=z.infer<typeof questionsSchema>[number];
 export const helloSchema = z.object({type:z.literal("hello"),dev:bool,state:stateSchema,history:z.array(historyItemSchema).nullable(),
   models:z.array(modelSchema),historyVersion:versionSchema,historyPage:cursorSchema.optional(),requestId:str.optional(),
+  deliveries:z.array(z.object({messageId:str,path:str,sha256:str,kind:str,size:z.number(),mime:str})).optional(),
+  board:boardSchema.optional(),questions:questionsSchema.optional(),
   queue:z.object({
     steering:z.array(str),followUp:z.array(str),
     steeringItems:z.array(queueItemSchema).optional(),followUpItems:z.array(queueItemSchema).optional(),
   }).optional(),
   liveTail:z.object({kind:z.literal("assistant"),parts:z.array(partSchema),streaming:z.literal(true),timestamp:num.optional()}).optional(),
+  pendingUser:str.optional(),
 });
 export type Hello = z.infer<typeof helloSchema>;
 export const questionDraft = z.object({selectedOptions:z.array(num),customAnswer:str,text:str});
 export type QuestionDraft = z.infer<typeof questionDraft>;
 const scope = {sessionFile:str.optional()};
-const dialog = {...scope,id:str};
+const dialog = {...scope,id:str,permission:bool.optional()};
 export const dialogSchema = z.discriminatedUnion("type", [
-  z.object({...dialog,type:z.literal("ui-select"),title:str,options:z.array(str)}),
+  z.object({...dialog,type:z.literal("ui-select"),title:str,options:z.array(str),execution:z.object({draftId:str.optional(),model:str.optional(),thinkingLevel:str.optional()}).optional()}),
   z.object({...dialog,type:z.literal("ui-confirm"),title:str,message:str}),
   z.object({...dialog,type:z.literal("ui-input"),title:str,placeholder:str.optional()}),
   z.object({...dialog,type:z.literal("ui-editor"),title:str,prefill:str.optional()}),
+  z.object({...dialog,type:z.literal("ui-batch"),batchId:str.optional(),canDefer:bool.optional(),questions:z.array(z.object({draft:questionDraft.optional(),questionId:str,question:str,multiSelect:bool,options:z.array(z.object({label:str,description:str.optional()})).optional()}))}),
   z.object({...dialog,type:z.literal("ui-question"),questionId:str,question:str,options:z.array(z.object({label:str,description:str.optional()})).optional(),multiSelect:bool,canDefer:bool,draft:questionDraft.optional()}),
 ]);
 export type Dialog = z.infer<typeof dialogSchema>;
@@ -67,15 +81,25 @@ export type Terminal = z.infer<typeof terminalSchema>;
 // envelope and are ignored unless a domain reducer recognizes their fields.
 export const eventSchema = z.looseObject({type:str});
 export type AgentEvent = z.infer<typeof eventSchema>;
+export const ideaSchema=z.object({anchor:str,revision:str,items:z.array(z.object({id:str,text:str,done:z.boolean().optional()}))});
+export type Ideas=z.infer<typeof ideaSchema>;
 export const messageSchema = z.union([
+  z.object({type:z.literal("ideas-result"),sessionFile:str,requestId:str,snapshot:ideaSchema.optional(),error:str.optional()}),
+  z.object({type:z.literal("ideas-changed"),sessionFile:str,revision:str}),
   helloSchema, dialogSchema,
+  z.object({type:z.literal("questions-state"),sessionFile:str,questions:questionsSchema}),
+  z.object({type:z.literal("task-state"),sessionFile:str,board:boardSchema}),
+  z.object({type:z.literal("task-result"),sessionFile:str,board:boardSchema,requestId:str,error:str.optional()}),
+  z.object({type:z.literal("task-export-result"),sessionFile:str,requestId:str,filename:str,content:str}),
+  z.object({...dialog,type:z.literal("ui-dismiss"),keepDraft:bool.optional()}),
   stateSchema.extend({type:z.literal("state")}),
   z.object({type:z.literal("models"),models:z.array(modelSchema)}),
   z.object({type:z.literal("event"),...scope,event:eventSchema}),
-  z.object({type:z.literal("session_status"),sessionFile:str,running:bool}),
+  z.object({type:z.literal("session_status"),sessionFile:str,running:bool,phase:phaseSchema.optional(),pending:pendingSchema.optional()}),
   z.object({type:z.enum(["closed","reload_done"]),...scope,requestId:str.optional()}),
   z.object({type:z.literal("error"),...scope,requestId:str.optional(),message:str}),
   z.object({type:z.literal("__dev_reload"),file:str}),
+  z.object({type:z.literal("prompt-receipt"),sessionFile:str,messageId:str,status:z.enum(["saved","pending","unknown","missing"])}),
   z.object({type:z.literal("user_prompt"),...scope,text:str,queued:z.enum(["steer","followUp"]).optional()}),
   z.object({type:z.literal("bash_start"),...scope,command:str,excluded:bool}),
   z.object({type:z.literal("bash_chunk"),...scope,chunk:str}),
@@ -87,6 +111,7 @@ export const messageSchema = z.union([
   z.object({type:z.literal("terminal-data"),...scope,id:str,text:str,reset:bool,state:str.optional(),commandState:str.optional(),exitCode:num.nullish(),command:str.optional(),kind:str.optional(),clientId:str.optional()}),
   z.object({type:z.enum(["terminal-result","shell-result","terminal-start-result"]),ok:bool,error:str.optional(),id:str.optional()}),
   z.object({type:z.literal("plan-state"),...scope,active:bool,planMarkdown:str.optional()}),
+  z.object({type:z.literal("pending-execution"),...scope,pending:bool}),
   z.object({type:z.literal("permission-mode"),...scope,mode:permissionSchema}),
   z.object({type:z.literal("shortcuts"),bindings:z.record(str,str),requestId:str.optional()}),
   z.object({type:z.literal("aliases"),aliases:z.record(str,str),requestId:str.optional()}),
@@ -95,16 +120,26 @@ export type ServerMessage = z.infer<typeof messageSchema>;
 export type Attachment = {name:string;data:string;mime:string;isImage:boolean};
 export type QuestionAnswer = {status:"answered"|"deferred"|"cancelled"|"skipped";answer?:string;option?:number;options?:number[];customAnswer?:string;draft?:QuestionDraft};
 export type ClientMessage =
+  | {type:"ideas-get";sessionFile:string;requestId:string}
+  | {type:"ideas-save";sessionFile:string;requestId:string;change:Ideas}
+  | {type:"question-open";sessionFile:string;id:string}
+  | {type:"task-mode";sessionFile:string;enabled:boolean}
+  | {type:"task-edit";sessionFile:string;requestId:string;revision:string;edit:{list:TaskList;change:TaskChange}}
+  | {type:"task-import";sessionFile:string;requestId:string;revision:string}
+  | {type:"task-export";sessionFile:string;requestId:string}
   | {type:"hello"; historyVersion?:z.infer<typeof versionSchema>}
   | {type:"open";cwd:string;sessionFile?:string;requestId?:string}
   | {type:"new-session";cwd?:string;requestId?:string}
   | {type:"refresh"|"close";requestId?:string}
-  | {type:"prompt";text:string;files?:Attachment[];bang?:0|1|2;queue?:"steer"|"followUp"}
+  | {type:"prompt-status";sessionFile:string;messageId:string}
+  | {type:"prompt";sessionFile?:string;messageId?:string;text:string;files?:Attachment[];bang?:0|1|2;queue?:"steer"|"followUp"}
   | {type:"abort"|"bash_abort"|"compact"|"model-catalog"|"terminals"|"shell-tasks"|"plan-mode"|"plan-review"}
   | {type:"model";provider:string;id:string} | {type:"rename";name:string} | {type:"thinking";level:string}
   | {type:"ui-select-answer"|"ui-input-answer"|"ui-editor-answer";id:string;value?:string;sessionFile?:string}
+  | {type:"ui-select-answer";id:string;sessionFile?:string;value:{choice:string;model:string;thinkingLevel:string}}
   | {type:"ui-confirm-answer";id:string;value?:boolean;sessionFile?:string}
   | {type:"ui-question-answer";id:string;answer:QuestionAnswer;sessionFile?:string}
+  | {type:"ui-batch-answer";id:string;answers:QuestionAnswer[];sessionFile?:string}
   | {type:"terminal-start"|"shell-start";name:string;description:string;command:string}
   | {type:"terminal-view"|"shell-view"|"terminal-close"|"shell-stop"|"terminal-interrupt"|"terminal-subscribe"|"terminal-unsubscribe";id:string}
   | {type:"terminal-input";id:string;data:string}
@@ -114,7 +149,7 @@ export type ClientMessage =
   | {type:"aliases-get"} | {type:"aliases-set";cwd:string;alias:string};
 
 export const browseSchema = z.object({path:str,parent:str.nullable(),dirs:z.array(str),files:z.array(str)});
-export const sessionsSchema = z.object({sessions:z.array(z.object({path:str,id:str,cwd:str,name:str.optional(),parentSessionPath:str.optional(),created:str,modified:str,messageCount:num,firstMessage:str,allMessagesText:str,open:bool,running:bool,interrupted:bool}))});
+export const sessionsSchema = z.object({sessions:z.array(z.object({path:str,id:str,cwd:str,name:str.optional(),parentSessionPath:str.optional(),created:str,modified:str,messageCount:num,firstMessage:str,allMessagesText:str,open:bool,running:bool,interrupted:bool,phase:phaseSchema.optional(),pending:pendingSchema.optional()}))});
 export type SessionRow = z.infer<typeof sessionsSchema>["sessions"][number];
 export const portsSchema = z.object({wslIp:str.nullable(),rules:z.array(z.object({listenAddress:str,listenPort:num,connectAddress:str,connectPort:num,status:z.enum(["ok","stale","windows","external"])})),firewallRule:bool,firewallLan:bool});
 export const packSchema = z.object({name:str,ticket:str});

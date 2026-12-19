@@ -1,0 +1,52 @@
+import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
+import {afterEach,expect,test,vi} from "vitest";
+import {AppLinks,AppPage,useApplications} from "../src/screens/Applications";
+import {parseRoute} from "../src/domain/sessionRouter";
+import {readDraft,setDraft,useAuthStore,useChatStore,useNavigationStore} from "../src/store/stores";
+import {navigate} from "../src/store/runtime";
+
+const target={cwd:"/mock",sessionFile:"/mock/test.jsonl"};
+const snapshot={running:true,accounts:[{id:"sample",email:"demo@example.test",plan:"Team",membership:"active",requiresReauth:false,hourlyPercent:null,weeklyPercent:32,quotaFailed:false}]};
+function Fixture(){
+  const apps=useApplications(),route=useNavigationStore(s=>s.route);
+  return <><AppLinks apps={apps}/>{["cockpit","qwen"].includes(route.screen)&&<AppPage apps={apps} screen={route.screen}/>}</>;
+}
+function setup(apps:string[]){
+  const urls:string[]=[];
+  vi.stubGlobal("fetch",async (url:string)=>{
+    urls.push(url);
+    if(url==="/api/apps")return Response.json({apps});
+    if(url==="/api/apps/cockpit")return Response.json(snapshot);
+    if(url==="/api/apps/qwen")return Response.json({days:[],models:[],lastAt:null,scannedBytes:0,truncated:false});
+    throw Error("unexpected request");
+  });
+  useAuthStore.setState({token:"fixture",connection:"online"});
+  return urls;
+}
+afterEach(()=>{cleanup();vi.unstubAllGlobals();});
+test("disabled: no entry or account probe even on a direct route",async()=>{
+  const urls=setup([]);
+  navigate({screen:"cockpit"});render(<Fixture/>);
+  await screen.findByText("应用未启用");
+  expect(screen.queryByText("应用")).toBeNull();expect(urls).toEqual(["/api/apps"]);
+});
+test("enabled: one entry, on-demand snapshot and return to draft",async()=>{
+  const urls=setup(["cockpit","cockpit"]);
+  useChatStore.setState({session:{...target,open:true,sessionTitle:"示例",contextUsage:null,drift:false,streaming:false,compacting:false,model:null,permissionMode:"ask"}});
+  setDraft(target.sessionFile,{text:"未发送"});navigate({screen:"chat",target});render(<Fixture/>);
+  const button=await screen.findByRole("button",{name:"Cockpit"});
+  expect(urls).toEqual(["/api/apps"]);fireEvent.click(button);
+  await screen.findByText("demo@example.test");expect(parseRoute(new URL(location.href))).toEqual({screen:"cockpit"});
+  fireEvent.click(screen.getByText("返回当前会话"));
+  await waitFor(()=>expect(useNavigationStore.getState().route).toEqual({screen:"chat",target}));
+  expect(readDraft(target.sessionFile).text).toBe("未发送");expect(urls.slice(0,2)).toEqual(["/api/apps","/api/apps/cockpit"]);
+  expect(urls.filter(url=>url.endsWith("/change"))).toHaveLength(1); // 打开时同步一次额度
+});
+test("dev container opens the chat screen on the container target",async()=>{
+  setup(["container"]);
+  navigate({screen:"home"});render(<Fixture/>);
+  const button=await screen.findByRole("button",{name:"开发容器"});
+  fireEvent.click(button);
+  await waitFor(()=>expect(useNavigationStore.getState().route).toEqual({screen:"chat",target:{cwd:"container:pi-mobile-dev",sessionFile:"container:pi-mobile-dev"}}));
+  expect(screen.queryByText("应用未启用")).toBeNull();
+});

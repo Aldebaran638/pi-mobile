@@ -6,6 +6,7 @@ import {useRequest} from "../../hooks/useRequest";
 import type {SessionRow} from "../../domain/protocol";
 import {SessionList} from "../../screens/NavigationScreens";
 import {Icon} from "../common/Icon";
+import {PendingDetails,SessionMarks} from "../common/SessionMarks";
 
 // 侧栏三段（自上而下）：最近会话（跨目录）、活跃目录（可起别名）、当前目录的会话。
 export const RECENT_SESSION_LIMIT = 5;
@@ -56,18 +57,20 @@ function Section({title, action, children, name}: {title: string; action?: React
 }
 
 function RecentSessionRow({row}: {row: SessionRow}) {
-  const running = useNavigationStore(s => s.statuses[row.path] ?? row.running);
+  // The live status arrives per session; the row keeps its node and only these marks change.
+  const live = useNavigationStore(s => s.statuses[row.path]);
   const active = useChatStore(s => s.session?.sessionFile === row.path);
   const cwd = row.cwd;
-  return <button type="button" className="nav-row session-row" data-path={row.path} aria-current={active ? "page" : undefined} disabled={!cwd}
+  const pending=live?live.pending:row.pending;
+  return <div className="recent-item"><button type="button" className="nav-row session-row" data-path={row.path} aria-current={active ? "page" : undefined} disabled={!cwd}
     onClick={() => cwd && navigate({screen: "chat", target: {cwd, sessionFile: row.path}})}>
     <Icon slot="ui.chat" size={16}/>
     <span className="session-copy">
       <strong>{row.name || row.firstMessage.trim().replace(/\s+/g, " ") || "新会话"}</strong>
       <small>{row.cwd?.replace(/\/+$/, "") ?? ""}</small>
     </span>
-    {running && <i className="row-dot live" role="status" aria-label="正在生成"/>}
-  </button>;
+    <SessionMarks hideBadge phase={live?.phase ?? row.phase ?? (row.running ? "running" : row.interrupted ? "interrupted" : "ended")}/>
+  </button><PendingDetails key={pending?"present":"empty"} pending={pending}/></div>;
 }
 
 export function RecentSessions() {
@@ -87,7 +90,7 @@ export function RecentSessions() {
       .then(data => { clearTimeout(timer); resolve(data); }, error => { clearTimeout(timer); reject(error); })
       .finally(() => signal.removeEventListener("abort", forward));
   }), []);
-  const {data, error, loading} = useRequest(loader, revision + retry);
+  const {data, error, loading} = useRequest(loader, revision + retry,true);
   const rows = [...(data?.sessions ?? [])].sort((a, b) => Date.parse(b.modified) - Date.parse(a.modified)).slice(0, RECENT_SESSION_LIMIT);
   // 超过 SLOW_AFTER_MS 还没回来就把"正在加载"换成明确的慢提示
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);

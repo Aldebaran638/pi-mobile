@@ -3,14 +3,16 @@ import type {ChatItem} from "../../domain/chatModel";
 import {splitUploadNotes} from "../../domain/chatModel";
 import {api} from "../../store/runtime";
 import {updateChat} from "../../store/receive";
-import {useChatStore} from "../../store/stores";
+import {requestPanel,useChatStore} from "../../store/stores";
 import {FileLink, ImageButton, MarkdownView} from "../common/MarkdownView";
 import {Icon} from "../common/Icon";
+import "./task-notices.css";
 import {Disclosure} from "../common/Disclosure";
 
-export function UserMessage({item,sessionFile}:{item:Extract<ChatItem,{kind:"user"}>;sessionFile:string}){
+export function UserMessage({item,sessionFile,pending}:{item:Extract<ChatItem,{kind:"user"}>;sessionFile:string;pending?:boolean}){
   const data=splitUploadNotes(item.text);
-  return <article className="msg-user" aria-label="用户消息">
+  return <article className="msg-user" aria-label="用户消息" data-pending={pending?"true":undefined}>
+    {pending&&<small className="pending-badge" role="status">消息已保存 · 尚未处理</small>}
     {data.text&&<div className="user-text">{data.text}</div>}
     {item.images.map((image,i)=><ImageButton key={i} src={`data:${/^image\/(png|jpeg|gif|webp|avif|bmp)$/i.test(image.mimeType)?image.mimeType:"image/png"};base64,${image.data}`} alt={`附件图片 ${i+1}`}/>)}
     {data.files.map((file,i)=><FileLink key={i} path={`uploads/${file}`} sessionFile={sessionFile}>{file}</FileLink>)}
@@ -30,12 +32,69 @@ export function SummaryCard({branch,summary,tokens,sessionFile}:{branch:boolean;
     <div className="cc-body"><MarkdownView source={summary} sessionFile={sessionFile} summary/></div>
   </Disclosure>;
 }
+// Every custom message must be recognisable: named, folded when long, never a bare wall of text.
+const CUSTOM_LABELS:Record<string,string>={
+  "mobile-checklist":"任务清单",
+  "mobile-task-book":"任务书",
+  "mobile-reminder":"自动续跑",
+  "terminal-command-finished":"终端命令结果",
+  "user-question-answered":"问题答复",
+  "mobile-update":"后端更新",
+  "mobile-interrupted":"生成中断",
+  "mobile-update-context":"接续上下文",
+};
+const STATUS_MARKS=new Set(["待办","进行中","完成","阻塞"]);
+function checklistRows(text:string){
+  return text.split("\n").flatMap(line=>{
+    const match=/^(\S+) \[(\S+)\] (.+)$/.exec(line);
+    const [,id,state,body]=match??[];
+    if(!id||!state||!body||!STATUS_MARKS.has(state))return [];
+    const detail=/^(.*?) · 结果：(.*)$/.exec(body);
+    return [{id,state,text:(detail?.[1]??body).slice(0,140)}];
+  });
+}
+function TaskUpdateCard({item,sessionFile}:{item:Extract<ChatItem,{kind:"custom"}>;sessionFile:string}){
+  if(/^任务表已更新，新增 \d+ 项。$/.test(item.text))return <div className="sys"><Icon slot="ui.checklist" size={16}/>{item.text}
+    <button type="button" className="reminder-task" onClick={()=>requestPanel("tasks")}>查看任务</button></div>;
+  const rows=checklistRows(item.text);
+  const done=rows.filter(row=>row.state==="完成").length;
+  const active=rows.find(row=>row.state==="进行中")??rows.find(row=>row.state!=="完成");
+  const summary=rows.length?`任务清单 · ${done}/${rows.length} 完成${active?` · ${active.id}`:""}`:"任务清单已更新";
+  return <Disclosure className="task-update" summary={<><Icon slot="ui.checklist" size={16}/><span>{summary}</span></>}>
+    <div className="tu-body"><MarkdownView source={item.text} sessionFile={sessionFile}/></div>
+  </Disclosure>;
+}
+function ReminderCard({item,sessionFile}:{item:Extract<ChatItem,{kind:"custom"}>;sessionFile:string}){
+  const target=/· (\S+?)。/.exec(item.text)?.[1];
+  const task=target?.match(/^[A-Z]\d+$/)?.[0];
+  const title=useChatStore(s=>s.board?.project.find(row=>row.id===task)?.text);
+  const brief=title&&title.length>28?`${title.slice(0,28)}…`:title;
+  return <Disclosure className="auto-reminder" summary={<><Icon slot="ui.loop" size={16}/><span>{brief?`继续：${brief}`:"自动续跑"}</span>
+    {task&&<button type="button" className="reminder-task" aria-label={`查看任务 ${task}`} onClick={(event)=>{event.preventDefault();event.stopPropagation();requestPanel("tasks");}}>查看任务</button>}
+    {!brief&&<small>任务模式</small>}</>}>
+    <div className="tu-body"><MarkdownView source={item.text} sessionFile={sessionFile}/></div>
+  </Disclosure>;
+}
+function FoldedCustom({item,sessionFile,label}:{item:Extract<ChatItem,{kind:"custom"}>;sessionFile:string;label:string}){
+  const preview=item.text.split("\n").find(line=>line.trim())?.slice(0,80)??"";
+  return <Disclosure className="custom-fold" summary={<><Icon slot="ui.toolOk" size={15}/><span>{label}</span><small>{preview}</small></>}>
+    <div className="tu-body"><MarkdownView source={item.text} sessionFile={sessionFile}/></div>
+  </Disclosure>;
+}
 export function CustomCard({item,sessionFile}:{item:Extract<ChatItem,{kind:"custom"}>;sessionFile:string}){
   if(item.customType==="approved-plan")return <div className="sys"><Icon slot="ui.toolOk" size={15}/>已批准执行</div>;
-  if(item.customType==="proposed-plan"||item.customType==="collaboration-question")return <Disclosure className="plan-card" defaultOpen summary={<><Icon slot="ui.planOff" size={16}/>{item.customType==="proposed-plan"?"提出的计划":"协作问答"}</>}>
+  if(item.customType==="proposed-plan"||item.customType==="collaboration-question")return <Disclosure className="plan-card" defaultOpen={item.customType==="collaboration-question"} summary={<><Icon slot="ui.planOff" size={16}/>{item.customType==="proposed-plan"?"提出的计划":"协作问答"}</>}>
     <MarkdownView source={item.text} sessionFile={sessionFile}/>
   </Disclosure>;
-  return <article className="custom-msg"><MarkdownView source={item.text} sessionFile={sessionFile}/></article>;
+  if(item.customType==="mobile-task-book")return <Disclosure className="plan-card" summary={<><Icon slot="ui.doc" size={16}/>{/^## 任务书 (\S+)/.exec(item.text)?.[1]??"任务书"}{item.text.includes("已批准")?" · 已批准":" · 待审阅"}</>}>
+    <MarkdownView source={item.text} sessionFile={sessionFile}/>
+  </Disclosure>;
+  if(item.customType==="mobile-checklist")return <TaskUpdateCard item={item} sessionFile={sessionFile}/>;
+  if(item.customType==="mobile-reminder")return <ReminderCard item={item} sessionFile={sessionFile}/>;
+  const label=CUSTOM_LABELS[item.customType]??`扩展消息 · ${item.customType}`;
+  const long=item.text.length>320||item.text.split("\n").length>6;
+  if(long)return <FoldedCustom item={item} sessionFile={sessionFile} label={label}/>;
+  return <article className="custom-msg" aria-label={label}><MarkdownView source={item.text} sessionFile={sessionFile}/></article>;
 }
 export function DeferredCard({item,sessionFile}:{item:Extract<ChatItem,{kind:"deferred"}>;sessionFile:string}){
   const [phase,setPhase]=useState<"idle"|"loading"|"error">("idle");
@@ -57,7 +116,7 @@ export function RetryCard({errors,attempt,maxAttempts}:{errors:string[];attempt?
   // 单一子节点：外层 .flow-node 是 grid，Fragment 会让明细与红色错误各占一行，
   // 第二行高度不受 0fr→1fr 控制，入场时会硬蹦出来。
   return <div className="retry-card">
-    <Disclosure className="retry-wrap" defaultOpen summary={attempt?`自动重试 ${attempt}/${maxAttempts}`:`重试 ${errors.length} 次`}>
+    <Disclosure className="retry-wrap" defaultOpen summary={attempt?`自动重试 ${attempt}/${maxAttempts}`:`异常记录 ${errors.length} 条`}>
       <ol>{groups.map((g,i)=><li key={i}>{g.text}{g.count>1?` ×${g.count}`:""}</li>)}</ol>
     </Disclosure>
     <div className="msg-error" role="status">{errors.at(-1)}</div>

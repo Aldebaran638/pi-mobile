@@ -51,7 +51,9 @@
 		[13, 17], [11, 17], [14, 18], [12, 18], [9, 19], [16, 19], [12, 20], [8, 20],
 		[19, 21], [13, 21], [14, 22], [10, 22], [17, 23], [15, 23], [18, 24], [20, 24], [16, 25], [19, 25],
 	];
-	const SYN_CODES = ["OFF", "MIN", "LOW", "MED", "HI", "XH", "MAX"];
+	// 档位代号按 id 取，不按位置：ctx.levels 只含该模型支持的档位（例如 Cockpit 的 astra
+	// 把 off/minimal 映射为 null，就只有五档），按下标套七段代号会把「低」写成 OFF。
+	const SYN_CODES = { off: "OFF", minimal: "MIN", low: "LOW", medium: "MED", high: "HI", xhigh: "XH", max: "MAX" };
 	const SYN_NS = "http://www.w3.org/2000/svg";
 	const synNode = (parent, tag, attrs) => {
 		const el = document.createElementNS(SYN_NS, tag);
@@ -195,7 +197,7 @@
 			}
 			const ratio = ratioOf(floatIdx);
 			cursor.style.left = `calc(${(ratio * 100).toFixed(2)}% - 2.5px)`;
-			code.textContent = SYN_CODES[Math.round(ratio * (SYN_CODES.length - 1))] || SYN_CODES[0];
+			code.textContent = SYN_CODES[levels[nearest]] ?? String(nearest + 1);
 			pips.forEach((pip, index) => pip.classList.toggle("on", index <= nearest));
 			bars.forEach((bar, index) => bar.classList.toggle("on", index === nearest));
 			stage.setAttribute("aria-valuenow", String(nearest));
