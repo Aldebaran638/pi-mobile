@@ -1,5 +1,6 @@
 // 单元测试: MobileUIContext 的 select/confirm/input/editor 阻塞-解析全链路。
 // 不依赖模型: 直接 mock send, 调 ui.select → 断言发出 ui-select → 调 ui.answer → 断言 promise 解析。
+import { mock } from "node:test";
 import { MobileUIContext } from "../server/ui-bridge.mts";
 
 // mock send: 记录发出的消息
@@ -33,7 +34,8 @@ function check(name, cond) { cond ? pass++ : fail++; console.log((cond ? "  ✓ 
 	const pc = ui.confirm("确认?", undefined);
 	const cid = sent.find((m) => m.type === "ui-confirm").payload.id;
 	check("confirm 发出 ui-confirm", true);
-	ui.answer(cid, true);
+	check("错误类型的应答不能批准确认框", !ui.answer(cid, true, "ui-select-answer") && ui.pendingCount === 1);
+	ui.answer(cid, true, "ui-confirm-answer");
 	check("confirm 解析为 true", (await pc) === true);
 
 	// 3. input
@@ -55,6 +57,7 @@ function check(name, cond) { cond ? pass++ : fail++; console.log((cond ? "  ✓ 
 	check("question 发出 ui-question", !!qmsg);
 	check("question payload.id 是对话框 id(dlg-N)", /^dlg-\d+$/.test(qmsg?.payload?.id ?? ""));
 	check("question payload.questionId 携带 pi 问题 id", qmsg?.payload?.questionId === "pi-q-uuid-1");
+	check("缺少正文的回答保留原问题", !ui.answer(qmsg.payload.id, {status:"answered"}) && ui.pendingCount === 1);
 	ui.answer(qmsg.payload.id, { status: "answered", answer: "A", customAnswer: "A" });
 	const qres = await pq;
 	check("question 解析为回答对象", qres?.status === "answered" && qres?.answer === "A");
@@ -66,11 +69,45 @@ function check(name, cond) { cond ? pass++ : fail++; console.log((cond ? "  ✓ 
 	const qres2 = await pq2;
 	check("discardAll 后 question 映射为 cancelled", qres2?.status === "cancelled");
 
-	// 7. 超时: 未 answer 的 dialog 60s 超时(这里用 discardAll 模拟)
+	// 7. 默认无限期等待；只有显式 deadline 或用户取消才结束。
+	mock.timers.enable({apis:["setTimeout"]});
+	const controller = new AbortController();
+	const waiting = ui.question({id:"q",question:"等待",multiSelect:false,canDefer:false},{signal:controller.signal});
+	const original = sent.at(-1).payload.id;
+	const review = ui.reviewPlan(["Stay","Execute","Refine"],{model:"local/work"});
+	mock.timers.tick(86_400_000);
+	ui.replay();
+	check("离线一天重连仍然是原问题，计划审批排队", ui.pendingCount===2 && sent.at(-1).payload.id===original);
+	controller.abort();
+	check("取消问题后才出现计划",(await waiting).status==="cancelled" && sent.at(-1).payload.title==="执行计划");
+	const reviewId=sent.at(-1).payload.id;
+	mock.timers.tick(86_400_000);
+	check("计划没有默认超时",ui.pendingCount===1 && ui.answer(reviewId,{choice:"Execute",model:"local/custom",thinkingLevel:"high"}));
+	check("执行参数保留",(await review).execution?.thinkingLevel==="high");
+	const deadline=ui.select("扩展指定时限",["选项"],{timeout:5000});
+	mock.timers.tick(5000);
+	check("尊重显式时限",(await deadline)===undefined && ui.pendingCount===0);
+	mock.timers.reset();
 	const p5 = ui.select("超时测试", ["X", "Y"]);
 	const id5 = sent.find((m) => m.type === "ui-select" && m.payload.title === "超时测试").payload.id;
 	ui.discardAll();
 	check("discardAll 后 select 解析 undefined(取消语义不变)", (await p5) === undefined);
+
+
+	// 4. 交接前只释放计划审阅；用户正在回答的问题不能丢。
+	{
+	const sent2 = [];
+	const ui2 = new MobileUIContext(() => (type, payload) => sent2.push({ type, payload }));
+	const review = ui2.reviewPlan(["Stay", "Execute", "Edit"], { model: "local/normal" });
+	const question = ui2.question({ id: "q-1", question: "还在等回答", multiSelect: false, canDefer: false });
+	await new Promise((r) => setTimeout(r, 30));
+	check("计划审阅与问题同时挂起", ui2.pendingCount === 2);
+	check("只释放计划审阅", ui2.releasePlanReviews() === 1);
+	check("计划审阅解析为没有决定", JSON.stringify(await review) === "{}");
+	check("问题仍然等待", ui2.pendingCount === 1);
+	ui2.answer(sent2.find((m) => m.type === "ui-question")!.payload.id, { status: "answered", answer: "保留" }, "ui-question-answer");
+	check("问题照常回答", (await question).status === "answered");
+	}
 
 	console.log(`\n${fail === 0 ? "PASS ✓" : "FAIL ✗"}  (${pass} 通过, ${fail} 失败)`);
 	process.exit(fail === 0 ? 0 : 1);

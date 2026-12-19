@@ -22,6 +22,8 @@ describe("终端面板", () => {
   test("直接进详情页时滑到右页，返回只滑回列表、不卸载面板", () => {
     const {getByLabelText}=render(<TerminalPanel close={()=>{}}/>);
     expect(pages()).toEqual(["true","shown"]);
+    expect(document.querySelector<HTMLElement>(".term-pages")?.style.transform).toBe("translateX(-50%)");
+    expect(getByLabelText("向终端输入指令")).toBeTruthy();
     fireEvent.click(getByLabelText("返回终端列表"));
     expect(document.querySelector("#term-modal")).not.toBeNull();
     expect(useOverlayStore.getState().terminalId).toBeUndefined();
@@ -69,5 +71,15 @@ describe("终端面板", () => {
     expect(useOverlayStore.getState().terminalId).toBe("t2");
     await waitFor(()=>expect(pages()).toEqual(["true","shown"]));
     expect(document.querySelector(".term-title")?.textContent).toBe("服务");
+  });
+
+  test("带颜色的输出渲染成带色 span，纯文本输出仍是一段 pre 文本", () => {
+    useOverlayStore.setState({terminalText:"\u001b[32mok\u001b[0m done"});
+    render(<TerminalPanel close={()=>{}}/>);
+    const pre=document.querySelector(".tm-body pre")!;
+    expect(pre.textContent).toBe("ok done");
+    const colored=pre.querySelector("span.a-f2");
+    expect(colored?.textContent).toBe("ok");
+    expect(pre.textContent).toBe("ok done");
   });
 });

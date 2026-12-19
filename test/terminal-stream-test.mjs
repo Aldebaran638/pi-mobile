@@ -56,6 +56,12 @@ ws.send(JSON.stringify({ type: "terminal-input", id, data: "echo INPUT_MARK_42\n
 const echoed = await waitFor((m) => m.type === "terminal-data" && m.id === id && String(m.text || "").includes("INPUT_MARK_42"), "输入回显");
 check("terminal-input 写入并回显", !!echoed);
 
+// 颜色码必须能穿过宿主进程到达客户端；带色文字被拆帧时，拼起来才能判定。
+ws.send(JSON.stringify({ type: "terminal-input", id, data: "printf '\\033[31mRED\\033[0m__COLOR__\\n'\n" }));
+await waitFor((m) => m.type === "terminal-data" && m.id === id && String(m.text || "").includes("__COLOR__"), "颜色输出");
+const coloredText = got.filter((m) => m.type === "terminal-data" && m.id === id).map((m) => String(m.text || "")).join("");
+check("终端输出保留颜色码", coloredText.includes("\u001b[31mRED\u001b[0m"), JSON.stringify(coloredText.slice(-40)));
+
 ws.send(JSON.stringify({ type: "terminal-input", id, data: "sleep 20\n" }));
 await new Promise((r) => setTimeout(r, 700));
 ws.send(JSON.stringify({ type: "terminal-signal", id, signal: "SIGINT" }));
