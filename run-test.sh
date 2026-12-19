@@ -183,6 +183,8 @@ node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/
 SKILLSESSION=$?
 node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/skill-session-edit-test.mts
 SKILLEDIT=$?
+node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/skill-command-test.mts
+SKILLCMD=$?
 node --experimental-strip-types test/host-guard-test.mts
 GUARD=$?
 node --experimental-strip-types test/network-rules-test.mts
@@ -298,7 +300,8 @@ echo "lab-trace-view: $([ $LABTRACEVIEW -eq 0 ] && echo PASS || echo "FAIL (exit
 echo "thinking-param: $([ $THINKPARAM -eq 0 ] && echo PASS || echo "FAIL (exit $THINKPARAM)")"
 echo "tselect:    $([ $TSELECT -eq 0 ] && echo PASS || echo "FAIL (exit $TSELECT)")"
 echo "skill-session:$([ $SKILLSESSION -eq 0 ] && echo " PASS" || echo " FAIL (exit $SKILLSESSION)")
-echo "skill-edit: $([ $SKILLEDIT -eq 0 ] && echo PASS || echo "FAIL (exit $SKILLEDIT)")"
+echo "skill-edit: $([ $SKILLEDIT -eq 0 ] && echo PASS || echo "FAIL (exit $SKILLEDIT)")
+echo "skill-command:$([ $SKILLCMD -eq 0 ] && echo " PASS" || echo " FAIL (exit $SKILLCMD)")"
 echo "host-guard: $([ $GUARD -eq 0 ] && echo PASS || echo "FAIL (exit $GUARD)")"
 echo "net-rules:  $([ $RULES -eq 0 ] && echo PASS || echo "FAIL (exit $RULES)")"
 echo "net-gateway:$([ $GATEWAY -eq 0 ] && echo " PASS" || echo " FAIL (exit $GATEWAY)")"
@@ -370,6 +373,7 @@ SUITE_STAGES=(
 	"tselect ${TSELECT:-0}"
 	"skill-session ${SKILLSESSION:-0}"
 	"skill-edit ${SKILLEDIT:-0}"
+	"skill-command ${SKILLCMD:-0}"
 	"host-guard ${GUARD:-0}"
 	"net-rules ${RULES:-0}"
 	"net-gateway ${GATEWAY:-0}"
