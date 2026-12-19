@@ -1,0 +1,36 @@
+{
+  "providers": {
+    "qwen-lan": {
+      "baseUrl": "http://10.252.221.218:18006/v1",
+      "api": "openai-completions",
+      "apiKey": "not-required",
+      "compat": {
+        "supportsStore": false,
+        "supportsDeveloperRole": false,
+        "supportsReasoningEffort": false,
+        "supportsUsageInStreaming": true,
+        "maxTokensField": "max_tokens",
+        "thinkingFormat": "qwen-chat-template"
+      },
+      "models": [
+        {
+          "id": "Qwen3.8-27B",
+          "name": "Qwen3.8 27B 内网",
+          "reasoning": true,
+          "input": ["text", "image"],
+          "thinkingLevelMap": {
+            "off": null,
+            "minimal": "low",
+            "low": "low",
+            "medium": "medium",
+            "high": "high",
+            "xhigh": "xhigh",
+            "max": "max"
+          },
+          "contextWindow": 256000,
+          "maxTokens": 65536
+        }
+      ]
+    }
+  }
+}

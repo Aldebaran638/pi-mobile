@@ -1,0 +1,5 @@
+{
+  "defaultProvider": "qwen-lan",
+  "defaultModel": "Qwen3.8-27B",
+  "defaultThinkingLevel": "high"
+}
