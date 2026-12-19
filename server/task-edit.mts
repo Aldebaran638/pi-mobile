@@ -56,6 +56,48 @@ export function protectedGroup(group: string) {
 	return group.includes("需用户明确授权");
 }
 
+export type StatusChange = {
+	id: string;
+	status?: Static<typeof Status>;
+	result?: string;
+	next?: string;
+	proof?: string;
+	checks?: Static<typeof Checks>;
+};
+
+// One status update, whether it came alone or from a batch. Each gap gets its own message so the
+// caller knows whether the count, the evidence or the child task is the problem.
+export function applyStatus(next: Requirements, index: number, change: StatusChange, actor: "phone" | "model") {
+	const item = next[index];
+	if (protectedGroup(item.group) && actor === "model") throw new Error("上线项目只能由用户在 /tasks 中确认");
+	const expected = item.acceptance?.length ?? 0;
+	if (change.checks && change.checks.length !== expected)
+		throw new Error(`验收条数不符：${item.id} 有 ${expected} 条验收，收到 ${change.checks.length} 条`);
+	if (change.status === "done") {
+		const unfinished = next.filter((row) => row.parent === item.id && row.status !== "done").map((row) => row.id);
+		if (unfinished.length)
+			throw new Error(
+				`子项 ${unfinished.join("、")} 未完成，${item.id} 不能完成；把它们和 ${item.id} 放进同一次 ids，后端会按顺序先完成子项`,
+			);
+		if (item.acceptance && !change.checks)
+			throw new Error(`${item.id} 有 ${item.acceptance.length} 条验收：缺少证据（checks）不能完成；只记进展请不要传 status`);
+		if (change.checks) {
+			const failed = change.checks.findIndex((check) => !check.passed);
+			if (failed >= 0) throw new Error(`第 ${failed + 1} 条验收未通过，${item.id} 不能完成；未通过时标记 blocked`);
+		}
+	}
+	const updated: Requirements[number] = { ...item };
+	if (change.status) updated.status = change.status;
+	if (change.checks) updated.checks = change.checks;
+	if (change.result) updated.result = change.result;
+	if (change.next) updated.next = change.next;
+	if (change.proof) updated.proof = change.proof;
+	// A status change without checks drops stale evidence; keeping it would claim proof for a new state.
+	if (change.status && !change.checks && item.acceptance) delete updated.checks;
+	next[index] = updated;
+	return updated;
+}
+
 export function editTasks(rows: Requirements, edit: Static<typeof TaskEdit>, actor: "phone" | "model"): Requirements {
 	const { change } = edit;
 	const next = rows.slice();
@@ -111,19 +153,7 @@ export function editTasks(rows: Requirements, edit: Static<typeof TaskEdit>, act
 				next[index] = { ...item, depends: change.depends };
 				break;
 			case "status":
-				if (change.checks && (change.checks.length !== item.acceptance?.length || rows.some(row => row.parent === item.id && row.status !== "done")))
-					throw new Error("请先完成子项，再按验收条件逐项提交结果与证据");
-				if (item.acceptance && change.status === "done" && (!change.checks || change.checks.some(check => !check.passed)))
-					throw new Error("验收未通过或缺少证据，不能完成需求");
-				next[index] = {
-					...item,
-					...(change.checks ? { checks: change.checks } : {}),
-					status: change.status,
-					...(change.result ? { result: change.result } : {}),
-					...(change.next ? { next: change.next } : {}),
-					...(change.proof ? { proof: change.proof } : {}),
-				};
-				if (item.acceptance && !change.checks) delete next[index].checks;
+				applyStatus(next, index, change, actor);
 				break;
 			case "delete":
 				if (rows.some(row => row.parent === item.id || row.depends?.includes(item.id)))
@@ -149,6 +179,35 @@ export function editTasks(rows: Requirements, edit: Static<typeof TaskEdit>, act
 	}
 	const limit = 296;
 	if (next.length > limit) throw new Error(`此清单最多 ${limit} 项，未保存修改`);
+	validateTree(next);
+	return next;
+}
+
+// Progress for several tasks in one call. Order is computed here, so a parent and its children can
+// finish together instead of failing on whichever row the caller happened to list first.
+export function applyStatusBatch(rows: Requirements, changes: StatusChange[], actor: "phone" | "model") {
+	if (!changes.length) throw new Error("没有要更新的任务");
+	const known = new Set(rows.map((row) => row.id));
+	for (const change of changes) if (!known.has(change.id)) throw new Error(`未找到任务 ${change.id}`);
+	const wanted = new Set(changes.map((change) => change.id));
+	const byId = new Map(changes.map((change) => [change.id, change]));
+	const order: string[] = [];
+	const placed = new Set<string>();
+	const visiting = new Set<string>();
+	const place = (id: string) => {
+		if (placed.has(id) || !wanted.has(id)) return;
+		if (visiting.has(id)) throw new Error("任务之间存在循环依赖");
+		visiting.add(id);
+		// Children and prerequisites go first: they are what the parent's completion waits for.
+		for (const row of rows) if (row.parent === id) place(row.id);
+		for (const dep of rows.find((row) => row.id === id)?.depends ?? []) place(dep);
+		visiting.delete(id);
+		placed.add(id);
+		order.push(id);
+	};
+	for (const change of changes) place(change.id);
+	const next = rows.slice();
+	for (const id of order) applyStatus(next, next.findIndex((row) => row.id === id), byId.get(id)!, actor);
 	validateTree(next);
 	return next;
 }

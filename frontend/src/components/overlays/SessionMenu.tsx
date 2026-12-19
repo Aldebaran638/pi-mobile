@@ -43,7 +43,7 @@ function SessionMenuBody({close,rename,tasks,inbox,prompts,requests,skills}:{clo
       {session&&<>
         <div className="menu-group">
           {inbox&&row("ui.chat","会话待办",inbox,questions?`${questions} 待回答`:undefined,questions?"highlight":"")}
-          {prompts&&row("ui.file","提示词来源",prompts)}
+          {prompts&&row("ui.file","来源总览",prompts)}
           {skills&&row("ui.folder","Skill 管理",skills)}
           {requests&&row("ui.process","请求检查",requests)}
           {tasks&&row("ui.checklist","任务清单",tasks,rows?.length?`${completed(rows)} / ${rows.length}`:undefined,"highlight")}

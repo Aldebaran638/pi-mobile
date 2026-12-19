@@ -107,7 +107,7 @@ export function taskDraftAction(session: AgentSession, checklist: Checklist, con
 	let readRevision: string | undefined;
 	let readDraft: string | null = null;
 	return {
-		description: "Plan mode only. Read with {read:true}, then save the proposed requirements with the returned revision and previous. Use id only for existing goals. Give a new prerequisite a lowercase key and reference that key in another requirement's depends; existing prerequisites use task IDs. Never executes tasks.",
+		description: "Plan mode only. {read:true} returns a compact board (id, state, short text) plus `previous` and your current draft; call {read:{ids:[...]}} on tasks.update when you need a full row. Then save the proposed requirements with that revision and previous. Use id only for existing goals. Give a new prerequisite a lowercase key and reference that key in another requirement's depends; existing prerequisites use task IDs. Never executes tasks.",
 		parameters: Type.Union([read, save]),
 		execute(input) {
 			if (!controls.active) throw new Error("请先进入计划模式");
@@ -121,7 +121,8 @@ export function taskDraftAction(session: AgentSession, checklist: Checklist, con
 				readMode = mode.id;
 				readRevision = board.revision;
 				readDraft = previous;
-				return { ...board, previous, draft: last?.type === "custom" ? last.data : null };
+				// Same compact board as tasks.update: the whole tree is never echoed back.
+				return { ...checklist.summary(), previous, draft: last?.type === "custom" ? last.data : null };
 			}
 			if (mode.id !== readMode || readRevision !== board.revision || readDraft !== previous)
 				throw new Error("请用 tasks.draft {read:true} 重新读取当前任务表和草稿");

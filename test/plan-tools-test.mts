@@ -108,8 +108,13 @@ try {
 	const detail = "点开需求就能看到查询结果。输入一个编号会立刻返回对应内容，查不到时明确说明原因。怎么算对：能查到正确结果且不报错。";
 	const input = { revision: original.revision, previous: null, requirements: [{ id: "T01", goal: "查询", outcome: detail, steps: ["检查"], acceptance: ["返回结果"] }] };
 	assert.throws(() => draft.execute(input), /重新读取/);
-	const board = await draft.execute({ read: true });
-	assert.deepEqual(board, { ...original, previous: null, draft: null });
+	// The draft read is a compact board now: same revision, one row per task, no full text.
+	const board = await draft.execute({ read: true }) as { revision: string; rows: unknown[]; counts: { total: number }; previous: null; draft: null };
+	assert.equal(board.revision, original.revision);
+	assert.equal(board.rows.length, original.project.length);
+	assert.equal(board.counts.total, original.project.length);
+	assert.equal(board.previous, null);
+	assert.equal(board.draft, null);
 	const saved = await draft.execute(input) as { previous: string };
 	const review = mobile.reviewPlan();
 	const frame = frames.at(-1)!;
@@ -241,14 +246,14 @@ try {
 	const verify = new Checklist();
 	const report = verify.attach(session);
 	assert.match(verify.prompt(), /逐项验收/);
-	await report.execute({ id: task.id, status: "done", result: "步骤已完成" });
-	const finish = { id: "T01", status: "done" };
+	await report.execute({ ids: [task.id], status: "done", result: "步骤已完成" });
+	const finish = { ids: ["T01"], status: "done" };
 	await assert.rejects(async () => report.execute(finish), /缺少证据/);
 	const failed = [{ passed: false, result: "没有返回结果", proof: "uploads/failed.png" }];
 	await assert.rejects(async () => report.execute({ ...finish, checks: failed }), /验收未通过/);
 	await report.execute({ ...finish, status: "blocked", checks: failed });
 	assert.equal(verify.snapshot().project.find(row => row.id === "T01")?.status, "blocked");
-	await assert.rejects(verify.edit(session, verify.snapshot().revision, { list: "project", change: { kind: "status", ...finish } }), /缺少证据/);
+	await assert.rejects(verify.edit(session, verify.snapshot().revision, { list: "project", change: { kind: "status", id: "T01", status: "done" } }), /缺少证据/);
 	const checks = [{ passed: true, result: "查询已返回结果", proof: "uploads/result.png" }];
 	await report.execute({ ...finish, checks });
 	const reload = new Checklist();

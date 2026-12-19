@@ -1,7 +1,6 @@
 // The settings behind the prompt manager: editable text with its default, templates with their variables,
 // runtime data that is produced per turn, and program guards that no text can change.
 import {
-	FETCH_DESCRIPTION,
 	TOOL_USE_INTRO,
 	SUMMARIZATION_PROMPT,
 	SUMMARIZATION_SYSTEM_PROMPT,
@@ -78,7 +77,6 @@ export const PROMPT_SETTINGS: PromptSetting[] = [
 	text("resume-after-crash", "中断恢复：崩溃后接续", "session", "messages", RESUME_AFTER_CRASH),
 	text("resume-after-maintenance", "中断恢复：维护暂停后接续", "session", "messages", RESUME_AFTER_MAINTENANCE),
 	text("resume-after-tools", "中断恢复：维护结束继续", "session", "messages", RESUME_AFTER_TOOLS),
-	text("tool-fetch-description", "fetch 工具说明", "global", "tools", FETCH_DESCRIPTION),
 	text("tool-use-intro", "tool_use 动作声明开头", "global", "tools", TOOL_USE_INTRO),
 	text("compaction-system", "压缩摘要：系统提示", "global", "messages", SUMMARIZATION_SYSTEM_PROMPT),
 	text("compaction-initial", "压缩摘要：初始指令", "global", "messages", SUMMARIZATION_PROMPT),

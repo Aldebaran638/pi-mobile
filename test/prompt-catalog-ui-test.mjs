@@ -70,7 +70,7 @@ try {
 		page.on("response", response => { if (response.status() >= 400) errors.push(`http ${response.status()}: ${response.url().slice(0, 120)}`); });
 		await page.goto(`http://127.0.0.1:${port}/?token=${token}#/`);
 		await sleep(1500);
-		const entryVisible = await page.evaluate(() => document.body.innerText.includes("提示词来源"));
+		const entryVisible = await page.evaluate(() => document.body.innerText.includes("来源总览"));
 		if (!entryVisible) console.error(`[debug] ${label} home=`, (await page.evaluate(() => document.body.innerText)).slice(0, 240));
 		await page.goto(`http://127.0.0.1:${port}/?token=${token}#/prompts`);
 		await page.waitForSelector(".prompt-list .prompt-row", { timeout: 20_000 }).catch(async error => {
@@ -91,7 +91,7 @@ try {
 
 		if (label === "390") {
 			// Search narrows the list to the matching source.
-			await page.fill('input[aria-label="检索提示词来源"]', "APPEND_SYSTEM");
+			await page.fill('input[aria-label="检索来源"]', "APPEND_SYSTEM");
 			await page.waitForFunction(() => document.querySelectorAll(".prompt-list:not(.setting-list) .prompt-row").length < 16);
 			const filtered = await page.$$eval(".prompt-list:not(.setting-list) .prompt-row", items => items.map(item => item.textContent ?? ""));
 			assert.ok(filtered.some(text => text.includes("APPEND_SYSTEM")), "search keeps the matching entry");
@@ -102,12 +102,12 @@ try {
 			assert.ok(clipped <= 1, `long text wraps instead of scrolling sideways, saw ${clipped}px`);
 			await page.screenshot({ path: path.join(shots, `prompts-${label}.png`), fullPage: false });
 			// The layer filter works too.
-			await page.fill('input[aria-label="检索提示词来源"]', "");
+			await page.fill('input[aria-label="检索来源"]', "");
 			await page.click('button[role="tab"]:has-text("工具声明")');
 			await page.waitForFunction(() => [...document.querySelectorAll(".prompt-list:not(.setting-list) .prompt-row")].every(row => !row.textContent?.includes("APPEND_SYSTEM")));
 			await page.screenshot({ path: path.join(shots, "prompts-390-tools.png") });
 			// The settings block shows the layer that decided this setting, and the phone can undo it.
-			await page.fill('input[aria-label="检索提示词来源"]', "");
+			await page.fill('input[aria-label="检索来源"]', "");
 			const setting = page.locator(".setting-list li", { hasText: "进度汇报要求" }).first();
 			assert.match(await setting.innerText(), /个人全局替换/, "the row names the layer that decided it");
 			await setting.locator(".prompt-row").click();
@@ -119,16 +119,17 @@ try {
 				undefined, { timeout: 15_000 });
 			await page.screenshot({ path: path.join(shots, "prompts-390-restored.png") });
 			// The tools screen is reachable and, with no session selected in the browser, says so.
+			// The old /tools link lands on the tools tab of the sources screen.
 			await page.goto(`http://127.0.0.1:${port}/?token=${token}#/tools`);
-			await page.waitForSelector(".screen.tools", { timeout: 15_000 });
-			assert.match(await page.innerText(".screen.tools"), /先打开一个会话/);
+			await page.waitForSelector(".tools-body", { timeout: 15_000 });
+			assert.match(await page.innerText(".tools-body"), /先打开一个会话/);
 			await page.screenshot({ path: path.join(shots, "tools-390-nosession.png") });
 			// Back to the catalog for the source-editing check below.
 			await page.goto(`http://127.0.0.1:${port}/?token=${token}#/prompts`);
 			await page.waitForSelector(".prompt-list:not(.setting-list) .prompt-row", { timeout: 15_000 });
 			// A file-backed source is edited as the file itself. Reset the layer filter first: AGENTS.md is system text.
 			await page.click('button[role="tab"]:has-text("全部")');
-			await page.fill('input[aria-label="检索提示词来源"]', "AGENTS.md");
+			await page.fill('input[aria-label="检索来源"]', "AGENTS.md");
 			const source = page.locator(".prompt-list:not(.setting-list) li", { hasText: "AGENTS.md" }).first();
 			await source.locator(".prompt-row").click();
 			const editor = source.locator('textarea[aria-label*="编辑"]');
@@ -147,8 +148,8 @@ try {
 		// The application list offers the same entry.
 		await page.goto(`http://127.0.0.1:${port}/?token=${token}#/`);
 		await page.waitForFunction(() => document.body.innerText.includes("应用") || document.querySelector(".app-card, .app-tile"), { timeout: 15_000 }).catch(() => undefined);
-		const entry = page.locator("button", { hasText: "提示词来源" }).first();
-		assert.ok(await entry.count(), `${label}: the application list offers 提示词来源`);
+		const entry = page.locator("button", { hasText: "来源总览" }).first();
+		assert.ok(await entry.count(), `${label}: the application list offers 来源总览`);
 		if (label === "tablet") {
 			// The sidebar is a drawer: open it, then the entry itself must open the catalog.
 			const toggle = page.locator('button[aria-label="会话导航"]').first();

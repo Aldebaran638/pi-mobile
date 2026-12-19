@@ -11,7 +11,7 @@ const BOUNDARY_LABEL:Record<string,string>={input:"输入","session-start":"会�
 const ORIGIN_LABEL:Record<string,string>={builtin:"内置",package:"扩展包",project:"项目扩展"};
 const SOURCE_LABEL:Record<string,string>={user:"个人",project:"项目",temporary:"临时"};
 
-export default function Tools(){
+export default function Tools({embedded=false}:{embedded?:boolean}={}){
   const sessionFile=useChatStore(s=>s.session?.sessionFile);
   const [revision,setRevision]=useState(0);
   const load=useCallback((signal:AbortSignal)=>api.sessionTools(sessionFile,signal),[sessionFile]);
@@ -29,14 +29,14 @@ export default function Tools(){
     finally{setBusy(false);}
   };
 
-  if(!sessionFile)return <section className="screen tools"><header className="screen-head"><h1>工具与 Hook</h1></header>
-    <p className="muted">先打开一个会话：这里列的是那个会话实际注册的工具。</p></section>;
+  if(!sessionFile){
+    const empty=<p className="muted">先打开一个会话：这里列的是那个会话实际注册的工具。</p>;
+    if(embedded)return <div className="tools-body">{empty}</div>;
+    return <section className="screen tools"><header className="screen-head"><h1>工具与 Hook</h1></header>{empty}</section>;
+  }
 
-  return <section className="screen tools">
-    <header className="screen-head">
-      <h1>工具与 Hook</h1>
-      <p>这里是从运行中的会话读到的实际注册情况，不是配置清单。启停只影响这个会话的下一次请求。</p>
-    </header>
+  // Same body either way: the sources screen embeds it as one tab, the app route renders it alone.
+  const body = <>
     {error&&<p role="alert" className="error">{error}</p>}
     {loading&&<p className="muted">正在读取…</p>}
     {data&&<>
@@ -95,5 +95,13 @@ export default function Tools(){
         </li>)}
       </ul>
     </>}
+  </>;
+  if(embedded)return <div className="tools-body">{body}</div>;
+  return <section className="screen tools">
+    <header className="screen-head">
+      <h1>工具与 Hook</h1>
+      <p>这里是从运行中的会话读到的实际注册情况，不是配置清单。启停只影响这个会话的下一次请求。</p>
+    </header>
+    {body}
   </section>;
 }

@@ -25,12 +25,8 @@ import { sessionInspection } from "./request-wiring.mts";
 import type { Trace as importedTrace } from "./session-events.mts";
 import { unifiedTimeline } from "./lab-trace-view.mts";
 import { attachRealUsage, estimateOccupancy, realUsageFor, type Occupancy } from "./context-occupancy.mts";
-import { createLabState, captureSavepoint, listSavepoints, establishLabGroup, listGroups, compareLabGroups, summarizeRuns, runScripted, evaluateLabArtifact, labDisagreement, blindPairLab, recordBlindChoice, revealBlindPairing, type LabState } from "./lab-api.mts";
 
 type Mode = "authenticated" | "anonymous";
-
-// The experiment lab's server-side state, rooted at a stable directory so savepoints and groups persist.
-const labState: LabState = createLabState(join(homedir(), ".pi-mobile"));
 
 // Host opt-in is a file this user placed here; nothing else has to be configured.
 export const DEFAULT_GRANT = join(homedir(), ".cockpit-mobile", "mobile.grant");
@@ -38,7 +34,7 @@ export const DEFAULT_GRANT = join(homedir(), ".cockpit-mobile", "mobile.grant");
 // Discovery stats the grant and never contacts Cockpit or opens its credential.
 export function enabledApps(mode: Mode, grantPath = process.env.PI_MOBILE_COCKPIT_GRANT ?? DEFAULT_GRANT) {
 	if (mode !== "authenticated") return [];
-	const apps = ["container", "qwen", "prompts", "network", "tools", "requests", "skills", "lab"]; // 开发容器、本地用量、提示词来源目录、网络规则、工具与 Hook、请求检查、Skill 管理、AI 实验室
+	const apps = ["container", "qwen", "prompts", "network", "tools", "requests", "skills"]; // 开发容器、本地用量、提示词来源目录、网络规则、工具与 Hook、请求检查、Skill 管理
 	return statSync(grantPath, { throwIfNoEntry: false })?.isFile() ? ["cockpit", ...apps] : apps;
 }
 
@@ -57,7 +53,7 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 		|| req.headers["sec-fetch-site"] === "cross-site") return { code: 403, body: { error: "来源不允许" } };
 	const login = req.method === "POST" && url.pathname === "/api/apps/cockpit/login";
 	const write = login || req.method === "POST" && url.pathname === "/api/apps/cockpit/change";
-	if ((!write && req.method !== "GET" && !(req.method === "POST" && (url.pathname === "/api/apps/aiusage/backfill" || url.pathname === "/api/apps/network" || url.pathname === "/api/apps/prompts" || url.pathname === "/api/apps/tools" || url.pathname === "/api/apps/skills" || url.pathname === "/api/apps/lab"))) || (url.search && url.pathname !== "/api/apps/aiusage" && url.pathname !== "/api/apps/prompts" && url.pathname !== "/api/apps/network" && url.pathname !== "/api/apps/tools" && url.pathname !== "/api/apps/skills" && url.pathname !== "/api/apps/lab")) return { code: 400, body: { error: "请求不支持" } };
+	if ((!write && req.method !== "GET" && !(req.method === "POST" && (url.pathname === "/api/apps/aiusage/backfill" || url.pathname === "/api/apps/network" || url.pathname === "/api/apps/prompts" || url.pathname === "/api/apps/tools" || url.pathname === "/api/apps/skills"))) || (url.search && url.pathname !== "/api/apps/aiusage" && url.pathname !== "/api/apps/prompts" && url.pathname !== "/api/apps/network" && url.pathname !== "/api/apps/tools" && url.pathname !== "/api/apps/skills")) return { code: 400, body: { error: "请求不支持" } };
 	const apps = enabledApps(mode, grantPath);
 	if (url.pathname === "/api/apps") return { code: 200, body: { apps } };
 	if (url.pathname === "/api/apps/network") {
@@ -193,80 +189,6 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 			page: raw.get("page") ? Number(raw.get("page")) : undefined,
 			pageSize: raw.get("pageSize") ? Number(raw.get("pageSize")) : undefined,
 		}) };
-	}
-	if (url.pathname === "/api/apps/lab") {
-		if (!apps.includes("lab")) return { code: 404, body: { error: "应用不可用" } };
-		if (req.method === "POST") {
-			let body = await readJson(req);
-			if (!body) return { code: 400, body: { error: "请求体无效" } };
-			const input = body as { action?: string; cwd?: string; id?: string; index?: number; scenario?: "loop" | "clean"; runId?: string; label?: string; savepointId?: string; task?: string; version?: string; detector?: { version: string; threshold: number }; caps?: { maxRequests: number; maxTokens?: number }; variable?: { param: string; value: string }; a?: string; b?: string; rel?: string; dimensions?: Array<{ name: string; max: number }>; aId?: string; aGroup?: string; bId?: string; bGroup?: string; seed?: number; pairId?: string; choice?: "left" | "right" | "tie" };
-			switch (input.action) {
-				case "savepoint": {
-					const cwd = input.cwd ?? process.cwd();
-					const { id, workspace } = captureSavepoint(labState, cwd);
-					return { code: 200, body: { id, cwd: workspace.cwd, files: workspace.files.length } };
-				}
-				case "group": {
-					if (!input.id || !input.label || !input.savepointId || !input.task || !input.version || !input.detector || !input.caps || !input.variable)
-						return { code: 400, body: { error: "分组字段不完整" } };
-					const { group, error } = establishLabGroup(labState, input);
-					if (error) return { code: 404, body: { error } };
-					return { code: 200, body: { id: group.id, label: group.label, task: group.task, variable: group.variable } };
-				}
-				case "compare": {
-					if (!input.a || !input.b) return { code: 400, body: { error: "缺少对比分组" } };
-					const result = compareLabGroups(labState, input.a, input.b);
-					if (result.error) return { code: 404, body: { error: result.error } };
-					return { code: 200, body: result.comparison };
-				}
-				case "run": {
-					if (!input.id || input.index === undefined || (input.scenario !== "loop" && input.scenario !== "clean"))
-						return { code: 400, body: { error: "运行字段不完整" } };
-					const scripted = runScripted(labState, input.id, input.index, input.scenario);
-					labState.runs.set(`${input.id}:${input.index}`, { group: input.id, outcome: scripted.detection.loop ? "detected" : "completed", startVerified: scripted.startVerified });
-					return { code: 200, body: { runId: `${input.id}:${input.index}`, loop: scripted.detection.loop, repeats: scripted.detection.repeats, startVerified: scripted.startVerified } };
-				}
-				case "stop": {
-					if (!input.runId) return { code: 400, body: { error: "缺少运行 id" } };
-					const existing = labState.runs.get(input.runId);
-					if (existing && existing.outcome !== "detected" && existing.outcome !== "completed") existing.outcome = "interrupted";
-					return { code: 200, body: { runId: input.runId, stopped: existing ? true : false } };
-				}
-				case "review": {
-					const results = [...labState.runs.values()];
-					return { code: 200, body: { summary: summarizeRuns(results), runs: results } };
-				}
-				case "evaluate": {
-					if (!input.savepointId || !input.rel || !input.dimensions) return { code: 400, body: { error: "评价字段不完整" } };
-					const workspace = labState.savepoints.get(input.savepointId);
-					const file = workspace?.files.find((f) => f.rel === input.rel);
-					if (!workspace || !file) return { code: 404, body: { error: "保存点或文件不存在" } };
-					const content = labState.savepointStore.read(file.sha256).toString("utf8");
-					const result = await evaluateLabArtifact(labState, input.rel, content, input.dimensions);
-					return { code: 200, body: { ...result, disagreement: labDisagreement(labState) } };
-				}
-				case "blind": {
-					if (!input.aId || !input.aGroup || !input.bId || !input.bGroup || input.seed === undefined) return { code: 400, body: { error: "盲评字段不完整" } };
-					const { pairing, leaks } = blindPairLab(labState, input.aId, input.aGroup, input.bId, input.bGroup, input.seed);
-					return { code: 200, body: { pairing, leaks } };
-				}
-				case "blind-choice": {
-					if (!input.pairId || !input.choice) return { code: 400, body: { error: "盲评选择字段不完整" } };
-					const updated = recordBlindChoice(labState, input.pairId, input.choice);
-					if (!updated) return { code: 404, body: { error: "配对不存在" } };
-					return { code: 200, body: { pairing: updated } };
-				}
-				case "blind-reveal": {
-					if (!input.pairId) return { code: 400, body: { error: "缺少配对 id" } };
-					const revealed = revealBlindPairing(labState, input.pairId);
-					if (!revealed) return { code: 404, body: { error: "配对不存在" } };
-					return { code: 200, body: revealed };
-				}
-				default:
-					return { code: 400, body: { error: "未知操作" } };
-			}
-		}
-		return { code: 200, body: { savepoints: listSavepoints(labState), groups: listGroups(labState) } };
 	}
 	if ((!write && url.pathname !== "/api/apps/cockpit") || !apps.includes("cockpit") || !grantPath) {
 		return { code: 404, body: { error: "应用不可用" } };

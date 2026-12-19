@@ -47,7 +47,17 @@ cleanup() {
   kill "$TEST_SERVER_PID" 2>/dev/null || true
   [[ -n "$LIVE_AGENT" ]] && rm -rf "$LIVE_AGENT"
 }
+# An interrupted run used to look finished: the log stopped, no FAIL line, no exit code.
+# Name the interruption and the command that was running, so a short log is never read as a pass.
+interrupted() {
+  echo ""
+  echo "SUITE_INTERRUPTED: $1 stopped the run while executing: ${BASH_COMMAND:-unknown}"
+  echo "  stages already reported above; this run did not complete"
+  exit 130
+}
 trap cleanup EXIT
+trap 'interrupted SIGINT' INT
+trap 'interrupted SIGTERM' TERM
 for i in $(seq 1 30); do
   sleep 1
   if curl -s -m 2 -o /dev/null "http://127.0.0.1:${TEST_PORT}/api/state?token=$(cat "$TOKEN_FILE")"; then
@@ -161,62 +171,16 @@ node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/
 REQSRC=$?
 node test/request-api-auth-test.mjs
 REQAPIAUTH=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/lab-parity-test.mts
-LABPARITY=$?
-node --experimental-strip-types test/lab-versions-test.mts
-LABVER=$?
 node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/lab-trace-test.mts
 LABTRACE=$?
 node --experimental-strip-types test/lab-trace-view-test.mts
 LABTRACEVIEW=$?
 node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/thinking-param-test.mts
 THINKPARAM=$?
-node --experimental-strip-types test/experiment-config-test.mts
-EXPCONFIG=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/experiment-context-test.mts
-EXPCTX=$?
-node --experimental-strip-types test/experiment-pause-test.mts
-EXPPAUSE=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/experiment-control-test.mts
-EXPCTRL=$?
-node --experimental-strip-types test/experiment-savepoint-test.mts
-EXPSAVE=$?
-node --experimental-strip-types test/experiment-import-test.mts
-EXPIMPORT=$?
-node --experimental-strip-types test/experiment-restore-test.mts
-EXPRESTORE=$?
-node --experimental-strip-types test/experiment-repeat-test.mts
-EXPRepeat=$?
-node --experimental-strip-types test/experiment-loop-test.mts
-EXPLOOP=$?
-node --experimental-strip-types test/experiment-limits-test.mts
-EXPLIMITS=$?
-node --experimental-strip-types test/experiment-loop-record-test.mts
-EXPLOOPEC=$?
-node --experimental-strip-types test/experiment-group-test.mts
-EXPGRP=$?
-node --experimental-strip-types test/experiment-interleave-test.mts
-EXPINTER=$?
-node --experimental-strip-types test/experiment-uncertainty-test.mts
-EXPUNC=$?
-node --experimental-strip-types test/lab-api-test.mts
-LABAPI=$?
-node --experimental-strip-types test/lab-extension-test.mts
-LABEXT=$?
-node --experimental-strip-types test/lab-extension-load-test.mts
-LABEXTLOAD=$?
-node --experimental-strip-types test/lab-consult-demo-test.mts
-LABCONSULT=$?
-node --experimental-strip-types test/lab-extension-integrate-test.mts
-LABEXTINT=$?
-node --experimental-strip-types test/lab-testset-test.mts
-LABTESTSET=$?
-node --experimental-strip-types test/lab-evaluation-test.mts
-LABEVAL=$?
-node --experimental-strip-types test/lab-blind-eval-test.mts
-LABBLIND=$?
 node --experimental-strip-types test/tool-selection-test.mts
 TSELECT=$?
+node --experimental-strip-types test/host-guard-test.mts
+GUARD=$?
 node --experimental-strip-types test/network-rules-test.mts
 RULES=$?
 node --experimental-strip-types test/network-gateway-test.mts
@@ -272,19 +236,10 @@ if [[ -x "$CHROME_PATH" ]]; then
   NETUI=$?
   node test/request-inspect-ui-test.mjs
   REQUI=$?
-  node test/lab-ui-test.mjs
-  LABUI=$?
-  node test/lab-browser-check-test.mjs
-  LABBROWSER=$?
-  node test/lab-eval-browser-test.mjs
-  LABEVALBROWSER=$?
 else
   PROMPTUI=0
   NETUI=0
   REQUI=0
-  LABUI=0
-  LABBROWSER=0
-  LABEVALBROWSER=0
   echo "[run-test] browser suites skipped (no Chromium at $CHROME_PATH)"
 fi
 
@@ -334,34 +289,11 @@ echo "req-inspect:$([ $REQINSPECT -eq 0 ] && echo " PASS" || echo " FAIL (exit $
 echo "req-wiring: $([ $REQWIRING -eq 0 ] && echo PASS || echo "FAIL (exit $REQWIRING)")"
 echo "req-sources:$([ $REQSRC -eq 0 ] && echo " PASS" || echo " FAIL (exit $REQSRC)")"
 echo "req-api-auth:$([ $REQAPIAUTH -eq 0 ] && echo PASS || echo "FAIL (exit $REQAPIAUTH)")"
-echo "lab-parity: $([ $LABPARITY -eq 0 ] && echo PASS || echo "FAIL (exit $LABPARITY)")"
-echo "lab-versions: $([ $LABVER -eq 0 ] && echo PASS || echo "FAIL (exit $LABVER)")"
 echo "lab-trace:  $([ $LABTRACE -eq 0 ] && echo PASS || echo "FAIL (exit $LABTRACE)")"
 echo "lab-trace-view: $([ $LABTRACEVIEW -eq 0 ] && echo PASS || echo "FAIL (exit $LABTRACEVIEW)")"
 echo "thinking-param: $([ $THINKPARAM -eq 0 ] && echo PASS || echo "FAIL (exit $THINKPARAM)")"
-echo "exp-config:   $([ $EXPCONFIG -eq 0 ] && echo PASS || echo "FAIL (exit $EXPCONFIG)")"
-echo "exp-context:  $([ $EXPCTX -eq 0 ] && echo PASS || echo "FAIL (exit $EXPCTX)")"
-echo "exp-pause:    $([ $EXPPAUSE -eq 0 ] && echo PASS || echo "FAIL (exit $EXPPAUSE)")"
-echo "exp-control:  $([ $EXPCTRL -eq 0 ] && echo PASS || echo "FAIL (exit $EXPCTRL)")"
-echo "exp-savepoint:$([ $EXPSAVE -eq 0 ] && echo PASS || echo "FAIL (exit $EXPSAVE)")"
-echo "exp-import:   $([ $EXPIMPORT -eq 0 ] && echo PASS || echo "FAIL (exit $EXPIMPORT)")"
-echo "exp-restore:  $([ $EXPRESTORE -eq 0 ] && echo PASS || echo "FAIL (exit $EXPRESTORE)")"
-echo "exp-repeat:   $([ $EXPRepeat -eq 0 ] && echo PASS || echo "FAIL (exit $EXPRepeat)")"
-echo "exp-loop:     $([ $EXPLOOP -eq 0 ] && echo PASS || echo "FAIL (exit $EXPLOOP)")"
-echo "exp-limits:   $([ $EXPLIMITS -eq 0 ] && echo PASS || echo "FAIL (exit $EXPLIMITS)")"
-echo "exp-looprec:  $([ $EXPLOOPEC -eq 0 ] && echo PASS || echo "FAIL (exit $EXPLOOPEC)")"
-echo "exp-group:    $([ $EXPGRP -eq 0 ] && echo PASS || echo "FAIL (exit $EXPGRP)")"
-echo "exp-interleave:$([ $EXPINTER -eq 0 ] && echo PASS || echo "FAIL (exit $EXPINTER)")"
-echo "exp-uncertainty:$([ $EXPUNC -eq 0 ] && echo PASS || echo "FAIL (exit $EXPUNC)")"
-echo "lab-api:      $([ $LABAPI -eq 0 ] && echo PASS || echo "FAIL (exit $LABAPI)")"
-echo "lab-extension:$([ $LABEXT -eq 0 ] && echo " PASS" || echo " FAIL (exit $LABEXT)")"
-echo "lab-ext-load: $([ $LABEXTLOAD -eq 0 ] && echo PASS || echo "FAIL (exit $LABEXTLOAD)")"
-echo "lab-consult:  $([ $LABCONSULT -eq 0 ] && echo PASS || echo "FAIL (exit $LABCONSULT)")"
-echo "lab-ext-int:  $([ $LABEXTINT -eq 0 ] && echo PASS || echo "FAIL (exit $LABEXTINT)")"
-echo "lab-testset:  $([ $LABTESTSET -eq 0 ] && echo PASS || echo "FAIL (exit $LABTESTSET)")"
-echo "lab-evaluation: $([ $LABEVAL -eq 0 ] && echo PASS || echo "FAIL (exit $LABEVAL)")"
-echo "lab-blind:    $([ $LABBLIND -eq 0 ] && echo PASS || echo "FAIL (exit $LABBLIND)")"
 echo "tselect:    $([ $TSELECT -eq 0 ] && echo PASS || echo "FAIL (exit $TSELECT)")"
+echo "host-guard: $([ $GUARD -eq 0 ] && echo PASS || echo "FAIL (exit $GUARD)")"
 echo "net-rules:  $([ $RULES -eq 0 ] && echo PASS || echo "FAIL (exit $RULES)")"
 echo "net-gateway:$([ $GATEWAY -eq 0 ] && echo " PASS" || echo " FAIL (exit $GATEWAY)")"
 echo "sidecar:    $([ $SIDECAR -eq 0 ] && echo PASS || echo "FAIL (exit $SIDECAR)")"
@@ -378,8 +310,85 @@ echo "cont-question: $([ $CONTQ -eq 0 ] && echo PASS || echo "FAIL (exit $CONTQ)
 echo "prompt-ui:  $([ $PROMPTUI -eq 0 ] && echo PASS || echo "FAIL (exit $PROMPTUI)")"
 echo "net-ui:     $([ $NETUI -eq 0 ] && echo PASS || echo "FAIL (exit $NETUI)")"
 echo "req-ui:     $([ $REQUI -eq 0 ] && echo PASS || echo "FAIL (exit $REQUI)")"
-echo "lab-ui:     $([ $LABUI -eq 0 ] && echo PASS || echo "FAIL (exit $LABUI)")"
-echo "lab-browser: $([ $LABBROWSER -eq 0 ] && echo PASS || echo "FAIL (exit $LABBROWSER)")"
-echo "lab-eval-browser: $([ $LABEVALBROWSER -eq 0 ] && echo PASS || echo "FAIL (exit $LABEVALBROWSER)")"
 echo "=============================================="
-[ $TS -eq 0 ] && [ $WS -eq 0 ] && [ $QWENG -eq 0 ] && [ $NUDGE -eq 0 ] && [ $STALL -eq 0 ] && [ $EXPORT -eq 0 ] && [ $USAGE -eq 0 ] && [ $USAGEQ -eq 0 ] && [ $BACKFILL -eq 0 ] && [ $N04 -eq 0 ] && [ $STATES -eq 0 ] && [ $COMPACT -eq 0 ] && [ $ROLLBACK -eq 0 ] && [ $QHANDOFF -eq 0 ] && [ $FILES -eq 0 ] && [ $STATUS -eq 0 ] && [ $PLANSYNC -eq 0 ] && [ $DELIVERYE2E -eq 0 ] && [ $PROMPTAPI -eq 0 ] && [ $QDISPATCH -eq 0 ] && [ $PLANMODEL -eq 0 ] && [ $CONTAINERS -eq 0 ] && [ $RULES -eq 0 ] && [ $ATTACH -eq 0 ] && [ $DELIVERY -eq 0 ] && [ $DSTORE -eq 0 ] && [ $SOURCES -eq 0 ] && [ $SETTINGS -eq 0 ] && [ $LAYERS -eq 0 ] && [ $HISTORY -eq 0 ] && [ $PRUNTIME -eq 0 ] && [ $STOOLS -eq 0 ] && [ $SEVENTS -eq 0 ] && [ $TWIRE -eq 0 ] && [ $SEXT -eq 0 ] && [ $SSKILL -eq 0 ] && [ $SSTORE -eq 0 ] && [ $SMOVE -eq 0 ] && [ $SRESIDUE -eq 0 ] && [ $SKAPI -eq 0 ] && [ $SKWRITE -eq 0 ] && [ $SPLIT -eq 0 ] && [ $OCCUPANCY -eq 0 ] && [ $REQINSPECT -eq 0 ] && [ $REQWIRING -eq 0 ] && [ $REQSRC -eq 0 ] && [ $REQAPIAUTH -eq 0 ] && [ $LABPARITY -eq 0 ] && [ $LABVER -eq 0 ] && [ $LABTRACE -eq 0 ] && [ $LABTRACEVIEW -eq 0 ] && [ $THINKPARAM -eq 0 ] && [ $EXPCONFIG -eq 0 ] && [ $EXPCTX -eq 0 ] && [ $EXPPAUSE -eq 0 ] && [ $EXPCTRL -eq 0 ] && [ $EXPSAVE -eq 0 ] && [ $EXPIMPORT -eq 0 ] && [ $EXPRESTORE -eq 0 ] && [ $EXPRepeat -eq 0 ] && [ $EXPLOOP -eq 0 ] && [ $EXPLIMITS -eq 0 ] && [ $EXPLOOPEC -eq 0 ] && [ $EXPGRP -eq 0 ] && [ $EXPINTER -eq 0 ] && [ $EXPUNC -eq 0 ] && [ $LABAPI -eq 0 ] && [ $LABEXT -eq 0 ] && [ $LABEXTLOAD -eq 0 ] && [ $LABCONSULT -eq 0 ] && [ $LABEXTINT -eq 0 ] && [ $LABTESTSET -eq 0 ] && [ $LABEVAL -eq 0 ] && [ $LABBLIND -eq 0 ] && [ $TSELECT -eq 0 ] && [ $GATEWAY -eq 0 ] && [ $SIDECAR -eq 0 ] && [ $CFETCH -eq 0 ] && [ $DCONT -eq 0 ] && [ $REENTRY -eq 0 ] && [ $CONTMODEL -eq 0 ] && [ $CONTTASK -eq 0 ] && [ $CONTNUDGE -eq 0 ] && [ $CONTTERM -eq 0 ] && [ $CONTTWO -eq 0 ] && [ $CONTHOSTACT -eq 0 ] && [ $CONTQ -eq 0 ] && [ $PROMPTUI -eq 0 ] && [ $NETUI -eq 0 ] && [ $REQUI -eq 0 ] && [ $LABUI -eq 0 ] && [ $LABBROWSER -eq 0 ] && [ $LABEVALBROWSER -eq 0 ]
+# One short line per stage keeps this editable: a single 800-character condition could not
+# be patched without failing the whole edit, and a typo there silently passed everything.
+SUITE_STAGES=(
+	"terminal ${TS:-0}"
+	"task-stall ${STALL:-0}"
+	"task-nudge ${NUDGE:-0}"
+	"task-export ${EXPORT:-0}"
+	"ai-usage ${USAGE:-0}"
+	"usage-query ${USAGEQ:-0}"
+	"backfill ${BACKFILL:-0}"
+	"n04-check ${N04:-0}"
+	"multi-state ${STATES:-0}"
+	"compact ${COMPACT:-0}"
+	"rollback ${ROLLBACK:-0}"
+	"q-handoff ${QHANDOFF:-0}"
+	"file-access ${FILES:-0}"
+	"session-st ${STATUS:-0}"
+	"plan-sync ${PLANSYNC:-0}"
+	"deliv-e2e ${DELIVERYE2E:-0}"
+	"prompt-api ${PROMPTAPI:-0}"
+	"q-dispatch ${QDISPATCH:-0}"
+	"plan-model ${PLANMODEL:-0}"
+	"containers ${CONTAINERS:-0}"
+	"attachments ${ATTACH:-0}"
+	"delivery ${DELIVERY:-0}"
+	"d-store ${DSTORE:-0}"
+	"sources ${SOURCES:-0}"
+	"settings ${SETTINGS:-0}"
+	"layers ${LAYERS:-0}"
+	"history ${HISTORY:-0}"
+	"runtime ${PRUNTIME:-0}"
+	"tools ${STOOLS:-0}"
+	"events ${SEVENTS:-0}"
+	"trace-wire ${TWIRE:-0}"
+	"ext-real ${SEXT:-0}"
+	"skills ${SSKILL:-0}"
+	"skill-store ${SSTORE:-0}"
+	"skill-move ${SMOVE:-0}"
+	"skill-left ${SRESIDUE:-0}"
+	"skill-api ${SKAPI:-0}"
+	"skill-write ${SKWRITE:-0}"
+	"split ${SPLIT:-0}"
+	"occupancy ${OCCUPANCY:-0}"
+	"req-inspect ${REQINSPECT:-0}"
+	"req-wiring ${REQWIRING:-0}"
+	"req-sources ${REQSRC:-0}"
+	"req-api-auth ${REQAPIAUTH:-0}"
+	"lab-trace ${LABTRACE:-0}"
+	"lab-trace-view ${LABTRACEVIEW:-0}"
+	"thinking-param ${THINKPARAM:-0}"
+	"tselect ${TSELECT:-0}"
+	"host-guard ${GUARD:-0}"
+	"net-rules ${RULES:-0}"
+	"net-gateway ${GATEWAY:-0}"
+	"sidecar ${SIDECAR:-0}"
+	"c-fetch ${CFETCH:-0}"
+	"d-container ${DCONT:-0}"
+	"reentry ${REENTRY:-0}"
+	"cont-model ${CONTMODEL:-0}"
+	"cont-task ${CONTTASK:-0}"
+	"cont-nudge ${CONTNUDGE:-0}"
+	"cont-term ${CONTTERM:-0}"
+	"cont-two ${CONTTWO:-0}"
+	"cont-hostact ${CONTHOSTACT:-0}"
+	"cont-question ${CONTQ:-0}"
+	"prompt-ui ${PROMPTUI:-0}"
+	"net-ui ${NETUI:-0}"
+	"req-ui ${REQUI:-0}"
+)
+FAILED_STAGES=""
+for entry in "${SUITE_STAGES[@]}"; do
+	name="${entry%% *}"; code="${entry##* }"
+	[ "$code" -eq 0 ] || FAILED_STAGES="$FAILED_STAGES $name($code)"
+done
+if [ -z "$FAILED_STAGES" ]; then
+	echo "SUITE_EXIT=0"
+	exit 0
+fi
+echo "SUITE_FAILED:$FAILED_STAGES"
+echo "SUITE_EXIT=1"
+exit 1

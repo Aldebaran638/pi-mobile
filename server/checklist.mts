@@ -18,6 +18,7 @@ import {
 	Checks,
 	available,
 	appendTasks,
+	applyStatusBatch,
 	editTasks,
 	Id,
 	Links,
@@ -32,22 +33,34 @@ import {
 } from "./task-edit.mts";
 
 const TASKS = "mobile-checklist";
-const Steps = Type.Object(
+const StepItem = Type.Object(
+	{ text: Text, status: Status, group: Type.Optional(Text), parent: Type.Optional(Id), ...Notes },
+	{ additionalProperties: false },
+);
+const Steps = Type.Object({ items: Type.Array(StepItem, { maxItems: 40 }) }, { additionalProperties: false });
+// One flat object instead of a union: the model sees every field at once, and a wrong shape is
+// answered by the entry-point errors below instead of by whichever union branch typebox tried first.
+// Status is optional: without it the call records result/next and leaves the state alone.
+const Params = Type.Object(
 	{
-		items: Type.Array(
-			Type.Object({ text: Text, status: Status, group: Type.Optional(Text), parent: Type.Optional(Id), ...Notes }, {
-				additionalProperties: false,
-			}),
-			{ maxItems: 40 },
+		read: Type.Optional(
+			Type.Union([
+				Type.Literal(true),
+				Type.Object({ ids: Type.Array(Id, { minItems: 1, maxItems: 200 }) }, { additionalProperties: false }),
+				Type.Object({ full: Type.Literal(true) }, { additionalProperties: false }),
+			]),
 		),
+		ids: Type.Optional(Type.Array(Id, { minItems: 1, maxItems: 200 })),
+		status: Type.Optional(Status),
+		checks: Type.Optional(Checks),
+		items: Type.Optional(Type.Array(StepItem, { maxItems: 40 })),
+		list: Type.Optional(Type.Literal("project")),
+		change: Type.Optional(TaskEdit.properties.change),
+		fill: Type.Optional(Type.Literal(true)),
+		...Notes,
 	},
 	{ additionalProperties: false },
 );
-const Progress = Type.Object({ id: Id, status: Status, ...Notes, checks: Type.Optional(Checks) }, { additionalProperties: false });
-const Read = Type.Object({ read: Type.Literal(true) }, { additionalProperties: false });
-const Fill = Type.Object({ list: Type.Literal("project"), fill: Type.Literal(true) }, { additionalProperties: false });
-// Task books are historical records: the tool no longer accepts a book draft at all.
-const Params = Type.Union([Steps, Progress, TaskEdit, Read, Fill]);
 const BookKey = "mobile-task-book";
 const StepRecords = Type.Object({
 	items: Type.Array(Type.Object({ id: Id, text: Text, status: Status, ...Notes, ...Links }), { maxItems: 40 }),
@@ -249,46 +262,66 @@ export class Checklist {
 		}
 		return {
 			description:
-				"Use {items} to append new tasks, {read:true} to inspect the tree, {list:'project',change} to edit one item, or {id,status} for progress. When a task is done, record result (what proved it), next, and proof (screenshot path or URL) so its acceptance row can show the evidence. Split creates children. Use project add with parent for one child, dependencies to set prerequisites. Finish children before the parent. Every acceptance row needs check (how a person reproduces it) and auto (the command, assertion or evidence file that proves it). Do not replace structured steps with items. Update after verification. Never treat the backlog as authorization.",
+				"One call, one entry point: {read:true} for a compact board (id, state, short text), {read:{ids:[...]}} for full rows. {ids:[...],status?,result?,next?,proof?,checks?} records progress for one or many tasks. {items:[...]} appends tasks. {list:'project',change:{...}} makes one structural edit. Recording result/next without status leaves the state alone; finishing a requirement that has acceptance rows needs checks, one per row in order, or it is refused with the row count it expected. Ordering is computed here, so a parent and its children can finish in the same call. The reply is short: changed ids and counts, never the whole board. Split creates children. Never treat the backlog as authorization.",
 			parameters: Params,
 			execute: async (input) => {
+				const arg = input as Static<typeof Params>;
 				// Book-shaped input is a removed entry point: name it instead of failing as "invalid".
-				if ("breakdown" in input || "purpose" in input)
+				if ("breakdown" in (input as object) || "purpose" in (input as object))
 					throw new Error("任务书入口已关闭：整理需求请用 tasks.draft");
-				if (Value.Check(Read, input)) {
+				if (arg.read !== undefined) {
 					this.modelRevision = this.revision;
-					return this.snapshot();
+					if (arg.read === true) return this.summary();
+					if ("ids" in arg.read) return this.detail(arg.read.ids);
+					return this.summary(true);
 				}
 				if (this.modelRevision !== this.revision)
 					throw new Error("清单已被用户修改，先用 tasks.update {read:true} 读取最新清单");
-				if (Value.Check(Progress, input)) {
-					this.apply(session, { list: "project", change: { kind: "status", ...input } }, "model");
-					return { ...input, progress: progress(this.project) };
-				}
-				if (Value.Check(Fill, input)) {
+				if (arg.fill) {
 					// One call fills the project list from the requirements document, same parser as /tasks import.
 					const workspace = process.env.PI_MOBILE_WORKSPACE ?? process.cwd();
 					const source = fs.readFileSync(path.join(workspace, "docs", "requirements.md"), "utf8");
 					this.modelRevision = this.revision;
 					const message = this.importProject(session, source);
-					return { message, project: this.project };
+					return { ok: true, message, counts: this.counts() };
 				}
-				if (Value.Check(TaskEdit, input)) {
-					this.apply(session, input, "model");
-					return this.project;
+				if (arg.items) {
+					if (!arg.items.length) throw new Error("请提供新任务，修改已有任务请使用编号");
+					const before = new Set(this.project.map(row => row.id));
+					const rows = appendTasks(this.project, arg.items.map(item => ({ ...item, status: item.status })));
+					const added = rows.filter(row => !before.has(row.id)).map(row => ({ id: row.id, text: row.text }));
+					this.saveProject(session, rows, this.removed, "model");
+					this.run?.stepsUpdated();
+					await session.sendCustomMessage(
+						{ customType: TASKS, content: `任务表已更新，新增 ${added.length} 项。`, display: true },
+						{ triggerTurn: false },
+					);
+					return { ok: true, added, counts: this.counts() };
 				}
-				const batch = input as StepList; // Tool schema validated the remaining variant.
-				if (!batch.items.length) throw new Error("请提供新任务，修改已有任务请使用编号");
-				const before = new Set(this.project.map(row => row.id));
-				const rows = appendTasks(this.project, batch.items.map(item => ({ ...item, status: item.status })));
-				const added = rows.filter(row => !before.has(row.id));
-				this.saveProject(session, rows, this.removed, "model");
-				this.run?.stepsUpdated();
-				await session.sendCustomMessage(
-					{ customType: TASKS, content: `任务表已更新，新增 ${added.length} 项。`, display: true },
-					{ triggerTurn: false },
+				if (arg.change) {
+					if (arg.list !== "project") throw new Error("结构编辑要带 list:'project' 和 change");
+					const edit = { list: "project", change: arg.change } as Static<typeof TaskEdit>;
+					this.apply(session, edit, "model");
+					const changed = "id" in edit.change ? [edit.change.id] : "ids" in edit.change ? edit.change.ids : [];
+					return { ok: true, changed, counts: this.counts() };
+				}
+				const ids = arg.ids ?? [];
+				if (ids.length) {
+					if (!arg.status && !arg.result && !arg.next && !arg.proof && !arg.checks)
+						throw new Error("没有要记录的内容：给 status 改状态，或只给 result/next 记进展");
+					if (arg.checks && ids.length !== 1) throw new Error("checks 只对应一条需求，请分开调用");
+					this.modelRevision = this.revision;
+					const next = applyStatusBatch(
+						this.project,
+						ids.map((id) => ({ id, status: arg.status, result: arg.result, next: arg.next, proof: arg.proof, checks: arg.checks })),
+						"model",
+					);
+					this.saveProject(session, next, this.removed, "model");
+					return { ok: true, changed: ids, counts: this.counts() };
+				}
+				throw new Error(
+					"参数形状不对：{read:true} 读任务表，{ids:[...],status?,result?,next?} 记进展（单个任务也用 ids:[id]），{items:[...]} 追加，{list:'project',change:{...}} 编辑",
 				);
-				return { added };
 			},
 		};
 	}
@@ -305,6 +338,39 @@ export class Checklist {
 			project: this.project,
 			steps: [], // Empty wire slot for phones still connected across the update.
 		};
+	}
+
+	counts() {
+		const counts = { done: 0, active: 0, pending: 0, blocked: 0 };
+		for (const row of this.project) counts[row.status]++;
+		return { total: this.project.length, ...counts };
+	}
+
+	// The model reads the board far more often than it edits it, so a plain read stays compact;
+	// full rows are asked for by id when a detail (acceptance, checks, evidence) is actually needed.
+	summary(full = false) {
+		return {
+			revision: this.revision,
+			run: this.run?.status?.state ?? "idle",
+			mode: this.mode ? "on" : "off",
+			counts: this.counts(),
+			rows: this.project.map((row) =>
+				full
+					? row
+					: {
+							id: row.id,
+							status: row.status,
+							text: row.text.length > 60 ? `${row.text.slice(0, 60)}…` : row.text,
+							...(row.parent ? { parent: row.parent } : {}),
+						},
+			),
+		};
+	}
+
+	detail(ids: string[]) {
+		const missing = ids.filter((id) => !this.project.some((row) => row.id === id));
+		if (missing.length) throw new Error(`未找到任务 ${missing.join("、")}`);
+		return { revision: this.revision, counts: this.counts(), rows: this.project.filter((row) => ids.includes(row.id)) };
 	}
 
 	phoneSnapshot() {
@@ -456,7 +522,7 @@ export class Checklist {
 			book.draft.breakdown.map(item => ({ text: item.text, status: "pending" as const, parent: book.draft.requirement })),
 		);
 		const before = new Set(reopened.map(row => row.id));
-		const added = rows.filter(row => !before.has(row.id)).map(row => row.id);
+		const added = rows.filter(row => !before.has(row.id)).map(row => ({ id: row.id, text: row.text }));
 		this.saveProject(session, rows, this.removed, "phone", { book, created: added, change });
 		if (change.mode === "execute") this.run?.start();
 	}

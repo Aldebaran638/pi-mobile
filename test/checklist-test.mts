@@ -6,6 +6,7 @@ import path from "node:path";
 import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
 import { taskDraftAction } from "../server/plan-draft.mts";
 import { Checklist } from "../server/checklist.mts";
+import { applyStatus, applyStatusBatch, type Requirements } from "../server/task-edit.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-checklist-"));
 const agentDir = path.join(root, "agent");
@@ -119,17 +120,18 @@ try {
 	assert.equal(disabled.project.length, 3);
 	// A task book is a draft until the user approves it; approval creates its child tasks once.
 	// Bulk archive keeps a batch of unrelated history out of the active tree, still blocking re-import.
-	const batchParent = (await reopened.update.execute({ items: [{ text: "batch parent", status: "active" }] })).added[0];
-	const archived = await reopened.update.execute({ items: [{ text: "keep", status: "done" }, { text: "batch child", status: "pending", parent: batchParent.id }] });
+	const batchParent = (await reopened.update.execute({ items: [{ text: "batch parent", status: "active" }] })).added[0]!.id;
+	const archived = await reopened.update.execute({ items: [{ text: "keep", status: "done" }, { text: "batch child", status: "pending", parent: batchParent }] });
 	assert.equal(archived.added.length, 2);
-	assert.equal(archived.added[1].parent, batchParent.id);
+	assert.equal(archived.added[1]!.text, "batch child");
+	assert.equal(reopened.checklist.detail([archived.added[1]!.id]).rows.find(row => row.id === archived.added[1]!.id)?.parent, batchParent);
 	await assert.rejects(
-		() => reopened.update.execute({ list: "project", change: { kind: "archive", ids: [batchParent.id] } }),
+		() => reopened.update.execute({ list: "project", change: { kind: "archive", ids: [batchParent] } }),
 		/引用/,
 	);
-	const archivable = reopened.checklist.snapshot().project.map(row => row.id).filter(id => id !== "T01" && id !== batchParent.id && id !== archived.added[1].id);
+	const archivable = reopened.checklist.snapshot().project.map(row => row.id).filter(id => id !== "T01" && id !== batchParent && id !== archived.added[1]!.id);
 	await reopened.update.execute({ list: "project", change: { kind: "archive", ids: archivable } });
-	assert.deepEqual(reopened.checklist.snapshot().project.map(row => row.id).sort(), [batchParent.id, archived.added[1].id, "T01"].sort());
+	assert.deepEqual(reopened.checklist.snapshot().project.map(row => row.id).sort(), [batchParent, archived.added[1]!.id, "T01"].sort());
 	reopened.checklist.importProject(reopened.session, "## A · x\n- [ ] A01 first");
 	assert.equal(reopened.checklist.snapshot().project.some(row => row.id === archivable[0]), false);
 	// Writing a task book was removed with the plan-review rework; the tool names the closed entry.
@@ -183,9 +185,9 @@ try {
 	console.log("PASS draft versions, stale readers, approved history and progress after reopen");
 	// Evidence and acceptance are part of the record, not a separate document.
 	await reopened.update.execute({ read: true });
-	const spare = (await reopened.update.execute({ items: [{ text: "spare", status: "active" }] })).added[0];
-	await reopened.update.execute({ id: spare.id, status: "done", result: "已核对", proof: "uploads/B99151-inbox.png" });
-	const proved = reopened.checklist.phoneSnapshot().project.find(row => row.id === spare.id)!;
+	const spare = (await reopened.update.execute({ items: [{ text: "spare", status: "active" }] })).added[0]!.id;
+	await reopened.update.execute({ ids: [spare], status: "done", result: "已核对", proof: "uploads/B99151-inbox.png" });
+	const proved = reopened.checklist.phoneSnapshot().project.find(row => row.id === spare)!;
 	assert.equal(proved.proof, "uploads/B99151-inbox.png");
 	assert.doesNotMatch(reopened.checklist.prompt(), /Latest task book/);
 	// A draft can depend on another new requirement by a local key; approval turns it into real task IDs.
@@ -216,11 +218,61 @@ try {
 	assert.ok(depRows.some(row => row.parent === depSecond.id && row.text === "做后续"));
 	reopened.session.dispose();
 	const reloaded = await open(SessionManager.open(file));
-	assert.equal(reloaded.checklist.phoneSnapshot().project.find(row => row.id === spare.id)?.proof, "uploads/B99151-inbox.png");
+	assert.equal(reloaded.checklist.phoneSnapshot().project.find(row => row.id === spare)?.proof, "uploads/B99151-inbox.png");
 	assert.equal(reloaded.checklist.phoneSnapshot().book, undefined);
 	assert.deepEqual(reloaded.checklist.snapshot().project.find(row => row.text === "后续任务")?.depends, [depFirst.id]);
 	reloaded.session.dispose();
 	console.log("PASS persisted task board across compaction, branch switch, reload and incremental AI editing");
+	// Batch progress: one call updates a parent and its child, ordered here rather than by the caller.
+	const tree: Requirements = [
+		{ id: "P01", group: "g", text: "parent", status: "active", acceptance: ["a1", "a2"] },
+		{ id: "P02", group: "g", text: "child", status: "pending", parent: "P01" },
+	];
+	const both = applyStatusBatch(tree, [
+		{ id: "P01", status: "done", checks: [{ passed: true, result: "r1", proof: "uploads/a.png" }, { passed: true, result: "r2", proof: "uploads/b.png" }] },
+		{ id: "P02", status: "done" },
+	], "model");
+	assert.equal(both.find(row => row.id === "P01")!.status, "done");
+	assert.equal(both.find(row => row.id === "P02")!.status, "done");
+	// The same parent alone still waits for its child, and the error names the child.
+	assert.throws(
+		() => applyStatusBatch(tree, [{ id: "P01", status: "done", checks: [{ passed: true, result: "r1", proof: "uploads/a.png" }, { passed: true, result: "r2", proof: "uploads/b.png" }] }], "model"),
+		/子项 P02 未完成/,
+	);
+	// Two entry points: finishing with acceptance needs checks, noting progress changes nothing else.
+	const solo: Requirements = [{ id: "Q01", group: "g", text: "solo", status: "active", acceptance: ["a1", "a2"] }];
+	assert.throws(() => applyStatus(solo.slice(), 0, { id: "Q01", status: "done" }, "model"), /缺少证据（checks）不能完成/);
+	assert.throws(
+		() => applyStatus(solo.slice(), 0, { id: "Q01", status: "done", checks: [{ passed: true, result: "r1", proof: "uploads/a.png" }] }, "model"),
+		/验收条数不符：Q01 有 2 条验收，收到 1 条/,
+	);
+	assert.throws(
+		() => applyStatus(solo.slice(), 0, { id: "Q01", status: "done", checks: [{ passed: false, result: "r1", proof: "uploads/a.png" }, { passed: true, result: "r2", proof: "uploads/b.png" }] }, "model"),
+		/第 1 条验收未通过/,
+	);
+	const noted = applyStatus(tree.slice(), 1, { id: "P02", result: "halfway" }, "model");
+	assert.equal(noted.status, "pending");
+	assert.equal(noted.result, "halfway");
+	// The reply is short: a plain read and every write return counts, never the whole board.
+	const final = await open(SessionManager.open(file));
+	const board = await final.update.execute({ read: true }) as { counts: { total: number }; rows: { id: string }[] };
+	assert.equal("project" in board, false);
+	assert.ok(board.counts.total > 0);
+	assert.ok(board.rows.length > 0);
+	const picked = board.rows[0]!.id;
+	const row = await final.update.execute({ read: { ids: [picked] } }) as { rows: { id: string; group: string }[] };
+	assert.equal(row.rows[0]?.id, picked);
+	assert.ok(row.rows[0]?.group);
+	const written = await final.update.execute({ ids: [picked], result: "noted" }) as { ok: boolean; changed: string[]; counts: { total: number } };
+	assert.equal(written.ok, true);
+	assert.deepEqual(written.changed, [picked]);
+	assert.equal("project" in written, false);
+	await assert.rejects(() => final.update.execute({ ids: [picked] }), /没有要记录的内容/);
+	// The single-id form is gone on purpose: one shape means the description teaches one thing.
+	await assert.rejects(() => final.update.execute({ id: picked, status: "done" } as never), /参数形状不对/);
+	final.session.dispose();
+	console.log("PASS batch progress, topological order, checks branches and compact replies");
+
 } finally {
 	fs.rmSync(root, { recursive: true, force: true });
 }

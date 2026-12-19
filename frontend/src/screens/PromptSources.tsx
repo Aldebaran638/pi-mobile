@@ -4,7 +4,8 @@ import type {PromptSource as Source} from "../domain/apps";
 import {useRequest} from "../hooks/useRequest";
 import {api} from "../store/runtime";
 import {notify} from "../store/stores";
-import {useChatStore} from "../store/stores";
+import {useChatStore,useNavigationStore} from "../store/stores";
+import Tools from "./Tools";
 import "./screens.css";
 
 const LAYER_LABEL:Record<Source["layer"],string>={"system":"系统正文",tools:"工具声明",messages:"额外消息"};
@@ -31,6 +32,11 @@ export default function PromptSources(){
   const [query,setQuery]=useState("");
   const [layer,setLayer]=useState<"all"|Source["layer"]>("all");
   const [open,setOpen]=useState<string>();
+  // Tools and hooks answer the same question as prompt sources ("what shapes this request"), so they
+  // live in one screen instead of two parallel entries that had to be reverted together.
+  // The route names the tab, so the old /tools link opens the view it used to mean.
+  const initial=useNavigationStore(s=>("tab" in s.route?s.route.tab:undefined));
+  const [view,setView]=useState<"prompts"|"tools">(initial==="tools"?"tools":"prompts");
 
   const shown=useMemo(()=>{
     const needle=query.trim().toLowerCase();
@@ -42,11 +48,16 @@ export default function PromptSources(){
 
   return <section className="screen prompt-sources">
     <header className="screen-head">
-      <h1>提示词来源</h1>
+      <h1>来源总览</h1>
       <p>这里列出影响每次请求的内容，按真实顺序排列。只读，打开不会发起新请求。</p>
     </header>
+    <div className="prompt-layers" role="tablist" aria-label="按来源切换">
+      {(["prompts","tools"] as const).map(item=><button key={item} type="button" role="tab" aria-selected={view===item}
+        className="ui-btn" onClick={()=>setView(item)}>{item==="prompts"?"提示词":"工具与 Hook"}</button>)}
+    </div>
+    {view==="tools"?<Tools embedded/>:<>
     <div className="prompt-tools">
-      <input className="ui-input" aria-label="检索提示词来源" placeholder="按名称或路径检索" value={query} onChange={event=>setQuery(event.target.value)}/>
+      <input className="ui-input" aria-label="检索来源" placeholder="按名称或路径检索" value={query} onChange={event=>setQuery(event.target.value)}/>
       <div className="prompt-layers" role="tablist" aria-label="按层级筛选">
         {(["all","system","tools","messages"] as const).map(item=><button key={item} type="button" role="tab" aria-selected={layer===item}
           className="ui-btn" onClick={()=>setLayer(item)}>{item==="all"?"全部":LAYER_LABEL[item]}</button>)}
@@ -125,5 +136,6 @@ export default function PromptSources(){
         })}
       </ul>
     </>}
+  </>}
   </section>;
 }

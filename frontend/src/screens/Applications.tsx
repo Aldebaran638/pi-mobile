@@ -6,17 +6,15 @@ import {containerTarget} from "../domain/container";
 
 const modules=import.meta.glob<{default:ComponentType}>("./*.tsx");
 type App=
-  | {screen:"cockpit"|"qwen"|"prompts"|"network"|"tools"|"requests"|"skills"|"lab";name:string;kind:"page";Page:LazyExoticComponent<ComponentType>}
+  | {screen:"cockpit"|"qwen"|"prompts"|"network"|"requests"|"skills";name:string;kind:"page";Page:LazyExoticComponent<ComponentType>}
   | {screen:"container";name:string;kind:"target";target:{cwd:string;sessionFile:string}};
 const registry:App[]=[
   {screen:"cockpit",name:"Cockpit",kind:"page",Page:lazy(modules["./Cockpit.tsx"]!)},
   {screen:"qwen",name:"AI 用量",kind:"page",Page:lazy(modules["./AiUsage.tsx"]!)},
-  {screen:"prompts",name:"提示词来源",kind:"page",Page:lazy(modules["./PromptSources.tsx"]!)},
+  {screen:"prompts",name:"来源总览",kind:"page",Page:lazy(modules["./PromptSources.tsx"]!)},
   {screen:"skills",name:"Skill 管理",kind:"page",Page:lazy(modules["./Skills.tsx"]!)},
   {screen:"network",name:"网络规则",kind:"page",Page:lazy(modules["./NetworkRules.tsx"]!)},
-  {screen:"tools",name:"工具与 Hook",kind:"page",Page:lazy(modules["./Tools.tsx"]!)},
   {screen:"requests",name:"请求检查",kind:"page",Page:lazy(modules["./RequestInspect.tsx"]!)},
-  {screen:"lab",name:"AI 实验室",kind:"page",Page:lazy(modules["./Lab.tsx"]!)},
   // The dev container opens the normal chat screen on its own target; it never creates a host session.
   {screen:"container",name:"开发容器",kind:"target",target:containerTarget},
 ];

@@ -1,6 +1,6 @@
 export type Target = {cwd:string;sessionFile:string};
 export type Route = {screen:"chat"; target:Target}
-  | {screen:"cockpit"} | {screen:"qwen"} | {screen:"prompts"} | {screen:"skills"} | {screen:"network"} | {screen:"tools"} | {screen:"requests"} | {screen:"lab"} | {screen:"home"|"token"|"ports"|"settings"} | {screen:"sessions"|"browse"; cwd?:string};
+  | {screen:"cockpit"} | {screen:"qwen"} | {screen:"prompts";tab?:"prompts"|"tools"} | {screen:"skills"} | {screen:"network"} | {screen:"requests"} | {screen:"home"|"token"|"ports"|"settings"} | {screen:"sessions"|"browse"; cwd?:string};
 const lastKey="pi-mobile-last-session";
 export const TOKEN_KEY="pi-mobile-token";
 type StoragePort=Pick<Storage,"getItem"|"setItem"|"removeItem">;
@@ -15,9 +15,9 @@ export function parseRoute(url:URL):Route|undefined {
   if(room==="/prompts")return {screen:"prompts"};
   if(room==="/skills")return {screen:"skills"};
   if(room==="/network")return {screen:"network"};
-  if(room==="/tools")return {screen:"tools"};
+  // The tools view is a tab of the sources screen now; old links still open that tab.
+  if(room==="/tools")return {screen:"prompts",tab:"tools"};
   if(room==="/requests")return {screen:"requests"};
-  if(room==="/lab")return {screen:"lab"};
   if(room==="/chat")return cwd&&file?{screen:"chat",target:{cwd,sessionFile:file}}:undefined;
   if(room==="/home"||room==="/token"||room==="/ports"||room==="/settings")return {screen:room.slice(1) as "home"|"token"|"ports"|"settings"};
   if(room==="/sessions"||room==="/browse")return {screen:room==="/sessions"?"sessions":"browse",cwd};

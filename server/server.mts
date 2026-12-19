@@ -872,12 +872,6 @@ async function openSession(targetCwd: string, sessionFile?: string, mode: "view"
 		entry.collab = collab;
 		// The session is ready: record that start on its own trace, so the tool view can show where a turn began.
 		collab.trace.record({ boundary: "session-start", actor: "mobile", effect: "observe", summary: "会话已打开，工具与提示词已就绪" });
-		// Tool descriptions come from the layers too; they apply when the tool set is next built.
-		{
-			const texts = promptTexts(result.session.cwd ?? key);
-			const fetchText = promptText("tool-fetch-description", texts);
-			result.session.setToolDescriptions(fetchText ? { fetch: fetchText } : undefined);
-		}
 		// Summarization text comes from the prompt layers, read at every compaction so an edit applies next time.
 		// Summarization text comes from the prompt layers, read at every compaction so an edit applies next time.
 		// A broken layer must never stop compaction: the provider falls back to Pi's built-in wording.

@@ -11,6 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import fs from "node:fs";
 import { randomUUID } from "node:crypto";
 import { interrupted, TerminalLink } from "./terminal-link.mts";
+import { targetsHost } from "./host-guard.mts";
 import { stripVTControlCharacters } from "node:util";
 import { type Static, Type } from "typebox";
 import type { AgentSession, AgentSessionEvent } from "@earendil-works/pi-coding-agent";
@@ -1062,12 +1063,11 @@ export class MobileCollaboration {
 		// Guard against accidental self-termination in common restart recipes. This is not a shell sandbox.
 		const command = tool === "terminal.write" ? input.data : input.command;
 		if (["bash", "terminal.execute", "terminal.write"].includes(tool) && typeof command === "string" &&
-			/\b(?:kill|pkill|killall|fuser|systemctl|pm2|kill-port)\b/.test(command)) {
-			const targets = [process.pid, process.ppid, Number(process.env.PI_MOBILE_PORT || 4780)];
-			if (targets.some(id => new RegExp(`\\b${id}\\b`).test(command)) ||
-				/\b(?:pi-mobile|pimobile|server\.mts)\b|\b(?:pkill|killall)\b[^\n;]*\bnode\b/.test(command)) {
-				return "Do not stop the Mobile host. Only use mobile.restart with the user's approval.";
-			}
+			targetsHost(command, {
+				pids: [process.pid, process.ppid],
+				ports: [4780, 4781, Number(process.env.PI_MOBILE_PORT) || 4780],
+			})) {
+			return "Do not stop the Mobile host. Only use mobile.restart with the user's approval.";
 		}
 		const sessionRules = this.sessionRules.get(session.sessionId) ?? [];
 		if (tool === "plan.submit") return "请改用 tasks.draft 保存任务表草稿";
