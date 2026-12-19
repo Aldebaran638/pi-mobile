@@ -1,10 +1,10 @@
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useRef,useState,type ChangeEvent} from "react";
 import {encodeAttachments,useDragDropFiles} from "../../hooks/useDragDropFiles";
 import {matchShortcut,type ShortcutId} from "../../domain/shortcuts";
 import {bindings as currentBindings} from "../../store/shortcuts";
 import {motionTokens} from "../../theme/motionTokens";
 import {checkDelivery,discardDelivery,retryDelivery,useDelivery} from "../../store/delivery";
-import {send,submitPrompt,refreshSession} from "../../store/runtime";
+import {send,submitPrompt,refreshSession,api} from "../../store/runtime";
 import {readDraft,setDraft,useAuthStore,useChatStore,useComposerStore,useOverlayStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
 import {ModelsPopup,PermissionPopup,permissionModes,permissionNames} from "./Popups";
@@ -13,9 +13,19 @@ import {Effort,ThinkPicker,clampLevel,thinkLabel} from "./ThinkPicker";
 import {ModelMark} from "./ModelPicker";
 import {TerminalPanel} from "../overlays/TerminalPanel";
 import {TerminalPopup} from "./TerminalPopup";
+import {SkillPicker,type SkillChoice} from "./SkillPicker";
 import "./composer.css";
 
 type Popup="files"|"model"|"perm"|"think"|"terminal";
+
+/** The @ being typed right before the caret. Only at a word start, so mail addresses and paths stay text. */
+function findAt(value:string,caret:number):{start:number;query:string}|undefined{
+  const match=/@([^\s@]*)$/.exec(value.slice(0,caret));
+  if(!match)return undefined;
+  const start=caret-match[0].length;
+  if(start>0&&!/\s/.test(value[start-1]??""))return undefined;
+  return {start,query:match[1]??""};
+}
 export function Composer({sessionFile}:{sessionFile:string}){
   const [popup,setPopup]=useState<Popup>(), [closing,setClosing]=useState(false);
   // 关弹层也走动画：先挂 .closing 播退场（--dur-exit），再真正卸载
@@ -36,6 +46,42 @@ export function Composer({sessionFile}:{sessionFile:string}){
   const permission=session?.permissionMode??"ask", effort=clampLevel(session?.thinkingLevel??"off",session?.model);
   const available=connection==="online";
   const update=(next:Parameters<typeof setDraft>[1])=>setDraft(sessionFile,next);
+  // @ opens the Skill panel; the list comes from this session's own catalog, nothing new on the wire.
+  const [at,setAt]=useState<{start:number;query:string}>(),[atActive,setAtActive]=useState(0),[choices,setChoices]=useState<SkillChoice[]>([]);
+  const loadedSkills=useRef(false);
+  const loadSkills=useCallback(async()=>{
+    if(loadedSkills.current)return;
+    loadedSkills.current=true;
+    try{
+      const view=await api.sessionTools(sessionFile);
+      setChoices((view.skills?.skills??[]).map(skill=>({name:skill.name,description:skill.description})));
+    }catch{setChoices([]);}
+  },[sessionFile]);
+  const shown=at?choices.filter(choice=>choice.name.toLowerCase().includes(at.query.toLowerCase())).slice(0,8):[];
+  const onDraftChange=(event:ChangeEvent<HTMLTextAreaElement>) =>{
+    const value=event.target.value;
+    update({text:value});
+    const found=findAt(value,event.target.selectionStart??value.length);
+    setAt(found);
+    if(found){setAtActive(0);void loadSkills();}
+  };
+  // Insert the skill command where the @ sits; the caret stays right after it.
+  const pickSkill=(name:string)=>{
+    const value=draft?.text??"";
+    const caret=input.current?.selectionStart??value.length;
+    const found=findAt(value,caret);
+    if(!found){setAt(undefined);return;}
+    const command=`/skill:${name} `;
+    update({text:`${value.slice(0,found.start)}${command}${value.slice(caret)}`});
+    setAt(undefined);
+    requestAnimationFrame(()=>{
+      const element=input.current;
+      if(!element)return;
+      const position=found.start+command.length;
+      element.focus();
+      element.setSelectionRange(position,position);
+    });
+  };
   const add=useCallback((files:File[])=>void encodeAttachments(files).then(newFiles=>{
     const old=readDraft(sessionFile);setDraft(sessionFile,{files:[...old.files,...newFiles]});
   }),[sessionFile]);
@@ -131,14 +177,31 @@ export function Composer({sessionFile}:{sessionFile:string}){
         {file.isImage?<img src={`data:${file.mime};base64,${file.data}`} alt=""/>:<Icon slot="ui.doc"/>}<span>{file.name}</span><button className="icon-btn" aria-label={`移除 ${file.name}`} onClick={()=>update({files:draft.files.filter((_x,i)=>index!==i)})}><Icon slot="ui.x" size={15}/></button>
       </div>)}</div>}
       <div className="composer-main">
+        {at&&<SkillPicker choices={shown} active={Math.min(atActive,Math.max(shown.length-1,0))} onPick={pickSkill}/>}
         <div className="ct-cell"><button className="attach-btn" id="btn-attach" aria-label="附加文件" aria-expanded={popup==="files"} onClick={()=>toggle("files")}><Icon slot="ui.attach" size={22}/></button>
           {popup==="files"&&<div className={`ct-pop file-chooser${closing?" closing":""}`}><div className="pop-body"><button className="popover-row" onClick={()=>{imagePicker.current?.click();close();}}><Icon slot="ui.image"/>图片 · 相机 / 相册</button><button className="popover-row" onClick={()=>{filePicker.current?.click();close();}}><Icon slot="ui.doc"/>浏览设备文件</button></div></div>}
         </div>
         <input ref={imagePicker} type="file" hidden multiple accept="image/*" onChange={event=>{add([...event.target.files??[]]);event.target.value="";}}/>
         <input ref={filePicker} type="file" hidden multiple onChange={event=>{add([...event.target.files??[]]);event.target.value="";}}/>
-        <textarea ref={input} id="chat-input" rows={1} aria-label="消息输入" value={draft.text} onChange={event=>update({text:event.target.value})}
+        <textarea ref={input} id="chat-input" rows={1} aria-label="消息输入" value={draft.text} onChange={onDraftChange}
           onPaste={event=>{const files=[...event.clipboardData.files];if(files.length){event.preventDefault();add(files);}}}
           onKeyDown={event=>{
+            // While the @ panel is open it owns the arrows, Enter and Escape; nothing else may act on them.
+            if(at){
+              if(event.key==="Escape"){event.preventDefault();setAt(undefined);return;}
+              if(event.key==="ArrowDown"||event.key==="ArrowUp"){
+                event.preventDefault();
+                const size=Math.max(shown.length,1);
+                setAtActive(value=>event.key==="ArrowDown"?(value+1)%size:(value-1+size)%size);
+                return;
+              }
+              if(event.key==="Enter"&&!event.nativeEvent.isComposing){
+                event.preventDefault();
+                const choice=shown[Math.min(atActive,shown.length-1)];
+                if(choice)pickSkill(choice.name);
+                return;
+              }
+            }
             // 光标在最前面时按 ! 直接切指令模式（0→1→2→0），字符本身不插入
             if(event.key==="!"&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&input.current?.selectionStart===0&&input.current.selectionEnd===0){
               event.preventDefault();update({bang:draft.bang===0?1:draft.bang===1?2:0});return;

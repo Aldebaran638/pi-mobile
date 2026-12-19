@@ -28,7 +28,7 @@
 .composer-adv { overflow: hidden; }
 .composer-adv.in { animation: adv-in var(--dur-enter) var(--ease-out-soft) both; }
 .composer-adv.out { animation: adv-out var(--dur-exit) var(--ease-std) both; pointer-events: none; }
-.composer-main { gap: var(--sp-1); }
+.composer-main { gap: var(--sp-1); position: relative; }
 .composer-main textarea { flex: 1; min-width: 0; padding: var(--sp-2) var(--sp-3); min-height: 44px; max-height: 130px; resize: none; field-sizing: content; border: 1px solid var(--border); border-radius: var(--radius); background: var(--input-bg); caret-color: var(--caret); }
 .composer-main textarea:focus { border-color: var(--border-hover); outline: none; }
 .composer.mode-1 textarea { background: var(--accent-bg); border-color: var(--accent); }
@@ -206,6 +206,14 @@
 .q-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q-file small { color: var(--muted); }
 .drop-veil { animation: fade-in var(--dur-fast) var(--ease-out-soft) backwards; pointer-events: none; position: fixed; z-index: var(--z-overlay); display: grid; place-content: center; justify-items: center; inset: 0; background: var(--overlay-scrim); color: var(--text); }
+
+/* The @ panel sits above the composer, inside it, so it never moves the page. */
+.skill-panel { position: absolute; left: 0; right: 0; bottom: calc(100% + var(--sp-1)); z-index: var(--z-pop); max-height: 44dvh; overflow-y: auto; padding: var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-1); box-shadow: var(--shadow-md); }
+.skill-row { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: var(--sp-1) var(--sp-2); border: 0; border-radius: calc(var(--radius) - 4px); background: none; color: var(--text); text-align: start; }
+.skill-row.on { background: var(--accent-soft); }
+.skill-name { font-family: var(--mono); font-size: .88rem; }
+.skill-desc { color: var(--muted); font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skill-empty { margin: 0; padding: var(--sp-2); color: var(--muted); font-size: .85rem; }
 /* 手机端模型弹层是居中定位（transform 被占用），所以只淡入不位移 */
 @media (max-width: 580px) { .ct-caption { max-width: 80px; } }
 @media (max-width: 400px) { .ct-btn { min-width: 36px; } .ct-caption { display: none; } }
