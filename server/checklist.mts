@@ -51,6 +51,8 @@ const Params = Type.Object(
 			]),
 		),
 		ids: Type.Optional(Type.Array(Id, { minItems: 1, maxItems: 200 })),
+		// Declared only so the retired single-id form gets a readable answer instead of a schema error.
+		id: Type.Optional(Id),
 		status: Type.Optional(Status),
 		checks: Type.Optional(Checks),
 		items: Type.Optional(Type.Array(StepItem, { maxItems: 40 })),
@@ -275,6 +277,7 @@ export class Checklist {
 					if ("ids" in arg.read) return this.detail(arg.read.ids);
 					return this.summary(true);
 				}
+				if (arg.id !== undefined) throw new Error("id 字段已取消：单个任务也用 {ids:[id]}，可一次给多个");
 				if (this.modelRevision !== this.revision)
 					throw new Error("清单已被用户修改，先用 tasks.update {read:true} 读取最新清单");
 				if (arg.fill) {

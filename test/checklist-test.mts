@@ -269,7 +269,7 @@ try {
 	assert.equal("project" in written, false);
 	await assert.rejects(() => final.update.execute({ ids: [picked] }), /没有要记录的内容/);
 	// The single-id form is gone on purpose: one shape means the description teaches one thing.
-	await assert.rejects(() => final.update.execute({ id: picked, status: "done" } as never), /参数形状不对/);
+	await assert.rejects(() => final.update.execute({ id: picked, status: "done" } as never), /id 字段已取消/);
 	final.session.dispose();
 	console.log("PASS batch progress, topological order, checks branches and compact replies");
 
