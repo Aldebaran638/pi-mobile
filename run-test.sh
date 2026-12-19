@@ -167,6 +167,10 @@ node --experimental-strip-types test/experiment-config-test.mts
 EXPCONFIG=$?
 node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/experiment-context-test.mts
 EXPCTX=$?
+node --experimental-strip-types test/experiment-pause-test.mts
+EXPPAUSE=$?
+node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/experiment-control-test.mts
+EXPCTRL=$?
 node --experimental-strip-types test/tool-selection-test.mts
 TSELECT=$?
 node --experimental-strip-types test/network-rules-test.mts
@@ -284,6 +288,8 @@ echo "lab-trace-view: $([ $LABTRACEVIEW -eq 0 ] && echo PASS || echo "FAIL (exit
 echo "thinking-param: $([ $THINKPARAM -eq 0 ] && echo PASS || echo "FAIL (exit $THINKPARAM)")"
 echo "exp-config:   $([ $EXPCONFIG -eq 0 ] && echo PASS || echo "FAIL (exit $EXPCONFIG)")"
 echo "exp-context:  $([ $EXPCTX -eq 0 ] && echo PASS || echo "FAIL (exit $EXPCTX)")"
+echo "exp-pause:    $([ $EXPPAUSE -eq 0 ] && echo PASS || echo "FAIL (exit $EXPPAUSE)")"
+echo "exp-control:  $([ $EXPCTRL -eq 0 ] && echo PASS || echo "FAIL (exit $EXPCTRL)")"
 echo "tselect:    $([ $TSELECT -eq 0 ] && echo PASS || echo "FAIL (exit $TSELECT)")"
 echo "net-rules:  $([ $RULES -eq 0 ] && echo PASS || echo "FAIL (exit $RULES)")"
 echo "net-gateway:$([ $GATEWAY -eq 0 ] && echo " PASS" || echo " FAIL (exit $GATEWAY)")"
@@ -302,4 +308,4 @@ echo "prompt-ui:  $([ $PROMPTUI -eq 0 ] && echo PASS || echo "FAIL (exit $PROMPT
 echo "net-ui:     $([ $NETUI -eq 0 ] && echo PASS || echo "FAIL (exit $NETUI)")"
 echo "req-ui:     $([ $REQUI -eq 0 ] && echo PASS || echo "FAIL (exit $REQUI)")"
 echo "=============================================="
-[ $TS -eq 0 ] && [ $WS -eq 0 ] && [ $NUDGE -eq 0 ] && [ $STALL -eq 0 ] && [ $EXPORT -eq 0 ] && [ $USAGE -eq 0 ] && [ $USAGEQ -eq 0 ] && [ $BACKFILL -eq 0 ] && [ $N04 -eq 0 ] && [ $STATES -eq 0 ] && [ $COMPACT -eq 0 ] && [ $ROLLBACK -eq 0 ] && [ $QHANDOFF -eq 0 ] && [ $FILES -eq 0 ] && [ $STATUS -eq 0 ] && [ $PLANSYNC -eq 0 ] && [ $DELIVERYE2E -eq 0 ] && [ $PROMPTAPI -eq 0 ] && [ $QDISPATCH -eq 0 ] && [ $PLANMODEL -eq 0 ] && [ $CONTAINERS -eq 0 ] && [ $RULES -eq 0 ] && [ $ATTACH -eq 0 ] && [ $DELIVERY -eq 0 ] && [ $DSTORE -eq 0 ] && [ $SOURCES -eq 0 ] && [ $SETTINGS -eq 0 ] && [ $LAYERS -eq 0 ] && [ $HISTORY -eq 0 ] && [ $PRUNTIME -eq 0 ] && [ $STOOLS -eq 0 ] && [ $SEVENTS -eq 0 ] && [ $TWIRE -eq 0 ] && [ $SEXT -eq 0 ] && [ $SSKILL -eq 0 ] && [ $SSTORE -eq 0 ] && [ $SMOVE -eq 0 ] && [ $SRESIDUE -eq 0 ] && [ $SKAPI -eq 0 ] && [ $SKWRITE -eq 0 ] && [ $SPLIT -eq 0 ] && [ $OCCUPANCY -eq 0 ] && [ $REQINSPECT -eq 0 ] && [ $REQWIRING -eq 0 ] && [ $REQSRC -eq 0 ] && [ $REQAPIAUTH -eq 0 ] && [ $LABPARITY -eq 0 ] && [ $LABVER -eq 0 ] && [ $LABTRACE -eq 0 ] && [ $LABTRACEVIEW -eq 0 ] && [ $THINKPARAM -eq 0 ] && [ $EXPCONFIG -eq 0 ] && [ $EXPCTX -eq 0 ] && [ $TSELECT -eq 0 ] && [ $GATEWAY -eq 0 ] && [ $SIDECAR -eq 0 ] && [ $CFETCH -eq 0 ] && [ $DCONT -eq 0 ] && [ $REENTRY -eq 0 ] && [ $CONTMODEL -eq 0 ] && [ $CONTTASK -eq 0 ] && [ $CONTNUDGE -eq 0 ] && [ $CONTTERM -eq 0 ] && [ $CONTTWO -eq 0 ] && [ $CONTHOSTACT -eq 0 ] && [ $CONTQ -eq 0 ] && [ $PROMPTUI -eq 0 ] && [ $NETUI -eq 0 ] && [ $REQUI -eq 0 ]
+[ $TS -eq 0 ] && [ $WS -eq 0 ] && [ $NUDGE -eq 0 ] && [ $STALL -eq 0 ] && [ $EXPORT -eq 0 ] && [ $USAGE -eq 0 ] && [ $USAGEQ -eq 0 ] && [ $BACKFILL -eq 0 ] && [ $N04 -eq 0 ] && [ $STATES -eq 0 ] && [ $COMPACT -eq 0 ] && [ $ROLLBACK -eq 0 ] && [ $QHANDOFF -eq 0 ] && [ $FILES -eq 0 ] && [ $STATUS -eq 0 ] && [ $PLANSYNC -eq 0 ] && [ $DELIVERYE2E -eq 0 ] && [ $PROMPTAPI -eq 0 ] && [ $QDISPATCH -eq 0 ] && [ $PLANMODEL -eq 0 ] && [ $CONTAINERS -eq 0 ] && [ $RULES -eq 0 ] && [ $ATTACH -eq 0 ] && [ $DELIVERY -eq 0 ] && [ $DSTORE -eq 0 ] && [ $SOURCES -eq 0 ] && [ $SETTINGS -eq 0 ] && [ $LAYERS -eq 0 ] && [ $HISTORY -eq 0 ] && [ $PRUNTIME -eq 0 ] && [ $STOOLS -eq 0 ] && [ $SEVENTS -eq 0 ] && [ $TWIRE -eq 0 ] && [ $SEXT -eq 0 ] && [ $SSKILL -eq 0 ] && [ $SSTORE -eq 0 ] && [ $SMOVE -eq 0 ] && [ $SRESIDUE -eq 0 ] && [ $SKAPI -eq 0 ] && [ $SKWRITE -eq 0 ] && [ $SPLIT -eq 0 ] && [ $OCCUPANCY -eq 0 ] && [ $REQINSPECT -eq 0 ] && [ $REQWIRING -eq 0 ] && [ $REQSRC -eq 0 ] && [ $REQAPIAUTH -eq 0 ] && [ $LABPARITY -eq 0 ] && [ $LABVER -eq 0 ] && [ $LABTRACE -eq 0 ] && [ $LABTRACEVIEW -eq 0 ] && [ $THINKPARAM -eq 0 ] && [ $EXPCONFIG -eq 0 ] && [ $EXPCTX -eq 0 ] && [ $EXPPAUSE -eq 0 ] && [ $EXPCTRL -eq 0 ] && [ $TSELECT -eq 0 ] && [ $GATEWAY -eq 0 ] && [ $SIDECAR -eq 0 ] && [ $CFETCH -eq 0 ] && [ $DCONT -eq 0 ] && [ $REENTRY -eq 0 ] && [ $CONTMODEL -eq 0 ] && [ $CONTTASK -eq 0 ] && [ $CONTNUDGE -eq 0 ] && [ $CONTTERM -eq 0 ] && [ $CONTTWO -eq 0 ] && [ $CONTHOSTACT -eq 0 ] && [ $CONTQ -eq 0 ] && [ $PROMPTUI -eq 0 ] && [ $NETUI -eq 0 ] && [ $REQUI -eq 0 ]
