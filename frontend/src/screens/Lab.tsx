@@ -31,6 +31,11 @@ export default function Lab(){
   const [compareB,setCompareB]=useState("");
   const [comparison,setComparison]=useState<LabComparison>();
   const [review,setReview]=useState<LabReview>();
+  const [evaluation,setEvaluation]=useState<import("../domain/apps").LabActionResult>();
+  const [blind,setBlind]=useState<import("../domain/apps").LabActionResult>();
+  const [evaluateRel,setEvaluateRel]=useState("");
+  const [blindSeed,setBlindSeed]=useState(1);
+  const [blindChoice,setBlindChoice]=useState<"left"|"right"|"tie">("tie");
   const [busy,setBusy]=useState(false);
   const groups:LabGroup[]=(data?.groups??[]);
   const savepoints:LabSavepoint[]=(data?.savepoints??[]);
@@ -68,6 +73,30 @@ export default function Lab(){
     setBusy(true);
     try{const result=await api.labAction({action:"compare",a:compareA,b:compareB});if(result.error)notify(result.error);else setComparison(result as unknown as LabComparison);}
     catch(cause){notify(cause instanceof Error?cause.message:"对比失败");}finally{setBusy(false);}
+  };
+  const doEvaluate=async()=>{
+    if(!savepointId||!evaluateRel.trim()){notify("选保存点并填要评的文件");return;}
+    setBusy(true);
+    try{setEvaluation(await api.labAction({action:"evaluate",savepointId,rel:evaluateRel.trim(),dimensions:[{name:"功能正确性",max:5},{name:"布局",max:5},{name:"可读性",max:5}]}));}
+    catch(cause){notify(cause instanceof Error?cause.message:"评价失败");}finally{setBusy(false);}
+  };
+  const doBlind=async()=>{
+    if(!compareA||!compareB){notify("先选两个分组");return;}
+    setBusy(true);
+    try{setBlind(await api.labAction({action:"blind",aId:compareA,aGroup:compareA,bId:compareB,bGroup:compareB,seed:blindSeed}));}
+    catch(cause){notify(cause instanceof Error?cause.message:"盲评配对失败");}finally{setBusy(false);}
+  };
+  const doBlindChoice=async()=>{
+    const pair=blind?.pairing?.pairId;if(!pair){notify("先配对");return;}
+    setBusy(true);
+    try{setBlind(await api.labAction({action:"blind-choice",pairId:pair,choice:blindChoice}));}
+    catch(cause){notify(cause instanceof Error?cause.message:"记录选择失败");}finally{setBusy(false);}
+  };
+  const doBlindReveal=async()=>{
+    const pair=blind?.pairing?.pairId;if(!pair){notify("先配对");return;}
+    setBusy(true);
+    try{setBlind(await api.labAction({action:"blind-reveal",pairId:pair}));}
+    catch(cause){notify(cause instanceof Error?cause.message:"揭晓失败");}finally{setBusy(false);}
   };
 
   return <section className="screen lab">
@@ -153,5 +182,30 @@ export default function Lab(){
     {comparison&&<p className={comparison.clean?"lab-clean":"lab-dirty"}>
       {comparison.clean?`干净对比：只有 ${comparison.expected.param} 不同（${comparison.expected.a} / ${comparison.expected.b}）`:`意外差异：${comparison.unexpected.map(u=>u.field).join(", ")}`}
     </p>}
+    <h2>评价与盲评</h2>
+    <label className="ui-field">要评的文件（保存点内相对路径）<input className="ui-input" aria-label="要评的文件" value={evaluateRel} onChange={e=>setEvaluateRel(e.target.value)} placeholder="src/index.html"/></label>
+    <button className="ui-btn" onClick={doEvaluate} disabled={busy}>独立评价</button>
+    {evaluation&&<div className="lab-review">
+      <p>{evaluation.status==="done"?`打分 ${evaluation.modelVersion}`:`评价失败：${evaluation.error}`}</p>
+      <ul>{(evaluation.scores??[]).map(s=><li key={s.dimension}>{s.dimension}：{s.score} 分 —— {s.basis}</li>)}</ul>
+      {evaluation.disagreement&&<p className="muted">分歧：{evaluation.disagreement.distinct} 种分数，极差 {evaluation.disagreement.spread}</p>}
+    </div>}
+    <div className="lab-row">
+      <label className="ui-field">种子<input className="ui-input" type="number" aria-label="盲评种子" value={blindSeed} onChange={e=>setBlindSeed(Number(e.target.value))}/></label>
+      <label className="ui-field">选择
+        <select className="ui-input" aria-label="盲评选择" value={blindChoice} onChange={e=>setBlindChoice(e.target.value as "left"|"right"|"tie")}>
+          <option value="left">左</option><option value="tie">相当</option><option value="right">右</option>
+        </select>
+      </label>
+    </div>
+    <div className="lab-actions">
+      <button className="ui-btn" onClick={doBlind} disabled={busy}>盲评配对</button>
+      <button className="ui-btn" onClick={doBlindChoice} disabled={busy||!blind}>记录选择</button>
+      <button className="ui-btn" onClick={doBlindReveal} disabled={busy||!blind}>揭晓</button>
+    </div>
+    {blind?.pairing&&<div className="lab-review">
+      <p>左侧 {blind.pairing.leftLabel} · 右侧 {blind.pairing.rightLabel}{blind.leaks?" · ⚠ 泄露组别":""}</p>
+      {blind.pairing.revealed?<p>揭晓：左 {blind.pairing.leftGroup} / 右 {blind.pairing.rightGroup}{blind.preferredGroup?` · 你选了 ${blind.preferredGroup}`:" · 相当"}</p>:<p className="muted">未揭晓，只见匿名槽位</p>}
+    </div>}
   </section>;
 }

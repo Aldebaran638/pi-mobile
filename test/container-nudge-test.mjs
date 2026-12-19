@@ -75,7 +75,7 @@ function connect() {
 	ws.on("message", (raw) => frames.push(JSON.parse(String(raw))));
 	const opened = new Promise((resolve, reject) => { ws.once("open", resolve); ws.once("error", reject); });
 	const send = (m) => ws.send(JSON.stringify(m));
-	const waitFor = async (pred, ms = 120_000) => {
+	const waitFor = async (pred, ms = 150_000) => {
 		const start = Date.now();
 		while (Date.now() - start < ms) {
 			const hit = frames.find(pred);

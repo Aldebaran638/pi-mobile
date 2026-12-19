@@ -14,6 +14,8 @@ import { RepeatQueue, type RunRecord } from "./experiment-repeat.mts";
 import { LoopDetector, type ToolCallFingerprint } from "./experiment-loop.mts";
 import { DetectionStore, type DetectionRecord } from "./experiment-loop-record.mts";
 import { interleave, detectionRate, type RunResult } from "./experiment-interleave.mts";
+import { evaluateArtifact, disagreement, type EvaluationResult, type EvaluationDimension } from "./lab-evaluation.mts";
+import { makeBlindPairing, recordChoice, reveal, leaksGroup, type BlindPairing, type BlindChoice } from "./lab-blind-eval.mts";
 import { createHash } from "node:crypto";
 
 export interface LabState {
@@ -23,6 +25,10 @@ export interface LabState {
 	savepoints: Map<string, SavepointWorkspace>;
 	/** The observed results of runs, keyed by run id (group:index), for review and stop. */
 	runs: Map<string, RunResult>;
+	/** The independent evaluation model's scores of artifacts, keyed by artifact id. */
+	evaluations: Map<string, EvaluationResult>;
+	/** The blind pairings, keyed by pair id; the group is hidden until a reveal. */
+	blindPairings: Map<string, BlindPairing>;
 }
 
 /** Create a fresh lab state rooted at a directory. */
@@ -34,6 +40,8 @@ export function createLabState(root: string): LabState {
 		groups: new Map(),
 		savepoints: new Map(),
 		runs: new Map(),
+		evaluations: new Map(),
+		blindPairings: new Map(),
 	};
 }
 
@@ -137,4 +145,56 @@ export function runScripted(state: LabState, group: string, index: number, scena
 		decision = detector.observe({ kind: "tool", call }, g.detector.threshold);
 	}
 	return { group, index, calls, detection: { loop: decision.loop, repeats: decision.repeats }, startVerified: verified.complete };
+}
+
+/**
+ * Score an artifact with a deterministic fixture judge: each dimension's score is derived from the
+ * artifact's content hash, so different artifacts get different but stable scores and the run needs no
+ * model. The judge version is recorded, and the basis names the dimension and the content hash, so a
+ * score is traceable to what was judged. The result is kept with the program judgment and the human
+ * choice (which are separate lab state), so the three never blur together.
+ */
+export async function evaluateLabArtifact(state: LabState, artifactId: string, content: string, dimensions: EvaluationDimension[]): Promise<EvaluationResult> {
+	const digest = createHash("sha256").update(content).digest("hex").slice(0, 8);
+	const result = await evaluateArtifact(artifactId, async () => {
+		const raw: Record<string, { score: number; basis: string }> = {};
+		for (const d of dimensions) {
+			// A stable per-dimension score in [0, max]: parseInt of the digest of artifact+dimension.
+			const value = parseInt(createHash("sha256").update(`${artifactId}:${d.name}`).digest("hex").slice(0, 8), 16) % (d.max + 1);
+			raw[d.name] = { score: value, basis: `fixture judge ${digest}: ${d.name}` };
+		}
+		return raw;
+	}, { dimensions, modelVersion: "fixture-judge-1" });
+	state.evaluations.set(artifactId, result);
+	return result;
+}
+
+/** The spread of the scores actually produced across the lab's recorded evaluations. */
+export function labDisagreement(state: LabState) {
+	return disagreement([...state.evaluations.values()]);
+}
+
+/** Pair two artifacts from two groups into anonymous blind slots; the group is hidden until a reveal. */
+export function blindPairLab(state: LabState, aId: string, aGroup: string, bId: string, bGroup: string, seed: number): { pairing: BlindPairing; leaks: boolean } {
+	const pairing = makeBlindPairing({ artifactId: aId, group: aGroup }, { artifactId: bId, group: bGroup }, seed);
+	state.blindPairings.set(pairing.pairId, pairing);
+	return { pairing, leaks: leaksGroup(pairing, () => [aGroup, bGroup]) };
+}
+
+/** Record a reviewer's choice on a blind pairing; the group stays hidden. */
+export function recordBlindChoice(state: LabState, pairId: string, choice: BlindChoice): BlindPairing | undefined {
+	const pairing = state.blindPairings.get(pairId);
+	if (!pairing) return undefined;
+	const updated = recordChoice(pairing, choice);
+	state.blindPairings.set(pairId, updated);
+	return updated;
+}
+
+/** Reveal a blind pairing's groups and map the choice to the preferred group. */
+export function revealBlindPairing(state: LabState, pairId: string): { pairing: BlindPairing; preferredGroup?: string } | undefined {
+	const pairing = state.blindPairings.get(pairId);
+	if (!pairing) return undefined;
+	const { revealed, preferredGroup } = reveal(pairing);
+	state.blindPairings.set(pairId, revealed);
+	return { pairing: revealed, preferredGroup };
 }

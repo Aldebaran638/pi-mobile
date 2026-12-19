@@ -25,7 +25,7 @@ import { sessionInspection } from "./request-wiring.mts";
 import type { Trace as importedTrace } from "./session-events.mts";
 import { unifiedTimeline } from "./lab-trace-view.mts";
 import { attachRealUsage, estimateOccupancy, realUsageFor, type Occupancy } from "./context-occupancy.mts";
-import { createLabState, captureSavepoint, listSavepoints, establishLabGroup, listGroups, compareLabGroups, summarizeRuns, runScripted, type LabState } from "./lab-api.mts";
+import { createLabState, captureSavepoint, listSavepoints, establishLabGroup, listGroups, compareLabGroups, summarizeRuns, runScripted, evaluateLabArtifact, labDisagreement, blindPairLab, recordBlindChoice, revealBlindPairing, type LabState } from "./lab-api.mts";
 
 type Mode = "authenticated" | "anonymous";
 
@@ -199,7 +199,7 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 		if (req.method === "POST") {
 			let body = await readJson(req);
 			if (!body) return { code: 400, body: { error: "请求体无效" } };
-			const input = body as { action?: string; cwd?: string; id?: string; index?: number; scenario?: "loop" | "clean"; runId?: string; label?: string; savepointId?: string; task?: string; version?: string; detector?: { version: string; threshold: number }; caps?: { maxRequests: number; maxTokens?: number }; variable?: { param: string; value: string }; a?: string; b?: string };
+			const input = body as { action?: string; cwd?: string; id?: string; index?: number; scenario?: "loop" | "clean"; runId?: string; label?: string; savepointId?: string; task?: string; version?: string; detector?: { version: string; threshold: number }; caps?: { maxRequests: number; maxTokens?: number }; variable?: { param: string; value: string }; a?: string; b?: string; rel?: string; dimensions?: Array<{ name: string; max: number }>; aId?: string; aGroup?: string; bId?: string; bGroup?: string; seed?: number; pairId?: string; choice?: "left" | "right" | "tie" };
 			switch (input.action) {
 				case "savepoint": {
 					const cwd = input.cwd ?? process.cwd();
@@ -235,6 +235,32 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 				case "review": {
 					const results = [...labState.runs.values()];
 					return { code: 200, body: { summary: summarizeRuns(results), runs: results } };
+				}
+				case "evaluate": {
+					if (!input.savepointId || !input.rel || !input.dimensions) return { code: 400, body: { error: "评价字段不完整" } };
+					const workspace = labState.savepoints.get(input.savepointId);
+					const file = workspace?.files.find((f) => f.rel === input.rel);
+					if (!workspace || !file) return { code: 404, body: { error: "保存点或文件不存在" } };
+					const content = labState.savepointStore.read(file.sha256).toString("utf8");
+					const result = await evaluateLabArtifact(labState, input.rel, content, input.dimensions);
+					return { code: 200, body: { ...result, disagreement: labDisagreement(labState) } };
+				}
+				case "blind": {
+					if (!input.aId || !input.aGroup || !input.bId || !input.bGroup || input.seed === undefined) return { code: 400, body: { error: "盲评字段不完整" } };
+					const { pairing, leaks } = blindPairLab(labState, input.aId, input.aGroup, input.bId, input.bGroup, input.seed);
+					return { code: 200, body: { pairing, leaks } };
+				}
+				case "blind-choice": {
+					if (!input.pairId || !input.choice) return { code: 400, body: { error: "盲评选择字段不完整" } };
+					const updated = recordBlindChoice(labState, input.pairId, input.choice);
+					if (!updated) return { code: 404, body: { error: "配对不存在" } };
+					return { code: 200, body: { pairing: updated } };
+				}
+				case "blind-reveal": {
+					if (!input.pairId) return { code: 400, body: { error: "缺少配对 id" } };
+					const revealed = revealBlindPairing(labState, input.pairId);
+					if (!revealed) return { code: 404, body: { error: "配对不存在" } };
+					return { code: 200, body: revealed };
 				}
 				default:
 					return { code: 400, body: { error: "未知操作" } };
