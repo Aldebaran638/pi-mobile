@@ -1,6 +1,7 @@
 // pi mobile server — bridges a phone PWA to the local pi coding agent.
 // Runs the exact same pi source tree as the `pi` CLI (via tsx + monorepo tsconfig).
 import http from "node:http";
+import { appResponse } from "./apps.mts";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -17,13 +18,29 @@ import {
 	type AgentSession,
 	type AgentSessionEvent,
 } from "@earendil-works/pi-coding-agent";
-import type { ImageContent } from "@earendil-works/pi-ai";
+import type { ImageContent, UserMessage } from "@earendil-works/pi-ai";
+import type { ThinkingLevel } from "@earendil-works/pi-ai";
 import { MobileCollaboration } from "./collaboration.mts";
+import { UsageRecorder } from "./ai-usage.mts";
+import { DELIVERY_ENTRY, messageText, recordDeliveries } from "./delivery-index.mts";
+import { DeliveryStore } from "./delivery-store.mts";
+import { interrupted } from "./terminal-link.mts";
+import { endpoint, owners, type Owner } from "./terminal-protocol.mts";
+import { Handoff } from "./handoff.mts";
+import { exportMarkdown } from "./task-export.mts";
+import { GenerationJournal, type Generation } from "./generation-journal.mts";
+import { MessageQueue, type QueueFile } from "./message-queue.mts";
+import { stopBlocksResume } from "./queue-resume.mts";
+import { privateIdeas } from "./private-ideas.mts";
+import { SessionRegistry } from "./session-registry.mts";
+import { promptText, promptTexts, summarizationPrompts } from "./prompt-runtime.mts";
 import { configureModelNetwork } from "./model-network.mts";
 import { getThemePack, parseThemePackRequest, prepareThemePack } from "./theme-pack.mts";
 import { selectWebDirectory } from "./web-directory.mts";
 import { ShortcutStore } from "./shortcuts.mts";
 import { AliasStore } from "./directory-aliases.mts";
+import { CONTAINER_TITLE, ContainerChat, containerFileSize, containerHistory, containerNameOf, containerPath, readContainerFile } from "./container-chat.mts";
+import { ContainerTerminal } from "./container-terminal.mts";
 
 configureModelNetwork();
 
@@ -73,13 +90,17 @@ const PORT = Number(process.env.PI_MOBILE_PORT || 4780);
 const HOST = process.env.PI_MOBILE_HOST || "0.0.0.0";
 // 后端文件在 server/ 子目录；静态前端是 frontend/dist 的构建产物，主题在项目根的 themes/。
 const ROOT_DIR = path.join(import.meta.dirname, "..");
-const WEB_DIR = selectWebDirectory(ROOT_DIR, process.env.PI_MOBILE_WEB);
+// Release code and static assets may roll back; user settings and the project document must not.
+const WORKSPACE = process.env.PI_MOBILE_WORKSPACE || ROOT_DIR;
+const WEB_DIR = selectWebDirectory(ROOT_DIR, process.env.PI_MOBILE_WEB, process.env.PI_MOBILE_RELEASE_WEB);
 const THEMES_DIR = path.join(ROOT_DIR, "themes"); // 主题/素材包目录(独立于前端构建产物, 需单独路由)
 // 快捷键绑定存项目目录下的 shortcuts.json，手改也能生效（重启后读回）。
-const shortcuts = new ShortcutStore(path.join(ROOT_DIR, "shortcuts.json"));
+const shortcuts = new ShortcutStore(path.join(WORKSPACE, "shortcuts.json"));
 // 目录别名存项目根目录的 directories.json，侧栏「活跃目录」用别名显示。
-const aliases = new AliasStore(path.join(ROOT_DIR, "directories.json"));
+const aliases = new AliasStore(path.join(WORKSPACE, "directories.json"));
 const TOKEN_DIR = path.join(os.homedir(), ".pi-mobile");
+const deliveries = new DeliveryStore(path.join(process.env.HOME ?? os.homedir(), ".pi-mobile", "deliveries"));
+const usage = new UsageRecorder(path.join(TOKEN_DIR, "usage"));
 const TOKEN_FILE = path.join(TOKEN_DIR, "token");
 const NO_AUTH = process.env.PI_MOBILE_NO_AUTH === "1";
 
@@ -95,10 +116,17 @@ function loadToken(): string {
 	return t;
 }
 const TOKEN = loadToken();
+const handoff = new Handoff();
+// Which sessions were open and at what stage; a restart can rebuild them without the phone asking.
+const registry = new SessionRegistry(TOKEN_DIR, WORKSPACE, PORT);
+const generations = new GenerationJournal(TOKEN_DIR, WORKSPACE, PORT, getAgentDir(), session => {
+	sendToViewing(session.sessionFile, { type: "error", sessionFile: session.sessionFile, message: "生成进度保存失败，意外退出后可能无法自动接续。" });
+});
 
 // 只注入 mobile 会话的系统提示(TUI 走自己的 DefaultResourceLoader,不受影响)。
 // 教 AI 用 `file:` 链接把文件发给用户下载;并告知用户上传文件落在 uploads/ 子目录。
 const FILE_SEND_INSTRUCTION = [
+	"【运行环境】你运行在 Pi Mobile 后端中。禁止用 shell、kill 或服务管理命令重启宿主。仅在用户允许时单独调用 mobile.restart；工具不可用则不要重启。",
 	"【给用户的文件】当你想让用户下载某个文件时,在回复里输出一行 Markdown 链接,",
 	"格式 `[文件名](file:/绝对路径)` —— 客户端会把这种 `file:` 链接渲染成下载按钮。",
 	"只用于你确实想交给用户的文件(生成物、截图、报告等)。",
@@ -111,12 +139,10 @@ const FILE_SEND_INSTRUCTION = [
 // Session state
 // ---------------------------------------------------------------------------
 let modelRuntime: Awaited<ReturnType<typeof ModelRuntime.create>> | undefined;
-type QueueFilePayload = { name: string; mime?: string; isImage?: boolean; path?: string; size?: number };
-type QueueItemPayload = { id: string; text: string; files: QueueFilePayload[] };
 
 interface SessionEntry {
 	session: AgentSession;
-	sm: InstanceType<typeof SessionManager>;
+	sm: SessionManager;
 	cwd: string;
 	unsubscribe: () => void;
 	// P5: 最后活动时间。回收器靠它判定"闲置多久"; 任何事件都会刷新它。
@@ -125,35 +151,157 @@ interface SessionEntry {
 	// 驱动会话列表蓝点——turn 和压缩都算"运行中"。
 	streaming: boolean;
 	compacting: boolean;
-	// 最后一次 queue_update 的快照。刷新/重连时 hello 要把它带上，否则队列气泡
-	// 要等到下一次队列变化才会重新出现。*Items 是带附件的结构化版本。
-	queue?: { steering: string[]; followUp: string[] };
-	queueItems?: { steering: QueueItemPayload[]; followUp: QueueItemPayload[] };
-	// 入队时记下的原始正文与附件元数据，queue_update 只有正文，靠它把附件配回去。
-	queueMeta?: { text: string; files: QueueFilePayload[] }[];
+	// 模型调用已发出但还没收到带 usage 的收尾消息(用量埋点用)。
+	usagePending: boolean;
+	lastStatus?: ReturnType<typeof liveStatus>;
+	queue: MessageQueue;
 	// 交互协作(选择题/计划模式/后台shell/工具权限)编排器。attach 后把 pi 的
 	// setInteractiveHooks 接上, UI 调用经 MobileUIContext 桥到手机 WebSocket。
 	collab?: MobileCollaboration;
 }
-// queue_update 只带正文；把入队时记下的附件按正文配回去，并按当前队列修剪记录。
-// 同一段正文可能被排多次，所以按顺序逐个领走。
-function attachQueueMeta(entry: SessionEntry): { steering: QueueItemPayload[]; followUp: QueueItemPayload[] } {
-	const pool = (entry.queueMeta ?? []).map((meta, index) => ({ ...meta, index, used: false }));
-	const take = (text: string, seq: number): QueueItemPayload => {
-		const found = pool.find((meta) => !meta.used && meta.text === text.trim());
-		if (found) found.used = true;
-		return { id: `q${seq}:${found ? found.index : "x"}`, text, files: found?.files ?? [] };
-	};
-	const steering = (entry.queue?.steering ?? []).map((text, index) => take(text, index));
-	const followUp = (entry.queue?.followUp ?? []).map((text, index) => take(text, steering.length + index));
-	// 只有被当前队列用到的记录留着，消费掉的自然清空
-	entry.queueMeta = pool.filter((meta) => meta.used).map(({ text, files }) => ({ text, files }));
-	return { steering, followUp };
+// An explicit stop after the queue last changed forbids automatic resumption. Kept in a side
+// file so acknowledging a stop never advances the session branch.
+function stopMarker(file: string): string {
+	const key = crypto.createHash("sha256").update(path.resolve(file)).digest("hex");
+	return path.join(TOKEN_DIR, "stops", `${key}.json`);
+}
+
+function recordStop(file: string): void {
+	try {
+		const target = stopMarker(file);
+		fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
+		fs.writeFileSync(`${target}.tmp`, JSON.stringify({ at: Date.now() }), { mode: 0o600 });
+		fs.renameSync(`${target}.tmp`, target);
+	} catch {
+		// Losing the marker only makes the manual confirmation come back.
+	}
+}
+
+function endedByStop(entry: SessionEntry): boolean {
+	const file = entry.session.sessionFile;
+	if (!file) return false;
+	try {
+		const marker = JSON.parse(fs.readFileSync(stopMarker(file), "utf8")) as { at?: unknown };
+		return stopBlocksResume(marker.at, entry.queue.updatedAt);
+	} catch {
+		return false;
+	}
+}
+
+// A pending queue precludes automatic crash recovery. Reopening is not consent to send it.
+async function offerQueue(entry: SessionEntry) {
+	const { queue, session, collab } = entry;
+	if (!collab || !queue.held || queue.asking || !session.isIdle || handoff.owns(session)) return;
+	if (endedByStop(entry) || !queue.autoResumable) return;
+	queue.asking = true;
+	try {
+		const count = queue.count;
+		await queue.activate("confirmed");
+		await session.sendCustomMessage({
+			customType: "mobile-queue", display: true,
+			content: `已自动接续 ${count} 条未送达的排队消息。请处理接下来的用户消息，不要重复执行已经完成或结果未知的操作。`,
+		}, { triggerTurn: true });
+		collab.ui.notify(`已自动接续 ${count} 条未送达的排队消息。`, "info");
+	} catch (error) {
+		if (session.isIdle) queue.hold();
+		collab.ui.notify(`恢复队列失败：${String(error)}`, "error");
+	} finally { queue.asking = false; }
 }
 
 // All live sessions, keyed by sessionFile path. Multiple can coexist; a
 // background session keeps its turn running even while it is not viewed.
 const sessions = new Map<string, SessionEntry>();
+
+// ---- 开发容器会话：Pi 在容器内运行，这里只转发 RPC，工具与会话都不落到本机 ----
+// 支持多个容器：按容器名各自一个 RPC 进程与终端集合，会话 sessionFile 为 "container:<name>"。
+const containerChats = new Map<string, ContainerChat>();
+function container(name: string): ContainerChat {
+	let chat = containerChats.get(name);
+	if (chat) return chat;
+	chat = new ContainerChat(name);
+	const sessionFile = `container:${name}`;
+	chat.subscribe((event) => {
+		if (event.type === "agent_start" || event.type === "agent_settled") void broadcastContainerState(name);
+		// Container deliveries are copied out too: the index lives on the host, so a reset cannot lose them.
+		if (event.type === "message_end" && (event.message as { role?: string } | undefined)?.role === "assistant") {
+			const text = messageText(event.message as { content?: { type?: string; text?: string }[] });
+			if (text.includes("file:")) {
+				const messageId = String((event.message as { id?: string }).id ?? Date.now());
+				void recordDeliveries({
+					markdown: text,
+					messageId,
+					environment: "container",
+					workspace: "/workspace",
+					read: async absolutePath => {
+						try {
+							return await readContainerFile(absolutePath, name);
+						} catch {
+							return undefined;
+						}
+					},
+					write: () => undefined,
+					persist: (record, data) =>
+						deliveries.save(data, {
+							messageId,
+							sessionFile,
+							environment: "container",
+							path: record.path,
+							kind: record.kind,
+							mime: record.mime,
+						}),
+				}).catch(() => undefined);
+			}
+		}
+		for (const client of clients)
+			if ((client as WebSocket & { viewedKey?: string }).viewedKey === sessionFile)
+				client.send(JSON.stringify({ type: "event", sessionFile, event }));
+	});
+	containerChats.set(name, chat);
+	return chat;
+}
+function containerState(name: string) {
+	const chat = containerChats.get(name);
+	return {
+		open: true, cwd: `container:${name}`, sessionFile: `container:${name}`, sessionTitle: name === "pi-mobile-dev" ? CONTAINER_TITLE : `容器 · ${name}`,
+		streaming: chat?.streaming ?? false, compacting: false, model: chat?.model ?? null, thinkingLevel: chat?.thinkingLevel,
+		permissionMode: "allow", contextUsage: null, drift: false,
+		taskRun: containerTaskRuns.get(name),
+	};
+}
+const containerTaskRuns = new Map<string, { state: string }>();
+// 容器会话的持久终端：在容器内起 shell，由服务端保持进程，手机可执行/查看/中断/关闭，
+// 离开聊天重进仍能接回。容器会话无 Collaboration，终端不走协作层，单独走 ContainerTerminal。
+const containerTerminals = new Map<string, ContainerTerminal>();
+function containerTerm(name: string): ContainerTerminal {
+	let term = containerTerminals.get(name);
+	if (term) return term;
+	term = new ContainerTerminal(name);
+	containerTerminals.set(name, term);
+	return term;
+}
+async function broadcastContainerState(name: string) {
+	// Refresh the run state from the container's volume so the phone's task bar matches the nudge extension.
+	containerTaskRuns.set(name, await container(name).getTaskRun().catch(() => undefined));
+	const sessionFile = `container:${name}`;
+	const payload = { type: "state", ...containerState(name) };
+	for (const client of clients)
+		if ((client as WebSocket & { viewedKey?: string }).viewedKey === sessionFile) client.send(JSON.stringify(payload));
+}
+async function containerHello(name: string) {
+	const chat = container(name);
+	await chat.ensure();
+	await chat.state();
+	const history = containerHistory(await chat.messages());
+	const tail = history.at(-1) as { historyId?: string } | undefined;
+	return {
+		type: "hello", dev: process.env.DEV === "1", state: containerState(name), history,
+		models: chat.model ? [chat.model] : [],
+		historyVersion: { count: history.length, tailId: tail?.historyId ?? null },
+		queue: { steering: [], followUp: [], steeringItems: [], followUpItems: [] },
+	};
+}
+// Container chats only support what the container agent exposes; everything else must not fall through to a host session.
+const CONTAINER_ALLOWED = new Set(["hello", "open", "prompt", "prompt-status", "abort", "close", "refresh", "terminals", "terminal-unsubscribe", "terminal-start", "terminal-input", "terminal-signal", "terminal-view", "terminal-close", "terminal-interrupt", "shortcuts-get", "aliases-get", "compact", "model", "thinking", "model-catalog", "extension-ui-response", "task-run"]);
 // P3: 实时"正在跑"状态。key = sessionFile(绝对路径)。agent_start 时加入,
 // agent_settled 时移除。与 viewedKey 无关——后台会话的翻转也会广播给所有连接,
 // 驱动会话列表的状态灯(Q2.B)。
@@ -165,7 +313,7 @@ let viewedKey: string | undefined;
 // `session`/`sm`/`cwd`/`unsubscribe` keeps working unchanged. They always
 // point at the viewed entry; background sessions are read via the Map.
 let session: AgentSession | undefined;
-let sm: InstanceType<typeof SessionManager> | undefined;
+let sm: SessionManager | undefined;
 let cwd: string | undefined;
 let unsubscribe: (() => void) | undefined;
 function setViewed(key?: string) {
@@ -223,6 +371,41 @@ function stopTermStreams(ws: WebSocket) {
 	for (const sub of subs.values()) if (sub.timer) clearInterval(sub.timer);
 	subs.clear();
 	wsTermStreams.delete(ws);
+}
+
+// Open sessions use the active branch, not the last bytes of a possibly different branch.
+function liveStatus(key: string, entry: SessionEntry) {
+	const last = entry.session.messages.at(-1);
+	const busy = running.has(key);
+	const incomplete = last?.role === "user" || last?.role === "toolResult" ||
+		(last?.role === "assistant" && last.stopReason !== "stop" && last.stopReason !== "aborted");
+	const ui = entry.collab?.ui;
+	const board = entry.collab?.checklist.phoneSnapshot();
+	let dialogs = ui?.pendingCount ?? 0;
+	// Reopening a deferred question doesn't create another item to decide.
+	ui?.replay((type, payload) => {
+		if ((type === "ui-question" || type === "ui-batch") && payload.canDefer && ui.backgroundQuestions.length) dialogs--;
+	});
+	return {
+		running: busy, phase: busy ? "running" : incomplete ? "interrupted" : "ended",
+		pending: {
+			questions: ui?.backgroundQuestions.length ?? 0, dialogs, queue: entry.queue.count,
+			blocked: board?.project.filter(row => row.status === "blocked").length ?? 0,
+			reviews: board?.book?.status === "draft" ? 1 : 0,
+		},
+	};
+}
+
+function broadcastStatus(key: string) {
+	const entry = sessions.get(key);
+	if (!entry?.collab) return;
+	const status = liveStatus(key, entry);
+	const prior = entry.lastStatus;
+	const a = prior?.pending, b = status.pending;
+	if (prior?.phase === status.phase && a && a.questions === b.questions && a.dialogs === b.dialogs &&
+		a.queue === b.queue && a.blocked === b.blocked && a.reviews === b.reviews) return;
+	entry.lastStatus = status;
+	broadcast({ type: "session_status", sessionFile: key, ...status });
 }
 
 function broadcast(msg: unknown) {
@@ -301,11 +484,22 @@ async function stateOf(e?: SessionEntry) {
 		sessionTitle: sessionTitleOf(e),
 		streaming: sess?.isStreaming ?? false,
 		compacting: sess?.isCompacting ?? false,
-		model: sess?.model ? { provider: sess.model.provider, id: sess.model.id, name: sess.model.name } : null,
+		// thinkingLevelMap/reasoning 随模型一起下发: 客户端要按同一套规则决定显示哪些档位,
+		// 否则它只能猜, 猜错了就出现"点了没反应"的档位。
+		model: sess?.model
+			? {
+					provider: sess.model.provider,
+					id: sess.model.id,
+					name: sess.model.name,
+					reasoning: sess.model.reasoning,
+					thinkingLevelMap: sess.model.thinkingLevelMap,
+				}
+			: null,
 		thinkingLevel: sess?.thinkingLevel,
-		permissionMode: (e?.collab ?? sessions.get(viewedKey)?.collab)?.permissionMode ?? "ask",
+		permissionMode: (e?.collab ?? viewedCollab())?.permissionMode ?? "ask",
 		contextUsage: safeContextUsage(sess),
 		drift: await sessionDrift(e),
+		...(e?.collab ? { planActive: e.collab.getPlanState().active } : {}),
 	};
 }
 // Backward-compatible: state of the viewed session.
@@ -316,10 +510,15 @@ async function teardown() {
 	const closingKey = viewedKey;
 	const e = sessions.get(closingKey);
 	if (!e) { setViewed(undefined); return; }
+	if (e.queue.failed && e.queue.count) throw new Error("排队消息未能落盘，暂不能关闭会话");
 	try { e.unsubscribe(); } catch {}
+	generations.end(e.session);
+	handoff.cancelResume(e.session);
+	e.collab?.ui.discardAll();
 	try { e.session.dispose(); } catch {}
 	sessions.delete(viewedKey);
 	running.delete(viewedKey);
+	registry.remove(closingKey);
 	setViewed(undefined);
 	broadcast({ type: "closed", sessionFile: closingKey });
 }
@@ -327,7 +526,8 @@ async function teardown() {
 // Serialize open/close so concurrent requests don't fight over the runtime.
 let exclusiveQueue: Promise<unknown> = Promise.resolve();
 function withExclusive<T>(fn: () => Promise<T>): Promise<T> {
-	const run = exclusiveQueue.then(fn, fn); // always run after the previous task, even if it failed
+	handoff.operations++;
+	const run = exclusiveQueue.then(fn, fn).finally(() => { handoff.operations--; });
 	exclusiveQueue = run.catch(() => {});
 	return run;
 }
@@ -392,6 +592,13 @@ function buildHistory(manager = sm) {
 			case "branch_summary":
 				items.push({ kind: "branch", summary: entry.summary ?? "", timestamp: ts });
 				break;
+			case "custom": {
+				if (entry.customType !== "mobile-interrupted") break;
+				if (typeof entry.data === "string") {
+					items.push({ kind: "system", tone: "info", text: `中断前的未完成回复：\n${entry.data}`, timestamp: ts });
+				}
+				break;
+			}
 			case "custom_message":
 				if (entry.display) {
 					const text = typeof entry.content === "string" ? entry.content : (entry.content ?? []).map((b) => (b.type === "text" ? b.text : "")).join("\n");
@@ -412,7 +619,7 @@ function buildHistory(manager = sm) {
 	return items;
 }
 
-function normalizeUserText(content: string | unknown[]): string {
+function normalizeUserText(content: UserMessage["content"]): string {
 	if (typeof content === "string") return content;
 	const text = content.map((b) => (b.type === "text" ? b.text : "")).join("\n");
 	// strip skill blocks, keep the user's actual message (mirrors TUI display)
@@ -432,7 +639,33 @@ function loadPermissionMode(sessionFile: string): "strict" | "ask" | "allow" | u
 		return m === "strict" || m === "ask" || m === "allow" ? m : undefined;
 	} catch { return undefined; }
 }
-async function openSession(targetCwd: string, sessionFile?: string, forceNew = false, replace?: SessionEntry): Promise<string> {
+function eligibleForRecovery({ session, queue, collab }: SessionEntry) {
+	return collab && !collab.active && !collab.ui.pendingCount && collab.collaboration.canWake &&
+		!collab.collaboration.active && !session.isBashRunning && !session.hasPendingBashMessages &&
+		!session.pendingMessageCount && !queue.count && !queue.busy && !queue.failed;
+}
+
+async function prepareGeneration(point: Generation) {
+	if (sessions.has(point.file) || handoff.frozen) throw new Error("Session already in use");
+	const original = fs.statSync(point.file);
+	if (original.size !== point.size || original.mtimeMs !== point.modified) throw new Error("Session file changed");
+	const manager = SessionManager.open(point.file);
+	if (manager.getSessionId() !== point.sessionId || manager.getLeafId() !== point.leaf || manager.getCwd() !== point.cwd)
+		throw new Error("Session changed");
+	const rt = await getRuntime();
+	if (!rt.getModel(point.provider, point.model)) throw new Error("Original model unavailable");
+	const key = await openSession(point.cwd, point.file, "background");
+	const entry = sessions.get(key);
+	const stat = fs.statSync(point.file);
+	if (!entry || key !== point.file || stat.size !== point.size || stat.mtimeMs !== point.modified ||
+		entry.sm.getLeafId() !== point.leaf || entry.session.sessionId !== point.sessionId ||
+		entry.session.model?.provider !== point.provider || entry.session.model.id !== point.model ||
+		entry.session.thinkingLevel !== point.thinkingLevel || !entry.session.isIdle || !eligibleForRecovery(entry))
+		throw new Error("Cannot safely resume generation");
+	return entry.session;
+}
+
+async function openSession(targetCwd: string, sessionFile?: string, mode: "view" | "new" | "background" = "view", replace?: SessionEntry): Promise<string> {
 	const resolvedCwd = path.resolve(targetCwd);
 	// If the exact same session is already live in the Map, just re-view it —
 	// re-creating would abort any in-flight turn and drop queued follow-ups.
@@ -442,13 +675,13 @@ async function openSession(targetCwd: string, sessionFile?: string, forceNew = f
 	if (sessionFile) {
 		const key = path.resolve(sessionFile);
 		if (!replace && sessions.has(key)) { setViewed(key); return key; }
-	} else if (!forceNew) {
+	} else if (mode !== "new") {
 		// Open by cwd (no explicit file): resume the live session for this cwd
 		// if one exists (switching back to a directory you were just in), else
 		// create a fresh session. Without this, re-opening a cwd silently created
 		// a brand-new empty session and the user's prior work in that directory
 		// was orphaned in the background.
-		// forceNew=true (「新会话」按钮) 跳过复用, 强制开新会话 —— 否则在有存活
+		// mode=new (「新会话」按钮) 跳过复用, 强制开新会话 —— 否则在有存活
 		// 会话的目录里点「新会话」会跳回旧会话, 无法批量建会话。
 		for (const [key, e] of sessions) if (e.cwd === resolvedCwd) { setViewed(key); return key; }
 	}
@@ -476,14 +709,87 @@ async function openSession(targetCwd: string, sessionFile?: string, forceNew = f
 	});
 	const key = result.session.sessionFile;
 	if (!key) throw new Error("session has no file path");
-	const entry: SessionEntry = { session: result.session, sm: manager, cwd: effectiveCwd, unsubscribe: () => {}, lastActive: Date.now(), streaming: false, compacting: false };
+	let queue: MessageQueue;
+	try {
+		queue = new MessageQueue(path.join(TOKEN_DIR, "queues"), result.session,
+			message => sendToViewing(key, {type:"error",sessionFile:key,message}),
+			() => {
+				broadcast({type:"event",sessionFile:key,event:{type:"queue_update",...queue.snapshot()}});
+				broadcastStatus(key);
+			});
+	} catch (error) {
+		result.session.dispose();
+		throw error;
+	}
+	const entry: SessionEntry = { session: result.session, sm: manager, cwd: effectiveCwd, queue, unsubscribe: () => {}, lastActive: Date.now(), streaming: false, compacting: false, usagePending: false };
 	// Session-aware subscription: forward full events ONLY while this session
 	// is the viewed one. Background sessions keep their turns running; their
 	// events persist to the file and are replayed on re-view (P4).
-	entry.unsubscribe = result.session.subscribe(async (event: AgentSessionEvent) => {
+	handoff.track(result.session, signal => {
+		if (eligibleForRecovery(entry)) generations.begin(entry.session, signal);
+	});
+	const unsubscribeSession = result.session.subscribe(async (event: AgentSessionEvent) => {
+		generations.observe(entry.session, event);
 		entry.lastActive = Date.now(); // P5: 任何事件都算活动, 推迟回收
 		// 交互协作: 每个事件都喂给编排器(后台会话也喂, 它的 onSettled/onUserInput
 		// 是 session 操作不是广播)。agent_settled 时计划状态可能已变, 推给手机。
+		if (event.type === "agent_start") { handoff.started(entry.session); registry.record(entry.session, "generating"); }
+		if (event.type === "message_start" && event.message.role === "assistant") entry.usagePending = true;
+		if (event.type === "compaction_end" && event.errorMessage !== "Compaction failed: Nothing to compact (session too small)" && event.errorMessage !== "Compaction failed: Already compacted") {
+			usage.recordCompaction(key, event.result, event.aborted, entry.session.model);
+		}
+		if (event.type === "agent_settled" && event.aborted && entry.usagePending && !entry.compacting) {
+			entry.usagePending = false;
+			const model = entry.session.model;
+			usage.recordInterrupted(key, model?.provider ?? "unknown", model?.id ?? "unknown", entry.collab?.collaboration.active ? "plan" : entry.collab?.checklist.mode ? "execute" : "chat");
+		}
+		if (event.type === "message_end" && event.message.role === "assistant") {
+			handoff.requestEnded(entry.session);
+			entry.usagePending = false;
+			const purpose = entry.collab?.collaboration.active ? "plan" : entry.collab?.checklist.mode ? "execute" : "chat";
+			usage.recordAssistant(event.message, entry.session.sessionFile ?? "", purpose);
+			// Only explicit file: links are deliveries; their identity is read from this session's own workspace.
+			const delivered = messageText(event.message);
+			if (delivered.includes("file:")) {
+				const manager = entry.session.sessionManager;
+				void recordDeliveries({
+					markdown: delivered,
+					messageId: String((event.message as { id?: string }).id ?? Date.now()),
+					environment: "host",
+					workspace: manager.getCwd(),
+					read: async absolutePath => {
+						try {
+							return await fs.promises.readFile(absolutePath);
+						} catch {
+							return undefined;
+						}
+					},
+					write: data => manager.appendCustomEntry(DELIVERY_ENTRY, data),
+					persist: (record, data) =>
+						deliveries.save(data, {
+							messageId: String((event.message as { id?: string }).id ?? Date.now()),
+							sessionFile: entry.session.sessionFile ?? "",
+							environment: "host",
+							path: record.path,
+							kind: record.kind,
+							mime: record.mime,
+						}),
+				}).catch(() => undefined);
+			}
+		}
+		if (event.type === "turn_end" && event.message.role === "assistant" && event.message.stopReason === "toolUse" &&
+			event.toolResults.length && event.toolResults.every(result => !result.isError && result.toolName !== "tool_use") &&
+			queue.canTransfer && entry.collab?.canTransferTerminals && !entry.collab.ui.pendingCount) handoff.boundary(entry.session);
+		if (event.type === "agent_settled") {
+			if (!entry.compacting) registry.record(entry.session, "idle");
+			handoff.settled(entry.session, event.aborted);
+			// A stop outside a handoff is the user's; remember it so the queue is not sent on its own.
+			if (event.aborted && !handoff.owns(entry.session) && key) recordStop(key);
+			if (queue.count && !handoff.owns(entry.session)) {
+				queue.hold();
+				entry.collab?.ui.notify(`还有 ${queue.count} 条排队消息，已暂存。`);
+			}
+		}
 		entry.collab?.onEvent(event);
 		if (entry.collab && event.type === "agent_settled") {
 			broadcast({ type: "plan-state", sessionFile: key, ...entry.collab.getPlanState() });
@@ -506,26 +812,24 @@ async function openSession(targetCwd: string, sessionFile?: string, forceNew = f
 		}
 		if (event.type === "agent_start") entry.streaming = true;
 		else if (event.type === "agent_settled") entry.streaming = false;
-		else if (event.type === "compaction_start") entry.compacting = true;
+		else if (event.type === "compaction_start") { entry.compacting = true; registry.record(entry.session, "compacting"); }
 		else if (event.type === "compaction_end") entry.compacting = false;
 		if (event.type === "agent_start" || event.type === "agent_settled" ||
 		    event.type === "compaction_start" || event.type === "compaction_end") {
 			const isRunning = entry.streaming || entry.compacting;
 			if (isRunning && !running.has(key)) {
 				running.add(key);
-				broadcast({ type: "session_status", sessionFile: key, running: true });
+				broadcastStatus(key);
 			} else if (!isRunning && running.has(key)) {
 				running.delete(key);
-				broadcast({ type: "session_status", sessionFile: key, running: false });
+				broadcastStatus(key);
 			}
 		}
 		if (event.type === "queue_update") {
-			const { steering, followUp } = event as { steering: readonly string[]; followUp: readonly string[] };
-			entry.queue = { steering: [...steering], followUp: [...followUp] };
-			const attached = attachQueueMeta(entry);
-			entry.queueItems = { steering: attached.steering, followUp: attached.followUp };
-			// 广播的事件也带上结构化条目，客户端不必等下一次快照
-			event = { ...event, steeringItems: attached.steering, followUpItems: attached.followUp } as typeof event;
+			queue.observe(event);
+			broadcast({type:"event",sessionFile:key,event:{type:"queue_update",...queue.snapshot()}});
+			broadcastStatus(key);
+			return;
 		}
 		// 事件全量广播但带 sessionFile 标签; 客户端按自己在哪个会话过滤。
 		// (不依赖服务端 viewedKey 簿记 —— 重连/刷新后 viewedKey 未建立会导致冻结)
@@ -535,32 +839,66 @@ async function openSession(targetCwd: string, sessionFile?: string, forceNew = f
 		// _emitAgentSettled, so a state() snapshot on agent_end still reports streaming:true
 		// and would override the UI's just-cleared idle state.
 		if (event.type === "agent_settled") {
-			broadcast({ type: "state", sessionFile: key, ...(await stateOf(entry)) });
+			broadcast({ type: "state", ...(await stateOf(entry)), sessionFile: key });
 		} else if (event.type === "compaction_end") {
 			// 压缩刚结束(成功或取消)。pi 在 _emit(compaction_end) 里同步回调本 handler,
 			// 而清 _compactionAbortController(让 isCompacting 变 false)在 _emit 返回之后才做,
 			// 所以此刻 stateOf 的快照仍读到 stale 的 compacting:true —— 它会盖掉客户端
 			// compaction_end 事件刚置的 false, 让压缩按钮永久转圈、再点只发 abort 无反应。
 			// 强制 compacting:false, 与 pi 的"压缩已结束"语义一致。
-			broadcast({ type: "state", sessionFile: key, ...(await stateOf(entry)), compacting: false });
+			broadcast({ type: "state", ...(await stateOf(entry)), sessionFile: key, compacting: false });
 		}
 	});
+	entry.unsubscribe = () => { entry.collab?.detach(); unsubscribeSession(); queue.dispose(); };
 	if (replace && (sessions.get(key) !== replace || replace.session.isStreaming || replace.session.isCompacting)) {
 		entry.unsubscribe();
 		entry.session.dispose();
 		return key;
 	}
 	if (replace) { replace.unsubscribe(); replace.session.dispose(); }
+	registry.record(result.session, "idle");
 	sessions.set(key, entry);
 	// 挂载交互协作(选择题/计划模式/后台shell/工具权限)。attach 设置 pi 的
 	// interactive hooks, 必须在首次 prompt 前完成, 否则 agent 调不到 tool_use。
 	// UI 调用经 MobileUIContext 桥到手机, 每条消息带 sessionFile 供前端区分会话。
 	try {
-		const collab = new MobileCollaboration(getAgentDir(), () => (type, payload) =>
-			sendToViewing(key, { ...payload, type, sessionFile: key }),
-		);
-		await collab.attach(result.session);
+		const collab = new MobileCollaboration(getAgentDir(), () => (type, payload) => {
+			sendToViewing(key, { ...payload, type, sessionFile: key });
+			// Dialogs and answers change "what is waiting on the user" — keep the session row honest.
+			if (/^(ui-(select|confirm|input|editor|question|batch|dismiss)|questions-state)$/.test(type)) broadcastStatus(key);
+		});
+		await collab.attach(result.session, handoff);
+		collab.onModelChanged = async () => broadcast({ type: "state", ...(await state()) });
 		entry.collab = collab;
+		// The session is ready: record that start on its own trace, so the tool view can show where a turn began.
+		collab.trace.record({ boundary: "session-start", actor: "mobile", effect: "observe", summary: "会话已打开，工具与提示词已就绪" });
+		// Tool descriptions come from the layers too; they apply when the tool set is next built.
+		{
+			const texts = promptTexts(result.session.cwd ?? key);
+			const fetchText = promptText("tool-fetch-description", texts);
+			result.session.setToolDescriptions(fetchText ? { fetch: fetchText } : undefined);
+		}
+		// Summarization text comes from the prompt layers, read at every compaction so an edit applies next time.
+		// Summarization text comes from the prompt layers, read at every compaction so an edit applies next time.
+		// A broken layer must never stop compaction: the provider falls back to Pi's built-in wording.
+		result.session.setSummarizationPrompts(() => {
+			try {
+				return summarizationPrompts(promptTexts(result.session.cwd ?? key));
+			} catch {
+				return undefined;
+			}
+		});
+		broadcastStatus(key);
+		let lastRevision = collab.checklist.snapshot().revision;
+		collab.checklist.onChange = () => {
+			const board = collab.checklist.phoneSnapshot();
+			if (board.revision !== lastRevision) {
+				collab.trace.record({ boundary: "task", actor: "task-board", effect: "observe", summary: `任务表修订 ${lastRevision} → ${board.revision}` });
+				lastRevision = board.revision;
+			}
+			sendToViewing(key, { type: "task-state", sessionFile: key, board });
+			broadcastStatus(key);
+		};
 		// 权限模式以会话文件为准; 仅当会话里没有原生条目时, 迁移一次旧的 json 值。
 		if (!collab.modeFromSessionFlag) {
 			const savedPerm = loadPermissionMode(key);
@@ -580,6 +918,7 @@ async function openSession(targetCwd: string, sessionFile?: string, forceNew = f
 		sendToViewing(key, { type: "state", ...(await stateOf(entry)) });
 		return key;
 	}
+	if (mode === "background") return key;
 	setViewed(key);
 	if (result.modelFallbackMessage) broadcast({ type: "event", event: { type: "custom_message", customType: "mobile", content: result.modelFallbackMessage, display: true, id: "fallback", parentId: null, timestamp: new Date().toISOString() } });
 	broadcast({ type: "state", ...(await stateOf(entry)) });
@@ -613,7 +952,7 @@ function historyPage(history: any[], sessionFile: string | undefined, before?: s
 		const wireItem = bytes > HISTORY_INLINE_BYTES ? {
 			kind: "deferred", historyId: item.historyId, timestamp: item.timestamp,
 			itemKind: item.kind, toolName: item.toolName, bytes,
-			...({
+			...(({
 				compaction: { summary: item.summary ?? "", tokensBefore: item.tokensBefore ?? 0 },
 				branch: { summary: item.summary ?? "" },
 				user: { text: item.text ?? "" },
@@ -622,7 +961,7 @@ function historyPage(history: any[], sessionFile: string | undefined, before?: s
 				bash: { command: item.command ?? "", exitCode: item.exitCode },
 				system: { tone: item.tone, text: item.text ?? "" },
 				custom: { customType: item.customType, text: (item.text || "").slice(0, 200) },
-			}[item.kind] || {}),
+			} as Record<string, object>)[item.kind] || {}),
 		} : item;
 		const wireBytes = bytes > HISTORY_INLINE_BYTES ? Buffer.byteLength(JSON.stringify(wireItem)) : bytes;
 		if (page.length && size + wireBytes > HISTORY_PAGE_BYTES) break;
@@ -661,10 +1000,10 @@ function sendHistoryJson(req: http.IncomingMessage, res: http.ServerResponse, va
 async function syncModelSelection(key: string | undefined) {
 	const rt = await getRuntime();
 	const entry = key ? sessions.get(key) : undefined;
-	if (key && entry && !entry.session.isStreaming && !entry.session.isCompacting && !entry.streaming && !entry.compacting) {
+	if (key && entry && !entry.queue.busy && !entry.queue.failed && !entry.collab?.ui.pendingCount && !handoff.owns(entry.session) && !entry.session.isStreaming && !entry.session.isCompacting && !entry.streaming && !entry.compacting) {
 		const model = entry.session.model;
 		const current = model && rt.getModel(model.provider, model.id);
-		if (model && (!current || current.name !== model.name)) await openSession(entry.cwd, key, false, entry);
+		if (model && (!current || current.name !== model.name)) await openSession(entry.cwd, key, "view", entry);
 	}
 	return rt;
 }
@@ -701,15 +1040,28 @@ async function helloPayload(clientVersion?: { count: number; tailId: string | nu
 		}
 	}
 	const snapshot = ve ? await stateOf(ve) : { open:false, sessionTitle:"新会话", streaming:false, compacting:false, model:null, permissionMode:"ask", contextUsage:null, drift:false };
+	// A user message with nothing after it and no live run is unanswered: say so instead of looking sent-and-forgotten.
+	const tail = history.at(-1) as { kind?: string; historyId?: string } | undefined;
+	const pendingUser = tail?.kind === "user" && !ve?.session.isStreaming ? tail.historyId : undefined;
 	const plan = ve?.collab?.getPlanState();
-	return { type: "hello", dev: process.env.DEV === "1", state: { ...snapshot, planActive:plan?.active, planMarkdown:plan?.planMarkdown }, ...page,
+	return { type: "hello", dev: process.env.DEV === "1", state: { ...snapshot, planActive:plan?.active, pendingExecution:ve?.collab?.pendingExecution, planMarkdown:plan?.planMarkdown }, ...page,
 		history: fresh ? null : page.history, historyVersion: version, models,
-		queue: {
-			...(ve?.queue ?? { steering: [], followUp: [] }),
-			steeringItems: ve?.queueItems?.steering ?? [],
-			followUpItems: ve?.queueItems?.followUp ?? [],
-		},
-		...(liveTail ? { liveTail } : {}) };
+		board: ve?.collab?.checklist.phoneSnapshot(),
+		questions: ve?.collab?.ui.backgroundQuestions,
+		queue: ve?.queue.snapshot() ?? { steering: [], followUp: [], steeringItems: [], followUpItems: [] },
+		...(liveTail ? { liveTail } : {}), ...(pendingUser ? { pendingUser } : {}),
+		// Per-message delivery digests, so an old message opens the copy taken when it was handed over.
+		deliveries: ve?.session.sessionFile
+			? deliveries.list({ sessionFile: ve.session.sessionFile }).map(item => ({
+					messageId: item.messageId,
+					path: item.path,
+					sha256: item.sha256,
+					kind: item.kind,
+					size: item.size,
+					mime: item.mime,
+				}))
+			: [],
+	};
 }
 
 // ---------------------------------------------------------------------------
@@ -722,6 +1074,8 @@ const MIME: Record<string, string> = {
 	".json": "application/json; charset=utf-8",
 	".webmanifest": "application/manifest+json; charset=utf-8",
 	".png": "image/png",
+	".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".avif": "image/avif",
+	".gif": "image/gif", ".bmp": "image/bmp",
 	".svg": "image/svg+xml",
 	".ico": "image/x-icon",
 };
@@ -769,40 +1123,76 @@ async function handleBrowse(url: URL, res: http.ServerResponse) {
 	sendJson(res, 200, { path: p, parent: parent === p ? null : parent, dirs, files });
 }
 
-// 下载助手发给用户的文件: 只允许当前会话 cwd 内的文件(防 ../ 穿越 + 防读 .env/密钥)。
-// token 鉴权由上面的 checkAuth 统一做过。
-async function handleFileDownload(url: URL, res: http.ServerResponse): Promise<void> {
+// 下载助手发给用户的文件。用户明确要求不限制目录：AI 经常把截图写到 /tmp 或父仓库，
+// 按 cwd 限制会让手机端只拿到 403、图裂开且没有提示。鉴权仍在 checkAuth（token 即边界）。
+async function handleFileDownload(url: URL, res: http.ServerResponse, method: string) {
+	// A saved delivery is opened by digest: it stays the version that was handed over, even if the file changed.
+	const digest = url.searchParams.get("delivery");
+	if (digest) {
+		const data = deliveries.blob(digest);
+		if (!data) {
+			res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+			return res.end("delivery not found");
+		}
+		const record = deliveries.list().findLast(item => item.sha256 === digest);
+		res.writeHead(200, {
+			"Content-Type": record?.mime ?? "application/octet-stream",
+			"Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(record?.path ?? "delivery"))}`,
+			"Content-Length": data.byteLength,
+			"Cache-Control": "no-store",
+		});
+		return res.end(method === "HEAD" ? undefined : data);
+	}
 	const reqPath = url.searchParams.get("path");
 	const key = url.searchParams.get("sessionFile");
+	const keyContainer = key ? containerNameOf(key) : undefined;
+	if (keyContainer && reqPath) return handleContainerFileDownload(reqPath, res, method, keyContainer);
 	const dir = key ? sessions.get(key)?.cwd : cwd;
 	if (!reqPath || !dir) {
 		res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
 		return res.end("missing path or no session open");
 	}
 	const abs = path.resolve(dir, reqPath); // 相对路径相对 cwd 解析
-	const rel = path.relative(dir, abs);
-	if (rel.startsWith("..") || path.isAbsolute(rel)) {
-		res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
-		return res.end("path escapes working directory");
-	}
 	const st = fs.statSync(abs, { throwIfNoEntry: false });
 	if (!st || !st.isFile()) {
 		res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
 		return res.end("file not found");
 	}
-	const canonical = path.relative(fs.realpathSync(dir), fs.realpathSync(abs));
-	if (canonical.startsWith("..") || path.isAbsolute(canonical)) {
-		res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
-		return res.end("path escapes working directory");
-	}
 	const name = path.basename(abs);
 	res.writeHead(200, {
-		"Content-Type": MIME[path.extname(abs)] ?? "application/octet-stream",
+		"Content-Type": MIME[path.extname(abs).toLowerCase()] ?? "application/octet-stream",
 		"Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
 		"Content-Length": st.size,
 		"Cache-Control": "no-store",
 	});
-	fs.createReadStream(abs).pipe(res);
+	if (method === 'HEAD') return res.end();
+	fs.createReadStream(abs).on('error', () => res.destroy()).pipe(res);
+}
+
+// 开发容器里的附件：只从容器内读，路径越不出容器；容器停了就明说，不回落本机同名文件。
+async function handleContainerFileDownload(reqPath: string, res: http.ServerResponse, method: string, containerName: string) {
+	const abs = containerPath(reqPath);
+	const name = path.posix.basename(abs);
+	try {
+		const size = await containerFileSize(abs, containerName);
+		if (size === undefined) {
+			res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+			return res.end("file not found in dev container");
+		}
+		res.writeHead(200, {
+			"Content-Type": MIME[path.posix.extname(abs).toLowerCase()] ?? "application/octet-stream",
+			"Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
+			"Content-Length": size,
+			"Cache-Control": "no-store",
+		});
+		if (method === "HEAD") return res.end();
+		res.end(await readContainerFile(abs, containerName));
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		const down = message === "开发容器未运行";
+		res.writeHead(down ? 503 : 404, { "Content-Type": "text/plain; charset=utf-8" });
+		res.end(message);
+	}
 }
 
 const server = http.createServer(async (req, res) => {
@@ -837,6 +1227,16 @@ const server = http.createServer(async (req, res) => {
 		}
 
 		if (!checkAuth(req, url)) return sendJson(res, 401, { error: "unauthorized" });
+		if (handoff.frozen && req.method !== "GET") return sendJson(res, 503, {error:"正在切换后端，请稍后重试"});
+
+		if (url.pathname === "/api/apps" || url.pathname.startsWith("/api/apps/")) {
+			const result = await appResponse(req, url, NO_AUTH ? "anonymous" : "authenticated", undefined, undefined,
+				(file) => {
+			const entry = sessions.get(file);
+			return entry?.session ? { session: entry.session, trace: entry.collab?.trace } : undefined;
+		});
+			return sendJson(res, result.code, result.body);
+		}
 
 		if (url.pathname === "/api/theme-pack") {
 			if (req.method === "POST") {
@@ -920,14 +1320,14 @@ const server = http.createServer(async (req, res) => {
 			return sendJson(res, 200, { ...(await stateOf(entry)), token: NO_AUTH ? null : TOKEN });
 		}
 
-		// 下载助手发给用户的文件: 限定在当前会话 cwd 内(防 ../ 穿越 + 防读 .env/密钥), token 鉴权上面 checkAuth 已做。
-		if (req.method === "GET" && url.pathname === "/api/file") {
-			return await handleFileDownload(url, res);
+		// 图片加载失败时只取响应头，避免重新传输整张图。
+		if ((req.method === "GET" || req.method === "HEAD") && url.pathname === "/api/file") {
+			return await handleFileDownload(url, res, req.method);
 		}
 
 		// 临时: 直接下发 π Mobile APK(token 鉴权上面已做), 供手机浏览器下载安装。用后删。
 		if (req.method === "GET" && (url.pathname === "/api/apk" || url.pathname === "/pimobile.apk")) {
-			const apk = path.join(ROOT_DIR, "android", "pimobile.apk");
+			const apk = path.join(WORKSPACE, "android", "pimobile.apk");
 			if (!fs.existsSync(apk)) { res.writeHead(404, { "Content-Type": "text/plain" }); return res.end("apk not found"); }
 			const st = fs.statSync(apk);
 			res.writeHead(200, { "Content-Type": "application/vnd.android.package-archive", "Content-Disposition": 'attachment; filename="pimobile.apk"', "Content-Length": st.size, "Cache-Control": "no-store" });
@@ -1025,7 +1425,7 @@ function sessionCompleted(file: string): boolean {
 				// (manual stop / crash), length (token cap), toolCalls (crash
 				// after the tool call, before its result) and missing stopReason
 				// (killed mid-write) all mean the last turn never finished.
-				return m.stopReason === "stop";
+				return m.stopReason === "stop" || m.stopReason === "aborted";
 			}
 			// bashExecution/custom records are only written after they finished —
 			// a session ending on one has no pending model work (bang commands
@@ -1039,20 +1439,16 @@ function sessionCompleted(file: string): boolean {
 	}
 }
 
-function withStatus(list: any[]) {
-	return list.map((s) => {
+function withStatus<T extends { path: string }>(list: T[]) {
+	return list.map(s => {
 		const key = path.resolve(s.path);
-		const e = sessions.get(key);
-		return {
-			...s,
-			open: !!e,
-			// live and mid-turn right now (drives the running lamp, P3).
-			// Uses the running set — the same source the session_status broadcast uses —
-			// so the list and the real-time lamp always agree.
-			running: running.has(key),
-			// the open session is mid-stream by definition — never flag it
-			interrupted: !e && !sessionCompleted(s.path),
-		};
+		const entry = sessions.get(key);
+		if (entry) {
+			const status = liveStatus(key, entry);
+			return { ...s, open: true, ...status, interrupted: status.phase === "interrupted" };
+		}
+		const cut = !sessionCompleted(key);
+		return { ...s, open: false, running: false, interrupted: cut, phase: cut ? "interrupted" : "ended" };
 	});
 }
 
@@ -1070,12 +1466,13 @@ function withStatus(list: any[]) {
 			const limit = Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), 500) : 0;
 			const all = await SessionManager.listAll();
 			if (!limit || all.length <= limit) return sendJson(res, 200, { sessions: withStatus(all) });
-			const recent = [...all].sort((a, b) => Date.parse(b.modified) - Date.parse(a.modified)).slice(0, limit);
+			const recent = [...all].sort((a, b) => b.modified.getTime() - a.modified.getTime()).slice(0, limit);
 			return sendJson(res, 200, { sessions: withStatus(recent) });
 		}
 
 		if (req.method === "POST" && url.pathname === "/api/open") {
 			const body = JSON.parse((await readBody(req)) || "{}");
+			if (handoff.frozen) return sendJson(res, 503, {error:"正在切换后端，请稍后重试"});
 			if (!body.cwd) return sendJson(res, 400, { error: "cwd required" });
 			const key = await withExclusive(() => openSession(body.cwd, body.sessionFile));
 			return sendJson(res, 200, { ok: true, ...(await stateOf(sessions.get(key))) });
@@ -1088,7 +1485,13 @@ function withStatus(list: any[]) {
 
 		if (req.method === "GET" && url.pathname === "/api/models") {
 			const rt = await getRuntime();
-			const models = (await rt.getAvailable()).map((m) => ({ provider: m.provider, id: m.id, name: m.name, reasoning: m.reasoning }));
+			const models = (await rt.getAvailable()).map((m) => ({
+				provider: m.provider,
+				id: m.id,
+				name: m.name,
+				reasoning: m.reasoning,
+				thinkingLevelMap: m.thinkingLevelMap,
+			}));
 			return sendJson(res, 200, { models });
 		}
 
@@ -1107,13 +1510,14 @@ function withStatus(list: any[]) {
 // ---------------------------------------------------------------------------
 async function runBang(s: NonNullable<typeof session>, command: string, isExcluded: boolean): Promise<void> {
 	const sessionFile = s.sessionFile;
+	generations.end(s);
 	broadcast({ type: "bash_start", sessionFile, command, excluded: isExcluded });
 
 	const eventResult = await s.extensionRunner.emitUserBash({
 		type: "user_bash",
 		command,
-		extcludeFromContext: isExcluded,
-		cwd,
+		excludeFromContext: isExcluded,
+		cwd: s.sessionManager.getCwd(),
 	});
 
 	if (eventResult?.result) {
@@ -1157,13 +1561,33 @@ wss.on("connection", (ws, req) => {
 		let msg: any;
 		try { msg = JSON.parse(String(raw)); } catch { return; }
 		if (!msg || typeof msg !== "object") return;
+		if (handoff.frozen) return ws.send(JSON.stringify({type:"error",message:"正在切换后端，请稍后重试"}));
 		const requestId = typeof msg.requestId === "string" && msg.requestId.length <= 120 ? msg.requestId : undefined;
 		// P2: 入站消息先把全局别名重指到该连接查看的会话, 后续 handler 读别名即正确。
 		const vk = (ws as any).viewedKey as string | undefined;
 		if (vk && vk !== viewedKey && sessions.has(vk)) setViewed(vk);
+		// 该连接查看的是哪个容器会话（undefined 表示本机）。容器名从 sessionFile "container:<name>" 解析。
+		const vkContainer = vk ? containerNameOf(vk) : undefined;
+		handoff.operations++;
 		try {
+			if (vkContainer && !CONTAINER_ALLOWED.has(msg.type)) {
+				if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "error", sessionFile: vk, message: "开发容器会话暂不支持这个操作" }));
+				return;
+			}
+			if (/^(terminal-|shell-|terminals$)/.test(msg.type) && !vkContainer &&
+				(!vk || !sessions.has(vk) || (msg.sessionFile && msg.sessionFile !== vk))) throw new Error("终端会话不匹配，请重新打开");
 			switch (msg.type) {
 				case "hello": {
+					// Container chats answer their own hello; host payloads must never leak a host session here.
+					if (vkContainer) {
+						try {
+							const payload = await containerHello(vkContainer);
+							if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
+						} catch (error) {
+							if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "error", sessionFile: vk, message: error instanceof Error ? error.message : String(error) }));
+						}
+						break;
+					}
 					// Serialize with open/teardown: an async helloPayload captured
 					// across a concurrent close would deliver a stale open=true
 					// hello that yanks the client back into the chat screen.
@@ -1173,6 +1597,15 @@ wss.on("connection", (ws, req) => {
 					break;
 				}
 				case "refresh": {
+					if (vkContainer) {
+						try {
+							const payload = await containerHello(vkContainer);
+							if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ ...payload, requestId }));
+						} catch (error) {
+							if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "error", requestId, message: "刷新失败:" + (error instanceof Error ? error.message : String(error)) }));
+						}
+						break;
+					}
 					// Re-read the session file from disk: SessionManager keeps its
 				// entries in memory after open, so external writes (TUI on the same
 			// machine, compaction rewrites, manual edits) are invisible until the
@@ -1180,7 +1613,7 @@ wss.on("connection", (ws, req) => {
 					const file = session?.sessionFile;
 					const dir = cwd;
 					if (!session || !file || !dir) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
-					if (session.isStreaming) { ws.send(JSON.stringify({ type: "error", message: "会话进行中,先停止再刷新" })); break; }
+					if (session.isStreaming || viewedCollab()?.ui.pendingCount || handoff.owns(session)) { ws.send(JSON.stringify({ type: "error", requestId, message: "请先结束当前任务或回答待处理的问题" })); break; }
 					try {
 						const payload = await withExclusive(async () => { setViewed(file); await teardown(); await openSession(dir, file); (ws as any).viewedKey = file; return helloPayload(undefined, pagedHistory, file); });
 						if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ ...payload, requestId }));
@@ -1189,9 +1622,130 @@ wss.on("connection", (ws, req) => {
 					}
 					break;
 				}
+				case "question-open": {
+					const entry = vk ? sessions.get(vk) : undefined;
+					if (!entry?.collab || msg.sessionFile !== vk || typeof msg.id !== "string") {
+						throw new Error("问题与当前会话不匹配，请重新打开");
+					}
+					const { ui, collaboration } = entry.collab;
+					if (handoff.owns(entry.session) || entry.session.isCompacting || ui.pendingCount || !collaboration.canWake) {
+						throw new Error("请先处理当前对话框，或等待会话切换结束");
+					}
+					if (!ui.backgroundQuestions.some(question => question.id === msg.id)) {
+						ws.send(JSON.stringify({ type: "questions-state", sessionFile: vk, questions: ui.backgroundQuestions }));
+						throw new Error("问题已处理或不在当前会话");
+					}
+					generations.end(entry.session);
+					await collaboration.openQuestions(msg.id);
+					break;
+				}
+				case "ideas-get":
+				case "ideas-save": {
+					const entry = vk ? sessions.get(vk) : undefined;
+					if (!entry || !vk || vk !== msg.sessionFile || !requestId) throw new Error("灵感会话不匹配");
+					try {
+						const saving = msg.type === "ideas-save";
+						const snapshot = privateIdeas(TOKEN_DIR, entry.sm, saving ? msg.change ?? null : undefined);
+						ws.send(JSON.stringify({ type: "ideas-result", sessionFile: vk, requestId, snapshot }));
+						if (saving) sendToViewing(vk, { type: "ideas-changed", sessionFile: vk, revision: snapshot.revision });
+					} catch (error) {
+						ws.send(JSON.stringify({ type: "ideas-result", sessionFile: vk, requestId, error: error instanceof Error ? error.message : "暂时无法同步灵感" }));
+					}
+					break;
+				}
+				case "task-mode": {
+					const entry = vk ? sessions.get(vk) : undefined;
+					if (!entry?.collab || vk !== msg.sessionFile || typeof msg.enabled !== "boolean")
+						throw new Error("任务模式需要当前会话和开关状态");
+					if (handoff.owns(entry.session) || entry.session.isCompacting) throw new Error("会话正在切换或压缩，请稍后重试");
+					if (msg.enabled && entry.collab.pendingExecution) throw new Error("请在会话菜单处理已批准任务");
+					entry.collab.checklist.setTaskMode(entry.session, msg.enabled);
+					break;
+				}
+				case "task-export": {
+					const entry = vk ? sessions.get(vk) : undefined;
+					if (!entry?.collab || vk !== msg.sessionFile || !requestId) throw new Error("任务会话不匹配，请重新打开");
+					const snapshot = entry.collab.checklist.phoneSnapshot();
+					const stamp = new Date().toISOString().slice(0, 10);
+					ws.send(JSON.stringify({
+						type: "task-export-result", sessionFile: vk, requestId,
+						filename: `pi-mobile-tasks-${stamp}.md`,
+						content: exportMarkdown(snapshot.project, snapshot.book ?? undefined),
+					}));
+					break;
+				}
+				case "task-edit":
+				case "task-import": {
+					const entry = vk ? sessions.get(vk) : undefined;
+					if (!entry?.collab || vk !== msg.sessionFile || !requestId) throw new Error("任务会话不匹配，请重新打开");
+					const board = entry.collab.checklist;
+					let error: string | undefined;
+					try {
+						if (handoff.owns(entry.session) || entry.session.isCompacting) throw new Error("会话正在切换或压缩，请稍后重试");
+						if (msg.type === "task-import") {
+							if (board.snapshot().revision !== msg.revision) throw new Error("清单已变化，请重新导入");
+							const source = fs.readFileSync(path.join(WORKSPACE, "docs", "requirements.md"), "utf8");
+							entry.collab.ui.notify(board.importProject(entry.session, source));
+						} else await board.edit(entry.session, msg.revision, msg.edit);
+					} catch (e) {
+						error = e instanceof Error ? e.message : String(e);
+					}
+					ws.send(JSON.stringify({ type: "task-result", sessionFile: vk, requestId, error, board: board.phoneSnapshot() }));
+					break;
+				}
+				case "prompt-status":
 				case "prompt": {
+					const promptContainer = vkContainer ?? (typeof msg.sessionFile === "string" ? containerNameOf(msg.sessionFile) : undefined);
+					if (promptContainer) {
+						const messageId = typeof msg.messageId === "string" ? msg.messageId : undefined;
+						const reply = (status: string) => {
+							if (messageId && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "prompt-receipt", sessionFile: vk, messageId, status }));
+						};
+						if (msg.type === "prompt-status") { reply("saved"); break; }
+						const text = String(msg.text ?? "").trim();
+						if (!text) break;
+						try {
+							await container(promptContainer).prompt(text);
+							if (messageId) reply("saved");
+							else if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "user_prompt", sessionFile: vk, text }));
+						} catch (error) {
+							if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "error", sessionFile: vk, message: error instanceof Error ? error.message : String(error) }));
+						}
+						break;
+					}
 					if (!session) return ws.send(JSON.stringify({ type: "error", message: "No session open" }));
+					const owner = session.sessionFile ? sessions.get(session.sessionFile) : undefined;
+					if (!owner || (vk && vk !== session.sessionFile)) throw new Error("请重新打开原会话");
+					const messageId: unknown = msg.messageId;
+					const report = () => {
+						if (typeof messageId === "string" && ws.readyState === WebSocket.OPEN)
+							ws.send(JSON.stringify({ type: "prompt-receipt", sessionFile: vk, messageId, status: owner.queue.status(messageId) }));
+					};
+					if (messageId !== undefined || msg.type === "prompt-status") {
+						if (!vk || msg.sessionFile !== vk || typeof messageId !== "string" || !/^[a-f0-9]{32}$/.test(messageId))
+							throw new Error("消息编号或会话不匹配");
+						// Check before writing any attachments or yielding to another socket.
+						if (msg.type === "prompt-status" || owner.queue.status(messageId) !== "missing") {
+							report();
+							break;
+						}
+						if (msg.bang || /^[!/]/.test(String(msg.text).trimStart())) throw new Error("命令不支持消息重试");
+					}
+					if (owner.queue.busy) throw new Error("队列正在恢复，稍后再发送");
 					const text = String(msg.text ?? "");
+					if (!msg.bang && !msg.files?.length && /^\/tasks(?:\s|$)/.test(text.trim())) {
+						const collab = owner.collab;
+						if (!collab || !session.isIdle || collab.ui.pendingCount || handoff.owns(session)) {
+							throw new Error("请在会话空闲且无待答问题时管理任务");
+						}
+						if (text.trim() === "/tasks import") {
+							const source = fs.readFileSync(path.join(WORKSPACE, "docs", "requirements.md"), "utf8");
+							collab.ui.notify(collab.checklist.importProject(session, source));
+						} else if (text.trim() === "/tasks") {
+							await collab.checklist.review(session, collab.ui);
+						} else throw new Error("使用 /tasks 查看清单，或 /tasks import 导入项目需求");
+						break;
+					}
 					const rawFiles: unknown[] = Array.isArray(msg.files) ? (msg.files as unknown[]) : [];
 					if (!text.trim() && rawFiles.length === 0) break;
 					const trimmed = text.trimStart();
@@ -1216,7 +1770,7 @@ wss.on("connection", (ws, req) => {
 						if (session.isStreaming) { ws.send(JSON.stringify({ type: "error", message: "会话进行中,先停止再重载" })); break; }
 						if (session.isCompacting) { ws.send(JSON.stringify({ type: "error", message: "压缩进行中,先等压缩完成再重载" })); break; }
 						try {
-							await withExclusive(async () => { await session.reload(); });
+							await withExclusive(async () => { await owner.session.reload(); });
 							broadcast({ type: "reload_done" });
 						} catch (e) {
 							broadcast({ type: "error", message: "重载失败: " + (e instanceof Error ? e.message : String(e)) });
@@ -1226,31 +1780,37 @@ wss.on("connection", (ws, req) => {
 					// ---- 文件上传: 落盘 <cwd>/uploads/, 图片另建 ImageContent 喂视觉模型, 非图片附注让 AI 用 read 读 ----
 					let uploadNotes = "";
 					const images: ImageContent[] = [];
-					const queueFiles: QueueFilePayload[] = [];
+					const queueFiles: QueueFile[] = [];
 					if (rawFiles.length > 0 && cwd) {
 						const upDir = path.join(cwd, "uploads");
 						try { fs.mkdirSync(upDir, { recursive: true }); } catch {}
 						for (const f of rawFiles as Array<Record<string, unknown>>) {
 							const name = path.basename(String(f.name ?? "")); // basename 去目录, 防穿越
 							const data = String(f.data ?? "");
-							if (!name || !data) continue;
+							if (!name || !data) throw new Error("附件无效，消息未发送");
+							let stored = name;
 							try {
-								fs.writeFileSync(path.join(upDir, name), Buffer.from(data, "base64"));
+								const bytes = Buffer.from(data, "base64");
+								try { fs.writeFileSync(path.join(upDir, stored), bytes, {flag:"wx"}); }
+								catch (error) {
+									if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+									stored = `${crypto.randomUUID()}-${name}`;
+									fs.writeFileSync(path.join(upDir, stored), bytes, {flag:"wx"});
+								}
 							} catch (e) {
-								broadcast({ type: "error", message: "上传保存失败: " + name + " (" + (e instanceof Error ? e.message : String(e)) + ")" });
-								continue;
+								throw new Error(`上传保存失败：${name}，消息未发送`, { cause: e });
 							}
 							queueFiles.push({
 								name,
 								mime: String(f.mime ?? "application/octet-stream"),
 								isImage: f.isImage === true,
-								path: path.join("uploads", name),
+								path: path.join("uploads", stored),
 								size: Buffer.byteLength(data, "base64"),
 							});
 							if (f.isImage === true) {
 								images.push({ type: "image", data, mimeType: String(f.mime ?? "image/png") });
 							} else {
-								uploadNotes += `\n📎 用户上传了文件 ${path.join("uploads", name)},请读取处理。`;
+								uploadNotes += `\n📎 用户上传了文件 ${path.join("uploads", stored)},请读取处理。`;
 							}
 						}
 					}
@@ -1261,20 +1821,34 @@ wss.on("connection", (ws, req) => {
 					if (!finalText.trim()) break;
 					const streaming = session.isStreaming;
 					const behavior = streaming ? (msg.queue === "followUp" ? "followUp" : "steer") : undefined;
-					if (behavior) {
-						// 排队时记下附件：queue_update 只带正文，靠这里按正文配回去
-						const owner = session.sessionFile ? sessions.get(session.sessionFile) : undefined;
-						if (owner) owner.queueMeta = [...(owner.queueMeta ?? []), { text: text.trim(), files: queueFiles }];
+					if (typeof messageId === "string") {
+						let confirmed = false;
+						try {
+							await owner.queue.prompt(text, finalText, queueFiles, images, behavior, messageId, () => {
+								confirmed = true;
+								report();
+							});
+						} finally {
+							if (!confirmed) report();
+						}
+						break;
 					}
-					broadcast({ type: "user_prompt", text, queued: behavior });
+					broadcast({ type: "user_prompt", sessionFile:session.sessionFile, text, queued: behavior });
 					try {
-						await session.prompt(finalText, { ...(behavior ? { streamingBehavior: behavior } : {}), ...(images.length > 0 ? { images } : {}) });
+						await owner.queue.prompt(text, finalText, queueFiles, images, behavior);
 					} catch (e) {
 						broadcast({ type: "error", message: e instanceof Error ? e.message : String(e) });
 					}
 					break;
 				}
 				case "abort": {
+					if (vkContainer) { await container(vkContainer).abort().catch(() => {}); break; }
+					if (session) {
+						generations.end(session);
+						handoff.cancelResume(session);
+						if (session.isIdle && session.sessionFile) sessions.get(session.sessionFile)?.queue.hold();
+					}
+					viewedCollab()?.checklist.pause();
 					if (session?.isStreaming) await session.abort();
 					// 停止按钮兼作压缩取消: 没有进行中的压缩时是空操作
 					session?.abortCompaction();
@@ -1285,6 +1859,10 @@ wss.on("connection", (ws, req) => {
 					break;
 				}
 				case "compact": {
+					if (vkContainer) {
+						void container(vkContainer).compact().catch((e) => broadcast({ type: "error", message: "容器压缩失败: " + (e instanceof Error ? e.message : String(e)) }));
+						break;
+					}
 					if (!session) { ws.send(JSON.stringify({ type: "error", message: "没有打开的会话" })); break; }
 					if (session.isCompacting) { ws.send(JSON.stringify({ type: "error", message: "压缩已在进行中" })); break; }
 					// pi 语义: compact() 会先中止进行中的回合再压缩;
@@ -1296,12 +1874,55 @@ wss.on("connection", (ws, req) => {
 					break;
 				}
 				case "model-catalog": {
+					if (vkContainer) {
+						const models = await container(vkContainer).availableModels().catch(() => [] as unknown[]);
+						if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "models", models }));
+						break;
+					}
 					const key = vk;
 					const models = await withExclusive(async () => availableModels(await syncModelSelection(key)));
 					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "models", models }));
 					break;
 				}
+				case "extension-ui-response": {
+					// The phone's answer to a container Pi's extension UI request (question/input/confirm).
+					if (vkContainer) {
+						const requestId = typeof msg.id === "string" ? msg.id : "";
+						if (!requestId) break;
+						const response: { value?: string; confirmed?: boolean; cancelled?: boolean } = {};
+						if (msg.cancelled === true) response.cancelled = true;
+						else if (typeof msg.confirmed === "boolean") response.confirmed = msg.confirmed;
+						else response.value = typeof msg.value === "string" ? msg.value : "";
+						void container(vkContainer).extensionUiResponse(requestId, response);
+						break;
+					}
+					break;
+				}
+				case "task-run": {
+					// Container task run: the phone controls the run state, stored in the container's own volume.
+					if (!vkContainer) break;
+					const change = msg.change as { kind?: string } | undefined;
+					if (!change) break;
+					try {
+						if (change.kind === "start") await container(vkContainer).setTaskRun("running");
+						else if (change.kind === "pause") await container(vkContainer).setTaskRun("paused");
+						else if (change.kind === "cancel") await container(vkContainer).setTaskRun("cancelled");
+						await broadcastContainerState(vkContainer);
+					} catch (e) {
+						if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "error", sessionFile: vk, message: "容器任务运行失败: " + (e instanceof Error ? e.message : String(e)) }));
+					}
+					break;
+				}
 				case "model": {
+					if (vkContainer) {
+						if (!msg.provider || !msg.id) break;
+						try {
+							await container(vkContainer).setModel(String(msg.provider), String(msg.id));
+							await container(vkContainer).state(); // refresh the local model cache from the container Pi
+							await broadcastContainerState(vkContainer);
+						} catch (e) { ws.send(JSON.stringify({ type: "error", message: "容器切模型失败: " + (e instanceof Error ? e.message : String(e)) })); }
+						break;
+					}
 					if (!session || !msg.provider || !msg.id) break;
 					const key = viewedKey;
 					await withExclusive(async () => {
@@ -1314,6 +1935,7 @@ wss.on("connection", (ws, req) => {
 							return ws.send(JSON.stringify({ type: "error", message: `Model not found: ${msg.provider}/${msg.id}` }));
 						}
 						await entry.session.setModel(model);
+						entry.collab?.noteSelection();
 						sendToViewing(key, { type: "state", ...(await stateOf(entry)) });
 					});
 					break;
@@ -1328,8 +1950,18 @@ wss.on("connection", (ws, req) => {
 					break;
 				}
 				case "thinking": {
+					if (vkContainer) {
+						if (!msg.level) break;
+						try {
+							await container(vkContainer).setThinkingLevel(String(msg.level));
+							await container(vkContainer).state(); // refresh the local thinkingLevel cache from the container Pi
+							await broadcastContainerState(vkContainer);
+						} catch (e) { ws.send(JSON.stringify({ type: "error", message: "容器切思考档失败: " + (e instanceof Error ? e.message : String(e)) })); }
+						break;
+					}
 					if (!session) break;
 					session.setThinkingLevel(msg.level);
+					viewedCollab()?.noteSelection(undefined, msg.level as ThinkingLevel);
 					broadcast({ type: "state", ...(await state()) });
 					break;
 				}
@@ -1337,7 +1969,8 @@ wss.on("connection", (ws, req) => {
 					const target = typeof msg.cwd === "string" && msg.cwd ? msg.cwd : cwd;
 					if (!target) { ws.send(JSON.stringify({ type:"error", requestId, message:"cwd required" })); break; }
 					const payload = await withExclusive(async () => {
-						const key = await openSession(target, undefined, true);
+						const key = await openSession(target, undefined, "new");
+						stopTermStreams(ws);
 						(ws as any).viewedKey = key;
 						return requestId ? helloPayload(undefined, pagedHistory, key) : undefined;
 					});
@@ -1345,15 +1978,49 @@ wss.on("connection", (ws, req) => {
 					break;
 				}
 				case "close": {
+					if (vkContainer) {
+						container(vkContainer).stop();
+						for (const client of clients) {
+							if ((client as WebSocket & { viewedKey?: string }).viewedKey !== vk) continue;
+							(client as unknown as { viewedKey?: string }).viewedKey = undefined;
+							client.send(JSON.stringify({ type: "closed", sessionFile: vk, requestId }));
+						}
+						break;
+					}
 					const key = vk ?? viewedKey;
+					stopTermStreams(ws);
 					await withExclusive(async () => { if (key && sessions.has(key)) { setViewed(key); await teardown(); } });
 					if (requestId && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type:"closed", sessionFile:key, requestId }));
 					break;
 				}
 				case "open": {
+					const openContainer = containerNameOf(typeof msg.cwd === "string" ? msg.cwd : "");
+					if (openContainer) {
+						try {
+							(ws as WebSocket & { viewedKey?: string }).viewedKey = `container:${openContainer}`;
+							setViewed(undefined);
+							const payload = await containerHello(openContainer);
+							if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ ...payload, requestId }));
+						} catch (error) {
+							if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "error", requestId, message: error instanceof Error ? error.message : String(error) }));
+						}
+						break;
+					}
 					if (!msg.cwd) return ws.send(JSON.stringify({ type: "error", message: "cwd required" }));
-					const payload = await withExclusive(async () => { const key = await openSession(msg.cwd, msg.sessionFile); (ws as any).viewedKey = key; return helloPayload(undefined, pagedHistory, key); });
-					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ ...payload, requestId }));
+					const payload = await withExclusive(async () => {
+						const key = await openSession(msg.cwd, msg.sessionFile);
+						if (key !== (ws as WebSocket & {viewedKey?:string}).viewedKey) stopTermStreams(ws);
+						(ws as WebSocket & {viewedKey?:string}).viewedKey = key;
+						return helloPayload(undefined, pagedHistory, key);
+					});
+					if (ws.readyState === WebSocket.OPEN) {
+						ws.send(JSON.stringify({ ...payload, requestId }));
+						const file = (ws as WebSocket & {viewedKey?:string}).viewedKey;
+						const entry = file ? sessions.get(file) : undefined;
+						entry?.collab?.ui.replay((type, data) => ws.send(JSON.stringify({type,...data,sessionFile:file})));
+						if (entry?.collab?.terminalLost) ws.send(JSON.stringify({type:"error", sessionFile:file, message:interrupted}));
+						if (entry) void offerQueue(entry);
+					}
 					break;
 				}
 				// ---- 交互协作: 手机回答 MobileUIContext 弹出的对话框(选择题/确认/输入/编辑)。 ----
@@ -1365,7 +2032,16 @@ wss.on("connection", (ws, req) => {
 					let resolved = false;
 					for (const [key,e] of sessions) {
 						if (typeof msg.sessionFile === "string" && key !== msg.sessionFile) continue;
-						if (e.collab?.ui.answer(String(msg.id), msg.value)) { resolved = true; break; }
+						if (e.collab?.ui.answer(String(msg.id), msg.value, msg.type)) { resolved = true; break; }
+					}
+					if (!resolved) ws.send(JSON.stringify({ type: "error", message: "对话框不存在或已超时" }));
+					break;
+				}
+				case "ui-batch-answer": {
+					let resolved = false;
+					for (const [key, e] of sessions) {
+						if (typeof msg.sessionFile === "string" && key !== msg.sessionFile) continue;
+						if (e.collab?.ui.answer(String(msg.id), { answers: msg.answers }, msg.type)) { resolved = true; break; }
 					}
 					if (!resolved) ws.send(JSON.stringify({ type: "error", message: "对话框不存在或已超时" }));
 					break;
@@ -1375,7 +2051,7 @@ wss.on("connection", (ws, req) => {
 					let resolved = false;
 					for (const [key,e] of sessions) {
 						if (typeof msg.sessionFile === "string" && key !== msg.sessionFile) continue;
-						if (e.collab?.ui.answer(String(msg.id), msg.answer)) { resolved = true; break; }
+						if (e.collab?.ui.answer(String(msg.id), msg.answer, msg.type)) { resolved = true; break; }
 					}
 					if (!resolved) ws.send(JSON.stringify({ type: "error", message: "对话框不存在或已超时" }));
 					break;
@@ -1383,6 +2059,11 @@ wss.on("connection", (ws, req) => {
 				// ---- 持久终端管理(terminal.*) ----
 				case "terminal-close":
 				case "shell-stop": { // shell-stop 是旧名别名
+					if (vkContainer) {
+						const r = await containerTerm(vkContainer).closeTerminal(String(msg.id ?? ""));
+						ws.send(JSON.stringify({ type: "terminal-result", ...r }));
+						break;
+					}
 					const collab = viewedCollab();
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
 					const r = await collab.closeTerminal(String(msg.id ?? ""));
@@ -1390,9 +2071,14 @@ wss.on("connection", (ws, req) => {
 					break;
 				}
 				case "terminal-interrupt": {
+					if (vkContainer) {
+						const r = await containerTerm(vkContainer).interruptTerminal(String(msg.id ?? ""));
+						ws.send(JSON.stringify({ type: "terminal-result", ...r }));
+						break;
+					}
 					const collab = viewedCollab();
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
-					const r = collab.interruptTerminal(String(msg.id ?? ""));
+					const r = await collab.interruptTerminal(String(msg.id ?? ""));
 					ws.send(JSON.stringify({ type: "terminal-result", ...r }));
 					break;
 				}
@@ -1406,15 +2092,30 @@ wss.on("connection", (ws, req) => {
 					const subs = wsTermStreams.get(ws)!;
 					if (subs.has(id)) break;
 					const sessionFile = vk ?? viewedKey;
-					const collab = sessionFile ? sessions.get(sessionFile)?.collab : undefined;
+					const subContainer = sessionFile ? containerNameOf(sessionFile) : undefined;
+					const collab = !subContainer && sessionFile ? sessions.get(sessionFile)?.collab : undefined;
+					const preview = subContainer
+						? (id: string) => containerTerm(subContainer).previewTerminal(id)
+						: (collab ? (id: string) => collab.previewTerminal(id) : undefined);
 					const sub = { previous: "", timer: null as ReturnType<typeof setInterval> | null };
-					const tick = () => {
-						if (!collab) return;
-						const r = collab.previewTerminal(id);
-						if (!r.ok || r.text === undefined) return;
+					let reading = false;
+					let first = true;
+					const tick = async () => {
+						if (!preview || reading || ws.readyState !== WebSocket.OPEN) return;
+						reading = true;
+						const r = await preview(id);
+						reading = false;
+						if (subs.get(id) !== sub || ws.readyState !== WebSocket.OPEN) return;
+						if (!r.ok || r.text === undefined) {
+							if (sub.timer) clearInterval(sub.timer);
+							subs.delete(id);
+							ws.send(JSON.stringify({ type: "terminal-result", ok: false, error: r.error }));
+							return;
+						}
 						const text = r.text;
-						if (text === sub.previous) return;
-						const reset = !text.startsWith(sub.previous);
+						if (!first && text === sub.previous) return;
+						const reset = first || !text.startsWith(sub.previous);
+						first = false;
 						const chunk = reset ? text : text.slice(sub.previous.length);
 						sub.previous = text;
 						ws.send(JSON.stringify({
@@ -1425,15 +2126,7 @@ wss.on("connection", (ws, req) => {
 						}));
 					};
 					subs.set(id, sub);
-					const first = collab?.previewTerminal(id);
-					if (first?.ok && first.text !== undefined) {
-						sub.previous = first.text;
-						ws.send(JSON.stringify({
-							type: "terminal-data", sessionFile, id,
-							text: first.text, reset: true,
-							state: first.state, commandState: first.commandState, exitCode: first.exitCode, command: first.command,
-						}));
-					}
+					void tick();
 					sub.timer = setInterval(tick, 200);
 					break;
 				}
@@ -1445,40 +2138,87 @@ wss.on("connection", (ws, req) => {
 					break;
 				}
 				case "terminal-input": {
+					if (vkContainer) {
+						const r = await containerTerm(vkContainer).writeTerminal(String(msg.id ?? ""), String(msg.data ?? ""));
+						if (!r.ok) ws.send(JSON.stringify({ type: "terminal-result", ok: false, error: r.error }));
+						break;
+					}
 					const collab = viewedCollab();
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
-					const r = collab.writeTerminal(String(msg.id ?? ""), String(msg.data ?? ""));
+					const r = await collab.writeTerminal(String(msg.id ?? ""), String(msg.data ?? ""));
 					if (!r.ok) ws.send(JSON.stringify({ type: "terminal-result", ok: false, error: r.error }));
 					break;
 				}
 				case "terminal-signal": {
+					if (vkContainer) {
+						if (String(msg.signal ?? "SIGINT").toUpperCase() === "SIGINT") {
+							const r = await containerTerm(vkContainer).interruptTerminal(String(msg.id ?? ""));
+							if (!r.ok) ws.send(JSON.stringify({ type: "terminal-result", ok: false, error: r.error }));
+						}
+						break;
+					}
 					const collab = viewedCollab();
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
 					if (String(msg.signal ?? "SIGINT").toUpperCase() === "SIGINT") {
-						const r = collab.interruptTerminal(String(msg.id ?? ""));
+						const r = await collab.interruptTerminal(String(msg.id ?? ""));
 						if (!r.ok) ws.send(JSON.stringify({ type: "terminal-result", ok: false, error: r.error }));
 					}
 					break;
 				}
 				case "terminal-view":
 				case "shell-view": { // shell-view 是旧名别名
+					if (vkContainer) {
+						const r = await containerTerm(vkContainer).previewTerminal(String(msg.id ?? ""));
+						if (r.ok) ws.send(JSON.stringify({ type: "terminal-output", sessionFile: vk, ok: true, output: r.text, state: r.state, commandState: r.commandState, exitCode: r.exitCode, command: r.command }));
+						else ws.send(JSON.stringify({ type: "error", message: r.error ?? "Unknown terminal" }));
+						break;
+					}
 					const collab = viewedCollab();
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
-					const r = collab.getTerminalOutput(String(msg.id ?? ""));
-					if (r.ok) broadcast({ type: "terminal-output", sessionFile: viewedKey, ...r });
+					const r = await collab.getTerminalOutput(String(msg.id ?? ""));
+					if (r.ok) ws.send(JSON.stringify({ type: "terminal-output", sessionFile: vk, ...r }));
 					else ws.send(JSON.stringify({ type: "error", message: r.error ?? "Unknown terminal" }));
 					break;
 				}
 				case "terminals":
 				case "shell-tasks": { // shell-tasks 是旧名别名
+					if (vkContainer) {
+						const terminals = containerTerm(vkContainer).list().map(t => ({
+							id: t.id, name: t.name, description: t.description, cwd: vk,
+							state: t.state, commandState: t.command?.state, command: t.command?.command,
+							exitCode: t.command?.state === "finished" ? t.command.exitCode : t.state === "exited" ? t.exitCode : undefined,
+							signal: undefined, startedAt: Date.now(),
+						}));
+						ws.send(JSON.stringify({ type: "terminals", sessionFile: vk, terminals }));
+						break;
+					}
 					viewedCollab()?.pushTasks();
 					break;
 				}
 				case "terminal-start":
 				case "shell-start": { // shell-start 是旧名别名
+					if (vkContainer) {
+						const r = await containerTerm(vkContainer).startTask(
+							String(msg.name ?? ""),
+							String(msg.description ?? ""),
+							String(msg.command ?? ""),
+						);
+						ws.send(JSON.stringify({ type: "terminal-start-result", ...r }));
+						if (r.ok) {
+							const terminals = containerTerm(vkContainer).list().map(t => ({
+								id: t.id, name: t.name, description: t.description, cwd: vk,
+								state: t.state, commandState: t.command?.state, command: t.command?.command,
+								exitCode: t.command?.state === "finished" ? t.command.exitCode : t.state === "exited" ? t.exitCode : undefined,
+								signal: undefined, startedAt: Date.now(),
+							}));
+							ws.send(JSON.stringify({ type: "terminals", sessionFile: vk, terminals }));
+						}
+						break;
+					}
 					const collab = viewedCollab();
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
-					const r = collab.startTask(
+					if (session) generations.end(session);
+					const r = await collab.startTask(
 						String(msg.name ?? ""),
 						String(msg.description ?? ""),
 						String(msg.command ?? ""),
@@ -1492,8 +2232,7 @@ wss.on("connection", (ws, req) => {
 					const collab = viewedCollab();
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
 					try {
-						await collab.togglePlanMode();
-						broadcast({ type: "plan-state", sessionFile: viewedKey, ...collab.getPlanState() });
+						await collab.togglePlanMode(); // 内部推送 plan-state
 					} catch (e) {
 						ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) }));
 					}
@@ -1502,6 +2241,7 @@ wss.on("connection", (ws, req) => {
 				case "plan-review": {
 					const collab = viewedCollab();
 					if (!collab) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
+					if (session) generations.end(session);
 					try { await collab.reviewPlan(); }
 					catch (e) { ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) })); }
 					break;
@@ -1549,7 +2289,7 @@ wss.on("connection", (ws, req) => {
 			}
 		} catch (e) {
 			ws.send(JSON.stringify({ type: "error", requestId, message: e instanceof Error ? e.message : String(e) }));
-		}
+		} finally { handoff.operations--; }
 	});
 		const payload = withExclusive(() => helloPayload(undefined, pagedHistory)).catch((e) => ({ type: "error", message: e.message }));
 		payload.then((p) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(p)); });
@@ -1569,7 +2309,7 @@ setInterval(() => {
 		if (key === viewedKey) continue;          // 全局查看中的不回收
 		if ([...clients].some((c) => (c as any).viewedKey === key)) continue; // 被任一连接查看的不回收
 		if (running.has(key)) continue;            // 正在跑的不回收
-		if (e.session.isStreaming) continue;       // 双保险: pi 自己的 streaming 标志
+		if (e.session.isStreaming || e.queue.busy || e.queue.failed || e.collab?.ui.pendingCount || e.collab?.active || handoff.owns(e.session)) continue;
 		if (now - e.lastActive < REAP_IDLE_MS) continue; // 还不够闲
 		try { e.unsubscribe(); } catch {}
 		try { e.session.dispose(); } catch {}
@@ -1596,18 +2336,123 @@ setInterval(() => {
 process.on("uncaughtException", (e) => console.error("uncaught:", e));
 process.on("unhandledRejection", (e) => console.error("unhandled rejection:", e));
 
-server.listen(PORT, HOST, () => {
-	const ifaces = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal);
+const socket = handoff.managed ? process.env.PI_MOBILE_SOCKET : undefined;
+
+async function restoreTerminal(owner: Owner) {
+	if (!fs.existsSync(owner.file)) {
+		// The session is gone, so nothing can be restored: drop the dead manifest and socket
+		// instead of failing every later update on a terminal nobody can attach to.
+		const stale = endpoint(path.dirname(socket!), owner.file);
+		fs.rmSync(`${stale}.json`, { force: true });
+		fs.rmSync(stale, { force: true });
+		return;
+	}
+	const manager = SessionManager.open(owner.file);
+	if (manager.getSessionId() !== owner.sessionId || manager.getCwd() !== owner.cwd ||
+		(owner.anchor && !manager.getBranch().some(entry => entry.id === owner.anchor))) throw new Error("终端会话分支已变化");
+	if (!sessions.has(owner.file)) await openSession(owner.cwd, owner.file, "background");
+	const collab = sessions.get(owner.file)?.collab;
+	if (!collab || collab.terminalLost) throw new Error("未能接回原终端");
+}
+
+handoff.listen({
+	async probe() {
+		if (!server.listening) await new Promise<void>((resolve, reject) => {
+			server.once("listening", resolve);
+			server.once("error", reject);
+		});
+		await availableModels(await getRuntime());
+		const files = generations.pending();
+		const terminals = owners(path.dirname(socket!));
+		const known = registry.list().filter((record) => !sessions.has(record.file));
+		// Queue ahead of phone reconnects, but probe must return before the guardian can promote us.
+		if (files.length || terminals.length || known.length) void withExclusive(async () => {
+			if (!await handoff.confirmColdStart()) return;
+			// Recovery first: reopening sessions must not change which records are claimed or in what order.
+			await generations.recover(files, prepareGeneration, (session, point, text) => handoff.recover(session, point, text));
+			for (const owner of terminals) {
+				try { await restoreTerminal(owner); } catch { console.error("终端会话未能自动恢复，请核对状态"); }
+			}
+			for (const record of known.slice(0, 8)) {
+				if (sessions.has(record.file)) continue;
+				if (!fs.existsSync(record.file)) { registry.remove(record.file); continue; }
+				try { await openSession(record.cwd, record.file, "background"); }
+				catch { registry.remove(record.file); }
+			}
+		});
+	},
+	/** Called once when a switch starts: an idle plan review is dropped and re-offered after the switch. */
+	release() {
+		for (const entry of sessions.values()) {
+			if (!entry.collab?.ui.pendingCount) continue;
+			entry.collab.collaboration.suspendReview();
+			if (entry.collab.ui.releasePlanReviews()) entry.collab.ui.notify("更新后会重新打开计划审阅", "info");
+			// 待答问题不受影响：不记录成回答，切换后从待办里接着答。
+			if (entry.collab.ui.releaseQuestions()) entry.collab.ui.notify("待答问题已保留，更新后可继续回答", "info");
+		}
+	},
+	async restoreTerminals() {
+		for (const owner of owners(path.dirname(socket!))) await restoreTerminal(owner);
+	},
+	activated() {
+		for (const entry of sessions.values()) entry.collab?.activate();
+	},
+	blockers(generating) {
+		// These reasons are also visible in other sessions and supervisor logs. Never include titles or tool input.
+		const reasons = new Set<string>();
+		for (const [key, entry] of sessions) {
+			const { session, queue, collab } = entry;
+			if (queue.failed) reasons.add("排队消息保存失败");
+			if (queue.busy) reasons.add("正在恢复排队消息");
+			if (collab && !collab.canTransferTerminals) reasons.add("终端尚未就绪或会话未保存");
+			if (session.isBashRunning) reasons.add("仍有命令在运行");
+			if (collab?.ui.pendingCount) reasons.add("仍有待回答问题或审批对话框");
+			else if (session.isCompacting || entry.compacting) reasons.add("正在压缩会话");
+			else if (running.has(key) || !session.isIdle) {
+				if (queue.canTransfer && !queue.held && queue.count === session.pendingMessageCount &&
+					!session.hasPendingBashMessages && handoff.canPauseGeneration(session)) generating.push(session);
+				else reasons.add("有会话仍在生成或执行工具，尚未到达安全暂停点");
+			}
+		}
+		return reasons.size ? [...reasons].join("；") : undefined;
+	},
+	notify(session, message) {
+		const entry = session.sessionFile ? sessions.get(session.sessionFile) : undefined;
+		if (entry?.session === session) entry.collab?.ui.notify(message);
+	},
+	queue(file) {
+		const entry = sessions.get(file);
+		// A queue that cannot move safely never holds up an update; it just stays out of the checkpoint.
+		if (!entry || !entry.queue.canTransfer || entry.queue.held || entry.queue.count !== entry.session.pendingMessageCount)
+			return undefined;
+		return entry.queue.ids;
+	},
+	async restore(point) {
+		if (SessionManager.open(point.file).getLeafId() !== point.leaf) throw new Error("Session history changed");
+		const key = await openSession(point.cwd, point.file);
+		const entry = sessions.get(key);
+		if (!entry?.collab || !entry.session.model || entry.session.model.provider !== point.provider || entry.session.model.id !== point.model) {
+			throw new Error("Unable to restore the original session model and collaboration");
+		}
+		const ids = entry.queue.ids;
+		const carried = point.queue;
+		const matches = !!carried && carried.length === ids.length && ids.every((id, i) => id === carried[i]);
+		if (ids.length && matches) await entry.queue.activate("handoff");
+		return entry.session;
+	},
+});
+server.listen(socket ? {path:socket} : {port:PORT,host:HOST}, () => {
+	const ifaces = Object.values(os.networkInterfaces()).flat().filter(i => i !== undefined).filter(i => i.family === "IPv4" && !i.internal);
 	const line = (s: string) => console.log(s);
 	line("┌────────────────────────────────────────────────────────");
 	line("│  pi mobile server");
 	line("└────────────────────────────────────────────────────────");
 	line(`  local:    http://127.0.0.1:${PORT}/`);
 	for (const i of ifaces) line(`  lan:      http://${i.address}:${PORT}/`);
-	if (!NO_AUTH) line(`  token:    ${TOKEN}   (saved in ~/.pi-mobile/token)`);
+	if (!NO_AUTH && !socket) line(`  token:    ${TOKEN}   (saved in ~/.pi-mobile/token)`);
 	line("");
 	line("  Phone (on the same network / via Windows host):");
-	line(`    open http://<windows-host-ip>:${PORT}/?token=${TOKEN}`);
+	if (!socket) line(`    open http://<windows-host-ip>:${PORT}/?token=${TOKEN}`);
 	line("  WSL2 note: Windows 11 forwards WSL2 localhost ports to the");
 	line("  Windows host, so the phone can use the host's LAN IP.");
 	if (process.env.DEV === "1") {
@@ -1638,3 +2483,6 @@ server.listen(PORT, HOST, () => {
 		});
 	}
 });
+
+// 容器终端是 server 的子进程（docker exec）；server 退出时主动清理，避免残留。
+process.on("exit", () => { for (const term of containerTerminals.values()) { try { term.closeAll(); } catch { /* 退出中 */ } } });

@@ -1,3 +1,5 @@
+import {aiUsageSchema,networkSchema,promptCatalogSchema,qwenUsageSchema,loginResult,skillCatalogSchema,skillBodySchema,type LoginRequest,type CockpitChange,appsSchema,cockpitSchema,sessionToolsSchema,sessionRequestsSchema,sessionTraceSchema} from "../domain/apps";
+export type SkillWritePayload={action:"read"|"edit"|"import"|"copy"|"move"|"enable"|"trash"|"restore"|"drop";scope?:"user"|"project";name?:string;fromScope?:"user"|"project";fromName?:string;toScope?:"user"|"project";toName?:string;description?:string;body?:string;hidden?:boolean;sourceDir?:string;enabled?:boolean;key?:string};
 import { z } from "zod";
 import { browseSchema, historyItemSchema, historyPageSchema, modelSchema, packSchema, portsSchema, sessionsSchema, stateSchema } from "../domain/protocol";
 
@@ -26,6 +28,24 @@ export function createApi(getToken: () => string, request: typeof fetch = (...ar
     return result.data;
   }
   return {
+    apps: (signal?:AbortSignal)=>json("/api/apps",appsSchema,{signal}),
+    cockpitLogin:(body:LoginRequest)=>json("/api/apps/cockpit/login",loginResult,{body}),
+    changeAccount:(body:CockpitChange)=>json("/api/apps/cockpit/change",z.object({ok:z.literal(true)}),{body}),
+    qwenUsage:(signal?:AbortSignal)=>json("/api/apps/qwen",qwenUsageSchema,{signal}),
+    aiUsage:(params:Record<string,string>={},signal?:AbortSignal)=>json(query("/api/apps/aiusage",params),aiUsageSchema,{signal}),
+    aiUsageBackfill:()=>json("/api/apps/aiusage/backfill",z.object({started:z.boolean()}),{body:{}}),
+    cockpit: (signal?:AbortSignal)=>json("/api/apps/cockpit",cockpitSchema,{signal}),
+    network: (signal?:AbortSignal)=>json("/api/apps/network",networkSchema,{signal}),
+    networkChange: (action:"allow"|"revoke",container:string,target:string)=>json(query("/api/apps/network",{action,container,target}),networkSchema,{body:{}}),
+    promptSources: (cwd:string|undefined,signal?:AbortSignal)=>json(cwd?query("/api/apps/prompts",{cwd}):"/api/apps/prompts",promptCatalogSchema,{signal}),
+    sessionTools: (sessionFile:string|undefined,signal?:AbortSignal)=>json(sessionFile?query("/api/apps/tools",{sessionFile}):"/api/apps/tools",sessionToolsSchema,{signal}),
+    toolSelection: (payload:{sessionFile:string;enable?:string[];disable?:string[]})=>json(query("/api/apps/tools",{sessionFile:payload.sessionFile}),sessionToolsSchema,{body:{enable:payload.enable??[],disable:payload.disable??[]}}),
+    sessionRequests: (sessionFile:string|undefined,signal?:AbortSignal)=>json(sessionFile?query("/api/apps/tools",{sessionFile,view:"requests",environment:"host"}):query("/api/apps/tools",{view:"requests",environment:"host"}),sessionRequestsSchema,{signal}),
+    sessionTrace: (sessionFile:string|undefined,signal?:AbortSignal)=>json(sessionFile?query("/api/apps/tools",{sessionFile,view:"trace",environment:"host"}):query("/api/apps/tools",{view:"trace",environment:"host"}),sessionTraceSchema,{signal}),
+    promptWrite: (payload:{layer:"global"|"project";id:string;mode?:"replace"|"append"|"disable"|"revoke";text?:string;action?:"restore"|"edit-source"|"restore-source";at?:string;expect?:string},cwd:string|undefined)=>json(cwd?query("/api/apps/prompts",{cwd}):"/api/apps/prompts",promptCatalogSchema,{body:payload}),
+    skillCatalog: (cwd:string|undefined,signal?:AbortSignal)=>json(cwd?query("/api/apps/skills",{cwd}):"/api/apps/skills",skillCatalogSchema,{signal}),
+    skillWrite: (payload:SkillWritePayload,cwd:string|undefined)=>json(cwd?query("/api/apps/skills",{cwd}):"/api/apps/skills",skillCatalogSchema,{body:payload}),
+    skillBody: (scope:"user"|"project",name:string,cwd:string|undefined)=>json(cwd?query("/api/apps/skills",{cwd}):"/api/apps/skills",skillBodySchema,{body:{action:"read",scope,name}}),
     browse: (path: string, signal?:AbortSignal) => json(query("/api/browse", {path}),browseSchema,{signal}),
     // limit 只有跨目录查询用得上：侧栏「最近会话」只要最近几条，老服务端会忽略它
     sessions: (cwd?:string, signal?:AbortSignal, limit?:number) => json(cwd ? query("/api/sessions",{cwd}) : query("/api/sessions-all",limit?{limit:String(limit)}:undefined),sessionsSchema,{signal}),
@@ -38,7 +58,8 @@ export function createApi(getToken: () => string, request: typeof fetch = (...ar
     ports: (signal?:AbortSignal) => json("/api/portproxy",portsSchema,{signal}),
     themePack: (body:{mode:"new"}|{mode:"edit";theme:unknown}) => json("/api/theme-pack",packSchema,{body}),
     themePackUrl: (ticket:string) => query("/api/theme-pack",{ticket,token:getToken()}),
-    fileUrl: (path:string,sessionFile?:string) => query("/api/file",{path,token:getToken(),...(sessionFile ? {sessionFile} : {})}),
+    fileStatus: (url:string)=>request(url,{method:'HEAD'}),
+    fileUrl: (path:string,sessionFile?:string,delivery?:string) => query("/api/file",{...(delivery ? {delivery} : {path}),token:getToken(),...(sessionFile ? {sessionFile} : {})}),
     apkUrl: () => query("/api/apk",{token:getToken()}),
     androidShell: () => json("/api/android-shell",z.object({files:z.record(z.string(),z.string())})),
     // Native service consumes the NDJSON stream. Expose an authenticated URL for other stream clients.

@@ -1,0 +1,7 @@
+.req-trace { margin-block: var(--sp-3); overflow-wrap: anywhere; }
+.req-trace .trace-list { padding: 0; list-style: none; }
+.req-trace .trace-step { border-inline-start: 2px solid var(--border); padding: var(--sp-2) var(--sp-3); }
+.req-trace .trace-send { border-inline-start-color: currentColor; }
+.req-trace .trace-step-head, .req-trace .trace-diff { display: flex; flex-wrap: wrap; gap: var(--sp-2); justify-content: space-between; }
+.req-trace .trace-summary { margin-block: var(--sp-1); }
+.req-trace .trace-diff-row { border: 1px solid var(--border); border-radius: var(--r-md); padding-inline: var(--sp-2); }

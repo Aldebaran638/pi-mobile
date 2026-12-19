@@ -1,3 +1,4 @@
+import {AppLinks,AppPage,useApplications} from "./screens/Applications";
 import {useState} from "react";
 import {Appearance,AppShell,NavToggle,ShellNav} from "./components/layout/AppShell";
 import {ImageLightbox} from "./components/overlays/ImageLightbox";
@@ -15,12 +16,13 @@ export function App() {
   const problem=useNavigationStore(s=>s.problem),pending=useNavigationStore(s=>s.pending);
   const session=useChatStore(s=>s.session),overlay=useOverlayStore(s=>s.toast),uiStatus=useOverlayStore(s=>s.uiStatus);
   const [settings,setSettings]=useState(false);
+  const apps=useApplications();
   if(!auth)return <AppShell><TokenScreen/></AppShell>;
   const cwd=route.screen==="chat"?route.target.cwd:route.screen==="sessions"?route.cwd:undefined;
   const chatVisible=route.screen==="chat"&&session?.sessionFile===route.target.sessionFile&&!pending;
-  return <AppShell sidebar={<ShellNav cwd={cwd}/>}>
+  return <AppShell sidebar={<ShellNav cwd={cwd} apps={<AppLinks apps={apps}/>}/>}>
     {!chatVisible&&<header className="topbar"><NavToggle/>{route.screen!=="home"&&<button className="icon-btn" aria-label="返回主页" onClick={()=>navigate({screen:"home"})}><Icon slot="ui.arrowLeft"/></button>}<strong>π Mobile</strong><span className="spacer"/><button className="icon-btn" aria-label="主题与设置" onClick={()=>setSettings(true)}><Icon slot="ui.moreV"/></button><Appearance/></header>}
-    {route.screen==="chat"?chatVisible?<ChatScreen key={route.target.sessionFile} sessionFile={route.target.sessionFile}/>:<main className="page read-width" role="status">{problem??"正在同步会话…"}{problem&&<p><button className="ui-btn" onClick={()=>navigate(route)}>重试</button></p>}</main>:
+    {"screen" in route && (route.screen==="cockpit"||route.screen==="qwen"||route.screen==="prompts"||route.screen==="network"||route.screen==="tools"||route.screen==="requests")?<AppPage apps={apps} screen={route.screen}/>:route.screen==="chat"?chatVisible?<ChatScreen key={route.target.sessionFile} sessionFile={route.target.sessionFile}/>:<main className="page read-width" role="status">{problem??"正在同步会话…"}{problem&&<p><button className="ui-btn" onClick={()=>navigate(route)}>重试</button></p>}</main>:
       route.screen==="browse"?<BrowseScreen cwd={route.cwd}/>:route.screen==="sessions"?<SessionsScreen cwd={route.cwd}/>:route.screen==="ports"?<PortsScreen/>:route.screen==="settings"?<SettingsScreen/>:<HomeScreen/>}
     {settings&&<SessionMenu close={()=>setSettings(false)}/>}
     <ImageLightbox/>{overlay&&<div id="toast" role="status" className="toast">{overlay}</div>}
