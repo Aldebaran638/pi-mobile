@@ -14,6 +14,7 @@ import { layerPaths, readLayers, resolveAll } from "./prompt-layers.mts";
 import { diffText, fingerprint, listHistory } from "./prompt-history.mts";
 import { listSessionTools, type SessionLike } from "./session-tools.mts";
 import { listSessionSkills, type SkillsSource } from "./session-skills.mts";
+import { disabledSkills } from "./skill-session.mts";
 import { listSourceHistory, recordSourceEdit, restoreSource, writeFileAtomic } from "./prompt-source-history.mts";
 import { applyToolSelection } from "./tool-selection.mts";
 import { writeLayer } from "./prompt-layers.mts";
@@ -146,7 +147,7 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 			}
 			// The trace is what the session really recorded around this conversation, newest first.
 			const events = (found.trace?.list() ?? []).slice(0, 40);
-			return { code: 200, body: { ...listSessionTools(session), skills: listSessionSkills(session), events } };
+			return { code: 200, body: { ...listSessionTools(session), skills: listSessionSkills(session, disabledSkills(session.sessionManager)), events } };
 		}
 		const body = await readJson(req);
 		if (!body) return { code: 400, body: { error: "请求格式不对" } };

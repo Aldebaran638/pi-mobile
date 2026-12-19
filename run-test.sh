@@ -179,6 +179,8 @@ node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/
 THINKPARAM=$?
 node --experimental-strip-types test/tool-selection-test.mts
 TSELECT=$?
+node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/skill-session-test.mts
+SKILLSESSION=$?
 node --experimental-strip-types test/host-guard-test.mts
 GUARD=$?
 node --experimental-strip-types test/network-rules-test.mts
@@ -293,6 +295,7 @@ echo "lab-trace:  $([ $LABTRACE -eq 0 ] && echo PASS || echo "FAIL (exit $LABTRA
 echo "lab-trace-view: $([ $LABTRACEVIEW -eq 0 ] && echo PASS || echo "FAIL (exit $LABTRACEVIEW)")"
 echo "thinking-param: $([ $THINKPARAM -eq 0 ] && echo PASS || echo "FAIL (exit $THINKPARAM)")"
 echo "tselect:    $([ $TSELECT -eq 0 ] && echo PASS || echo "FAIL (exit $TSELECT)")"
+echo "skill-session:$([ $SKILLSESSION -eq 0 ] && echo " PASS" || echo " FAIL (exit $SKILLSESSION)")"
 echo "host-guard: $([ $GUARD -eq 0 ] && echo PASS || echo "FAIL (exit $GUARD)")"
 echo "net-rules:  $([ $RULES -eq 0 ] && echo PASS || echo "FAIL (exit $RULES)")"
 echo "net-gateway:$([ $GATEWAY -eq 0 ] && echo " PASS" || echo " FAIL (exit $GATEWAY)")"
@@ -362,6 +365,7 @@ SUITE_STAGES=(
 	"lab-trace-view ${LABTRACEVIEW:-0}"
 	"thinking-param ${THINKPARAM:-0}"
 	"tselect ${TSELECT:-0}"
+	"skill-session ${SKILLSESSION:-0}"
 	"host-guard ${GUARD:-0}"
 	"net-rules ${RULES:-0}"
 	"net-gateway ${GATEWAY:-0}"

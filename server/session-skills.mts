@@ -1,5 +1,6 @@
 // The Skill catalog of a running session: what Pi discovered, where each one came from, and which names
 // collide. Only metadata is read here; the body is a separate, explicit read.
+import { skillCatalog, type SkillSession } from "./skill-session.mts";
 
 interface SourceInfo {
 	path: string;
@@ -38,6 +39,8 @@ export interface SessionSkill {
 	hidden: boolean;
 	/** Set when another Skill shares this name; both stay listed so the winner is visible. */
 	conflict?: string;
+	/** True when this session switched it off: it stays listed here but is no longer declared to the model. */
+	disabled?: boolean;
 }
 
 export interface SkillDiagnostic {
@@ -50,6 +53,8 @@ export interface SessionSkills {
 	skills: SessionSkill[];
 	/** Anything Pi reported while discovering: undeclared files, broken frontmatter, name collisions. */
 	diagnostics: SkillDiagnostic[];
+	/** Names this session switched off, newest record first. */
+	disabled: string[];
 	/** True when the bodies were not read: the catalog lists entries, not content. */
 	metadataOnly: true;
 }
@@ -58,8 +63,10 @@ export interface SessionSkills {
  * List the Skills this session discovered, sorted by name. Two Skills with the same name are both kept and
  * each is marked as a conflict, because the shadowed one is exactly what a reader needs to see.
  */
-export function listSessionSkills(session: SkillsSource): SessionSkills {
-	const { skills, diagnostics } = session.resourceLoader.getSkills();
+export function listSessionSkills(session: SkillsSource & SkillSession, disabled: string[] = []): SessionSkills {
+	// The session's own filter hides disabled names from the model; the reader kept aside shows all of them.
+	const { skills, diagnostics } = skillCatalog(session);
+	const off = new Set(disabled);
 	const counts = new Map<string, number>();
 	for (const skill of skills) counts.set(skill.name, (counts.get(skill.name) ?? 0) + 1);
 	const listed = skills
@@ -72,6 +79,7 @@ export function listSessionSkills(session: SkillsSource): SessionSkills {
 				scope: skill.sourceInfo.scope,
 				source: skill.sourceInfo.source,
 				hidden: skill.disableModelInvocation,
+				...(off.has(skill.name) ? { disabled: true } : {}),
 				...(shared > 1 ? { conflict: `同名 Skill 出现 ${shared} 次，实际使用哪一个由加载顺序决定` } : {}),
 			};
 		})
@@ -83,6 +91,7 @@ export function listSessionSkills(session: SkillsSource): SessionSkills {
 			message: entry.message,
 			...(entry.path ? { path: entry.path } : {}),
 		})),
+		disabled: [...off].sort(),
 		metadataOnly: true,
 	};
 }

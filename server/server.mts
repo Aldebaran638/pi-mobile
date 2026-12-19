@@ -41,6 +41,7 @@ import { ShortcutStore } from "./shortcuts.mts";
 import { AliasStore } from "./directory-aliases.mts";
 import { CONTAINER_TITLE, ContainerChat, containerFileSize, containerHistory, containerNameOf, containerPath, readContainerFile } from "./container-chat.mts";
 import { ContainerTerminal } from "./container-terminal.mts";
+import { bindSkillFilter, disabledSkills } from "./skill-session.mts";
 
 configureModelNetwork();
 
@@ -709,6 +710,9 @@ async function openSession(targetCwd: string, sessionFile?: string, mode: "view"
 	});
 	const key = result.session.sessionFile;
 	if (!key) throw new Error("session has no file path");
+	// Per-session Skill disabling: the session record decides which names the model is told about. Nothing
+	// on disk moves, so other sessions and the Skill manager keep seeing the full catalog.
+	bindSkillFilter(result.session, disabledSkills(manager));
 	let queue: MessageQueue;
 	try {
 		queue = new MessageQueue(path.join(TOKEN_DIR, "queues"), result.session,

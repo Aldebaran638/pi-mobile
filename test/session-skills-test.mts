@@ -57,7 +57,7 @@ assert.ok(view.skills.every((entry) => !("body" in entry) && !("content" in entr
 assert.ok(view.skills.every((entry) => typeof entry.description === "string"));
 
 // An environment with no Skills is a valid answer.
-const empty = listSessionSkills({ resourceLoader: { getSkills: () => ({ skills: [], diagnostics: [] }) } });
-assert.deepEqual(empty, { skills: [], diagnostics: [], metadataOnly: true });
+const empty = listSessionSkills({ resourceLoader: { getSkills: () => ({ skills: [], diagnostics: [] }) }, sessionManager: { getBranch: () => [], appendCustomEntry: () => "" } });
+assert.deepEqual(empty, { skills: [], diagnostics: [], disabled: [], metadataOnly: true });
 
 console.log("PASS session skills: discovery, provenance, shared names marked on every entry, no bodies");
