@@ -22,6 +22,7 @@ export function wireExperimentControl(session: ControlSession, pause: PauseContr
 	const previousOnPayload = session.agent.onPayload;
 	session.agent.onPayload = async (payload, model) => {
 		if (pause.pendingId("send")) {
+			pause.captureScene("send", payload);
 			const decision = await pause.awaitResolution("send");
 			if (decision === "stop") throw new Error("实验暂停：已停止向模型发送");
 		}
@@ -30,9 +31,15 @@ export function wireExperimentControl(session: ControlSession, pause: PauseContr
 	const previousBeforeTool = session.agent.beforeToolCall;
 	session.agent.beforeToolCall = async (context, signal) => {
 		if (pause.pendingId("tool")) {
+			pause.captureScene("tool", context);
 			const decision = await pause.awaitResolution("tool");
 			if (decision === "stop") return { block: true, reason: "实验暂停：已停止工具执行" };
 		}
-		return previousBeforeTool ? previousBeforeTool(context, signal) : undefined;
+		const result = previousBeforeTool ? previousBeforeTool(context, signal) : undefined;
+		// The tool runs only when the hook does not block it (result undefined); mark its side effect
+		// started so an unknown result is not auto-retried.
+		const toolCallId = (context as { toolCall?: { id?: string } })?.toolCall?.id;
+		if (toolCallId && (await result) === undefined) pause.markSideEffectStarted(toolCallId);
+		return result;
 	};
 }

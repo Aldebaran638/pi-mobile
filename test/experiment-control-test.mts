@@ -51,6 +51,15 @@ try {
 	await session.prompt("reply again", { expandPromptTemplates: false });
 	assert.equal(received, 1, "an action with no pending pause is unaffected");
 
+	// Scene: a send pause that stops keeps the captured payload, so a reconnect can inspect what was held.
+	const scenePauseId = pause.setPause("send");
+	const scenePrompt = session.prompt("reply scene", { expandPromptTemplates: false });
+	await new Promise((r) => setTimeout(r, 50));
+	pause.resolve(scenePauseId, "stop");
+	await scenePrompt.catch(() => {}); // the stop throws inside the send; the scene is preserved
+	assert.ok(pause.scene("send"), "the held send scene is captured");
+	assert.equal(received, 1, "the stopped send never reached the fixture");
+
 	// Tool pause: beforeToolCall is held until resolved; stop rejects with a reason.
 	const toolPauseId = pause.setPause("tool");
 	const toolPromise = session.agent.beforeToolCall!({ toolCall: { name: "bash" } }, undefined);

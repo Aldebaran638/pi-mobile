@@ -66,4 +66,37 @@ import { createPauseController } from "../server/experiment-pause.mts";
 	assert.equal(await pause.awaitResolution("send"), "continue", "after clear the hook proceeds");
 }
 
-console.log("PASS experiment pause: next-boundary effect, in-flight proceeds, step re-pauses, stop, cross-boundary isolation, clear");
+// The scene is captured while a pause holds the action and survives the stop, so a reconnect can inspect it.
+{
+	const pause = createPauseController();
+	const id = pause.setPause("send");
+	pause.captureScene("send", { prompt: "the held input" });
+	const decision = pause.awaitResolution("send");
+	pause.resolve(id, "stop");
+	assert.equal(await decision, "stop");
+	assert.deepEqual(pause.scene("send"), { prompt: "the held input" }, "the held scene is preserved after a stop");
+}
+
+// A side effect that started but whose result is unknown is never auto-retried; a known result clears it.
+{
+	const pause = createPauseController();
+	pause.markSideEffectStarted("tool-1");
+	pause.markSideEffectStarted("tool-2");
+	pause.markSideEffectDone("tool-1");
+	assert.deepEqual(pause.unknownSideEffects(), ["tool-2"], "only the still-unknown effect remains");
+	pause.markSideEffectDone("tool-2");
+	assert.deepEqual(pause.unknownSideEffects(), [], "a known result clears the unknown state");
+}
+
+// A repeated or stale resolve is a no-op: the decision is delivered exactly once.
+{
+	const pause = createPauseController();
+	const id = pause.setPause("send");
+	const decision = pause.awaitResolution("send");
+	pause.resolve(id, "continue");
+	pause.resolve(id, "stop"); // stale: the pause is already gone
+	assert.equal(await decision, "continue", "the first decision wins, the repeat is dropped");
+	assert.equal(pause.pendingId("send"), undefined);
+}
+
+console.log("PASS experiment pause: next-boundary effect, in-flight proceeds, step re-pauses, stop, cross-boundary isolation, clear, scene preservation, unknown side effects, command dedup");
