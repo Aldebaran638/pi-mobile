@@ -71,11 +71,12 @@ export interface LabExtensionSpec {
 
 /**
  * Render the self-contained Pi-extension source for a spec. The returned string is a valid module
- * with a default-exported factory `(pi) => {...}` that: registers a model-callable consult tool and
- * a codemode designer it reaches through `ctx.executeTool` (one parent-child link, recursion-bounded,
- * never a second hidden execution flow); observes `tool_execution_end` and appends a detector
- * fingerprint to the relay (result "unknown" when not observed); and marks `agent_settled` so the
- * evaluator knows the run finished. The stableHash/callFingerprint bodies are inlined verbatim from
+ * with a default-exported factory `(pi) => {...}` that observes `tool_execution_end` and appends a
+ * detector fingerprint to the relay (result "unknown" when not observed), and marks `agent_settled`
+ * so the evaluator knows the run finished. When the spec declares a consult_designer tool it also
+ * registers that model-callable tool and the codemode designer it reaches through `ctx.executeTool`
+ * (one parent-child link, recursion-bounded, never a second hidden execution flow); an observe-only
+ * spec registers no tool at all. The stableHash/callFingerprint bodies are inlined verbatim from
  * the exports above so the extension and the run loop agree on every digest.
  */
 export function renderLabExtension(spec: LabExtensionSpec): string {
@@ -90,39 +91,8 @@ export function renderLabExtension(spec: LabExtensionSpec): string {
 		return { tool, argsHash: stableHash(args), resultHash: result === undefined ? "unknown" : stableHash(result), isError: Boolean(isError) };
 	}
 `;
-	return `// Lab extension ${spec.id} @ ${spec.version} (rendered by Pi Mobile; self-contained, installed into an isolated experiment agentDir).
-// ${spec.description}
-import { appendFileSync, mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import { createHash } from "node:crypto";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-
-const RELAY = ${JSON.stringify(spec.relayPath)};
-const MAX_CONSULT_DEPTH = 1; // the model reaches the designer once; a deeper chain is a bug, not a feature.
-let consultDepth = 0;
-
-${hashBody}
-${fingerprintBody}
-
-function appendRelay(line) {
-	try { mkdirSync(dirname(RELAY), { recursive: true }); appendFileSync(RELAY, JSON.stringify(line) + "\\n", "utf8"); }
-	catch { /* a relay write failure must not kill the session; the run loop reads what landed */ }
-}
-
-export default function (pi) {
-	// Read-only observation: every tool call the model makes becomes a detector fingerprint. No
-	// request is modified here; the loop that decides to stop is on the Mobile run-loop side.
-	pi.on("tool_execution_end", (event) => {
-		appendRelay({ kind: "tool", call: callFingerprint(event.toolName, event.args, event.result, event.isError), durationMs: event.durationMs, at: Date.now() });
-	});
-
-	// The evaluator hook point: the run finished (or was aborted). The evaluator itself is a stub
-	// for the contract; a real evaluator reads the relay and scores the run, staying out of the
-	// model's context entirely.
-	pi.on("agent_settled", (event) => {
-		appendRelay({ kind: "settled", aborted: event.aborted, at: Date.now() });
-	});
-
+	const wantsDesigner = (spec.tools ?? []).some((tool) => tool.name === "consult_designer");
+	const toolBlock = wantsDesigner ? `
 	// The designer the consult tool reaches. Codemode: callable from the consult tool through
 	// ctx.executeTool but NOT declared to the model, so the model only ever sees consult_designer.
 	pi.registerTool({
@@ -160,6 +130,41 @@ export default function (pi) {
 			return { content: [{ type: "text", text }] };
 		},
 	});
+` : "";
+	return `// Lab extension ${spec.id} @ ${spec.version} (rendered by Pi Mobile; self-contained, installed into an isolated experiment agentDir).
+// ${spec.description}
+import { appendFileSync, mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { createHash } from "node:crypto";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
+const RELAY = ${JSON.stringify(spec.relayPath)};
+const MAX_CONSULT_DEPTH = 1; // the model reaches the designer once; a deeper chain is a bug, not a feature.
+let consultDepth = 0;
+
+${hashBody}
+${fingerprintBody}
+
+function appendRelay(line) {
+	try { mkdirSync(dirname(RELAY), { recursive: true }); appendFileSync(RELAY, JSON.stringify(line) + "\\n", "utf8"); }
+	catch { /* a relay write failure must not kill the session; the run loop reads what landed */ }
+}
+
+export default function (pi) {
+	// Read-only observation: every tool call the model makes becomes a detector fingerprint. No
+	// request is modified here; the loop that decides to stop is on the Mobile run-loop side.
+	pi.on("tool_execution_end", (event) => {
+		appendRelay({ kind: "tool", call: callFingerprint(event.toolName, event.args, event.result, event.isError), durationMs: event.durationMs, at: Date.now() });
+	});
+
+	// The evaluator hook point: the run finished (or was aborted). The evaluator itself is a stub
+	// for the contract; a real evaluator reads the relay and scores the run, staying out of the
+	// model's context entirely.
+	pi.on("agent_settled", (event) => {
+		appendRelay({ kind: "settled", aborted: event.aborted, at: Date.now() });
+	});
+
+${toolBlock}
 }
 `;
 }
@@ -182,7 +187,7 @@ export function installLabExtension(agentDir: string, spec: LabExtensionSpec): s
 	mkdirSync(extDir, { recursive: true });
 	const extPath = join(extDir, `lab-${spec.id}.ts`);
 	writeFileSync(extPath, renderLabExtension(spec), "utf8");
-	writeFileSync(join(extDir, ".lab-versions.json"), JSON.stringify({ [spec.id]: spec } satisfies Record<string, LabVersionMarker>), "utf8");
+	writeFileSync(join(extDir, ".lab-versions.json"), JSON.stringify({ [spec.id]: { id: spec.id, version: spec.version, description: spec.description } } satisfies Record<string, LabVersionMarker>), "utf8");
 	return extPath;
 }
 
@@ -196,6 +201,25 @@ export function readLabExtensionVersion(agentDir: string, id: string): LabVersio
 	} catch {
 		return undefined;
 	}
+}
+
+/** The version a lab run pins, recorded so the run is reproducible. */
+export interface LabExtensionPin {
+	id: string;
+	version: string;
+	description: string;
+}
+
+/**
+ * Install a spec into an isolated agentDir and read back the version it pinned. Returns the pin so
+ * the lab run can record exactly which extension version it used, making the run reproducible. The
+ * pin is the single source of truth for "what loaded"; a run never re-renders or re-pins mid-flight.
+ */
+export function pinLabExtension(agentDir: string, spec: LabExtensionSpec): LabExtensionPin {
+	installLabExtension(agentDir, spec);
+	const marker = readLabExtensionVersion(agentDir, spec.id);
+	if (!marker) throw new Error(`扩展 ${spec.id} 固定失败：装进 ${agentDir} 后读不回版本`);
+	return { id: marker.id, version: marker.version, description: marker.description };
 }
 
 /**

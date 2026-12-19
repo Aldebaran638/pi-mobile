@@ -55,7 +55,7 @@ await check("installLabExtension writes the extension and a pinned version marke
 });
 
 // ---- render is a loadable, correct Pi extension --------------------------
-const rendered = renderLabExtension({ id: "designer", version: "1.0.0", description: "demo", relayPath });
+const rendered = renderLabExtension({ id: "designer", version: "1.0.0", description: "demo", relayPath, tools: [{ name: "consult_designer", description: "consult the design advisor" }] });
 await check("rendered extension declares the consult (direct) and designer (codemode) tools and observers", () => {
 	assert.match(rendered, /name: "consult_designer"/);
 	assert.match(rendered, /name: "designer"/);
@@ -63,6 +63,13 @@ await check("rendered extension declares the consult (direct) and designer (code
 	assert.match(rendered, /exposure: "codemode"/);
 	assert.match(rendered, /pi\.on\("tool_execution_end"/);
 	assert.match(rendered, /pi\.on\("agent_settled"/);
+});
+await check("an observe-only spec renders no tool registration", () => {
+	const observeOnly = renderLabExtension({ id: "obs", version: "1.0.0", description: "observe", relayPath, tools: [] });
+	assert.doesNotMatch(observeOnly, /name: "consult_designer"/);
+	assert.doesNotMatch(observeOnly, /name: "designer"/);
+	assert.match(observeOnly, /pi\.on\("tool_execution_end"/);
+	assert.match(observeOnly, /pi\.on\("agent_settled"/);
 });
 
 // ---- drive the rendered extension with a stub pi -------------------------
