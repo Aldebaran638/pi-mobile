@@ -1,0 +1,88 @@
+// Network rules for the phone: what is allowed, what was refused and why, and per-container edits only.
+import {useCallback,useMemo,useState} from "react";
+import type {NetworkRule} from "../domain/apps";
+import {useRequest} from "../hooks/useRequest";
+import {api} from "../store/runtime";
+import {notify} from "../store/stores";
+import "./screens.css";
+
+const SOURCE_LABEL:Record<string,string>={
+  "global-deny":"全局禁止","container-deny":"容器禁止","global-allow":"全局允许","container-allow":"容器允许","no-match":"未命中，默认拒绝",
+};
+
+function ruleText(rule:NetworkRule){return rule.port?`${rule.host}:${rule.port}`:rule.host;}
+
+export default function NetworkRules(){
+  // revision re-runs the read after a write: calling the loader by hand would not update the screen.
+  const [revision,setRevision]=useState(0);
+  const load=useCallback((signal:AbortSignal)=>api.network(signal),[]);
+  const {data,error,loading}=useRequest(load,revision);
+  const [container,setContainer]=useState("pi-mobile-dev");
+  const [target,setTarget]=useState("");
+  const [busy,setBusy]=useState(false);
+  const state=useMemo(()=>data,[data]);
+
+  const change=async(action:"allow"|"revoke",value:string)=>{
+    const needle=value.trim();
+    if(!needle){notify("先填目标，例如 registry.npmjs.org 或 10.0.0.5:8080");return;}
+    setBusy(true);
+    try{
+      await api.networkChange(action,container.trim(),needle);
+      setRevision(value=>value+1);
+      notify(action==="allow"?`已为 ${container} 放行 ${needle}`:`已撤销 ${needle}`);
+    }catch(cause){
+      notify(cause instanceof Error?cause.message:"改规则失败");
+    }finally{setBusy(false);}
+  };
+
+  const own=state?.rules.containers[container.trim()]??[];
+  const conflicts=state?.conflicts.filter(item=>item.container===container.trim())??[];
+
+  return <section className="screen network-rules">
+    <header className="screen-head">
+      <h1>网络规则</h1>
+      <p>全局层只能查看；这里只能改指定容器的放行项。被全局禁止覆盖时会被标出来。</p>
+    </header>
+    <label className="ui-field">容器
+      <input className="ui-input" aria-label="容器名" value={container} onChange={event=>setContainer(event.target.value)}/>
+    </label>
+    {error&&<p role="alert" className="error">{error}</p>}
+    {loading&&<p className="muted">正在读取…</p>}
+    {state&&<>
+      {conflicts.length>0&&<ul className="net-conflicts" role="alert">
+        {conflicts.map(item=><li key={item.target}>{item.target} 已被全局禁止规则覆盖，这条放行不会生效。</li>)}
+      </ul>}
+      <h2>这个容器的放行</h2>
+      <ul className="net-list">
+        {own.length===0&&<li className="muted">还没有只属于这个容器的规则。</li>}
+        {own.map(rule=><li key={ruleText(rule)}>
+          <span className={rule.allow?"net-allow":"net-deny"}>{rule.allow?"放行":"禁止"}</span>
+          <code>{ruleText(rule)}</code>
+          <button type="button" className="ui-btn" disabled={busy} onClick={()=>void change("revoke",ruleText(rule))}>撤销</button>
+        </li>)}
+      </ul>
+      <div className="net-add">
+        <input className="ui-input" aria-label="要放行的目标" placeholder="registry.npmjs.org 或 10.0.0.5:8080" value={target} onChange={event=>setTarget(event.target.value)}/>
+        <button type="button" className="ui-btn primary" disabled={busy} onClick={()=>void change("allow",target)}>仅为这个容器放行</button>
+      </div>
+      <h2>全局规则</h2>
+      <ul className="net-list readonly">
+        {state.rules.global.map(rule=><li key={`g-${ruleText(rule)}`}>
+          <span className={rule.allow?"net-allow":"net-deny"}>{rule.allow?"放行":"禁止"}</span>
+          <code>{ruleText(rule)}</code>
+          <small className="muted">只读</small>
+        </li>)}
+      </ul>
+      <h2>最近被拒</h2>
+      <ul className="net-list">
+        {state.rejections.length===0&&<li className="muted">没有拒绝记录。</li>}
+        {state.rejections.map((item,index)=><li key={`${item.at}-${item.target}-${index}`}>
+          <code>{item.target}</code>
+          <small className="muted">{new Date(item.at).toLocaleString()} · {SOURCE_LABEL[item.source]??item.source}</small>
+          <small className="muted">{item.reason}</small>
+          <button type="button" className="ui-btn" disabled={busy} onClick={()=>void change("allow",item.target)}>仅为这个容器放行</button>
+        </li>)}
+      </ul>
+    </>}
+  </section>;
+}
