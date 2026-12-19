@@ -1,0 +1,20 @@
+.dialog-overlay { grid-template-columns: minmax(0,1fr); }
+.dialog-card {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: var(--sp-2);
+  width: min(100%,560px); max-height: 90dvh; overflow: auto; overscroll-behavior: contain;
+  background: var(--surface-1); box-shadow: var(--shadow-lg); border-radius: var(--radius-lg);
+  padding: var(--sp-4); overflow-wrap: anywhere;
+}
+.dialog-card .modal-header small { white-space: nowrap; color: var(--muted); }
+.dialog-card .dialog-opt { white-space: normal; height: auto; text-align: start; }
+.dialog-card .dialog-opt[aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: var(--accent-bg); }
+.dialog-card .page-actions { margin: 0; }
+.dialog-card .page-actions button { flex: 1; padding-inline: var(--sp-1); }
+.dialog-card [role=alert] { color: var(--red-ink); background: var(--red-bg); padding: var(--sp-2); }
+.batch-dots { display: flex; gap: var(--sp-1); }
+.batch-dots button { flex: 1; min-width: 0; border: none; background: none; height: var(--touch-target); padding: 0; color: var(--muted); }
+.batch-dots button[data-done] { color: var(--accent); }
+.batch-dots button[aria-selected=true] { background: var(--accent-bg); border-radius: var(--radius-lg); color: var(--accent); font-weight: bold; }
+@media (max-width:600px) {
+  .dialog-card { border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding-bottom: calc(var(--sp-4) + var(--safe-b)); }
+}

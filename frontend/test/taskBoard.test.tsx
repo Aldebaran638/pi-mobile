@@ -1,0 +1,150 @@
+import {act,cleanup,fireEvent,render,screen} from "@testing-library/react";
+import {afterEach,expect,test,vi} from "vitest";
+import {TaskPanel} from "../src/components/overlays/TaskPanel";
+import {messageSchema} from "../src/domain/protocol";
+import type {TaskBoard} from "../src/domain/taskBoard";
+import {receive} from "../src/store/receive";
+import {send} from "../src/store/runtime";
+import {useChatStore} from "../src/store/stores";
+
+vi.mock("../src/store/runtime",()=>({send:vi.fn(()=>true)}));
+const sessionFile="/job/session.jsonl";
+const row={id:"T04",group:"T · 任务",text:"编辑步骤",status:"active"} as const;
+const board:TaskBoard={revision:"v1",mode:"on",steps:[],project:[row,{...row,id:"T05",status:"done",text:"恢复"}]};
+const props={board,sessionFile,close:vi.fn()};
+const button=(name:string)=>screen.getByRole<HTMLButtonElement>("button",{name});
+afterEach(()=>{cleanup();vi.clearAllMocks();useChatStore.setState({taskResult:undefined,board:undefined,session:undefined});});
+
+test("split is a revision-checked single operation; preserve draft until the server confirms",()=>{
+  render(<TaskPanel {...props}/>);
+  fireEvent.click(button("展开 T04"));
+  expect(button("上移").disabled).toBe(true);
+  fireEvent.click(button("拆分"));
+  const draft=screen.getByRole("textbox");
+  fireEvent.change(draft,{target:{value:"一步"}});
+  expect(button("保存").disabled).toBe(true);
+  fireEvent.change(draft,{target:{value:"一步\n 二步"}});
+  fireEvent.click(button("保存"));
+  const message=vi.mocked(send).mock.calls[0]?.[0];
+  expect(message).toMatchObject({type:"task-edit",sessionFile,revision:"v1",edit:{list:"project",change:{kind:"split",id:"T04",parts:["一步","二步"]}}});
+  if(message?.type!=="task-edit")throw new Error("missing task edit");
+  act(()=>useChatStore.setState({taskResult:{requestId:"unrelated"}}));
+  expect(screen.getByRole("textbox")).toBe(draft);
+  act(()=>useChatStore.setState({taskResult:{requestId:message.requestId}}));
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+test("a newer board prevents stale writes without discarding text",()=>{
+  const view=render(<TaskPanel {...props}/>);
+  fireEvent.click(button("展开 T04"));fireEvent.click(button("改名"));
+  fireEvent.change(screen.getByRole("textbox"),{target:{value:"我正在改"}});
+  view.rerender(<TaskPanel {...props} board={{...board,revision:"v2"}}/>);
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("我正在改");
+  expect(button("保存").disabled).toBe(true);
+  expect(send).not.toHaveBeenCalled();
+});
+
+test("destructive actions need confirmation, protected tasks only permit a status change",()=>{
+  const view=render(<TaskPanel {...props}/>);
+  fireEvent.click(button("展开 T04"));fireEvent.click(button("删除"));
+  expect(send).not.toHaveBeenCalled();fireEvent.click(button("取消"));
+  view.rerender(<TaskPanel {...props} board={{...board,project:[{...row,group:"L · 需用户明确授权"}]}}/>);
+  expect(screen.queryByText("删除")).toBeNull();
+  fireEvent.click(button("blocked"));
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({edit:{list:"project",change:{kind:"status",id:"T04",status:"blocked"}}}));
+});
+
+test("project execution needs a separate confirmation; the panel shows evidence and pause controls",()=>{
+  const view=render(<TaskPanel {...props}/>);
+  fireEvent.click(button("开始"));
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(button("确认执行"));
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({edit:{list:"project",change:{kind:"start"}}}));
+  const message=vi.mocked(send).mock.calls[0]?.[0];
+  if(message?.type!=="task-edit")throw new Error("missing start command");
+  act(()=>useChatStore.setState({taskResult:{requestId:message.requestId}}));
+  view.rerender(<TaskPanel {...props} board={{...board,project:[{...row,result:"检查通过",next:"写文档"}],run:{state:"running",list:"project",reason:"自动推进中"}}}/>);
+  fireEvent.click(button("展开 T04"));
+  expect(screen.getByText("检查通过")).toBeTruthy();
+  expect(screen.getByText("写文档")).toBeTruthy();
+  fireEvent.click(button("暂停"));
+  expect(send).toHaveBeenLastCalledWith(expect.objectContaining({edit:{list:"project",change:{kind:"pause"}}}));
+});
+
+test("task mode is off until the user turns it on, and start is unreachable while off",()=>{
+  const view=render(<TaskPanel {...props} board={{...board,mode:"off"}}/>);
+  expect(screen.queryByText("开始")).toBeNull();
+  fireEvent.click(screen.getByRole<HTMLInputElement>("checkbox",{name:"任务模式"}));
+  expect(send).toHaveBeenCalledWith({type:"task-mode",sessionFile,enabled:true});
+  view.rerender(<TaskPanel {...props} board={board}/>);
+  expect(button("开始")).toBeTruthy();
+  fireEvent.click(button("开始"));
+  fireEvent.click(button("确认执行"));
+  expect(send).toHaveBeenLastCalledWith(expect.objectContaining({edit:{list:"project",change:{kind:"start"}}}));
+});
+
+test("one tree counts roots only and keeps import and audit out of the everyday view",()=>{
+  render(<TaskPanel {...props} board={{...board,project:[...board.project,{...row,id:"P01",parent:"T04",text:"子任务"}],review:[{id:"T04",reason:"历史差异"}]}}/>);
+  expect(screen.queryByText(/导入项目清单|迁移待复核/)).toBeNull();
+  fireEvent.click(button("展开 T04"));
+  expect(screen.getAllByText("子任务").length).toBeGreaterThan(0);
+  fireEvent.click(button("done"));
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({edit:{list:"project",change:{kind:"status",id:"T04",status:"done"}}}));
+  const message=vi.mocked(send).mock.calls[0]?.[0];
+  if(message?.type!=="task-edit")throw new Error("missing edit");
+  act(()=>useChatStore.setState({taskResult:{requestId:message.requestId}}));
+  fireEvent.click(button("清单管理"));
+  expect(button("导入项目清单")).toBeTruthy();
+  fireEvent.click(button("导出 Markdown"));
+  expect(vi.mocked(send)).toHaveBeenCalledWith(expect.objectContaining({type:"task-export",sessionFile}));
+  expect(screen.getByText(/迁移待复核/)).toBeTruthy();
+});
+
+const historyBook={id:"B12345",version:1,status:"approved" as const,tasks:["U111111"],
+  draft:{requirement:"T04",title:"批量问答",purpose:"减少来回追问",outcome:"一次答完",current:"已支持 2–8 题",
+    scope:["统一提交"],outOfScope:["多 Agent"],risks:["草稿丢失"],permissions:["无"],
+    acceptance:[{id:"A1",text:"草稿可恢复",check:"刷新后仍可继续"}],
+    breakdown:[{text:"存草稿",acceptance:["A1"]}]},
+  progress:{A1:{state:"met" as const,tasks:[{...row,id:"U111111",status:"done" as const,text:"存草稿",result:"已核对",proof:"uploads/B99151-inbox.png"}]}}};
+
+test("an old task book is reference only: no approval, details under 清单管理",()=>{
+  render(<TaskPanel {...props} board={{...board,book:historyBook}}/>);
+  // 历史任务书不再占用需求列表首屏，也不再提供任何批准入口。
+  expect(screen.queryByText(/任务书 B12345/)).toBeNull();
+  expect(screen.queryByText("批准并执行")).toBeNull();
+  fireEvent.click(button("清单管理"));
+  fireEvent.click(screen.getByText(/历史任务书 · B12345 v1/));
+  fireEvent.click(screen.getByText(/任务书 B12345 · v1/).closest("button")!);
+  expect(screen.getByText(/如何核对：刷新后仍可继续/)).toBeTruthy();
+  expect(screen.getByText(/已批准任务 U111111/)).toBeTruthy();
+  expect(screen.queryByRole("combobox",{name:/执行模型/})).toBeNull();
+  expect(screen.queryByText("仅批准计划")).toBeNull();
+  const link=screen.getByRole("link",{name:/证据 · B99151-inbox.png/});
+  expect(link.getAttribute("href")).toBe("uploads/B99151-inbox.png");
+  expect(vi.mocked(send).mock.calls.filter(([m])=>m.type==="task-edit")).toHaveLength(0);
+});
+
+test("a later version shows what changed against the previous one",()=>{
+  const book={...historyBook,version:2,baseVersion:1,
+    changes:[{field:"scope",kind:"added" as const,now:"新范围"},{field:"risks",kind:"removed" as const,was:"旧风险"}]};
+  render(<TaskPanel {...props} board={{...board,book}}/>);
+  fireEvent.click(button("清单管理"));
+  fireEvent.click(screen.getByText(/历史任务书 · B12345 v2/));
+  fireEvent.click(screen.getByText(/任务书 B12345 · v2/).closest("button")!);
+  expect(screen.getByText(/与 v1 相比 · 2 处变化/)).toBeTruthy();
+  const diff=document.querySelector(".book-diff")!;
+  expect(diff.textContent).toContain("新范围");
+  expect(diff.textContent).toContain("旧风险");
+  expect(diff.querySelector("li[data-kind=added]")).toBeTruthy();
+  expect(diff.querySelector("li[data-kind=removed]")).toBeTruthy();
+});
+
+test("wire board is validated and scoped to the current session",()=>{
+  useChatStore.setState({session:{sessionFile,open:true,streaming:false,compacting:false,sessionTitle:"demo",model:null,permissionMode:"ask",contextUsage:null,drift:false}});
+  const frame={type:"task-state",sessionFile,board};
+  receive(messageSchema.parse({...frame,sessionFile:"/other"}));
+  expect(useChatStore.getState().board).toBeUndefined();
+  receive(messageSchema.parse(frame));
+  expect(useChatStore.getState().board).toEqual(board);
+  expect(messageSchema.safeParse({...frame,board:{...board,steps:[{...row,status:"unknown"}]}}).success).toBe(false);
+});

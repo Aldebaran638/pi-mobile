@@ -1,0 +1,2 @@
+.auto-reminder summary > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.auto-reminder .reminder-task, .sys .reminder-task { flex: none; white-space: nowrap; border: none; background: none; color: var(--accent); padding: var(--sp-1); font-size: .85rem; }
