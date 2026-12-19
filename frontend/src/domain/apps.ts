@@ -133,6 +133,17 @@ export const traceEventSchema=z.object({
   summary:z.string(),
   diff:z.object({before:z.string(),after:z.string()}).optional(),
 });
+export const sessionSkillSchema=z.object({
+  name:z.string(),description:z.string(),filePath:z.string(),scope:z.string(),source:z.string(),
+  hidden:z.boolean(),disabled:z.boolean().optional(),conflict:z.string().optional(),
+  attachments:z.array(z.object({folder:z.string(),files:z.array(z.string())})).default([]),
+});
+export const sessionSkillsSchema=z.object({
+  skills:z.array(sessionSkillSchema),
+  diagnostics:z.array(z.object({type:z.string(),message:z.string(),path:z.string().optional()})).default([]),
+  disabled:z.array(z.string()).default([]),
+  metadataOnly:z.literal(true),
+});
 export const sessionToolsSchema=z.object({
   tools:z.array(sessionToolSchema),
   extensions:z.array(sessionExtensionSchema),
@@ -141,6 +152,7 @@ export const sessionToolsSchema=z.object({
   warnings:z.array(z.object({path:z.string(),warning:z.string()})).default([]),
   events:z.array(traceEventSchema).default([]),
   selection:z.object({active:z.array(z.string()),rejected:z.array(z.object({name:z.string(),reason:z.string()})),changed:z.boolean()}).optional(),
+  skills:sessionSkillsSchema.optional(),
 });
 export type SessionToolsView=z.infer<typeof sessionToolsSchema>;
 export const requestSnapshotSchema=z.object({

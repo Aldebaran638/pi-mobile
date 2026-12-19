@@ -15,7 +15,7 @@ import { diffText, fingerprint, listHistory } from "./prompt-history.mts";
 import { listSessionTools, type SessionLike } from "./session-tools.mts";
 import { listSessionSkills, type SkillsSource } from "./session-skills.mts";
 import { disabledSkills, setDisabledSkills } from "./skill-session.mts";
-import { editSkillBody } from "./skill-session-edit.mts";
+import { editSkillBody, readSkillBody } from "./skill-session-edit.mts";
 import { listSourceHistory, recordSourceEdit, restoreSource, writeFileAtomic } from "./prompt-source-history.mts";
 import { applyToolSelection } from "./tool-selection.mts";
 import { writeLayer } from "./prompt-layers.mts";
@@ -95,6 +95,17 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 			return { code: 200, body: { cleared, retention: "仅本次进程内存，重启后为空", capacity: inspection?.capacity() ?? 400 } };
 		}
 		if (req.method === "GET") {
+			// The body as it is on disk right now, located through this session (so the cwd is never guessed).
+			if (url.searchParams.get("view") === "skill") {
+				const name = url.searchParams.get("name") ?? "";
+				const cwd = session.sessionManager.getHeader()?.cwd ?? process.cwd();
+				const agentDir = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent");
+				try {
+					return { code: 200, body: readSkillBody(session, { cwd, agentDir }, name) };
+				} catch (error) {
+					return { code: 400, body: { error: error instanceof Error ? error.message : String(error) } };
+				}
+			}
 			if (url.searchParams.get("view") === "requests") {
 				if (url.searchParams.get("environment") !== "host") return { code: 400, body: { error: "仅支持当前本机会话的记录" } };
 				const inspection = sessionInspection(session);
