@@ -1,4 +1,4 @@
-import {aiUsageSchema,networkSchema,promptCatalogSchema,qwenUsageSchema,loginResult,skillCatalogSchema,skillBodySchema,type LoginRequest,type CockpitChange,appsSchema,cockpitSchema,sessionToolsSchema,sessionRequestsSchema,sessionTraceSchema} from "../domain/apps";
+import {aiUsageSchema,networkSchema,promptCatalogSchema,qwenUsageSchema,loginResult,skillCatalogSchema,skillBodySchema,labSchema,labActionSchema,type LoginRequest,type CockpitChange,appsSchema,cockpitSchema,sessionToolsSchema,sessionRequestsSchema,sessionTraceSchema} from "../domain/apps";
 export type SkillWritePayload={action:"read"|"edit"|"import"|"copy"|"move"|"enable"|"trash"|"restore"|"drop";scope?:"user"|"project";name?:string;fromScope?:"user"|"project";fromName?:string;toScope?:"user"|"project";toName?:string;description?:string;body?:string;hidden?:boolean;sourceDir?:string;enabled?:boolean;key?:string};
 import { z } from "zod";
 import { browseSchema, historyItemSchema, historyPageSchema, modelSchema, packSchema, portsSchema, sessionsSchema, stateSchema } from "../domain/protocol";
@@ -46,6 +46,8 @@ export function createApi(getToken: () => string, request: typeof fetch = (...ar
     skillCatalog: (cwd:string|undefined,signal?:AbortSignal)=>json(cwd?query("/api/apps/skills",{cwd}):"/api/apps/skills",skillCatalogSchema,{signal}),
     skillWrite: (payload:SkillWritePayload,cwd:string|undefined)=>json(cwd?query("/api/apps/skills",{cwd}):"/api/apps/skills",skillCatalogSchema,{body:payload}),
     skillBody: (scope:"user"|"project",name:string,cwd:string|undefined)=>json(cwd?query("/api/apps/skills",{cwd}):"/api/apps/skills",skillBodySchema,{body:{action:"read",scope,name}}),
+    lab: (signal?:AbortSignal)=>json("/api/apps/lab",labSchema,{signal}),
+    labAction: (payload:Record<string,unknown>)=>json("/api/apps/lab",labActionSchema,{body:payload}),
     browse: (path: string, signal?:AbortSignal) => json(query("/api/browse", {path}),browseSchema,{signal}),
     // limit 只有跨目录查询用得上：侧栏「最近会话」只要最近几条，老服务端会忽略它
     sessions: (cwd?:string, signal?:AbortSignal, limit?:number) => json(cwd ? query("/api/sessions",{cwd}) : query("/api/sessions-all",limit?{limit:String(limit)}:undefined),sessionsSchema,{signal}),
