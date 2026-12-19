@@ -1,4 +1,4 @@
-// Run with the same source resolver and private-network preload as run.sh.
+// Run with the source resolver, without relying on the optional private-network preload.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -36,7 +36,9 @@ try {
 	for (const key of ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY", "all_proxy"])
 		delete process.env[key];
 	process.env.PI_CODING_AGENT_DIR = scratch;
-	process.env.NO_PROXY = process.env.no_proxy = "127.0.0.1,localhost";
+	// The managed launcher provides CIDRs. EnvHttpProxyAgent does not interpret them.
+	process.env.NO_PROXY = "127.0.0.1,localhost";
+	process.env.no_proxy = "localhost,127.0.0.0/8,192.168.0.0/16,::1,existing.example";
 	fs.writeFileSync(path.join(scratch, "settings.json"), JSON.stringify({
 		httpProxy: `http://127.0.0.1:${(proxy.address() as net.AddressInfo).port}`,
 		httpIdleTimeoutMs: 30000,
@@ -48,8 +50,9 @@ try {
 	assert.equal(tunnels, 1, "settings proxy must be applied to external requests");
 	const local = await fetch(`http://127.0.0.1:${upstreamPort}/model`, { signal: AbortSignal.timeout(5000) });
 	assert.equal(await local.text(), "model endpoint");
-	assert.equal(tunnels, 1, "LAN requests must retain direct access");
-	console.log("PASS: settings proxy applied; external request tunneled; LAN request direct");
+	assert.equal(tunnels, 1, "the numeric loopback request must not go through the proxy");
+	assert.match(process.env.no_proxy ?? "", /\bexisting\.example\b/);
+	console.log("PASS: external request tunneled, numeric loopback direct, configured exclusions preserved");
 } finally {
 	for (const key of Object.keys(process.env)) if (!(key in originalEnv)) delete process.env[key];
 	Object.assign(process.env, originalEnv);
