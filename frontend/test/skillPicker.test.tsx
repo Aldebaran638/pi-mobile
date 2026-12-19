@@ -65,6 +65,16 @@ describe("@ 引用 Skill",()=>{
     expect(draft().text).toBe("/skill:release ");
   });
 
+  test("点选一次只插一次，再打 @ 才会插入下一次",async()=>{
+    const input=setup();
+    type(input,"@rel");
+    fireEvent.mouseDown(await screen.findByText("release"));
+    expect(draft().text).toBe("/skill:release ");
+    type(input,"/skill:release @");
+    fireEvent.mouseDown(await screen.findByText("code-review"));
+    expect(draft().text).toBe("/skill:release /skill:code-review ");
+  });
+
   test("词中间打 @ 不弹面板，避免邮箱和路径被当成引用",async()=>{
     const input=setup();
     type(input,"abc@def");
