@@ -1,0 +1,47 @@
+.cockpit { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; overflow-wrap: anywhere; font-size: 14px; font-variant-numeric: tabular-nums; }
+.cockpit h1 { font-size: 23px; margin: 8px 0; }
+.cp-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.cp-box { padding: 14px 14px 0; background: var(--surface-1); border: 1px solid var(--border); border-radius: 16px; }
+.cp-overview { background: linear-gradient(120deg,var(--accent-soft),var(--surface-1)); }
+.cp-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; text-align: center; }
+.cp-grid dt, .cp-meta, .cp-usage, .cp-box details { font-size: 13px; color: var(--muted); }
+.cp-grid dd { font-size: 22px; font-weight: 600; margin: 3px 0 0; }
+.cockpit input, .cp-grid button { min-width: 0; min-height: 42px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text); font: inherit; padding: 4px; }
+.cockpit input { padding-inline: 12px; font-size: 16px; }
+.cp-grid button[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.cp-ok { color: var(--green); }
+.cp-warning { color: var(--red-ink); }
+.cp-meta { margin: 6px 0 12px; }
+.cp-usage { display: grid; grid-template-columns: 6em 1fr 3em; align-items: center; gap: 6px; margin: 7px 0; }
+.cp-usage progress { width: 100%; min-width: 0; accent-color: var(--accent); }
+.cp-usage span:last-child { text-align: right; color: var(--text); }
+.cp-box details { margin-top: 12px; border-top: 1px solid var(--border); }
+.cp-box summary { padding: 12px 0; cursor: pointer; color: var(--text); }
+.cp-box details div { margin-bottom: 10px; }
+
+/* 用量页：数字列不换行，模型名独占一列 */
+.cockpit .cp-grid dd { white-space: nowrap; }
+.cp-usage span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-usage span:last-child { white-space: nowrap; }
+.cp-kv { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: baseline; gap: 10px; padding: 7px 0; font-size: 13px; color: var(--text); }
+.cp-kv span:first-child { overflow-wrap: anywhere; }
+.cp-kv span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* 年度热力图：7 列周格，GitHub 式四级着色，最近日期在右。 */
+.cp-heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7,1fr); gap: 3px; margin: 12px 0; overflow-x: auto; padding-bottom: 4px; }
+.cp-heat-row { display: contents; }
+.cp-heat-cell { width: 13px; height: 13px; border: none; border-radius: 3px; padding: 0; background: var(--surface-3); }
+.cp-heat-cell.lv1 { background: color-mix(in srgb, var(--green) 30%, var(--surface-3)); }
+.cp-heat-cell.lv2 { background: color-mix(in srgb, var(--green) 60%, var(--surface-3)); }
+.cp-heat-cell.lv3 { background: var(--green); }
+.cp-heat-cell.sel { outline: 2px solid var(--text); outline-offset: 1px; }
+.cp-metric { display: flex; gap: 4px; flex-wrap: wrap; }
+.cp-metric button { min-height: 30px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-1); color: var(--muted); font: inherit; font-size: 13px; padding: 2px 10px; }
+.cp-metric button[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.cp-records dd { font-size: 18px; }
+.cp-usage-cp { margin: 10px 0; }
+.cp-chips { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.cp-chip { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; display: grid; gap: 2px; }
+.cp-chip dt { font-size: 12px; color: var(--muted); }
+.cp-chip dd { font-size: 20px; font-weight: 600; margin: 0; }
+.cp-chip span { font-size: 12px; }
