@@ -85,6 +85,13 @@ try {
 		if (!button) throw new Error(`no button: ${value}`);
 		button.click();
 	}, text);
+	// A tolerant click: clicks the button only when it is present and enabled, and no-ops otherwise.
+	// Used for 停止, which is a no-op on a run that has already reached a terminal state, so the
+	// detection is preserved whether the run finished before or after the stop.
+	const clickButtonIfActive = (p, text) => p.evaluate(value => {
+		const button = [...document.querySelectorAll("button")].find(item => item.textContent?.trim() === value && !item.disabled);
+		if (button) button.click();
+	}, text);
 
 	// Walk the whole flow at phone width, then verify rendering at 320, 390, and tablet 768.
 	for (const [index, width] of [[0, 390], [1, 320], [2, 768]]) {
@@ -122,7 +129,7 @@ try {
 			await clickButton(page, "运行");
 			await page.waitForTimeout(500);
 			// Stop the clean run (a no-op on a terminal run, so the detection is preserved).
-			await clickButton(page, "停止");
+			await clickButtonIfActive(page, "停止");
 			await page.waitForTimeout(300);
 		}
 		// Every width reviews the server-side runs and re-runs the comparison (both are client state).

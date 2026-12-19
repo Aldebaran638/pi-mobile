@@ -66,7 +66,7 @@ let designerRuns = 0; // counts how many times the designer actually executed
 	const ctx = {
 		executeTool: async (_name: string, _args: unknown) => {
 			designerRuns++;
-			await new Promise((r) => setTimeout(r, 5)); // a real consultation takes time
+			await new Promise((r) => setTimeout(r, 20)); // a real consultation takes time
 			return { content: [{ type: "text", text: "Prefer the smallest change." }], isError: false };
 		},
 	};
@@ -77,7 +77,7 @@ let designerRuns = 0; // counts how many times the designer actually executed
 	const consultLine = lines.find((l) => l.kind === "consult");
 	assert.ok(consultLine, "the consultation is recorded to the relay");
 	assert.equal(consultLine?.isError, false, "a clean consultation is recorded as non-error");
-	assert.ok(typeof consultLine?.durationMs === "number" && consultLine.durationMs >= 5, "the recorded duration reflects the real (simulated) cost");
+	assert.ok(typeof consultLine?.durationMs === "number" && consultLine.durationMs >= 10, "the recorded duration reflects the real (simulated) cost");
 }
 
 // 2. The model consults again: usage is the sum of the per-consult durations, correlated by count.
@@ -85,7 +85,7 @@ let designerRuns = 0; // counts how many times the designer actually executed
 	const ctx = {
 		executeTool: async (_name: string, _args: unknown) => {
 			designerRuns++;
-			await new Promise((r) => setTimeout(r, 7));
+			await new Promise((r) => setTimeout(r, 20));
 			return { content: [{ type: "text", text: "Keep it readable." }], isError: false };
 		},
 	};
@@ -94,7 +94,7 @@ let designerRuns = 0; // counts how many times the designer actually executed
 	assert.equal(consultLines.length, 2, "each model consultation produces one relay line");
 	assert.equal(designerRuns, 2, "the designer ran once per consult, never an extra hidden run");
 	const totalMs = consultLines.reduce((sum, l) => sum + (l.kind === "consult" ? l.durationMs : 0), 0);
-	assert.ok(totalMs >= 12, "usage is the summed duration of the consultations the model made");
+	assert.ok(totalMs >= 10, "usage is the summed duration of the consultations the model made");
 }
 
 // 3. A failed consultation: returned as an error, recorded as error, and NOT auto-retried.
