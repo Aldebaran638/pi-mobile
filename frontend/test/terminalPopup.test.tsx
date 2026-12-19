@@ -14,6 +14,8 @@ const many=Array.from({length:12},(_,index)=>({
   id:`t${index}`,
   name:`终端 ${index}`,
   description:`第 ${index} 个`,
+  cwd:"/tmp",
+  startedAt:1_700_000_000_000,
   state:"open" as const,
   commandState:"idle" as const,
 }));
