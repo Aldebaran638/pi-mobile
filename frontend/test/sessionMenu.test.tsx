@@ -39,6 +39,16 @@ describe("会话菜单", () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
+  test("主题操作在二级页，返回后仍可管理会话",()=>{
+    useChatStore.setState({session:session()});
+    const {getByText,queryByText,getByLabelText}=render(<SessionMenu close={()=>{}} tasks={()=>{}}/>);
+    expect(queryByText("新建主题")).toBeNull();
+    fireEvent.click(getByText("外观与主题"));
+    expect(getByText("新建主题")).toBeTruthy();
+    fireEvent.click(getByLabelText("返回菜单"));
+    expect(getByText("任务清单")).toBeTruthy();
+  });
+
   test("Esc 关闭", () => {
     useChatStore.setState({session:session()});
     const close=vi.fn();
