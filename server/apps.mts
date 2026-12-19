@@ -14,7 +14,8 @@ import { layerPaths, readLayers, resolveAll } from "./prompt-layers.mts";
 import { diffText, fingerprint, listHistory } from "./prompt-history.mts";
 import { listSessionTools, type SessionLike } from "./session-tools.mts";
 import { listSessionSkills, type SkillsSource } from "./session-skills.mts";
-import { disabledSkills } from "./skill-session.mts";
+import { disabledSkills, setDisabledSkills } from "./skill-session.mts";
+import { editSkillBody } from "./skill-session-edit.mts";
 import { listSourceHistory, recordSourceEdit, restoreSource, writeFileAtomic } from "./prompt-source-history.mts";
 import { applyToolSelection } from "./tool-selection.mts";
 import { writeLayer } from "./prompt-layers.mts";
@@ -152,6 +153,22 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 		const body = await readJson(req);
 		if (!body) return { code: 400, body: { error: "请求格式不对" } };
 		const names = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+		const skillView = () => listSessionSkills(session, disabledSkills(session.sessionManager));
+		// Session-level Skill state: disabling writes a session record, editing the body writes the shared file.
+		if (body.skillDisabled !== undefined) {
+			const disabled = setDisabledSkills(session, names(body.skillDisabled));
+			return { code: 200, body: { ...listSessionTools(session), skills: skillView(), events: (found.trace?.list() ?? []).slice(0, 40), disabled } };
+		}
+		if (typeof body.skillName === "string" && typeof body.skillBody === "string") {
+			const cwd = session.sessionManager.getHeader()?.cwd ?? process.cwd();
+			const agentDir = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent");
+			try {
+				const written = editSkillBody(session, { cwd, agentDir }, body.skillName, body.skillBody);
+				return { code: 200, body: { ...written, ...listSessionTools(session), skills: skillView() } };
+			} catch (error) {
+				return { code: 400, body: { error: error instanceof Error ? error.message : String(error) } };
+			}
+		}
 		const result = applyToolSelection(session, { enable: names(body.enable), disable: names(body.disable) });
 		return { code: 200, body: { ...listSessionTools(session), events: (found.trace?.list() ?? []).slice(0, 40), selection: result } };
 	}
