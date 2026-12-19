@@ -1,19 +1,19 @@
 {
-	"name": "pi-mobile",
-	"version": "0.1.0",
-	"private": true,
-	"type": "module",
-	"description": "Phone app (PWA) for controlling pi coding agent over WSL",
-	"scripts": {
-		"start": "bash run.sh",
-		"test": "bash run-test.sh",
-		"check:frontend:react": "npm --prefix frontend run architecture",
-		"build:frontend": "npm --prefix frontend run build",
-		"dev:frontend": "npm --prefix frontend run dev",
-		"icons": "node tools/make-icons.mjs"
-	},
-	"dependencies": {
-		"typebox": "^1.4.7",
-		"ws": "^8.18.0"
-	}
+  "name": "pi-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Phone app (PWA) for controlling pi coding agent over WSL",
+  "scripts": {
+    "start": "bash run.sh",
+    "test": "bash run-test.sh",
+    "check:frontend:react": "npm --prefix frontend run architecture",
+    "build:frontend": "npm --prefix frontend run build",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "icons": "node tools/make-icons.mjs"
+  },
+  "dependencies": {
+    "typebox": "1.4.7",
+    "ws": "8.23.0"
+  }
 }

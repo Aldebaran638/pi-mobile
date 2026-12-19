@@ -7,6 +7,7 @@ const TEST_PORT = process.env.PI_MOBILE_TEST_PORT || 4781;
 const ws = new WebSocket(`ws://127.0.0.1:${TEST_PORT}/ws?token=${TOKEN}`);
 let step = "connect";
 let agentEnds = 0;
+let mainFile;
 const timeout = setTimeout(() => { console.error("TIMEOUT at step", step); process.exit(2); }, 300000);
 
 ws.on("message", (raw) => {
@@ -24,6 +25,9 @@ ws.on("message", (raw) => {
 		case "opening":
 			if (p.type !== "hello") return;
 			console.log("[2] session opened:", p.state.cwd, "model:", p.state.model?.id, "thinking:", p.state.thinkingLevel);
+			mainFile = p.state.sessionFile;
+			// 权限默认是 ask: 不先放开, bash 工具会一直等一个没人点的确认框。
+			ws.send(JSON.stringify({ type: "permission-mode", mode: "allow" }));
 			ws.send(JSON.stringify({ type: "prompt", text: "用 bash 工具执行 ls -la,然后读取 hello.txt 并告诉我内容" }));
 			step = "prompted";
 			break;
@@ -40,7 +44,8 @@ ws.on("message", (raw) => {
 					agentEnds++;
 					if (agentEnds === 1) {
 						console.log("\n[3] agent run finished. Resuming old session…");
-						ws.send(JSON.stringify({ type: "open", cwd: "/home/aldebaran/workspace/mobile-app", sessionFile: "/home/aldebaran/.pi/agent/sessions/--home-aldebaran-workspace-mobile-app--/2026-11-18T11-35-09-291Z_01a1ee70-72eb-72d7-b4b7-b6251a532d59.jsonl" }));
+						// 重开刚跑完的会话（不是用户自己的真实会话）：验证历史能重新载入。
+						ws.send(JSON.stringify({ type: "open", cwd: "/tmp/pi-mobile-test", sessionFile: mainFile }));
 						step = "resuming";
 					}
 				}
