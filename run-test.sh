@@ -242,10 +242,13 @@ if [[ -x "$CHROME_PATH" ]]; then
   NETUI=$?
   node test/request-inspect-ui-test.mjs
   REQUI=$?
+  node test/skills-ui-test.mjs
+  SKILLUI=$?
 else
   PROMPTUI=0
   NETUI=0
   REQUI=0
+  SKILLUI=0
   echo "[run-test] browser suites skipped (no Chromium at $CHROME_PATH)"
 fi
 
@@ -301,7 +304,8 @@ echo "thinking-param: $([ $THINKPARAM -eq 0 ] && echo PASS || echo "FAIL (exit $
 echo "tselect:    $([ $TSELECT -eq 0 ] && echo PASS || echo "FAIL (exit $TSELECT)")"
 echo "skill-session:$([ $SKILLSESSION -eq 0 ] && echo " PASS" || echo " FAIL (exit $SKILLSESSION)")
 echo "skill-edit: $([ $SKILLEDIT -eq 0 ] && echo PASS || echo "FAIL (exit $SKILLEDIT)")
-echo "skill-command:$([ $SKILLCMD -eq 0 ] && echo " PASS" || echo " FAIL (exit $SKILLCMD)")"
+echo "skill-command:$([ $SKILLCMD -eq 0 ] && echo " PASS" || echo " FAIL (exit $SKILLCMD)")
+echo "skill-ui:   $([ ${SKILLUI:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $SKILLUI)")"
 echo "host-guard: $([ $GUARD -eq 0 ] && echo PASS || echo "FAIL (exit $GUARD)")"
 echo "net-rules:  $([ $RULES -eq 0 ] && echo PASS || echo "FAIL (exit $RULES)")"
 echo "net-gateway:$([ $GATEWAY -eq 0 ] && echo " PASS" || echo " FAIL (exit $GATEWAY)")"
@@ -374,6 +378,7 @@ SUITE_STAGES=(
 	"skill-session ${SKILLSESSION:-0}"
 	"skill-edit ${SKILLEDIT:-0}"
 	"skill-command ${SKILLCMD:-0}"
+	"skill-ui ${SKILLUI:-0}"
 	"host-guard ${GUARD:-0}"
 	"net-rules ${RULES:-0}"
 	"net-gateway ${GATEWAY:-0}"
