@@ -1,4 +1,4 @@
-import {lazy,Suspense,useEffect,useState,type ComponentType,type LazyExoticComponent} from "react";
+import {lazy,Suspense,useCallback,useEffect,useState,type ComponentType,type LazyExoticComponent} from "react";
 import {api,navigate} from "../store/runtime";
 import {useAuthStore,useChatStore} from "../store/stores";
 import {targetOf} from "../domain/sessionRouter";
@@ -18,29 +18,51 @@ const registry:App[]=[
   // The dev container opens the normal chat screen on its own target; it never creates a host session.
   {screen:"container",name:"开发容器",kind:"target",target:containerTarget},
 ];
-export function useApplications(){
+export interface ApplicationsState {
+  apps: App[] | undefined;
+  /** True when the last attempt failed; the previous list stays visible instead of vanishing. */
+  failed: boolean;
+  retry: () => void;
+}
+
+export function useApplications():ApplicationsState{
   const token=useAuthStore(s=>s.token),online=useAuthStore(s=>s.connection==="online");
-  const [catalog,setCatalog]=useState<{token:string;apps:string[]}>();
+  const [catalog,setCatalog]=useState<{token:string;apps:string[];failed?:boolean}>();
+  const [attempt,setAttempt]=useState(0);
+  const retry=useCallback(()=>setAttempt(value=>value+1),[]);
   useEffect(()=>{
-    if(!token||!online){setCatalog(undefined);return;}
+    if(!token||!online)return;
     const controller=new AbortController();
     void api.apps(controller.signal).then(({apps})=>{
       if(!controller.signal.aborted)setCatalog({token,apps});
-    }).catch(()=>{if(!controller.signal.aborted)setCatalog({token,apps:[]});});
+    }).catch(()=>{
+      if(controller.signal.aborted)return;
+      // A failed request is not "no apps": keep what we had and offer a retry.
+      setCatalog(current=>current&&current.token===token?{...current,failed:true}:{token,apps:[],failed:true});
+    });
     return ()=>controller.abort();
-  },[token,online]);
-  return online&&catalog?.token===token?registry.filter(app=>catalog.apps.includes(app.screen)):undefined;
+  },[token,online,attempt]);
+  const usable=catalog?.token===token?catalog:undefined;
+  return {apps:usable?registry.filter(app=>usable.apps.includes(app.screen)):undefined,
+    failed:usable?.failed===true,retry};
 }
-type Props={apps:ReturnType<typeof useApplications>};
+type Props={apps:ApplicationsState};
 export function AppLinks({apps}:Props){
-  if(!apps?.length)return null;
+  // Nothing to show and no failure: stay quiet while the first request is in flight.
+  if(!apps.apps?.length){
+    if(!apps.failed)return null;
+    return <nav className="sidebar-links" aria-label="应用"><small className="muted">应用</small>
+      <button type="button" onClick={apps.retry}>加载失败 · 重试</button>
+    </nav>;
+  }
   return <nav className="sidebar-links" aria-label="应用"><small className="muted">应用</small>
-    {apps.map(app=><button key={app.screen} onClick={()=>navigate(app.kind==="target"?{screen:"chat",target:app.target}:{screen:app.screen})}>{app.name}</button>)}
+    {apps.apps.map(app=><button key={app.screen} onClick={()=>navigate(app.kind==="target"?{screen:"chat",target:app.target}:{screen:app.screen})}>{app.name}</button>)}
+    {apps.failed&&<button type="button" className="sidebar-retry" onClick={apps.retry}>刷新失败 · 重试</button>}
   </nav>;
 }
 export function AppPage({apps,screen}:Props&{screen:string}){
   const session=useChatStore(s=>s.session),target=session&&targetOf(session);
-  const app=apps?.find(row=>row.screen===screen);
+  const app=apps.apps?.find(row=>row.screen===screen);
   return <main className="page read-width">
     {target&&<button className="ui-btn" onClick={()=>navigate({screen:"chat",target})}>返回当前会话</button>}
     {app?.kind==="page"?<Suspense fallback={<p role="status">正在加载应用…</p>}><app.Page/></Suspense>:<p role="status">{app?"应用请从侧栏打开":"应用未启用"}</p>}

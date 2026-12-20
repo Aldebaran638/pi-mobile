@@ -1,4 +1,4 @@
-import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
+import {act,cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {afterEach,expect,test,vi} from "vitest";
 import {AppLinks,AppPage,useApplications} from "../src/screens/Applications";
 import {parseRoute} from "../src/domain/sessionRouter";
@@ -49,4 +49,41 @@ test("dev container opens the chat screen on the container target",async()=>{
   fireEvent.click(button);
   await waitFor(()=>expect(useNavigationStore.getState().route).toEqual({screen:"chat",target:{cwd:"container:pi-mobile-dev",sessionFile:"container:pi-mobile-dev"}}));
   expect(screen.queryByText("应用未启用")).toBeNull();
+});
+
+// A failed request must not look like "no apps": the previous list stays and a retry is offered.
+test("请求失败时保留上一次结果，并给出重试",async()=>{
+  let fail=false, calls=0;
+  vi.stubGlobal("fetch",async (url:string)=>{
+    if(url!=="/api/apps")throw Error("unexpected request");
+    calls++;
+    if(fail)throw Error("network down");
+    return Response.json({apps:["cockpit","qwen"]});
+  });
+  useAuthStore.setState({token:"fixture",connection:"online"});
+  const {rerender}=render(<Fixture/>);
+  await screen.findByRole("button",{name:"Cockpit"});
+  // 现在让下一次请求失败：重连触发 effect 重跑
+  fail=true;
+  // 两次更新之间要给 React 一次渲染，否则批处理会合并、effect 不会重跑
+  act(()=>{useAuthStore.setState({connection:"offline"});});
+  await Promise.resolve();
+  act(()=>{useAuthStore.setState({connection:"online"});});
+  await waitFor(()=>expect(screen.getByText("刷新失败 · 重试")).toBeTruthy());
+  expect(screen.getByRole("button",{name:"Cockpit"})).toBeTruthy();
+  void rerender;
+  // 重试成功后失败提示消失
+  fail=false;
+  fireEvent.click(screen.getByText("刷新失败 · 重试"));
+  await waitFor(()=>expect(screen.queryByText("刷新失败 · 重试")).toBeNull());
+  expect(calls).toBeGreaterThan(2);
+});
+
+test("首次就失败时给出可点的重试，而不是空白",async()=>{
+  vi.stubGlobal("fetch",async (url:string)=>{ if(url!=="/api/apps")throw Error("unexpected");throw Error("network down"); });
+  useAuthStore.setState({token:"fixture",connection:"online"});
+  render(<Fixture/>);
+  const retry=await screen.findByText("加载失败 · 重试");
+  fireEvent.click(retry);
+  expect(retry).toBeTruthy();
 });
