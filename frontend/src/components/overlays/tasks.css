@@ -144,6 +144,10 @@
 .task-chips .chip { display: inline-flex; align-items: center; gap: 2px; }
 .task-chips .chip b { font-weight: 500; }
 .task-line .icon-btn[aria-expanded=true] .ic { transform: rotate(180deg); }
+.task-archived { display: grid; gap: var(--sp-1); padding-block: var(--sp-2); }
+.task-archived-row { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); opacity: .8; }
+.task-archived-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-archived-row[data-result=partial] svg { color: var(--yellow); }
 .task-app-entry { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .task-app-error { padding: 0 var(--sp-3) var(--sp-2); }
 /* 任务的页面盖在面板上跑：沙箱里没有同源，读不到会话与存储。 */

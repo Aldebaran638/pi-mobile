@@ -35,6 +35,9 @@ export type TaskChange=
   | {kind:"move";id:string;direction:"up"|"down"}
   | {kind:"split";id:string;parts:string[]}
   | {kind:"delete";id:string}
+  // 归档是标记，只有用户能触发（手机走 task-edit 帧）。
+  | {kind:"archive";ids:string[]}
+  | {kind:"unarchive";ids:string[]}
   | {kind:"book-approve";id:string;mode:"plan"|"execute";model?:string;thinking?:string};
 export const labels={pending:"待办",active:"进行中",done:"完成",blocked:"阻塞"};
 export const modeLabel=(board:TaskBoard)=>board.mode==="on"?"开启":"关闭";

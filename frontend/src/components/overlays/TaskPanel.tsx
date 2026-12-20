@@ -118,7 +118,7 @@ function ProposalRow({text}:{text:string}){
 export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:TaskBoard;close:()=>void}){
   const list="project";
   const [maintenance,setMaintenance]=useState(false);
-  const [tab,setTab]=useState<"ideas"|"open"|"done">("open");
+  const [tab,setTab]=useState<"ideas"|"open"|"done"|"archived">("open");
   const [group,setGroup]=useState("");
   const [expanded,setExpanded]=useState<string>();
   const [draft,setDraft]=useState<Draft>();
@@ -133,13 +133,15 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
   const [versions,setVersions]=useState<{taskId:string;current?:{hash:string;at:string;size:number};versions:{hash:string;at:string;size:number}[]}|undefined>(undefined);
   const dialog=useOverlayStore(state=>state.dialog);
   const root=useRef<HTMLElement>(null);
-  // 归档是标记：主列表与进度都不再算上它们（已归档页单独列，归 U477811）。
+  // 归档是标记：主列表与进度都不算上它们，单独一页列出来并可还原。
+  const archivedRows=board[list].filter(row=>row.archived);
   const rows=board[list].filter(row=>!row.archived);
   const goals=rows.filter(row=>!row.parent);
   const groups=[...new Set(goals.map(row=>row.group))];
   const filter=groups.includes(group)?group:"";
   const visible=filter?rows.filter(row=>row.group===filter):rows;
   const roots=groups.flatMap(name=>visible.filter(item=>item.group===name&&!item.parent&&(tab==="done")===(item.status==="done")));
+  const restore=(ids:string[])=>save({kind:"unarchive",ids});
   function renderRoots():React.ReactNode{
     return roots.map((item,index)=>{
       const children=visible.filter(row=>row.parent===item.id);
@@ -207,9 +209,19 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
         {tab!=="ideas"&&<button className="icon-btn" disabled={locked} aria-label="清单管理" aria-expanded={maintenance} onClick={()=>setMaintenance(!maintenance)}><Icon slot="ui.moreV"/></button>}
         <button className="icon-btn" aria-label="关闭任务面板" onClick={close}><Icon slot="ui.x"/></button></header>
       <fieldset disabled={locked} className="task-nav task-tabs">
-        {(["ideas","open","done"] as const).map(key=><button key={key} aria-pressed={tab===key} onClick={()=>{setTab(key);setMaintenance(false);setGroup("");setExpanded(undefined);}}>{{ideas:"灵感",open:"需求",done:"已完成"}[key]}</button>)}
+        {(["ideas","open","done","archived"] as const).map(key=><button key={key} aria-pressed={tab===key} onClick={()=>{setTab(key);setMaintenance(false);setGroup("");setExpanded(undefined);}}>{{ideas:"灵感",open:"需求",done:"已完成",archived:"已归档"}[key]}</button>)}
       </fieldset>
-      {tab==="ideas"?<IdeasPanel key={sessionFile} cwd={useChatStore.getState().session?.cwd??""} sessionFile={sessionFile} close={close}/>:<>
+      {tab==="archived"?<div className="task-archived">
+        {archivedRows.length===0&&<p className="muted">还没有归档的任务。归档后它会出现在这里，可随时还原。</p>}
+        {archivedRows.map(item=><div className="task-archived-row" key={item.id} data-result={item.archiveResult??"partial"}>
+          <Icon slot={item.archiveResult==="done"?"ui.toolOk":"ui.toolRunning"} size={14}/>
+          <span className="task-archived-text">{item.text}</span>
+          <small className="muted">{item.archiveResult==="done"?"已完成":"部分完成"}</small>
+          <button type="button" className="ui-btn" onClick={()=>restore([item.id])}>还原</button>
+        </div>)}
+        {archivedRows.length>1&&<button type="button" className="ui-btn" onClick={()=>restore(archivedRows.map(row=>row.id))}>全部还原</button>}
+      </div>:null}
+      {tab!=="archived"&&tab==="ideas"?<IdeasPanel key={sessionFile} cwd={useChatStore.getState().session?.cwd??""} sessionFile={sessionFile} close={close}/>:<>
       <div className="task-track"><div style={{width:`${goals.length?goals.filter(row=>row.status==="done").length/goals.length*100:0}%`}}/></div>
       {tab==="open"&&!maintenance&&<fieldset className="task-run" disabled={locked&&!confirm||waiting}>
         <label className="task-mode"><input type="checkbox" aria-label="任务模式" checked={modeOn} onChange={event=>setMode(event.target.checked)}/></label>

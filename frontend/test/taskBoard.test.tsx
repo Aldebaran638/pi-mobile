@@ -153,9 +153,19 @@ test("wire board is validated and scoped to the current session",()=>{
 test("归档的任务不再出现在主列表，但记录仍在",()=>{
   const board=boardSchema.parse({revision:"r",steps:[],project:[
     {id:"T01",group:"测试",text:"在办",status:"active"},
-    {id:"T02",group:"测试",text:"已归档",status:"done",archived:true,archiveResult:"done"},
+    {id:"T02",group:"测试",text:"旧任务A",status:"done",archived:true,archiveResult:"done"},
   ]});
   render(<TaskPanel board={board} sessionFile="demo" close={()=>{}}/>);
-  expect(document.body.textContent).not.toContain("已归档");
+  expect(document.body.textContent).not.toContain("旧任务A");
   expect(document.body.textContent).toContain("在办");
+
+  // 已归档页单独列出来，并按归档时的结果区分完成与部分完成。
+  fireEvent.click(screen.getByRole("button",{name:"已归档"}));
+  expect(screen.getByText("旧任务A")).toBeTruthy();
+  // 「已完成」也是 tab 名，所以只查归档行自己的结果标签。
+  expect(document.querySelector(".task-archived-row small")?.textContent).toBe("已完成");
+  // 还原走用户通道：发的是 task-edit 帧，不是模型工具。
+  fireEvent.click(screen.getByText("还原"));
+  const last=vi.mocked(send).mock.calls.at(-1)?.[0];
+  expect(JSON.stringify(last)).toContain('"unarchive"');
 });
