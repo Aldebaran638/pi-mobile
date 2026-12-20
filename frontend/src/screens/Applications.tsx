@@ -2,6 +2,7 @@ import {lazy,Suspense,useCallback,useEffect,useRef,useState,type ComponentType,t
 import {api,navigate} from "../store/runtime";
 import {useAuthStore,useChatStore} from "../store/stores";
 import {targetOf} from "../domain/sessionRouter";
+import {SidebarSection} from "../components/layout/SidebarLists";
 import {containerTarget} from "../domain/container";
 
 const modules=import.meta.glob<{default:ComponentType}>("./*.tsx");
@@ -67,17 +68,17 @@ export function useApplications():ApplicationsState{
 
 type Props={apps:ApplicationsState};
 export function AppLinks({apps}:Props){
-  if(!apps.apps?.length){
-    // 首次请求还没回来：不占位。已经有答复却是空的：给一个能点的重试，而不是整块消失。
-    if(!apps.loaded)return null;
-    return <nav className="sidebar-links" aria-label="应用"><small className="muted">应用</small>
-      <button type="button" onClick={apps.retry}>{apps.failed?"加载失败 · 重试":"没有可用应用 · 重试"}</button>
-    </nav>;
-  }
-  return <nav className="sidebar-links" aria-label="应用"><small className="muted">应用</small>
-    {apps.apps.map(app=><button key={app.screen} onClick={()=>navigate(app.kind==="target"?{screen:"chat",target:app.target}:{screen:app.screen})}>{app.name}</button>)}
-    {apps.failed&&<button type="button" className="sidebar-retry" onClick={apps.retry}>刷新失败 · 重试</button>}
-  </nav>;
+  // 应用收进与最近会话、活跃目录同一套折叠里，默认收起，不再白占七行把目录挤下去。
+  const body=!apps.apps?.length
+    ? (apps.loaded
+      ? <button type="button" onClick={apps.retry}>{apps.failed?"加载失败 · 重试":"没有可用应用 · 重试"}</button>
+      : null)
+    : <>
+      {apps.apps.map(app=><button key={app.screen} onClick={()=>navigate(app.kind==="target"?{screen:"chat",target:app.target}:{screen:app.screen})}>{app.name}</button>)}
+      {apps.failed&&<button type="button" className="sidebar-retry" onClick={apps.retry}>刷新失败 · 重试</button>}
+    </>;
+  if(!body)return null;
+  return <SidebarSection title="应用" name="apps"><nav className="sidebar-links" aria-label="应用">{body}</nav></SidebarSection>;
 }
 export function AppPage({apps,screen}:Props&{screen:string}){
   const session=useChatStore(s=>s.session),target=session&&targetOf(session);

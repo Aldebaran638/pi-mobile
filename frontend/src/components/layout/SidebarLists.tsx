@@ -41,7 +41,8 @@ function readOpen(key: string): boolean {
   } catch { /* 存储不可用就用默认值。 */ }
   return DEFAULT_OPEN.has(key);
 }
-function Section({title, action, children, name}: {title: string; action?: React.ReactNode; children: React.ReactNode; name: string}) {
+/** 侧栏共用的一段：折叠走 0fr/1fr + opacity（不用 display:none），开关状态按 name 记住。 */
+export function SidebarSection({title, action, children, name}: {title: string; action?: React.ReactNode; children: React.ReactNode; name: string}) {
   const [open, setOpen] = useState(() => readOpen(name));
   useEffect(() => { try { localStorage.setItem(`pi-sidebar-open:${name}`, open ? "1" : "0"); } catch { /* 存储不可用只影响下次打开。 */ } }, [name, open]);
   return <section className={`sidebar-section${open ? " open" : ""}`}>
@@ -101,7 +102,7 @@ export function RecentSessions() {
     timer.current = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
     return () => clearTimeout(timer.current);
   }, [loading]);
-  return <Section title="最近会话" name="recent">
+  return <SidebarSection title="最近会话" name="recent">
     {loading && !rows.length && <p className="muted sidebar-note">{slow ? "会话列表还在加载（会话很多时会慢一些）…" : "正在加载…"}</p>}
     {!loading && error && <div className="sidebar-note sidebar-error" role="alert">
       <span>加载失败：{error}</span>
@@ -109,7 +110,7 @@ export function RecentSessions() {
     </div>}
     {!loading && !error && !rows.length && <p className="muted sidebar-note">还没有会话。</p>}
     <div className="row-list">{rows.map(row => <RecentSessionRow key={row.path} row={row}/>)}</div>
-  </Section>;
+  </SidebarSection>;
 }
 
 export function RecentDirs({current}: {current?: string}) {
@@ -123,7 +124,7 @@ export function RecentDirs({current}: {current?: string}) {
     setAlias(cwd, draft);
     setEditing(undefined);
   };
-  return <Section title="活跃目录" name="dirs" action={<div className="sidebar-seg" role="group" aria-label="目录显示方式">
+  return <SidebarSection title="活跃目录" name="dirs" action={<div className="sidebar-seg" role="group" aria-label="目录显示方式">
     <button type="button" aria-pressed={!fullPath} onClick={() => setFullPath(false)}>别名</button>
     <button type="button" aria-pressed={fullPath} onClick={() => setFullPath(true)}>完整路径</button>
   </div>}>
@@ -147,7 +148,7 @@ export function RecentDirs({current}: {current?: string}) {
           onClick={() => { setDraft(alias ?? ""); setEditing(cwd); }}><Icon slot="ui.themeEdit" size={15}/></button>
       </div>;
     })}</div>
-  </Section>;
+  </SidebarSection>;
 }
 
 export function SidebarLists({cwd}: {cwd?: string}) {
@@ -155,8 +156,8 @@ export function SidebarLists({cwd}: {cwd?: string}) {
   return <div className="sidebar-lists">
     <RecentSessions/>
     <RecentDirs current={cwd}/>
-    {cwd && <Section title={`当前目录 · ${dirLabel(cwd, aliases, false)}`} name="current">
+    {cwd && <SidebarSection title={`当前目录 · ${dirLabel(cwd, aliases, false)}`} name="current">
       <SessionList cwd={cwd} compact/>
-    </Section>}
+    </SidebarSection>}
   </div>;
 }
