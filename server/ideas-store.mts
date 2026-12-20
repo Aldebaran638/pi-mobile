@@ -64,6 +64,20 @@ function revisionOf(items: IdeaItem[]): string {
  * Read the pool of this directory. A missing file is an empty pool; a damaged one is an error, because
  * silently returning empty would let the next save overwrite whatever the user still had.
  */
+/**
+ * 会话文件头里的目录。灵感池属于目录，读它不需要会话正在内存里：
+ * 直接打开 #/ideas 或刷新那一页时，服务端并没有这个会话的实例。
+ */
+export function sessionCwd(file: string): string | undefined {
+	try {
+		const header: unknown = JSON.parse(fs.readFileSync(file, "utf8").split("\n")[0] ?? "{}");
+		const cwd = (header as { cwd?: unknown })?.cwd;
+		return typeof cwd === "string" && cwd ? cwd : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 export function readIdeas(cwd: string): IdeaPool {
 	const file = ideasFile(cwd);
 	let raw: string;

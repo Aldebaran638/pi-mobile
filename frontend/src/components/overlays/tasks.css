@@ -125,10 +125,11 @@
 .idea-panel textarea { width: 100%; resize: vertical; }
 /* A finished idea is struck through on the row itself, not only in the button that toggles it. */
 .task-description.is-done { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
-.idea-dot { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1.6px solid var(--border); display: grid; place-items: center; background: none; }
+/* 完成状态点比勾选框小一号：并排时不会看成第二个勾选 */
+.idea-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--border); display: grid; place-items: center; background: none; }
 .idea-dot.on { background: var(--green); border-color: var(--green); color: var(--on-dark); }
 .idea-dot.off { background: none; }
-.idea-dot.on .ic { width: 11px; height: 11px; }
+.idea-dot.on .ic { width: 9px; height: 9px; stroke-width: 2.4; }
 /* A confirmed delete collapses in place; the row is removed after the collapse, not on click. */
 .idea-collapse { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .22s cubic-bezier(.22,1,.36,1), opacity .16s ease; }
 .idea-collapse.is-collapsing { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }

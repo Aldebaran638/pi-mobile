@@ -31,7 +31,7 @@ import { exportMarkdown } from "./task-export.mts";
 import { GenerationJournal, type Generation } from "./generation-journal.mts";
 import { MessageQueue, type QueueFile } from "./message-queue.mts";
 import { stopBlocksResume } from "./queue-resume.mts";
-import { readIdeas, saveIdeas } from "./ideas-store.mts";
+import { readIdeas, saveIdeas, sessionCwd } from "./ideas-store.mts";
 import { SessionRegistry } from "./session-registry.mts";
 import { promptText, promptTexts, summarizationPrompts } from "./prompt-runtime.mts";
 import { configureModelNetwork } from "./model-network.mts";
@@ -1648,11 +1648,19 @@ wss.on("connection", (ws, req) => {
 				}
 				case "ideas-get":
 				case "ideas-save": {
-					const entry = vk ? sessions.get(vk) : undefined;
-					if (!entry || !vk || vk !== msg.sessionFile || !requestId) throw new Error("灵感会话不匹配");
-					// The pool belongs to the directory, so the client's cwd must be this session's own.
+					const key = vk ?? (typeof msg.sessionFile === "string" ? msg.sessionFile : undefined);
+					if (!key || key !== msg.sessionFile || !requestId) throw new Error("灵感会话不匹配");
+					// 池属于目录，不需要会话在内存里：直接打开 #/ideas 或刷新那一页时它并未打开。
+					// 依次退到注册表记录与会话文件头；没有会话实例时只认同机会话目录里的文件。
+					const entry = sessions.get(key);
+					const ownedBy = entry?.cwd ?? registry.list().find(record => record.file === key)?.cwd;
+					const fromFile = ownedBy ?? sessionCwd(key);
+					if (!fromFile) throw new Error("找不到这个会话所在的目录");
+					if (!ownedBy && !path.resolve(key).startsWith(path.resolve(path.join(getAgentDir(), "sessions")) + path.sep)) {
+						throw new Error("灵感会话不匹配");
+					}
 					const cwd = typeof msg.cwd === "string" ? msg.cwd : "";
-					if (!cwd || path.resolve(cwd) !== path.resolve(entry.cwd)) throw new Error("灵感目录与会话不匹配");
+					if (!cwd || path.resolve(cwd) !== path.resolve(fromFile)) throw new Error("灵感目录与会话不匹配");
 					try {
 						const saving = msg.type === "ideas-save";
 						const change = saving ? msg.change : undefined;

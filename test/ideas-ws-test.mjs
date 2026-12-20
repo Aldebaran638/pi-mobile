@@ -39,6 +39,16 @@ try {
   if(saved.snapshot.items.length!==1) throw new Error("保存失败: "+JSON.stringify(saved));
   const file2=path.join(cwd,".pi","ideas","ideas.json");
   if(!fs.existsSync(file2)) throw new Error("没有写到 <cwd>/.pi/ideas");
+  // 直接打开 #/ideas 时这个连接没有 open 任何会话：仍要能按目录读到池。
+  const idle=await ask({type:"ideas-get",cwd,sessionFile:file});
+  if(idle.error||idle.snapshot?.items?.length!==1) throw new Error("未打开会话时应能按目录读池: "+JSON.stringify(idle).slice(0,200));
+  // 会话目录之外的文件不认，避免拿任意路径读别处的池。
+  const outside=path.join(root,"fake.jsonl");
+  fs.writeFileSync(outside,JSON.stringify({type:"session",id:"x",cwd})+"\n");
+  const outsideReply=await ask({type:"ideas-get",cwd,sessionFile:outside});
+  const outsideMessage = outsideReply.type === "error" ? outsideReply.message : outsideReply.error ?? "";
+  if(!/不匹配/.test(String(outsideMessage))) throw new Error("会话目录外的文件应被拒: "+JSON.stringify(outsideReply).slice(0,160));
+
   const wrong=await ask({type:"ideas-get",cwd:path.join(root,"elsewhere"),sessionFile:file});
   const refused = wrong.type==="error" ? wrong.message : wrong.error ?? "";
   if(!/不匹配/.test(String(refused))) throw new Error("错目录应被拒: "+JSON.stringify(wrong));
