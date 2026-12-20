@@ -97,8 +97,15 @@
 .term-row small { color: var(--muted); font-size: .72rem; white-space: nowrap; }
 .ct-pop-term .term-start { display: grid; gap: var(--sp-2); margin-top: var(--sp-1); }
 /* 弹层里保留的少量标题（如思考强度当前档位）就是一行 muted 小字，不再做整条头 */
-/* 思考强度托盘：主题自定义的思考选择器是一块固定宽度的控件，托盘变全宽后贴左会显得没对齐，
-   所以托盘内容整体居中，标题也跟着居中。 */
+/* 思考强度托盘：主题自定义的调节盘是袖珍控件，托盘按内容收窄并水平居中，
+   底边仍贴输入区顶边（.composer-popups 铺满输入区，所以这里的百分比是相对输入区宽度）。 */
+.composer-popups .ct-pop-think {
+	left: 50%;
+	right: auto;
+	transform: translateX(-50%);
+	width: fit-content;
+	max-width: calc(100% - 24px);
+}
 .ct-pop-think .tray-body { display: grid; justify-items: center; }
 .ct-pop-think .pop-title { justify-content: center; }
 .pop-title { display: flex; align-items: center; gap: var(--sp-1); margin: 0 0 var(--sp-1); color: var(--muted); font-size: .74rem; letter-spacing: .04em; }

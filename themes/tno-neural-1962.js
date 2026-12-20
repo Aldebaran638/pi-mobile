@@ -1526,8 +1526,8 @@
 			   玻璃 + 尖角沿用当前外壳语言：底色与模糊走 --glass-* 令牌（触屏自动降级），
 			   圆角吃 --radius-sm（本主题为 0）。弹层只留星网画布与一排方角短杠。 */
 			[data-theme-plugin="${ID}"] .ct-pop-think {
-				/* 外壳现在是贴输入区的全宽托盘，宽度不在这里定：芯片自己按内容居中，
-				   以前写死的 176px 会把它压成贴左边的一小块。 */
+				/* 外壳宽度交给基座（按内容收窄并居中），这里只管盘面自身的尺寸上限：
+				   svg 是 width:100%，不设上限就会跟着输入区一路拉宽。 */
 				width: auto;
 				min-width: 0;
 				padding: 6px;
@@ -1549,6 +1549,7 @@
 			/* 凹陷 CRT 视窗：整个面板就是拖动区 */
 			[data-theme-plugin="${ID}"] .tno-syn-stage {
 				position: relative;
+				width: min(158px, 48vw);
 				border-radius: var(--radius-sm);
 				background: var(--code-bg);
 				border: 1px solid var(--border);

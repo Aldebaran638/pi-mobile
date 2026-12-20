@@ -72,3 +72,13 @@ flex 子项默认 `flex: none`，长名字会直接顶出容器被裁掉。
 弹窗触发按钮要做 toggle，并且浮层的"点外部关闭"必须放过这个按钮（`data-menu-anchor`）。
 否则一次点击先被 pointerdown 关掉、再被 click 打开，表现为"点第二下又重展开一次"。
 实测判据：连点三次，挂载次数应为 2（开→关→开），不是 3。
+
+## 10. 底座是门禁，不是建议
+
+`common/`、`layout/`、`overlays/` 抽出来之后就不能再被绕开：新代码手写 `<header className="topbar">`、
+`<button className="icon-btn">`、`className="overlay|pull-tray|menu-pop|toast"`、自己挂 `theme-backdrop`，
+或者在业务 CSS 里裸写 `z-index: 99`、`position: fixed` + `inset: 0`、硬编码 `#hex`/`rgba()`，都会让
+`frontend/test/uiArchitecture.test.ts` 失败。
+
+历史债记在测试顶部的 `LEGACY_ALLOWLIST`（文件 -> 规则 -> 条数上限）。它只准减：重构后条数变少时测试会提示
+下调，清零就删掉那行；新增违规没有任何余量，一定失败。报错会给出文件、行号、命中的那行代码和应改用的组件。
