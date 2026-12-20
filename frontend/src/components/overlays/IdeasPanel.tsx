@@ -94,7 +94,7 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
     if(await deliver(sessionFile,send,"followUp",`仅讨论以下灵感，不代表立项或授权执行：\n\n${body}`))close();
   }
   const toggle=(id:string,on:boolean)=>setSelected(on?[...selected,id]:selected.filter(item=>item!==id));
-  return <div className="task-rows idea-panel">
+  return <div className="idea-panel">
     <small>保存不发给 AI。只讨论你选中的内容，忙时排在当前工作之后。</small>
     <textarea className="ui-input" aria-label="灵感内容" value={text} rows={3} maxLength={4096} placeholder="随手记下一个想法" onChange={event=>setText(event.target.value)}/>
     <div className="task-filter">
@@ -117,6 +117,8 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
     {remote&&<details><summary>同步冲突 · 查看服务器版本</summary>{remote.items.map(item=><p key={item.id}>{item.text}</p>)}
       <button className="ui-btn danger" onClick={()=>storeIdeas(remote,false)}>放弃本机改动，使用服务器版本</button></details>}
     {!!chosen.length&&<button className="ui-btn primary" disabled={!!pending||!!remote||!!request||!!error||dirty||connection!=="online"} onClick={discuss}>{pending?"请先核对待发消息":`交给 AI 讨论 · ${chosen.length} 条`}</button>}
+    {/* 输入区固定在顶部，只有下面的条目滚：滚到第 18 条时也还能直接记新的 */}
+    <div className="idea-list">
     {!active.length&&!archived.length&&<p className="muted">这里还没有灵感。保存后可以再编辑、勾选和讨论。</p>}
     {active.map(item=>{
       const isOpen=opened.includes(item.id);
@@ -173,5 +175,6 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
         </fieldset>
       </div>)}
     </details>}
+    </div>
   </div>;
 }

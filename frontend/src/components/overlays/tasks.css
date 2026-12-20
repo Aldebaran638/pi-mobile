@@ -116,8 +116,10 @@
 .task-manage-book > summary { cursor: pointer; color: var(--accent); font-size: .86rem; padding: var(--sp-2) 0; }
 
 /* 灵感面板沿用同一套行与折叠（它有自己的页，不在这里切 tab） */
-.idea-panel { display: flex; flex-direction: column; gap: var(--sp-3); min-height: 0; }
+/* 输入区固定、条目区自己滚；两层都从 idea-panel 这一列拿高度 */
+.idea-panel { display: flex; flex-direction: column; gap: var(--sp-3); min-height: 0; height: 100%; }
 .idea-panel > * { flex-shrink: 0; }
+.idea-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: var(--sp-1); align-content: start; }
 .idea-panel.task-rows, .idea-panel .task-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .idea-panel .task-nav { display: flex; align-items: center; gap: var(--sp-2); justify-content: flex-end; }
 .idea-panel .task-nav button { min-height: var(--touch-target); border: 0; background: none; color: var(--muted); }

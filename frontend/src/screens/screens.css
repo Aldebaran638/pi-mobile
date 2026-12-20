@@ -79,8 +79,12 @@
 /* 请求检查：只读查看发送前请求，边界说明用胶囊标签，请求分组可展开，正文用等宽块。 */
 .screen-head { display: flex; flex-direction: column; gap: var(--sp-1); margin-block-end: var(--sp-3); }
 /* 带返回箭头的页头横向排：箭头与标题同一行，标题左对齐，不要叠成上下两行 */
-.ideas-head { flex-direction: row; align-items: center; gap: var(--sp-2); }
+.ideas-head { flex-direction: row; align-items: center; gap: var(--sp-2); flex: none; }
 .ideas-head h1 { flex: 1; min-width: 0; }
+/* 灵感页自己是一列：页头与输入区固定，只有条目区滚动。
+   不给这条高度链的话，.idea-panel 的 flex 与 overflow 都不生效，整页看起来滑不动。 */
+.ideas-screen { display: flex; flex-direction: column; overflow: hidden; }
+.ideas-screen .idea-panel { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .screen-head h1 { margin: 0; font-size: 1.25rem; }
 .screen-head p { margin: 0; color: var(--muted); font-size: .85rem; }
 .req-boundary { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-block-start: var(--sp-1); }
