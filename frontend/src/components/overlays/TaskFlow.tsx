@@ -27,23 +27,32 @@ export function TaskFlow({graph, rows, onOpen}: {graph: DependencyGraph; rows: T
 				if (!from || !to) continue;
 				const a = from.getBoundingClientRect();
 				const b = to.getBoundingClientRect();
-				next.push({ x1: a.left - frame.left + a.width / 2, y1: a.bottom - frame.top + base.scrollTop,
-					x2: b.left - frame.left + b.width / 2, y2: b.top - frame.top + base.scrollTop });
+				// 坐标相对内容容器（不是滚动容器），这样线在上面也画得出来。
+				next.push({ x1: a.left - frame.left + a.width / 2, y1: a.bottom - frame.top,
+					x2: b.left - frame.left + b.width / 2, y2: b.top - frame.top });
 			}
 			setWires(next);
 		};
+		// 首帧的尺寸还不稳定（字体、面板入场动画），再量两次把线画到正确位置。
 		measure();
+		const frame = requestAnimationFrame(measure);
+		const settle = setTimeout(measure, 220);
 		const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
 		if (observer && box.current) observer.observe(box.current);
 		window.addEventListener("resize", measure);
-		return () => { observer?.disconnect(); window.removeEventListener("resize", measure); };
+		return () => {
+			cancelAnimationFrame(frame);
+			clearTimeout(settle);
+			observer?.disconnect();
+			window.removeEventListener("resize", measure);
+		};
 	}, [graph]);
-	return <div className="task-flow-scroll" ref={box}>
-		{/* 线只表示前置依赖：父子层级不画。 */}
+	return <div className="task-flow-scroll">
+		<div className="task-flow" role="list" aria-label="任务流程图" ref={box}>
+		{/* 线只表示前置依赖：父子层级不画。放在内容层里，滚动到下面也画得出来。 */}
 		<svg className="task-flow-wires" aria-hidden>
 			{wires.map((wire, index) => <path key={index} d={`M ${wire.x1} ${wire.y1} L ${wire.x1} ${(wire.y1 + wire.y2) / 2} L ${wire.x2} ${(wire.y1 + wire.y2) / 2} L ${wire.x2} ${wire.y2}`}/>)}
 		</svg>
-		<div className="task-flow" role="list" aria-label="任务流程图">
 		{layoutDown(graph).map((tier, layer) => <div className="task-flow-tier" key={layer} role="listitem">
 			{tier.map(node => {
 				const row = byId.get(node.id);
