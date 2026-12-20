@@ -68,7 +68,7 @@ export function dependencyGraph(rows: Task[]): DependencyGraph {
 }
 
 /** Nodes grouped top to bottom, each row ordered by the board's own order so the layout stays stable. */
-export function layOutDown(graph: DependencyGraph): DependencyNode[][] {
+export function layoutDown(graph: DependencyGraph): DependencyNode[][] {
 	const tiers: DependencyNode[][] = Array.from({ length: graph.layerCount }, () => []);
 	for (const node of graph.nodes) tiers[node.layer]?.push(node);
 	return tiers;

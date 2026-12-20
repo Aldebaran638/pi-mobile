@@ -1,6 +1,6 @@
 // 流程图只画前置依赖：父子关系不产生连线，分层按最深的前置项算。
 import {expect,test} from "vitest";
-import {dependencyGraph,layOutDown} from "../src/domain/taskGraph";
+import {dependencyGraph,layoutDown} from "../src/domain/taskGraph";
 import type {Task} from "../src/domain/taskBoard";
 
 const task=(id:string,extra:Partial<Task>={}):Task=>({id,group:"测试",text:id,status:"pending",...extra} as Task);
@@ -23,7 +23,7 @@ test("分层按最深的前置项：链与分支都对",()=>{
 
 test("竖排把每层分成一行，顺序与看板一致",()=>{
   const rows=[task("A"),task("B"),task("C",{depends:["A"]}),task("D",{depends:["A"]})];
-  const tiers=layOutDown(dependencyGraph(rows));
+  const tiers=layoutDown(dependencyGraph(rows));
   expect(tiers.map(tier=>tier.map(node=>node.id))).toEqual([["A","B"],["C","D"]]);
 });
 
