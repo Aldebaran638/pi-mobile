@@ -87,3 +87,28 @@ test("首次就失败时给出可点的重试，而不是空白",async()=>{
   fireEvent.click(retry);
   expect(retry).toBeTruthy();
 });
+
+// 退到后台再回来是应用列表最容易丢的时刻：回前台要重新拉，且不能叠加重复请求。
+test("回到前台会重新拉取，连续触发只发一次",async()=>{
+  let calls=0, release:(()=>void)|undefined;
+  vi.stubGlobal("fetch",async (url:string)=>{
+    if(url!=="/api/apps")throw Error("unexpected request");
+    calls++;
+    // 第二次请求挂住，用来验证并发去重
+    if(calls>1)await new Promise<void>(resolve=>{release=resolve;});
+    return Response.json({apps:["cockpit","qwen"]});
+  });
+  useAuthStore.setState({token:"fixture",connection:"online"});
+  render(<Fixture/>);
+  await screen.findByRole("button",{name:"Cockpit"});
+  expect(calls).toBe(1);
+  const fire=()=>act(()=>{document.dispatchEvent(new Event("visibilitychange"));});
+  fire();
+  await waitFor(()=>expect(calls).toBe(2));
+  // 第二个还在飞的时候再切两次前台：不应再发
+  fire();
+  fire();
+  await Promise.resolve();
+  expect(calls).toBe(2);
+  release?.();
+});

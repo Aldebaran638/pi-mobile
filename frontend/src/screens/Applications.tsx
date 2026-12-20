@@ -1,4 +1,4 @@
-import {lazy,Suspense,useCallback,useEffect,useState,type ComponentType,type LazyExoticComponent} from "react";
+import {lazy,Suspense,useCallback,useEffect,useRef,useState,type ComponentType,type LazyExoticComponent} from "react";
 import {api,navigate} from "../store/runtime";
 import {useAuthStore,useChatStore} from "../store/stores";
 import {targetOf} from "../domain/sessionRouter";
@@ -29,23 +29,40 @@ export function useApplications():ApplicationsState{
   const token=useAuthStore(s=>s.token),online=useAuthStore(s=>s.connection==="online");
   const [catalog,setCatalog]=useState<{token:string;apps:string[];failed?:boolean}>();
   const [attempt,setAttempt]=useState(0);
+  const inflight=useRef<AbortController|undefined>(undefined);
   const retry=useCallback(()=>setAttempt(value=>value+1),[]);
-  useEffect(()=>{
+  const load=useCallback((force:boolean)=>{
     if(!token||!online)return;
+    // Swiping between apps fires visibility twice; one request at a time is enough.
+    if(!force&&inflight.current&&!inflight.current.signal.aborted)return;
+    inflight.current?.abort();
     const controller=new AbortController();
+    inflight.current=controller;
+    const settle=()=>{ if(inflight.current===controller)inflight.current=undefined; };
     void api.apps(controller.signal).then(({apps})=>{
+      settle();
       if(!controller.signal.aborted)setCatalog({token,apps});
     }).catch(()=>{
+      settle();
       if(controller.signal.aborted)return;
       // A failed request is not "no apps": keep what we had and offer a retry.
       setCatalog(current=>current&&current.token===token?{...current,failed:true}:{token,apps:[],failed:true});
     });
-    return ()=>controller.abort();
-  },[token,online,attempt]);
+  },[token,online]);
+  useEffect(()=>{ load(true); return ()=>inflight.current?.abort(); },[load,attempt]);
+  // Coming back from the background is exactly when the list used to be missing.
+  useEffect(()=>{
+    const onVisible=()=>{ if(document.visibilityState==="visible")load(false); };
+    const onOnline=()=>load(false);
+    document.addEventListener("visibilitychange",onVisible);
+    window.addEventListener("online",onOnline);
+    return ()=>{document.removeEventListener("visibilitychange",onVisible);window.removeEventListener("online",onOnline);};
+  },[load]);
   const usable=catalog?.token===token?catalog:undefined;
   return {apps:usable?registry.filter(app=>usable.apps.includes(app.screen)):undefined,
     failed:usable?.failed===true,retry};
 }
+
 type Props={apps:ApplicationsState};
 export function AppLinks({apps}:Props){
   // Nothing to show and no failure: stay quiet while the first request is in flight.
