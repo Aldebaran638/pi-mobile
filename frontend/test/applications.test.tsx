@@ -130,3 +130,24 @@ test("还没加载完不占位，加载完为空才给重试",async()=>{
   act(()=>{resolve!(Response.json({apps:[]}));});
   await screen.findByText("没有可用应用 · 重试");
 });
+
+// 应用段默认收起、点开才占位，开关状态记在本地；不因为宽屏或刷新而自己铺开。
+test("应用段默认收起，展开后全部可见，开关记忆生效",async()=>{
+  localStorage.removeItem("pi-sidebar-open:apps");
+  setup(["cockpit","qwen"]);
+  const first=render(<Fixture/>);
+  await screen.findByRole("button",{name:"Cockpit"});
+  const toggle=()=>screen.getByRole("button",{name:/^应用$/});
+  expect(toggle().getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(toggle());
+  expect(toggle().getAttribute("aria-expanded")).toBe("true");
+  expect(localStorage.getItem("pi-sidebar-open:apps")).toBe("1");
+  expect(screen.getByRole("button",{name:"Cockpit"})).toBeTruthy();
+  first.unmount();
+
+  // 重新挂载后从本地记忆恢复，不需要再点一次
+  localStorage.setItem("pi-sidebar-open:apps","1");
+  render(<Fixture/>);
+  await screen.findByRole("button",{name:"Cockpit"});
+  expect(screen.getByRole("button",{name:/^应用$/}).getAttribute("aria-expanded")).toBe("true");
+});
