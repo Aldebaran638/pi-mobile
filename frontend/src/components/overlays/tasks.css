@@ -130,7 +130,12 @@
 .book-auto { color: var(--accent); }
 
 /* Icon-first rows: status dot carries state, words are only the requirement itself. */
-.task-dot { flex: none; width: 10px; height: 10px; padding: 0; border-radius: var(--radius-pill); border: 0; background: var(--muted); }
+.task-dot { position: relative; flex: none; width: 10px; height: 10px; padding: 0; border-radius: var(--radius-pill); border: 0; background: var(--muted); }
+/* 视觉上是 10px 的点，点击区域按触控目标放大，不用真的撑出个大色块。 */
+.task-dot::after { content: ""; position: absolute; inset: -11px; }
+.task-collapse { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .22s cubic-bezier(.22,1,.36,1), opacity .16s ease; }
+.task-collapse.open { grid-template-rows: 1fr; opacity: 1; }
+.task-collapse-inner { overflow: hidden; min-height: 0; }
 .task-dot[data-state=active] { background: var(--accent); }
 .task-dot[data-state=blocked] { background: var(--red); }
 .task-dot[data-state=done] { background: var(--green); }

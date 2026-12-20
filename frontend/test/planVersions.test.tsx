@@ -13,8 +13,9 @@ test("expanded goal shows outcome, acceptance result and evidence",()=>{
   const host=document.createElement("div");
   const root=createRoot(host);
   act(()=>root.render(<TaskPanel board={board} sessionFile="demo" close={()=>{}}/>));
-  expect(host.textContent).not.toContain("返回结果");
-  expect(host.querySelector(".task-proof")).toBeNull();
+  // 详情用 0fr/1fr 折叠，DOM 常驻；收起由 class 与 aria-hidden 表达，不靠文本消失。
+  expect(host.querySelector(".task-collapse")?.classList.contains("open")).toBe(false);
+  expect(host.querySelector(".task-collapse")?.getAttribute("aria-hidden")).toBe("true");
   act(()=>host.querySelector<HTMLButtonElement>(".task-detail")!.click());
   expect(host.textContent).toContain("返回结果");
   expect(host.textContent).toContain("结果可见");

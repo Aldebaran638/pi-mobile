@@ -64,7 +64,8 @@ function TaskRow({sessionFile,item,children,rows,history,expanded,toggle,change,
       </span>
       <button type="button" className="icon-btn" aria-label={`展开 ${id}`} aria-expanded={expanded} onClick={toggle}><Icon slot="ui.arrowDown" size={16}/></button>
     </div>
-    {expanded&&<div className="task-controls">
+    {/* 展开用 0fr/1fr 过渡，不用条件渲染硬切；内容常驻，收起时高度为 0。 */}
+    <div className={`task-collapse${expanded?" open":""}`} aria-hidden={!expanded}><div className="task-collapse-inner"><div className="task-controls">
       {item.outcome&&<p className="task-outcome">{item.outcome}</p>}
       {children.length>0&&<ol className="task-steps">{children.map(child=><li key={child.id} data-state={child.status}>{child.text}{child.result&&<small> · {child.result}</small>}</li>)}</ol>}
       {!!item.acceptance?.length&&<ul className="task-accept">{item.acceptance.map((criterion,index)=>{
@@ -94,7 +95,7 @@ function TaskRow({sessionFile,item,children,rows,history,expanded,toggle,change,
           <details><summary>依赖</summary>{rows.filter(row=>row.id!==id).map(row=><label key={row.id} className="task-line"><input type="checkbox" checked={item.depends?.includes(row.id)??false} onChange={event=>change({kind:"dependencies",id,depends:event.target.checked?[...item.depends??[],row.id]:(item.depends??[]).filter(dep=>dep!==row.id)})}/><span className="task-description">{row.text}</span></label>)}</details>
         </>}
       </details>
-    </div>}
+    </div></div></div>
   </div>;
 }
 
