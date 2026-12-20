@@ -3,6 +3,7 @@
 # The UI suites live in frontend/test (vitest); this script covers the wire/PTY paths.
 set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RUN_STARTED=$SECONDS
 # 从正在运行的 Mobile 进程继承来的这些变量会指向生产发布目录与生产 socket，
 # 让测试服务悄悄服旧前端。（我曾因此看到“改动没生效”的假阴性。）
 unset PI_MOBILE_RELEASE_WEB PI_MOBILE_SOCKET PI_MOBILE_WORKSPACE
@@ -243,45 +244,63 @@ else
   echo "[run-test] containers skipped (docker unavailable)"
 fi
 
-# Browser suites need a Chromium binary; skip loudly when it is absent.
+# Browser suites: each one starts its own isolated server on its own random port with its own
+# scratch dir, so they can run side by side. Run one after another they dominated the whole run.
+UI_SCRIPTS=(
+  "PROMPTUI prompt-catalog-ui-test.mjs"
+  "NETUI network-rules-ui-test.mjs"
+  "REQUI request-inspect-ui-test.mjs"
+  "SKILLUI skills-ui-test.mjs"
+  "SESSKILLUI session-skills-ui-test.mjs"
+  "CHIPUI skill-chip-ui-test.mjs"
+  "SIDEBARUI sidebar-apps-ui-test.mjs"
+  "MOTION motion-audit.mjs"
+  "FLOWUI task-flow-ui-test.mjs"
+  "TASKPANELUI task-panel-ui.mjs"
+  "AUDIT audit-screens.mjs"
+)
+UI_JOBS="${PI_UI_JOBS:-3}"
+UI_PIDS=()
+UI_ALL=()
+UI_SKIPPED=0
+ui_run() {  # 一个浏览器脚本：独立日志、退出码与耗时，互不共享端口或临时目录
+  local script="$1" base
+  base="$(basename "$script" .mjs)"
+  (
+    local started=$SECONDS
+    cd "$DIR" || exit 1
+    AUDIT_WIDTHS="${AUDIT_WIDTHS:-320,390,768}" node --import "../packages/coding-agent/src/experimental/source-resolver.ts" "test/$script" >"/tmp/pimobile-ui-$base.log" 2>&1
+    echo $? >"/tmp/pimobile-ui-$base.code"
+    echo $(( SECONDS - started )) >"/tmp/pimobile-ui-$base.sec"
+  ) &
+  UI_PIDS+=($!)
+  UI_ALL+=($!)
+  if (( ${#UI_PIDS[@]} >= UI_JOBS )); then wait -n 2>/dev/null || true; UI_PIDS=("${UI_PIDS[@]:1}"); fi
+}
+ui_code() { cat "/tmp/pimobile-ui-$(basename "$1" .mjs).code" 2>/dev/null || echo 1; }
+
 CHROME_PATH="${CHROME_BIN:-$HOME/.cache/ms-playwright/chromium-1234/chrome-linux64/chrome}"
-if [[ -x "$CHROME_PATH" ]]; then
-  node test/prompt-catalog-ui-test.mjs
-  PROMPTUI=$?
-  node test/network-rules-ui-test.mjs
-  NETUI=$?
-  node test/request-inspect-ui-test.mjs
-  REQUI=$?
-  node test/skills-ui-test.mjs
-  SKILLUI=$?
-  node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/session-skills-ui-test.mjs
-  SESSKILLUI=$?
-  node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/skill-chip-ui-test.mjs
-  CHIPUI=$?
-  node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/sidebar-apps-ui-test.mjs
-  SIDEBARUI=$?
-  node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/motion-audit.mjs
-  MOTION=$?
-  node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/task-flow-ui-test.mjs
-  FLOWUI=$?
-  node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/task-panel-ui.mjs
-  TASKPANELUI=$?
-  AUDIT_WIDTHS=320,390,768 node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/audit-screens.mjs
-  AUDIT=$?
+if [[ "${PI_QUICK:-0}" == "1" ]]; then
+  # 日常只跑非浏览器段；发布前跑一次全量。
+  UI_SKIPPED=1
+  for entry in "${UI_SCRIPTS[@]}"; do name="${entry%% *}"; printf -v "$name" '%s' 0; done
+  echo "[run-test] PI_QUICK=1：跳过 ${#UI_SCRIPTS[@]} 个浏览器段（发布前跑全量）"
+elif [[ -x "$CHROME_PATH" ]]; then
+  echo "[run-test] ${#UI_SCRIPTS[@]} 个浏览器段，${UI_JOBS} 路并行 ..."
+  for entry in "${UI_SCRIPTS[@]}"; do ui_run "${entry##* }"; done
+  # 只等这 11 个浏览器作业：无参数的 wait 会连测试服务一起等，那是个永不退出的进程。
+  for pid in "${UI_ALL[@]}"; do wait "$pid" 2>/dev/null || true; done
+  for entry in "${UI_SCRIPTS[@]}"; do
+    name="${entry%% *}"; printf -v "$name" '%s' "$(ui_code "${entry##* }")"
+  done
 else
-  PROMPTUI=0
-  NETUI=0
-  REQUI=0
-  SKILLUI=0
-  SESSKILLUI=0
-  CHIPUI=0
-  SIDEBARUI=0
-  MOTION=0
-  FLOWUI=0
-  AUDIT=0
+  UI_SKIPPED=1
+  for entry in "${UI_SCRIPTS[@]}"; do name="${entry%% *}"; printf -v "$name" '%s' 0; done
   echo "[run-test] browser suites skipped (no Chromium at $CHROME_PATH)"
 fi
 
+echo "[run-test] 总耗时 $(( SECONDS - RUN_STARTED ))s"
+[[ "${PI_QUICK:-0}" == "1" ]] && echo "[run-test] 注意：PI_QUICK=1，上面列出的浏览器段是按 0 计入的 SKIP，不是真跑过"
 echo "=============================================="
 echo "terminal:   $([ $TS -eq 0 ] && echo PASS || echo "FAIL (exit $TS)")"
 if [[ "$LIVE" == "1" ]]; then echo "ws-test:    $([ $WS -eq 0 ] && echo "PASS (内网模型)" || echo "FAIL (exit $WS)")"; echo "qwen两组:   $([ $QWENG -eq 0 ] && echo "PASS (内网模型)" || echo "FAIL (exit $QWENG)")"; else echo "ws-test:    SKIP (未开 PI_MOBILE_LIVE)"; echo "qwen两组:   SKIP (未开 PI_MOBILE_LIVE)"; fi
@@ -341,7 +360,7 @@ echo "chip-ui:    $([ ${CHIPUI:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $CHI
 echo "sidebar-ui:  $([ ${SIDEBARUI:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $SIDEBARUI)")
 echo "motion-audit:$([ ${MOTION:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $MOTION)")
 echo "flow-ui:    $([ ${FLOWUI:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $FLOWUI)")
-echo "task-panel: $([ ${TASKPANELUI:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $TASKPANELUI)")
+echo "task-panel: $([ ${TASKPANELUI:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $TASKPANELUI)")"
 echo "audit:      $([ ${AUDIT:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $AUDIT)")
 echo "skill-kinds:$([ ${SKILLKINDS:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $SKILLKINDS)")
 echo "task-app:   $([ ${TASKAPP:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $TASKAPP)")
