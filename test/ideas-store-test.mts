@@ -19,9 +19,6 @@ assert.equal(empty.revision.length, 16);
 const saved = saveIdeas(projectA, [{ id: "one", text: "第一条", createdAt: 1 }, { id: "two", text: "第二条", done: true }]);
 assert.equal(saved.items.length, 2);
 assert.equal(saved.items[1]?.done, true, "已完成状态保留");
-const withArchive = saveIdeas(projectA, [{ id: "one", text: "第一条", archived: "accepted" }]);
-assert.equal(withArchive.items[0]?.archived, "accepted", "归档标记随文件保存");
-assert.equal(readIdeas(projectA).items[0]?.archived, "accepted", "重新读取后仍在");
 assert.ok(fs.existsSync(path.join(projectA, ".pi", "ideas", "ideas.json")), "存在目录自己的 .pi/ideas 下");
 assert.equal(ideasFile(projectA), path.join(projectA, ".pi", "ideas", "ideas.json"));
 const reread = readIdeas(projectA);
@@ -55,5 +52,10 @@ assert.throws(() => saveIdeas(path.join(root, "missing"), [{ id: "a", text: "x" 
 // A partial entry in the file is skipped rather than breaking the whole pool.
 fs.writeFileSync(file, JSON.stringify({ version: 1, items: [{ id: "ok", text: "留下的" }, { text: "没有 id" }, null] }));
 assert.deepEqual(readIdeas(projectA).items.map(item => item.id), ["ok"]);
+
+// The archive flag survives a round trip too (own directory, so the earlier assertions stay valid).
+const archived = saveIdeas(projectB, [{ id: "a", text: "已采纳的", archived: "accepted" }, { id: "b", text: "已作废的", archived: "discarded" }]);
+assert.equal(archived.items[0]?.archived, "accepted");
+assert.equal(readIdeas(projectB).items[1]?.archived, "discarded", "归档标记随文件保存");
 
 console.log("ideas-store: 按目录读写、修订号防抢写、坏文件不覆盖、容量与空内容明确拒绝");
