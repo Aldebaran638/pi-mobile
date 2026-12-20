@@ -47,6 +47,12 @@ export function createApi(getToken: () => string, request: typeof fetch = (...ar
     // An idea attachment lands in the directory's own ideas folder; same token as every other call.
     uploadIdeaFile: (payload:{sessionFile:string;cwd:string;name:string;mime:string;data:string})=>json("/api/apps/ideas/file",ideaFileSchema,{body:payload}),
     // 任务应用的 iframe 不能带 token，先换一次性票；票只能开一次。
+    taskAppVersions: (sessionFile:string,taskId:string)=>json(query("/api/apps/task-app/versions",{sessionFile,taskId}),
+      z.object({current:z.object({hash:z.string(),at:z.string(),size:z.number()}).optional(),
+        versions:z.array(z.object({hash:z.string(),at:z.string(),size:z.number()}))})),
+    revertTaskApp: (sessionFile:string,taskId:string,hash:string)=>json("/api/apps/task-app/revert",
+      z.object({current:z.object({hash:z.string(),at:z.string(),size:z.number()}),versions:z.array(z.object({hash:z.string(),at:z.string(),size:z.number()}))}),
+      {body:{sessionFile,taskId,hash}}),
     openTaskApp: (sessionFile:string,taskId:string)=>json("/api/apps/task-app/ticket",z.object({ticket:z.string(),url:z.string()}),{body:{sessionFile,taskId}}),
     sessionSkillTrash: (payload:{sessionFile:string;name:string;file?:string})=>json(query("/api/apps/tools",{sessionFile:payload.sessionFile}),sessionToolsSchema,{body:{skillName:payload.name,skillTrash:true,...(payload.file?{skillFile:payload.file}:{})}}),
     sessionRequests: (sessionFile:string|undefined,signal?:AbortSignal)=>json(sessionFile?query("/api/apps/tools",{sessionFile,view:"requests",environment:"host"}):query("/api/apps/tools",{view:"requests",environment:"host"}),sessionRequestsSchema,{signal}),

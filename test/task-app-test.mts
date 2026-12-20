@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { validateAppHtml, writeTaskApp } from "../server/task-app.mts";
+import { listAppVersions, revertTaskApp, validateAppHtml, writeTaskApp } from "../server/task-app.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "pm-task-app-"));
 const cwd = path.join(root, "work");
@@ -46,4 +46,17 @@ assert.throws(() => validateAppHtml("not html at all"), /找不到任何标签/)
 assert.throws(() => validateAppHtml(`<html><script>let a=1;</html>`), /script 标签没有闭合/);
 assert.throws(() => writeTaskApp(cwd, "../escape", page), /任务号不合法/);
 
-console.log("task-app: 校验带行号、外链与超限明确拒绝、失败不覆盖上一版");
+// Each write keeps the page it replaced, so a bad edit can be rolled back.
+const v1 = writeTaskApp(cwd, "U777777", "<html><body>第一版</body></html>");
+const v2 = writeTaskApp(cwd, "U777777", "<html><body>第二版</body></html>");
+const versions = listAppVersions(cwd, "U777777");
+assert.equal(versions.length, 1, "上一版被保留");
+assert.equal(versions[0]?.hash, v1.hash);
+const reverted = revertTaskApp(cwd, "U777777", v1.hash);
+assert.equal(reverted.hash, v1.hash, "回退后的当前版本就是旧版");
+assert.ok(fs.readFileSync(reverted.path, "utf8").includes("第一版"));
+assert.ok(listAppVersions(cwd, "U777777").some(row => row.hash === v2.hash), "被替换的那版也进了历史");
+assert.throws(() => revertTaskApp(cwd, "U777777", "deadbeefdeadbeef"), /没有这个版本/);
+assert.throws(() => revertTaskApp(cwd, "U777777", "../app"), /版本号不合法/);
+
+console.log("task-app: 校验带行号、外链与超限明确拒绝、失败不覆盖上一版、版本可回退");

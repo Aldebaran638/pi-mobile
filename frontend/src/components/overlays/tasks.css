@@ -150,6 +150,10 @@
 .task-app-frame { position: fixed; inset: 0; z-index: var(--z-overlay); display: flex; flex-direction: column; background: var(--overlay-scrim); padding: var(--sp-3); gap: var(--sp-2); }
 .task-app-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--radius) var(--radius) 0 0; background: var(--surface-0); }
 .task-app-head strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-app-versions { flex: 1; min-height: 0; overflow: auto; background: var(--surface-0); border-radius: 0 0 var(--radius) var(--radius); padding: var(--sp-2) var(--sp-3); }
+.task-app-version { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); }
+.task-app-version > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-app-version.current > span { color: var(--green); }
 .task-app-view { flex: 1; min-height: 0; width: 100%; border: 0; border-radius: 0 0 var(--radius) var(--radius); background: var(--surface-0); }
 .task-outcome { color: var(--muted); font-size: .86rem; }
 .task-steps, .task-accept { margin: 0; padding-inline-start: 1.2em; display: grid; gap: 2px; font-size: .88rem; }

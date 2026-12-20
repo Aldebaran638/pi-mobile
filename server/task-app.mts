@@ -52,13 +52,67 @@ export function validateAppHtml(html: string): void {
 	}
 }
 
+const KEEP_VERSIONS = 5;
+
+function taskDir(cwd: string, taskId: string): string {
+	if (!/^[A-Za-z0-9_-]{1,64}$/.test(taskId)) throw new Error(`任务号不合法：${taskId}`);
+	return path.join(cwd, ".pi", "tasks", taskId);
+}
+
+/** The metadata of the page that is current now, or undefined when the task has none. */
+export function readAppMeta(cwd: string, taskId: string): { hash: string; at: string; size: number } | undefined {
+	const file = path.join(taskDir(cwd, taskId), "app.json");
+	if (!fs.existsSync(file)) return undefined;
+	try {
+		const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as { hash?: unknown; at?: unknown; size?: unknown };
+		return typeof parsed.hash === "string" && typeof parsed.at === "string" && typeof parsed.size === "number"
+			? { hash: parsed.hash, at: parsed.at, size: parsed.size } : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** Old versions on disk, newest first; the current page is not among them. */
+export function listAppVersions(cwd: string, taskId: string): { hash: string; at: string; size: number }[] {
+	const dir = path.join(taskDir(cwd, taskId), "versions");
+	if (!fs.existsSync(dir)) return [];
+	return fs.readdirSync(dir)
+		.filter(name => name.endsWith(".html"))
+		.map(name => {
+			const file = path.join(dir, name);
+			const stat = fs.statSync(file);
+			return { hash: name.slice(0, -5), at: new Date(stat.mtimeMs).toISOString(), size: stat.size };
+		})
+		.sort((left, right) => right.at.localeCompare(left.at));
+}
+
+/** Put one stored version back as the current page; the page it replaces is kept like any other. */
+export function revertTaskApp(cwd: string, taskId: string, hash: string): StoredApp {
+	if (!/^[a-f0-9]{8,64}$/.test(hash)) throw new Error(`版本号不合法：${hash}`);
+	const file = path.join(taskDir(cwd, taskId), "versions", `${hash}.html`);
+	if (!fs.existsSync(file)) throw new Error(`没有这个版本：${hash}`);
+	return writeTaskApp(cwd, taskId, fs.readFileSync(file, "utf8"));
+}
+
 /** Write the page into <cwd>/.pi/tasks/<taskId>/app.html, replacing the previous version atomically. */
 export function writeTaskApp(cwd: string, taskId: string, html: string): StoredApp {
 	if (!/^[A-Za-z0-9_-]{1,64}$/.test(taskId)) throw new Error(`任务号不合法：${taskId}`);
 	validateAppHtml(html);
-	const dir = path.join(cwd, ".pi", "tasks", taskId);
+	const dir = taskDir(cwd, taskId);
 	const file = path.join(dir, "app.html");
 	fs.mkdirSync(dir, { recursive: true });
+	// Keep the page being replaced, so a bad edit can be rolled back instead of rewritten by hand.
+	if (fs.existsSync(file)) {
+		const previous = fs.readFileSync(file, "utf8");
+		if (previous !== html) {
+			const versions = path.join(dir, "versions");
+			fs.mkdirSync(versions, { recursive: true });
+			const previousHash = createHash("sha256").update(Buffer.from(previous)).digest("hex").slice(0, 16);
+			fs.writeFileSync(path.join(versions, `${previousHash}.html`), previous);
+			const stored = listAppVersions(cwd, taskId);
+			for (const old of stored.slice(KEEP_VERSIONS)) fs.rmSync(path.join(versions, `${old.hash}.html`), { force: true });
+		}
+	}
 	// Sibling first, then swap: a failed write leaves the previous page intact.
 	const tmp = `${file}.tmp`;
 	try {

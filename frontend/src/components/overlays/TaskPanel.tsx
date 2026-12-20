@@ -44,7 +44,7 @@ function nextStatus(status:Task["status"]):Task["status"]{
   return status==="pending"?"active":status==="active"?"done":status==="blocked"?"pending":"pending";
 }
 
-function TaskRow({sessionFile,item,children,rows,history,expanded,toggle,change,edit,add,first,last,openApp}:{sessionFile:string;children:Task[];rows:Task[];history:TaskBoard["history"];add:()=>void;item:Task;expanded:boolean;toggle:()=>void;change:(action:TaskChange)=>void;edit:(kind:"rename"|"delete"|"split")=>void;first:boolean;last:boolean;openApp:(taskId:string)=>void}){
+function TaskRow({sessionFile,item,children,rows,history,expanded,toggle,change,edit,add,first,last,openApp,openVersions}:{sessionFile:string;children:Task[];rows:Task[];history:TaskBoard["history"];add:()=>void;item:Task;expanded:boolean;toggle:()=>void;change:(action:TaskChange)=>void;edit:(kind:"rename"|"delete"|"split")=>void;first:boolean;last:boolean;openApp:(taskId:string)=>void;openVersions:(taskId:string)=>void}){
   const {id,text,status}=item;
   const locked=item.group.includes("需用户明确授权");
   const mark=(value:Task["status"])=>change({kind:"status",id,status:value});
@@ -70,6 +70,7 @@ function TaskRow({sessionFile,item,children,rows,history,expanded,toggle,change,
       {item.app&&<div className="task-app-entry">
         <button type="button" className="ui-btn" onClick={()=>openApp(id)}><Icon slot="ui.doc" size={14}/>打开应用</button>
         <small className="muted">哈希 {item.app.hash} · {Math.round(item.app.size/1024)}KB</small>
+        <button type="button" className="ui-btn" onClick={()=>openVersions(id)}>历史版本</button>
       </div>}
       {children.length>0&&<ol className="task-steps">{children.map(child=><li key={child.id} data-state={child.status}>{child.text}{child.result&&<small> · {child.result}</small>}</li>)}</ol>}
       {!!item.acceptance?.length&&<ul className="task-accept">{item.acceptance.map((criterion,index)=>{
@@ -128,6 +129,8 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
   // 任务应用在自己的沙箱里跑：一次性票换 HTML，frame 拿不到 token。
   const [appFrame,setAppFrame]=useState<{taskId:string;url:string}|undefined>(undefined);
   const [appError,setAppError]=useState<string|undefined>(undefined);
+  // 历史版本：旧版都在磁盘上，回退就是把那一版重新写成当前版。
+  const [versions,setVersions]=useState<{taskId:string;current?:{hash:string;at:string;size:number};versions:{hash:string;at:string;size:number}[]}|undefined>(undefined);
   const dialog=useOverlayStore(state=>state.dialog);
   const root=useRef<HTMLElement>(null);
   const rows=board[list];
@@ -142,7 +145,7 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
       const first=roots[index-1]?.group!==item.group;
       return <div key={item.id}>
         {first&&!filter&&groups.length>1&&<h3>{item.group}</h3>}
-        <TaskRow sessionFile={sessionFile} openApp={openApp} item={item} children={children} rows={rows}
+        <TaskRow sessionFile={sessionFile} openApp={openApp} openVersions={openVersions} item={item} children={children} rows={rows}
           history={board.history?.filter(event=>event.id===item.id&&event.list===list).reverse()}
           expanded={expanded===item.id} toggle={()=>setExpanded(expanded===item.id?undefined:item.id)}
           add={()=>setDraft({kind:"add",revision,text:"",parent:item.id})}
@@ -175,6 +178,18 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
     if(sent){setPending(requestId);setError(undefined);}
   }
   const book=board.book;
+  const openVersions=async(taskId:string)=>{
+    setAppError(undefined);
+    try{ setVersions({taskId,...await api.taskAppVersions(sessionFile,taskId)}); }
+    catch(cause){ setAppError(cause instanceof Error?cause.message:"读取历史失败"); }
+  };
+  const revertTo=async(hash:string)=>{
+    if(!versions)return;
+    try{
+      const next=await api.revertTaskApp(sessionFile,versions.taskId,hash);
+      setVersions({taskId:versions.taskId,...next});
+    }catch(cause){ setAppError(cause instanceof Error?cause.message:"回退失败"); }
+  };
   const openApp=async(taskId:string)=>{
     setAppError(undefined);
     try{
@@ -232,6 +247,20 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
       </>}
     </section>
     {appError&&<p role="alert" className="error task-app-error">{appError}</p>}
+    {versions&&<div className="task-app-frame" role="dialog" aria-label="历史版本">
+      <header className="task-app-head"><strong>历史版本 · {versions.taskId}</strong>
+        <button className="icon-btn" aria-label="关闭历史版本" onClick={()=>setVersions(undefined)}><Icon slot="ui.x" size={16}/></button>
+      </header>
+      <div className="task-app-versions">
+        {versions.current&&<div className="task-app-version current"><span>当前</span><small>{versions.current.hash} · {Math.round(versions.current.size/1024)}KB</small></div>}
+        {versions.versions.length===0&&<p className="muted">还没有更早的版本。</p>}
+        {versions.versions.map(version=><div className="task-app-version" key={version.hash}>
+          <span>{new Date(version.at).toLocaleString()}</span>
+          <small>{version.hash} · {Math.round(version.size/1024)}KB</small>
+          <button type="button" className="ui-btn" onClick={()=>void revertTo(version.hash)}>回退到此版</button>
+        </div>)}
+      </div>
+    </div>}
     {appFrame&&<div className="task-app-frame" role="dialog" aria-label="任务应用">
       <header className="task-app-head"><strong>任务应用</strong>
         <button className="icon-btn" aria-label="关闭应用" onClick={()=>setAppFrame(undefined)}><Icon slot="ui.x" size={16}/></button>

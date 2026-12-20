@@ -24,6 +24,7 @@ import { allowForContainer, defaultNetworkPaths, readNetworkState, revokeForCont
 import { skillsStatus, writeSkillSetting } from "./skills-api.mts";
 import { saveIdeaFile } from "./ideas-store.mts";
 import { consumeAppTicket, issueAppTicket } from "./task-app-ticket.mts";
+import { listAppVersions, readAppMeta, revertTaskApp } from "./task-app.mts";
 import { qwenUsage } from "./qwen-usage.mts";
 import { aiUsageQuery } from "./ai-usage-query.mts";
 import { sessionInspection } from "./request-wiring.mts";
@@ -58,7 +59,7 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 		|| req.headers["sec-fetch-site"] === "cross-site") return { code: 403, body: { error: "来源不允许" } };
 	const login = req.method === "POST" && url.pathname === "/api/apps/cockpit/login";
 	const write = login || req.method === "POST" && url.pathname === "/api/apps/cockpit/change";
-	if ((!write && req.method !== "GET" && !(req.method === "POST" && (url.pathname === "/api/apps/aiusage/backfill" || url.pathname === "/api/apps/network" || url.pathname === "/api/apps/prompts" || url.pathname === "/api/apps/tools" || url.pathname === "/api/apps/skills" || url.pathname === "/api/apps/ideas/file" || url.pathname === "/api/apps/task-app/ticket"))) || (url.search && url.pathname !== "/api/apps/aiusage" && url.pathname !== "/api/apps/prompts" && url.pathname !== "/api/apps/network" && url.pathname !== "/api/apps/tools" && url.pathname !== "/api/apps/skills" && url.pathname !== "/api/apps/ideas/file" && url.pathname !== "/api/apps/task-app")) return { code: 400, body: { error: "请求不支持" } };
+	if ((!write && req.method !== "GET" && !(req.method === "POST" && (url.pathname === "/api/apps/aiusage/backfill" || url.pathname === "/api/apps/network" || url.pathname === "/api/apps/prompts" || url.pathname === "/api/apps/tools" || url.pathname === "/api/apps/skills" || url.pathname === "/api/apps/ideas/file" || url.pathname === "/api/apps/task-app/ticket" || url.pathname === "/api/apps/task-app/revert"))) || (url.search && url.pathname !== "/api/apps/aiusage" && url.pathname !== "/api/apps/prompts" && url.pathname !== "/api/apps/network" && url.pathname !== "/api/apps/tools" && url.pathname !== "/api/apps/skills" && url.pathname !== "/api/apps/ideas/file" && url.pathname !== "/api/apps/task-app" && url.pathname !== "/api/apps/task-app/versions")) return { code: 400, body: { error: "请求不支持" } };
 	const apps = enabledApps(mode, grantPath);
 	if (url.pathname === "/api/apps") return { code: 200, body: { apps } };
 	if (url.pathname === "/api/apps/network") {
@@ -199,6 +200,34 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 		const cwd = url.searchParams.get("cwd") ?? process.cwd();
 		if (req.method === "POST") return await writePromptSetting(req, cwd, agentDir);
 		return { code: 200, body: promptStatus(cwd, agentDir) };
+	}
+	/** The task the caller asked about, together with its directory; shared by both version routes. */
+	const taskTarget = (sessionFile: unknown, taskId: unknown): { cwd: string; taskId: string } | { error: string } => {
+		const found = lookup?.(typeof sessionFile === "string" ? sessionFile : "");
+		if (!found) return { error: "会话未打开，先在手机上打开这个会话" };
+		const cwd = found.session.sessionManager.getHeader()?.cwd ?? "";
+		if (!cwd || typeof taskId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(taskId)) return { error: "任务号不合法" };
+		return { cwd, taskId };
+	};
+	if (url.pathname === "/api/apps/task-app/versions") {
+		const target = taskTarget(url.searchParams.get("sessionFile"), url.searchParams.get("taskId"));
+		if ("error" in target) return { code: 400, body: { error: target.error } };
+		return { code: 200, body: { current: readAppMeta(target.cwd, target.taskId), versions: listAppVersions(target.cwd, target.taskId) } };
+	}
+	if (url.pathname === "/api/apps/task-app/revert") {
+		const body = await readJson(req);
+		if (!body) return { code: 400, body: { error: "请求格式不对" } };
+		const target = taskTarget(body.sessionFile, body.taskId);
+		if ("error" in target) return { code: 400, body: { error: target.error } };
+		const found = lookup?.(String(body.sessionFile ?? ""));
+		try {
+			const stored = revertTaskApp(target.cwd, target.taskId, typeof body.hash === "string" ? body.hash : "");
+			// The task record must describe the version that is now current.
+			found?.session && (found.session as unknown as { collab?: { checklist: { recordApp(session: unknown, taskId: string, app: { hash: string; at: string; size: number }): void } } }).collab?.checklist.recordApp(found.session, target.taskId, { hash: stored.hash, at: stored.at, size: stored.size });
+			return { code: 200, body: { current: { hash: stored.hash, at: stored.at, size: stored.size }, versions: listAppVersions(target.cwd, target.taskId) } };
+		} catch (error) {
+			return { code: 400, body: { error: error instanceof Error ? error.message : String(error) } };
+		}
 	}
 	if (url.pathname === "/api/apps/task-app/ticket") {
 		// The frame gets a one-time ticket instead of the API token; the page runs without it.
