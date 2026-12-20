@@ -176,3 +176,19 @@ describe("灵感池已完成状态", () => {
     expect(document.querySelectorAll<HTMLInputElement>("input[type=checkbox]")[0]?.checked).toBe(true);
   });
 });
+
+// 服务端改成按目录存之后，返回的池里没有 anchor。这条帧必须仍能通过协议校验：
+// 校验失败会被整条丢弃，界面就永远停在「正在读取灵感…」，看起来像服务端没回。
+test("没有 anchor 的回执能过协议校验并显示条目",async()=>{
+  const {messageSchema}=await import("../src/domain/protocol");
+  localStorage.clear();
+  useAuthStore.setState({connection:"online",token:"t"});
+  useChatStoreIdle();
+  const view=render(<IdeasPanel cwd={cwd} sessionFile={file} close={()=>{}}/>);
+  const requestId=useIdeas.getState().request;
+  expect(requestId).toBeTruthy();
+  const frame={type:"ideas-result",cwd,sessionFile:file,requestId,snapshot:{revision:"r9",items:[{id:"c".repeat(32),text:"目录级灵感"}]}};
+  expect(messageSchema.safeParse(frame).success).toBe(true);
+  act(()=>{receiveIdeas((messageSchema.parse(frame)) as never,((message:unknown)=>{sent.push(message);return true;}) as never);});
+  await waitFor(()=>expect(view.getByText("目录级灵感")).toBeTruthy());
+});

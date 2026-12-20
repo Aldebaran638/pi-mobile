@@ -81,7 +81,7 @@ export type Terminal = z.infer<typeof terminalSchema>;
 // envelope and are ignored unless a domain reducer recognizes their fields.
 export const eventSchema = z.looseObject({type:str});
 export type AgentEvent = z.infer<typeof eventSchema>;
-export const ideaSchema=z.object({anchor:str,revision:str,items:z.array(z.object({id:str,text:str,done:z.boolean().optional(),archived:z.enum(["accepted","discarded"]).optional(),files:z.array(z.object({name:str,path:str,size:z.number(),mime:str})).optional()}))});
+export const ideaSchema=z.object({revision:str,items:z.array(z.object({id:str,text:str,done:z.boolean().optional(),archived:z.enum(["accepted","discarded"]).optional(),files:z.array(z.object({name:str,path:str,size:z.number(),mime:str})).optional()}))});
 export type Ideas=z.infer<typeof ideaSchema>;
 export const messageSchema = z.union([
   z.object({type:z.literal("ideas-result"),cwd:str,sessionFile:str,requestId:str,snapshot:ideaSchema.optional(),error:str.optional()}),

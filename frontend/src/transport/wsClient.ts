@@ -14,6 +14,8 @@ const browserFactory:SocketFactory = (url, handlers) => {
 export function createWsClient(options:{location:Pick<Location,"protocol"|"host">; nativeWindow?:AndroidWindow; factory?:SocketFactory;
     onConnection:(state:Connection)=>void;onMessage:(message:ServerMessage)=>void;}) {
   let socket:SocketHandle|undefined, generation=0, timer:ReturnType<typeof setTimeout>|undefined;
+  // 被 schema 拒收的帧会整条丢弃：每种 type 只告警一次，否则「字段对不上」看起来像服务端没回。
+  const warned=new Set<string>();
   let state:Connection="offline", delay=500;
   const publish = (next:Connection) => { state=next; options.onConnection(next); };
   function stop() { generation++; clearTimeout(timer); socket?.close(); socket=undefined; }
@@ -39,6 +41,9 @@ export function createWsClient(options:{location:Pick<Location,"protocol"|"host"
         try { value=JSON.parse(data); } catch { return; }
         const parsed=messageSchema.safeParse(value);
         if(parsed.success) options.onMessage(parsed.data);
+        // A frame the schema rejects is dropped whole. Say so once per type, otherwise a stale field
+        // looks exactly like a server that never answered.
+        else if(!warned.has(String((value as {type?:unknown})?.type))) warned.add(String((value as {type?:unknown})?.type)), console.warn("无法识别的服务端消息", (value as {type?:unknown})?.type, parsed.error.issues[0]?.message);
       },
     };
     try {
