@@ -75,6 +75,10 @@
 .idea-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
 .idea-dot.on { background: var(--green); }
 .idea-dot.off { background: var(--muted); opacity: .5; }
+/* A confirmed delete collapses in place; the row is removed after the collapse, not on click. */
+.idea-collapse { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .22s cubic-bezier(.22,1,.36,1), opacity .16s ease; }
+.idea-collapse.is-collapsing { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
+.idea-collapse-inner { overflow: hidden; min-height: 0; }
 .idea-files { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .idea-file { display: inline-flex; align-items: center; gap: var(--sp-1); padding: 2px var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .idea-file img { width: 40px; height: 40px; object-fit: cover; border-radius: 4px; }

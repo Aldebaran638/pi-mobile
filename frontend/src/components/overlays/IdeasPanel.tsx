@@ -1,4 +1,4 @@
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {openIdeas,storeIdeas,syncIdeas,useIdeas} from "../../store/ideas";
 import {useAuthStore,useChatStore} from "../../store/stores";
 import {deliver,useDelivery} from "../../store/delivery";
@@ -15,6 +15,9 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
   // Selection is a set of ids: a save must never drop what the user ticked.
   const [selected,setSelected]=useState<string[]>([]);
   const [deleting,setDeleting]=useState<string>();
+  // A confirmed delete collapses first and leaves the DOM only when the collapse finishes.
+  const [collapsing,setCollapsing]=useState<string>();
+  const committed=useRef(false);
   // Attachments for the idea being written; they travel with it into the pool.
   const [pendingFiles,setPendingFiles]=useState<{name:string;path:string;size:number;mime:string}[]>([]);
   const [uploading,setUploading]=useState(false);
@@ -59,6 +62,20 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
     if(!editing)return;
     save(items.map(row=>row.id===editing.id?{...row,text:editing.draft.trim()}:row));
     setEditing(undefined);
+  }
+  function removeRow(id:string){
+    setCollapsing(id);
+    committed.current=false;
+    const commit=()=>{
+      if(committed.current)return;
+      committed.current=true;
+      save(items.filter(row=>row.id!==id));
+      setSelected(current=>current.filter(selectedId=>selectedId!==id));
+      setCollapsing(undefined);
+    };
+    // Reduced-motion and jsdom never fire transitionend, so the timer is the floor, not a second path.
+    window.setTimeout(commit,260);
+    return commit;
   }
   async function discuss(){
     const body=chosen.map((item,i)=>{
@@ -105,7 +122,9 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
           <button className="ui-btn" onClick={()=>setEditing(undefined)}>取消</button>
         </div>
       </div>;
-      return <div className="task-row" key={item.id}>
+      return <div className={`idea-collapse${collapsing===item.id?" is-collapsing":""}`} key={item.id}
+        onTransitionEnd={()=>{ if(collapsing===item.id)removeRow(item.id)(); }}>
+        <div className="idea-collapse-inner"><div className="task-row">
         <label className="task-line">
           <input type="checkbox" checked={selected.includes(item.id)} onChange={event=>toggle(event.target.checked)}/>
           <span className={`idea-dot ${item.done?"off":"on"}`} aria-hidden/>
@@ -117,8 +136,9 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
           <button onClick={()=>setEditing({id:item.id,original:item.text,draft:item.text})}>编辑</button>
           <button onClick={()=>save(items.map(row=>row.id===item.id?{...row,archived:"accepted"}:row))}>采纳</button>
           <button onClick={()=>save(items.map(row=>row.id===item.id?{...row,archived:"discarded"}:row))}>作废</button>
-          {deleting===item.id?<><button onClick={()=>setDeleting(undefined)}>取消</button><button onClick={()=>{save(items.filter(row=>row!==item));setSelected(selected.filter(id=>id!==item.id));}}>确认删除</button></>:<button onClick={()=>setDeleting(item.id)}>删除</button>}
+          {deleting===item.id?<><button onClick={()=>setDeleting(undefined)}>取消</button><button onClick={()=>removeRow(item.id)}>确认删除</button></>:<button onClick={()=>setDeleting(item.id)}>删除</button>}
         </fieldset>
+        </div></div>
       </div>;
     })}
     {!!archived.length&&<details className="idea-archive">

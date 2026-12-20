@@ -144,6 +144,20 @@ describe("灵感池已完成状态", () => {
     expect(delivered[0]).toContain("带图的灵感");
   });
 
+  test("确认删除先收起再移除，不同步消失", async () => {
+    const {getAllByText,container}=mount();
+    fireEvent.click(document.querySelectorAll<HTMLInputElement>("input[type=checkbox]")[0]!);
+    fireEvent.click(getAllByText("删除")[0]!);
+    fireEvent.click(getAllByText("确认删除")[0]!);
+    // 点击的当下：行还在，只是开始收起
+    expect(container.querySelectorAll(".idea-collapse.is-collapsing").length).toBe(1);
+    expect(useIdeas.getState().data?.items.length).toBe(2);
+    // 收起结束后才真正移除，勾选里也不再有它
+    await waitFor(()=>expect(useIdeas.getState().data?.items.length).toBe(1),{timeout:1200});
+    expect(container.querySelectorAll(".idea-collapse.is-collapsing").length).toBe(0);
+    expect(document.querySelectorAll<HTMLInputElement>("input[type=checkbox]").length).toBe(1);
+  });
+
   test("就地编辑只改那一行，勾选与其它行不动", () => {
     const {getAllByText,getByLabelText}=mount();
     const boxes=document.querySelectorAll<HTMLInputElement>("input[type=checkbox]");
