@@ -104,13 +104,15 @@ const SKILL_WRITE = Type.Object(
 );
 
 /** Store the interactive page attached to one task; validation errors name the line so the model can fix it. */
-export function appWriteAction(projectRoot: string): ToolUseAction {
+export function appWriteAction(projectRoot: string, checklist: { recordApp(session: unknown, taskId: string, app: { hash: string; at: string; size: number }): void }, session: unknown): ToolUseAction {
 	return {
 		description: "Attach a self-contained interactive HTML page to one task (the task's expected result). The page runs in a sandbox: it cannot reach the network or read session files. Write the source here, never into the chat. Validation reports the line number when the HTML or its scripts are broken.",
 		parameters: APP_WRITE,
 		execute: (input) => {
 			const params = input as Static<typeof APP_WRITE>;
 			const stored = writeTaskApp(projectRoot, params.taskId, params.html);
+			// The task record references the hash; the source stays in the task's own folder.
+			checklist.recordApp(session, params.taskId, { hash: stored.hash, at: stored.at, size: stored.size });
 			return `已保存任务 ${params.taskId} 的应用（${Math.round(stored.size / 1024)}KB，哈希 ${stored.hash}）：${stored.path}`;
 		},
 	};
@@ -444,7 +446,7 @@ export class MobileCollaboration {
 				},
 			}],
 			["skill.write", skillWriteAction(projectRoot, this.agentDir, this.collaboration)],
-			["app.write", appWriteAction(projectRoot)],
+			["app.write", appWriteAction(projectRoot, this.checklist, session)],
 		["skill.draft", skillDraftAction(this.collaboration)],
 		]);
 		if (handoff.managed) {

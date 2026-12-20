@@ -17,6 +17,12 @@ assert.equal(stored.path, path.join(cwd, ".pi", "tasks", "U123456", "app.html"))
 assert.ok(fs.existsSync(stored.path));
 assert.equal(stored.hash.length, 16);
 assert.equal(stored.size, Buffer.byteLength(page));
+// 元数据与源码分开放：任务表只引用哈希，读的人能看到这是哪一版。
+const meta = JSON.parse(fs.readFileSync(path.join(path.dirname(stored.path), "app.json"), "utf8"));
+assert.equal(meta.hash, stored.hash);
+assert.equal(meta.size, stored.size);
+assert.equal(meta.at, stored.at);
+assert.ok(Number.isFinite(Date.parse(meta.at)), "时间应当是可解析的 ISO 串");
 
 // A broken script reports the line inside the HTML, not "somewhere in app.js".
 const broken = `<!doctype html><html><body>\n<p>before</p>\n<script>\nconst a = ;\n<\/script></body></html>`;

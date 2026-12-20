@@ -395,6 +395,13 @@ export class Checklist {
 		}
 	}
 
+	/** One task may carry an interactive page; the record keeps only its hash and size. */
+	recordApp(session: AgentSession, taskId: string, app: { hash: string; at: string; size: number }) {
+		if (!this.project.some(row => row.id === taskId)) throw new Error(`没有这个任务：${taskId}`);
+		const next = this.project.map(row => (row.id === taskId ? { ...row, app } : row));
+		this.saveProject(session, next, this.removed, "model");
+	}
+
 	/** Task mode is the only switch that lets the backend ask for another turn by itself. */
 	setTaskMode(session: AgentSession, enabled: boolean) {
 		if (this.conflict && enabled) throw new Error("检测到旧版修改，请先复核备份");

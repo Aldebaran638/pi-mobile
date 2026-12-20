@@ -14,6 +14,8 @@ export interface StoredApp {
 	path: string;
 	hash: string;
 	size: number;
+	/** When this version was written; the task record stores it next to the hash. */
+	at: string;
 }
 
 /**
@@ -71,5 +73,8 @@ export function writeTaskApp(cwd: string, taskId: string, html: string): StoredA
 		throw new Error(`保存应用失败：${error instanceof Error ? error.message : String(error)}`);
 	}
 	const bytes = Buffer.from(html);
-	return { path: file, hash: createHash("sha256").update(bytes).digest("hex").slice(0, 16), size: bytes.length };
+	const meta = { hash: createHash("sha256").update(bytes).digest("hex").slice(0, 16), at: new Date().toISOString(), size: bytes.length };
+	// Metadata sits beside the page so a tool, a reader and a revert all agree on which version this is.
+	fs.writeFileSync(path.join(dir, "app.json"), JSON.stringify(meta, null, 1));
+	return { path: file, ...meta };
 }
