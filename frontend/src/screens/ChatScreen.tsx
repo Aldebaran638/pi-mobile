@@ -36,7 +36,7 @@ export function ChatScreen({sessionFile}:{sessionFile:string}){
       {typeof usage==="number"&&<button id="ctx-chip" className={`ctx-chip icon-btn${usage>=90?" danger":usage>=75?" warn":""}`} title={`点击压缩上下文${total?` · 上限 ${total}`:""}`} aria-label={`上下文占用 ${Math.round(usage)}%${total?`，上限 ${total}`:""}`} onClick={()=>send({type:"compact"})}>
         <span className="ctx-bar"><span className="ctx-fill" style={{width:`${Math.max(0,Math.min(100,usage))}%`}}/></span><span className="ctx-label">{Math.round(usage)}%</span>{total&&<span className="ctx-total">/ {total}</span>}
       </button>}</div>
-      <button className="icon-btn" id="chat-menu" aria-label="会话选项" onClick={()=>setMenu(true)}><Icon slot="ui.moreV"/></button><Appearance/>
+      <button className="icon-btn" id="chat-menu" aria-label="会话选项" aria-expanded={menu} data-menu-anchor onClick={()=>setMenu(open=>!open)}><Icon slot="ui.moreV"/></button><Appearance/>
     </header>
     {/* key 让会话切换重建 ChatFlow：贴底状态、分页游标、滚动位置全部从干净状态开始 */}
     <ChatFlow key={sessionFile} sessionFile={sessionFile}/>

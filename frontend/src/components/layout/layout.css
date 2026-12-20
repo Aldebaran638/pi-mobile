@@ -9,7 +9,10 @@
 .sidebar-header { background: var(--surface-1); }
 .sidebar-body { min-height: 0; overflow: auto; flex: 1; padding-bottom: var(--safe-b); }
 /* 列表占满剩余高度，应用段按内容高度排在它下面，不被压缩到与列表重叠。 */
-.app-sidebar > .sidebar-section { flex: none; }
+/* 侧栏内容按固定宽度铺开，外层只做裁切：宽度过渡时文字不会跟着列宽重排成一字一行。 */
+.sidebar-inner { display: flex; flex-direction: column; min-height: 0; min-width: 0; height: 100%; }
+.sidebar-inner > .sidebar-section { flex: none; }
+@media (min-width: 1024px) { .sidebar-inner { width: var(--sidebar-width); } }
 /* 三段列表：活跃目录 / 当前目录 / 最近会话 */
 .sidebar-lists { display: grid; gap: var(--sp-3); padding: var(--sp-2); }
 .sidebar-section { display: grid; gap: var(--sp-1); min-width: 0; }

@@ -24,7 +24,7 @@ export function AppShell({children,sidebar}:{children:ReactNode;sidebar?:ReactNo
   const collapsed=useNavigationStore(s=>s.desktopSidebarCollapsed);
   const dev=useAuthStore(s=>s.dev);
   return <div className={`app-shell${visible?" drawer-open":""}${collapsed?" sidebar-collapsed":""}${sidebar?"":" no-sidebar"}`} style={height?{height}:undefined}>
-    {sidebar && <><button type="button" className="drawer-scrim" aria-label="关闭导航" onClick={()=>useNavigationStore.setState({mobileDrawerOpen:false})}/><aside className="app-sidebar" aria-label="会话导航">{sidebar}</aside></>}
+    {sidebar && <><button type="button" className="drawer-scrim" aria-label="关闭导航" onClick={()=>useNavigationStore.setState({mobileDrawerOpen:false})}/><aside className="app-sidebar" aria-label="会话导航"><div className="sidebar-inner">{sidebar}</div></aside></>}
     <div className="app-main">{children}</div>{dev&&<span className="dev-pill">DEV</span>}
   </div>;
 }

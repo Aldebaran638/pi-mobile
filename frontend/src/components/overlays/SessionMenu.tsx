@@ -22,7 +22,10 @@ function SessionMenuBody({close,rename,tasks,inbox,prompts,requests,skills}:{clo
     };
     const onDown=(event:PointerEvent)=>{
       const target=event.target;
-      if(target instanceof Node&&!panel.current?.contains(target))close();
+      if(!(target instanceof Node))return;
+      // 触发按钮自己会 toggle：这里再关一次就成了「关掉又开一遍」，菜单动画会重放。
+      if(target instanceof Element&&target.closest("[data-menu-anchor]"))return;
+      if(!panel.current?.contains(target))close();
     };
     document.addEventListener("keydown",onKey);
     document.addEventListener("pointerdown",onDown);
