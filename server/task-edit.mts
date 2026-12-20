@@ -113,6 +113,8 @@ export function editTasks(rows: Requirements, edit: Static<typeof TaskEdit>, act
 	};
 	if (change.kind === "book-approve") throw new Error("任务书由会话处理，不经过单项编辑");
 	if (change.kind === "archive") {
+		// Archiving is the user's decision: the model must not clear work out of sight.
+		if (actor !== "phone") throw new Error("归档只能由你在手机上操作，模型不能自行归档");
 		const ids = new Set(change.ids);
 		if (!rows.some(row => ids.has(row.id) && !row.archived)) throw new Error("没有要归档的任务");
 		// Archiving is a marker, not a delete: the row keeps its state and can be restored later.
@@ -123,6 +125,7 @@ export function editTasks(rows: Requirements, edit: Static<typeof TaskEdit>, act
 		return next;
 	}
 	if (change.kind === "unarchive") {
+		if (actor !== "phone") throw new Error("还原归档只能由你在手机上操作");
 		const ids = new Set(change.ids);
 		if (!rows.some(row => ids.has(row.id) && row.archived)) throw new Error("没有可还原的任务");
 		const next = rows.map(row => {
