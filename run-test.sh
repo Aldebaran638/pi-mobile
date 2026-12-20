@@ -187,6 +187,8 @@ node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/
 SKILLCMD=$?
 node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/skill-disable-kinds-test.mts
 SKILLKINDS=$?
+node --experimental-strip-types test/ideas-store-test.mts
+IDEASSTORE=$?
 node --experimental-strip-types test/host-guard-test.mts
 GUARD=$?
 node --experimental-strip-types test/network-rules-test.mts
@@ -312,7 +314,8 @@ echo "skill-edit: $([ $SKILLEDIT -eq 0 ] && echo PASS || echo "FAIL (exit $SKILL
 echo "skill-command:$([ $SKILLCMD -eq 0 ] && echo " PASS" || echo " FAIL (exit $SKILLCMD)")
 echo "skill-ui:   $([ ${SKILLUI:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $SKILLUI)")
 echo "sess-skill-ui:$([ ${SESSKILLUI:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $SESSKILLUI)")
-echo "skill-kinds:$([ ${SKILLKINDS:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $SKILLKINDS)")"
+echo "skill-kinds:$([ ${SKILLKINDS:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $SKILLKINDS)")
+echo "ideas-store:$([ ${IDEASSTORE:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $IDEASSTORE)")"
 echo "host-guard: $([ $GUARD -eq 0 ] && echo PASS || echo "FAIL (exit $GUARD)")"
 echo "net-rules:  $([ $RULES -eq 0 ] && echo PASS || echo "FAIL (exit $RULES)")"
 echo "net-gateway:$([ $GATEWAY -eq 0 ] && echo " PASS" || echo " FAIL (exit $GATEWAY)")"
@@ -388,6 +391,7 @@ SUITE_STAGES=(
 	"skill-ui ${SKILLUI:-0}"
 	"sess-skill-ui ${SESSKILLUI:-0}"
 	"skill-kinds ${SKILLKINDS:-0}"
+	"ideas-store ${IDEASSTORE:-0}"
 	"host-guard ${GUARD:-0}"
 	"net-rules ${RULES:-0}"
 	"net-gateway ${GATEWAY:-0}"
