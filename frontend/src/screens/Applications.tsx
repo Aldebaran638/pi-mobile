@@ -22,6 +22,8 @@ export interface ApplicationsState {
   apps: App[] | undefined;
   /** True when the last attempt failed; the previous list stays visible instead of vanishing. */
   failed: boolean;
+  /** True once a response (even an empty one) has arrived, so "nothing" can be told from "not yet". */
+  loaded: boolean;
   retry: () => void;
 }
 
@@ -60,16 +62,16 @@ export function useApplications():ApplicationsState{
   },[load]);
   const usable=catalog?.token===token?catalog:undefined;
   return {apps:usable?registry.filter(app=>usable.apps.includes(app.screen)):undefined,
-    failed:usable?.failed===true,retry};
+    failed:usable?.failed===true,loaded:usable!==undefined,retry};
 }
 
 type Props={apps:ApplicationsState};
 export function AppLinks({apps}:Props){
-  // Nothing to show and no failure: stay quiet while the first request is in flight.
   if(!apps.apps?.length){
-    if(!apps.failed)return null;
+    // 首次请求还没回来：不占位。已经有答复却是空的：给一个能点的重试，而不是整块消失。
+    if(!apps.loaded)return null;
     return <nav className="sidebar-links" aria-label="应用"><small className="muted">应用</small>
-      <button type="button" onClick={apps.retry}>加载失败 · 重试</button>
+      <button type="button" onClick={apps.retry}>{apps.failed?"加载失败 · 重试":"没有可用应用 · 重试"}</button>
     </nav>;
   }
   return <nav className="sidebar-links" aria-label="应用"><small className="muted">应用</small>

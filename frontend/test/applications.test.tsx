@@ -28,7 +28,9 @@ test("disabled: no entry or account probe even on a direct route",async()=>{
   const urls=setup([]);
   navigate({screen:"cockpit"});render(<Fixture/>);
   await screen.findByText("应用未启用");
-  expect(screen.queryByText("应用")).toBeNull();expect(urls).toEqual(["/api/apps"]);
+  // 空列表也要给重试入口，而不是整块消失
+  await screen.findByText("没有可用应用 · 重试");
+  expect(screen.queryByRole("button",{name:"Cockpit"})).toBeNull();expect(urls).toEqual(["/api/apps"]);
 });
 test("enabled: one entry, on-demand snapshot and return to draft",async()=>{
   const urls=setup(["cockpit","cockpit"]);
@@ -111,4 +113,20 @@ test("回到前台会重新拉取，连续触发只发一次",async()=>{
   await Promise.resolve();
   expect(calls).toBe(2);
   release?.();
+});
+
+// 空列表与"还没加载好"必须分得开：前者给重试，后者不占位。
+test("还没加载完不占位，加载完为空才给重试",async()=>{
+  let resolve:((value:Response)=>void)|undefined;
+  vi.stubGlobal("fetch",async (url:string)=>{
+    if(url!=="/api/apps")throw Error("unexpected request");
+    return new Promise<Response>(done=>{resolve=done;});
+  });
+  useAuthStore.setState({token:"fixture",connection:"online"});
+  const {container}=render(<Fixture/>);
+  await waitFor(()=>expect(resolve).toBeTruthy());
+  // 请求在飞：不出现应用段
+  expect(container.querySelector('[aria-label="应用"]')).toBeNull();
+  act(()=>{resolve!(Response.json({apps:[]}));});
+  await screen.findByText("没有可用应用 · 重试");
 });
