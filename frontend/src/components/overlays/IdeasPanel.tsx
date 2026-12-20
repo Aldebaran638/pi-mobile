@@ -1,9 +1,12 @@
+// Only an open ideas panel subscribes to private replies. The pool belongs to the directory: the cwd is
+// the key, so two sessions in one project share it, and the sessionFile only routes the reply back.
 import {useEffect,useRef,useState} from "react";
 import {openIdeas,storeIdeas,syncIdeas,useIdeas} from "../../store/ideas";
 import {useAuthStore,useChatStore} from "../../store/stores";
 import {deliver,useDelivery} from "../../store/delivery";
 import {api,send} from "../../store/runtime";
 import {notify} from "../../store/stores";
+import {Icon} from "../common/Icon";
 
 export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:string;close:()=>void}){
   const connection=useAuthStore(s=>s.connection);
@@ -17,6 +20,8 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
   const [deleting,setDeleting]=useState<string>();
   // A confirmed delete collapses first and leaves the DOM only when the collapse finishes.
   const [collapsing,setCollapsing]=useState<string>();
+  // 一条灵感一行：正文收进展开区，列表保持可扫读。
+  const [opened,setOpened]=useState<string[]>([]);
   const committed=useRef(false);
   // Attachments for the idea being written; they travel with it into the pool.
   const [pendingFiles,setPendingFiles]=useState<{name:string;path:string;size:number;mime:string}[]>([]);
@@ -26,8 +31,11 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
     return ()=>useIdeas.setState({cwd:"",sessionFile:"",dirty:false},true);
   },[cwd,sessionFile,connection]);
   const {data,remote,request,dirty,error}=state;
-  if(state.cwd!==cwd||!data)return <p className="muted">{error??"正在读取灵感…"} {error&&<button className="ui-btn" onClick={()=>openIdeas(cwd,sessionFile,send)}>重新读取</button>}</p>;
+  // cwd 为空时不再停在「正在读取」：说清缺什么，并给一个可点的重试。
+  if(!cwd||state.cwd!==cwd||!data)return <p className="muted idea-loading">{!cwd?"这个会话还没有目录信息，无法读取灵感。":error??"正在读取灵感…"}
+    {!!error&&<button className="ui-btn" onClick={()=>openIdeas(cwd,sessionFile,send)}>重新读取</button>}</p>;
   const {items}=data;
+  const toggleOpen=(id:string)=>setOpened(list=>list.includes(id)?list.filter(item=>item!==id):[...list,id]);
   // Archived ideas leave the working list but stay reachable below it.
   const active=items.filter(item=>!item.archived);
   const archived=items.filter(item=>item.archived);
@@ -84,6 +92,7 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
     }).join("\n\n");
     if(await deliver(sessionFile,send,"followUp",`仅讨论以下灵感，不代表立项或授权执行：\n\n${body}`))close();
   }
+  const toggle=(id:string,on:boolean)=>setSelected(on?[...selected,id]:selected.filter(item=>item!==id));
   return <div className="task-rows idea-panel">
     <small>保存不发给 AI。只讨论你选中的内容，忙时排在当前工作之后。</small>
     <textarea className="ui-input" aria-label="灵感内容" value={text} rows={3} maxLength={4096} placeholder="随手记下一个想法" onChange={event=>setText(event.target.value)}/>
@@ -109,10 +118,10 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
     {!!chosen.length&&<button className="ui-btn primary" disabled={!!pending||!!remote||!!request||!!error||dirty||connection!=="online"} onClick={discuss}>{pending?"请先核对待发消息":`交给 AI 讨论 · ${chosen.length} 条`}</button>}
     {!active.length&&!archived.length&&<p className="muted">这里还没有灵感。保存后可以再编辑、勾选和讨论。</p>}
     {active.map(item=>{
-      const toggle=(on:boolean)=>setSelected(on?[...selected,item.id]:selected.filter(id=>id!==item.id));
+      const isOpen=opened.includes(item.id);
       if(editing?.id===item.id)return <div className="task-row" key={item.id}>
         <div className="task-line idea-edit">
-          <span className={`idea-dot ${item.done?"off":"on"}`} aria-hidden/>
+          <span className={`idea-dot ${item.done?"on":"off"}`} aria-hidden/>
           <input className="ui-input" aria-label="修改灵感" value={editing.draft} maxLength={4096}
             onChange={event=>setEditing({...editing,draft:event.target.value})}/>
         </div>
@@ -124,20 +133,31 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
       </div>;
       return <div className={`idea-collapse${collapsing===item.id?" is-collapsing":""}`} key={item.id}
         onTransitionEnd={()=>{ if(collapsing===item.id)removeRow(item.id)(); }}>
-        <div className="idea-collapse-inner"><div className="task-row">
-        <label className="task-line">
-          <input type="checkbox" checked={selected.includes(item.id)} onChange={event=>toggle(event.target.checked)}/>
-          <span className={`idea-dot ${item.done?"off":"on"}`} aria-hidden/>
-          <span className={`task-description${item.done?" is-done":""}`}>{item.text}</span>
-          {!!item.files?.length&&<span className="muted idea-file-count">{item.files.length} 个附件</span>}
-        </label>
-        <fieldset disabled={!!remote||!!request} className="task-nav">
-          <button onClick={()=>save(items.map(row=>row.id===item.id?{...row,done:!row.done}:row))}>{item.done?"标记未完成":"标记完成"}</button>
-          <button onClick={()=>setEditing({id:item.id,original:item.text,draft:item.text})}>编辑</button>
-          <button onClick={()=>save(items.map(row=>row.id===item.id?{...row,archived:"accepted"}:row))}>采纳</button>
-          <button onClick={()=>save(items.map(row=>row.id===item.id?{...row,archived:"discarded"}:row))}>作废</button>
-          {deleting===item.id?<><button onClick={()=>setDeleting(undefined)}>取消</button><button onClick={()=>removeRow(item.id)}>确认删除</button></>:<button onClick={()=>setDeleting(item.id)}>删除</button>}
-        </fieldset>
+        <div className="idea-collapse-inner"><div className={`task-row${isOpen?" open":""}`}>
+          <div className="task-line">
+            <input type="checkbox" checked={selected.includes(item.id)} aria-label="选择这条灵感" onChange={event=>toggle(item.id,event.target.checked)}/>
+            {/* 状态画在点上：点一下就是完成/未完成，不再另占一个按钮 */}
+            <button type="button" className={`idea-dot ${item.done?"on":"off"}`} aria-pressed={item.done}
+              aria-label={item.done?"标记未完成":"标记完成"} disabled={!!remote||!!request}
+              onClick={()=>save(items.map(row=>row.id===item.id?{...row,done:!row.done}:row))}>{item.done&&<Icon slot="ui.toolOk" size={11}/>}</button>
+            <button type="button" className="task-detail" aria-expanded={isOpen} onClick={()=>toggleOpen(item.id)}>
+              <span className={`task-description${item.done?" is-done":""}`}>{item.text}</span>
+            </button>
+            {!!item.files?.length&&<span className="muted idea-file-count">{item.files.length}</span>}
+            <button type="button" className="icon-btn" aria-expanded={isOpen} aria-label={`展开 ${item.id.slice(0,6)}`} onClick={()=>toggleOpen(item.id)}><Icon slot="ui.arrowDown" size={16}/></button>
+          </div>
+          <div className={`task-collapse${isOpen?" open":""}`} aria-hidden={!isOpen}><div className="task-collapse-inner"><div className="task-controls">
+            <p>{item.text}</p>
+            {!!item.files?.length&&<div className="idea-files">{item.files.map(file=><span className="idea-file" key={file.path}>
+              {file.mime.startsWith("image/")?<img src={api.fileUrl(file.path,sessionFile)} alt={file.name}/>:null}
+              <span className="idea-file-name">{file.name}</span></span>)}</div>}
+            <fieldset disabled={!!remote||!!request} className="task-nav">
+              <button onClick={()=>setEditing({id:item.id,original:item.text,draft:item.text})}>编辑</button>
+              <button onClick={()=>save(items.map(row=>row.id===item.id?{...row,archived:"accepted"}:row))}>采纳</button>
+              <button onClick={()=>save(items.map(row=>row.id===item.id?{...row,archived:"discarded"}:row))}>作废</button>
+              {deleting===item.id?<><button onClick={()=>setDeleting(undefined)}>取消</button><button onClick={()=>removeRow(item.id)}>确认删除</button></>:<button onClick={()=>setDeleting(item.id)}>删除</button>}
+            </fieldset>
+          </div></div></div>
         </div></div>
       </div>;
     })}

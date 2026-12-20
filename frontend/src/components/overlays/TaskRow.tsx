@@ -12,23 +12,26 @@ function nextStatus(status:Task["status"]):Task["status"]{
   return status==="pending"?"active":status==="active"?"done":status==="blocked"?"pending":"pending";
 }
 
-export function TaskRow({sessionFile,item,children,rows,history,expanded,toggle,change,edit,add,first,last,openApp,openVersions}:{sessionFile:string;children:Task[];rows:Task[];history:TaskBoard["history"];add:()=>void;item:Task;expanded:boolean;toggle:()=>void;change:(action:TaskChange)=>void;edit:(kind:"rename"|"delete"|"split")=>void;first:boolean;last:boolean;openApp:(taskId:string)=>void;openVersions:(taskId:string)=>void}){
+export function TaskRow({sessionFile,item,children,rows,history,expanded,toggle,change,edit,add,openApp,openVersions}:{sessionFile:string;children:Task[];rows:Task[];history:TaskBoard["history"];add:()=>void;item:Task;expanded:boolean;toggle:()=>void;change:(action:TaskChange)=>void;edit:(kind:"rename"|"delete"|"split")=>void;openApp:(taskId:string)=>void;openVersions:(taskId:string)=>void}){
   const {id,text,status}=item;
   const locked=item.group.includes("需用户明确授权");
   const mark=(value:Task["status"])=>change({kind:"status",id,status:value});
+  // 上移/下移按自己在整张表里的位置判断，不靠外层传名次。
+  const index=rows.findIndex(row=>row.id===id);
+  const first=index<=0, last=index===rows.length-1;
   const evidence=[item,...children].filter(row=>row.proof).map(row=>({id:row.id,proof:row.proof??""}));
   for(const [index,check] of (item.checks??[]).entries()) if(check.proof) evidence.push({id:`${id}-check-${index}`,proof:check.proof});
   return <div className="task-row" data-state={status}>
     <div className="task-line">
-      <button type="button" className="task-dot" aria-label={`${id} 状态`} title={status} onClick={()=>mark(nextStatus(status) as Task["status"])}/>
+      <button type="button" className="task-dot" data-state={status} aria-label={`${id} 状态`} title={status} onClick={()=>mark(nextStatus(status) as Task["status"])}/>
       <button className="task-detail" type="button" aria-expanded={expanded} onClick={toggle}>
         <span className="task-description">{text}</span>
       </button>
-      <span className="task-chips">
-        {children.length>0&&<span className="chip" aria-label={`步骤 ${children.length}`}><Icon slot="ui.checklist" size={14}/><b>{children.length}</b></span>}
-        {!!item.depends?.length&&<span className="chip" aria-label={`依赖 ${item.depends.length}`}><Icon slot="ui.ports" size={14}/><b>{item.depends.length}</b></span>}
-        {!!item.acceptance?.length&&<span className="chip" aria-label={`验收 ${item.acceptance.length}`}><Icon slot="ui.toolOk" size={14}/><b>{item.acceptance.length}</b></span>}
-        {evidence.length>0&&<span className="chip" aria-label={`证据 ${evidence.length}`}><Icon slot="ui.attach" size={14}/><b>{evidence.length}</b></span>}
+      <span className="task-chips-sum">
+        {children.length>0&&<span className="chip" data-kind="steps" aria-label={`步骤 ${children.length}`}><Icon slot="ui.checklist" size={14}/><b>{children.length}</b></span>}
+        {!!item.depends?.length&&<span className="chip" data-kind="dep" aria-label={`依赖 ${item.depends.length}`}><Icon slot="ui.ports" size={14}/><b>{item.depends.length}</b></span>}
+        {!!item.acceptance?.length&&<span className="chip" data-kind="acc" aria-label={`验收 ${item.acceptance.length}`}><Icon slot="ui.toolOk" size={14}/><b>{item.acceptance.length}</b></span>}
+        {evidence.length>0&&<span className="chip" data-kind="proof" aria-label={`证据 ${evidence.length}`}><Icon slot="ui.attach" size={14}/><b>{evidence.length}</b></span>}
       </span>
       <button type="button" className="icon-btn" aria-label={`展开 ${id}`} aria-expanded={expanded} onClick={toggle}><Icon slot="ui.arrowDown" size={16}/></button>
     </div>

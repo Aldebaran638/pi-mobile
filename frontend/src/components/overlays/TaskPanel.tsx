@@ -1,48 +1,22 @@
+// 任务面板：标题栏就是全部状态（进度数字、自动推进、更多），下面只有两段（需求/已完成）。
+// 归档与清单管理是二级视图，靠标题旁的返回箭头回去；灵感不在这里，它有自己的页。
 import {useEffect,useRef,useState} from "react";
 import type {Task,TaskBoard,TaskChange} from "../../domain/taskBoard";
 import {api,send} from "../../store/runtime";
 import {useChatStore,useOverlayStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
-import {IdeasPanel} from "./IdeasPanel";
+import {TaskArchive} from "./TaskArchive";
 import {TaskFlow} from "./TaskFlow";
+import {TaskForm,type Draft} from "./TaskForm";
+import {TaskManage} from "./TaskManage";
 import {TaskRow} from "./TaskRow";
 import {dependencyGraph} from "../../domain/taskGraph";
-import {TaskBookView} from "./TaskBookView";
 import "./tasks.css";
 
-const statuses=["pending","active","blocked","done"] as const;
-type Draft={revision:string;text:string} & (
-  | {kind:"add";group?:string;parent?:string}
-  | {kind:"rename"|"split"|"delete";item:Task}
-);
 let serial=0;
-
-function TaskForm({draft,stale,waiting,save,cancel}:{draft:Draft;stale:boolean;waiting:boolean;save:(change:TaskChange)=>void;cancel:()=>void}){
-  const [text,setText]=useState(draft.text);
-  const parts=text.split("\n").map(line=>line.trim()).filter(Boolean);
-  const valid=draft.kind==="split"?parts.length>=2&&parts.length<=12&&parts.every(part=>part.length<=512):!!text.trim();
-  const heading={add:"新建任务",rename:"修改任务",split:"拆分为子任务",delete:"删除任务"}[draft.kind];
-  function submit(){
-    switch(draft.kind){
-      case "add":save({kind:"add",text:text.trim(),group:draft.group,parent:draft.parent});break;
-      case "rename":save({kind:"rename",id:draft.item.id,text:text.trim()});break;
-      case "split":save({kind:"split",id:draft.item.id,parts});break;
-      case "delete":save({kind:"delete",id:draft.item.id});break;
-    }
-  }
-  return <form className="task-form" onSubmit={event=>{event.preventDefault();if(valid&&!waiting&&!stale)submit();}}>
-    <strong>{heading} {draft.kind!=="add"&&draft.item.id}</strong>
-    {draft.kind==="delete"?<div className="task-confirm">确认删除「{draft.item.text}」？</div>:<>
-      {draft.kind==="split"&&<small>保留原任务。每行一个子任务，输入 2–12 行。</small>}
-      <textarea className="ui-input" autoFocus aria-label={heading} value={text} maxLength={draft.kind==="split"?6155:512}
-        rows={draft.kind==="split"?4:3} onChange={event=>setText(event.target.value)}/>
-    </>}
-    {stale&&<small role="alert">清单已变化，未覆盖新内容。请复制草稿，取消后重新编辑。</small>}
-    <div className="menu-actions"><button className="ui-btn" type="button" onClick={cancel} disabled={waiting}>取消</button>
-      <button className={`ui-btn ${draft.kind==="delete"?"danger":"primary"}`} disabled={!valid||waiting||stale}>{draft.kind==="delete"?"确认删除":"保存"}</button></div>
-  </form>;
-}
-
+const list="project";
+// 分组名形如「R · 恢复整个工作现场」：筛选按前缀，芯片放不下全名。
+const groupKey=(name:string)=>name.split(/[\s·]+/)[0]||name;
 
 function ProposalRow({text}:{text:string}){
   return <div className="task-row" data-state="review">
@@ -56,72 +30,73 @@ function ProposalRow({text}:{text:string}){
 }
 
 export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:TaskBoard;close:()=>void}){
-  const list="project";
-  const [maintenance,setMaintenance]=useState(false);
-  const [tab,setTab]=useState<"ideas"|"open"|"done"|"archived">("open");
+  const [tab,setTab]=useState<"open"|"done">("open");
   // 列表与流程图同一份数据，两种看法；切换靠透明度，不用 display 硬切。
   const [view,setView]=useState<"list"|"flow">("list");
   const [group,setGroup]=useState("");
+  const [sub,setSub]=useState<"archive"|"manage">();
+  const [menu,setMenu]=useState(false);
+  // 开始是不可逆的花钱动作：同槽位第一下变成「确认」，四秒不动就退回，不额外占一行。
+  const [arming,setArming]=useState(false);
   const [expanded,setExpanded]=useState<string>();
   const [draft,setDraft]=useState<Draft>();
   const [pending,setPending]=useState<string>();
-  const [confirm,setConfirm]=useState<{kind:"start"|"cancel";revision:string}>();
   const [error,setError]=useState<string>();
-  const result=useChatStore(state=>state.taskResult);
-  // 任务应用在自己的沙箱里跑：一次性票换 HTML，frame 拿不到 token。
   const [appFrame,setAppFrame]=useState<{taskId:string;url:string}|undefined>(undefined);
   const [appError,setAppError]=useState<string|undefined>(undefined);
-  // 历史版本：旧版都在磁盘上，回退就是把那一版重新写成当前版。
   const [versions,setVersions]=useState<{taskId:string;current?:{hash:string;at:string;size:number};versions:{hash:string;at:string;size:number}[]}|undefined>(undefined);
+  const result=useChatStore(state=>state.taskResult);
   const dialog=useOverlayStore(state=>state.dialog);
   const root=useRef<HTMLElement>(null);
+  const bar=useRef<HTMLElement>(null);
   // 归档是标记：主列表与进度都不算上它们，单独一页列出来并可还原。
-  const archivedRows=board[list].filter(row=>row.archived);
+  const archived=board[list].filter(row=>row.archived);
   const rows=board[list].filter(row=>!row.archived);
+  const done=rows.filter(row=>row.status==="done").length;
   const goals=rows.filter(row=>!row.parent);
   const groups=[...new Set(goals.map(row=>row.group))];
-  const filter=groups.includes(group)?group:"";
-  const visible=filter?rows.filter(row=>row.group===filter):rows;
-  const roots=groups.flatMap(name=>visible.filter(item=>item.group===name&&!item.parent&&(tab==="done")===(item.status==="done")));
-  const restore=(ids:string[])=>save({kind:"unarchive",ids});
-  function renderRoots():React.ReactNode{
-    return roots.map((item,index)=>{
-      const children=visible.filter(row=>row.parent===item.id);
-      const first=roots[index-1]?.group!==item.group;
-      return <div key={item.id}>
-        {first&&!filter&&groups.length>1&&<h3>{item.group}</h3>}
-        <TaskRow sessionFile={sessionFile} openApp={openApp} openVersions={openVersions} item={item} children={children} rows={rows}
-          history={board.history?.filter(event=>event.id===item.id&&event.list===list).reverse()}
-          expanded={expanded===item.id} toggle={()=>setExpanded(expanded===item.id?undefined:item.id)}
-          add={()=>setDraft({kind:"add",revision,text:"",parent:item.id})}
-          change={save} edit={kind=>setDraft({kind,item,revision,text:kind==="split"?"":item.text})} first={first} last={roots[index+1]?.group!==item.group}/>
-      </div>;
-    });
-  }
-  const waiting=!!pending;
-  const revision=board.revision;
-  const run=board.run;
-  const selected=run?.list===list;
-  const modeOn=board.mode==="on";
+  const keys=[...new Set(groups.map(groupKey))];
+  const filter=keys.includes(group)?group:"";
+  const visible=rows.filter(row=>!filter||groupKey(row.group)===filter);
+  const roots=groups.filter(name=>!filter||groupKey(name)===filter)
+    .flatMap(name=>visible.filter(item=>item.group===name&&!item.parent&&(tab==="done")===(item.status==="done")));
+  const running=board.run?.list===list&&board.run.state==="running";
+  const paused=board.run?.list===list&&board.run.state==="paused";
   const canRun=rows.some(row=>!row.group.includes("需用户明确授权")&&(row.status==="active"||row.status==="pending"));
-  const locked=waiting||!!draft||!!confirm;
+  const locked=!!pending||!!draft;
+  const revision=board.revision;
+
   useEffect(()=>{root.current?.focus({preventScroll:true});},[]);
+  useEffect(()=>{
+    if(!menu)return;
+    const away=(event:PointerEvent)=>{if(!bar.current?.contains(event.target as Node))setMenu(false);};
+    document.addEventListener("pointerdown",away);
+    return()=>document.removeEventListener("pointerdown",away);
+  },[menu]);
   useEffect(()=>{
     if(!pending||result?.requestId!==pending)return;
     setPending(undefined);setError(result.error);
-    if(!result.error){setDraft(undefined);setConfirm(undefined);}
+    if(!result.error)setDraft(undefined);
   },[result,pending]);
-  function setMode(enabled:boolean){
-    if(waiting)return;
-    send({type:"task-mode",sessionFile,enabled});
-  }
+
   function save(change?:TaskChange){
-    if(waiting)return;
+    if(pending)return;
     const requestId=`task-${Date.now()}-${++serial}`;
-    const scope={sessionFile,requestId,revision:draft?.revision??confirm?.revision??revision};
+    const scope={sessionFile,requestId,revision:draft?.revision??revision};
     const sent=change?send({type:"task-edit",...scope,edit:{list,change}}):send({type:"task-import",...scope});
     if(sent){setPending(requestId);setError(undefined);}
   }
+  // 一个按钮管三态：没跑就开始（顺手打开任务模式），跑着就暂停，暂停着继续。停止本次执行在「更多」里。
+  function toggleRun(){
+    if(locked)return;
+    if(running){setArming(false);save({kind:"pause"});return;}
+    if(!canRun)return;
+    if(!arming){setArming(true);setTimeout(()=>setArming(false),4000);return;}
+    setArming(false);
+    if(board.mode!=="on")send({type:"task-mode",sessionFile,enabled:true});
+    save({kind:"start"});
+  }
+  const restore=(ids:string[])=>save({kind:"unarchive",ids});
   const book=board.book;
   const openVersions=async(taskId:string)=>{
     setAppError(undefined);
@@ -142,82 +117,81 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
       setAppFrame({taskId,url:`/api/apps/task-app?ticket=${encodeURIComponent(ticket)}`});
     }catch(cause){setAppError(cause instanceof Error?cause.message:"打开应用失败");}
   };
-  const shown=book&&(!filter||book.draft.requirement===filter)?book:undefined;
-  const proposals=tab==="open"&&board.plan?board.plan.requirements:undefined;
+  const proposals=board.plan?board.plan.requirements:undefined;
+  const title=sub==="archive"?"已归档":sub==="manage"?"清单管理":"任务清单";
   return <div className="overlay task-overlay" onClick={event=>{if(!draft&&event.target===event.currentTarget)close();}}>
-    <section className="task-panel" ref={root} tabIndex={-1} role="dialog" aria-label="任务清单" aria-modal="true"
-      onKeyDown={event=>{if(event.key==="Escape"){event.stopPropagation();if(draft)setDraft(undefined);else close();}}}>
-      <header className="modal-header"><strong>{tab==="ideas"?"灵感池":"需求与任务"}</strong><span className="spacer"/>
-        {tab!=="ideas"&&<button className="icon-btn" disabled={locked} aria-label="清单管理" aria-expanded={maintenance} onClick={()=>setMaintenance(!maintenance)}><Icon slot="ui.moreV"/></button>}
-        <button className="icon-btn" aria-label="关闭任务面板" onClick={close}><Icon slot="ui.x"/></button></header>
-      <fieldset disabled={locked} className="task-nav task-tabs">
-        {(["ideas","open","done","archived"] as const).map(key=><button key={key} aria-pressed={tab===key} onClick={()=>{setTab(key);setMaintenance(false);setGroup("");setExpanded(undefined);}}>{{ideas:"灵感",open:"需求",done:"已完成",archived:"已归档"}[key]}</button>)}
-        {(tab==="open"||tab==="done")&&<button type="button" className="task-view-toggle" aria-pressed={view==="flow"}
-          title={view==="flow"?"看列表":"看依赖流程"} onClick={()=>setView(view==="flow"?"list":"flow")}>
-          <Icon slot={view==="flow"?"ui.checklist":"ui.ports"} size={16}/>
-        </button>}
-      </fieldset>
-      {tab==="archived"?<div className="task-archived">
-        {archivedRows.length===0&&<p className="muted">还没有归档的任务。归档后它会出现在这里，可随时还原。</p>}
-        {archivedRows.map(item=><details className="task-archived-row" key={item.id} data-result={item.archiveResult??"partial"}>
-          <summary>
-            <Icon slot={item.archiveResult==="done"?"ui.toolOk":"ui.toolRunning"} size={14}/>
-            <span className="task-archived-text">{item.text}</span>
-            <small className="muted">{item.archiveResult==="done"?"已完成":"部分完成"}</small>
-            {/* 还原按钮放在 summary 里，点它不要顺带展开或收起详情。 */}
-            <button type="button" className="ui-btn" onClick={event=>{event.preventDefault();event.stopPropagation();restore([item.id]);}}>还原</button>
-          </summary>
-          {item.outcome&&<p className="task-outcome">{item.outcome}</p>}
-          {item.result&&<p className="task-outcome">{item.result}</p>}
-          {!!item.acceptance?.length&&<ul className="task-accept">{item.acceptance.map((criterion,index)=><li key={index} data-passed={item.checks?.[index]?.passed}>
-            <Icon slot={item.checks?.[index]?.passed?"ui.toolOk":"ui.toolRunning"} size={14}/><span>{criterion}</span>
-          </li>)}</ul>}
-        </details>)}
-        {archivedRows.length>1&&<button type="button" className="ui-btn" onClick={()=>restore(archivedRows.map(row=>row.id))}>全部还原</button>}
-      </div>:null}
-      {tab!=="archived"&&tab==="ideas"?<IdeasPanel key={sessionFile} cwd={useChatStore.getState().session?.cwd??""} sessionFile={sessionFile} close={close}/>:<>
-      <div className="task-track"><div style={{width:`${goals.length?goals.filter(row=>row.status==="done").length/goals.length*100:0}%`}}/></div>
-      {tab==="open"&&!maintenance&&<fieldset className="task-run" disabled={locked&&!confirm||waiting}>
-        <label className="task-mode"><input type="checkbox" aria-label="任务模式" checked={modeOn} onChange={event=>setMode(event.target.checked)}/></label>
-        {modeOn&&(confirm?<>
-          <button className="ui-btn" onClick={()=>setConfirm(undefined)}>返回</button>
-          <button className="ui-btn primary" disabled={confirm.revision!==revision} onClick={()=>save({kind:confirm.kind})}>{confirm.kind==="start"?"确认执行":"确认取消"}</button>
-        </>:<>
-          {selected&&run.state==="running"&&<button className="ui-btn" onClick={()=>save({kind:"pause"})}>暂停</button>}
-          {selected&&(run.state==="running"||run.state==="paused")&&<button className="ui-btn" onClick={()=>setConfirm({kind:"cancel",revision})}>取消</button>}
-          {run?.state!=="running"&&canRun&&<button className="ui-btn primary" onClick={()=>setConfirm({kind:"start",revision})}>{selected&&run.state==="paused"?"继续":"开始"}</button>}
-        </>)}
-      </fieldset>}
-      {!maintenance&&<div className="task-filter">
-        <select className="ui-input" aria-label="任务分组" disabled={locked} value={filter} onChange={event=>{setGroup(event.target.value);setExpanded(undefined);}}>
-          <option value="">全部分组</option>{groups.map(name=><option key={name}>{name}</option>)}
-        </select>
-        {tab==="open"&&<button className="ui-btn primary" aria-label="新增需求" onClick={()=>setDraft({kind:"add",text:"",revision,group:filter||undefined})} disabled={locked||filter.includes("需用户明确授权")}><Icon slot="ui.plus" size={16}/></button>}
-      </div>}
-      {dialog&&<button className="ui-btn" onClick={close}>会话有待回答问题，返回查看</button>}
-      {error&&<small role="alert" className="error">{error}</small>}
-      {maintenance?<fieldset disabled={locked} className="task-rows">
-        <div className="task-filter">
-          <button className="ui-btn" onClick={()=>setMaintenance(false)}>返回清单</button>
-          <button className="ui-btn" onClick={()=>send({type:"task-export",sessionFile,requestId:`export-${Date.now()}`})}><Icon slot="ui.doc" size={16}/>导出 Markdown</button>
-          <button className="ui-btn" onClick={()=>save()}>导入项目清单</button>
-        </div>
-        {shown&&<details className="book-history"><summary>历史任务书 · {shown.id} v{shown.version}（仅供查看）</summary>
-          <TaskBookView book={shown}/>
-        </details>}
-        {!!board.review?.length&&<details><summary>迁移待复核 · {board.review.length} 项</summary>{board.review.map(row=><p key={row.id}><b>{row.id}</b> · {row.reason}<br/><small>{row.status&&`旧文档：${row.status} · `}{row.original}</small></p>)}</details>}
-      </fieldset>:<fieldset disabled={locked} className="task-rows" key={`${tab}:${filter}`}>
-        {proposals?.map((goal,index)=><ProposalRow key={`proposal-${index}`} text={goal.goal}/>)}
-        {/* 列表与流程图叠在同一格，靠透明度切换；两边的 DOM 都在，切回来不用重建。 */}
-        <div className={`task-view${view==="flow"?" show-flow":""}`}>
-          <div className="task-view-list" aria-hidden={view==="flow"}>{renderRoots()}</div>
-          <div className="task-view-flow" aria-hidden={view!=="flow"}>
-            <TaskFlow graph={dependencyGraph(rows)} rows={rows} onOpen={id=>{setView("list");setExpanded(id);}}/>
+    <section className="task-panel" ref={root} tabIndex={-1} role="dialog" aria-label={title} aria-modal="true"
+      onKeyDown={event=>{if(event.key==="Escape"){event.stopPropagation();if(menu)setMenu(false);else if(draft)setDraft(undefined);else if(sub)setSub(undefined);else close();}}}>
+      <header className="task-head" ref={bar}>
+        {sub&&<button className="icon-btn" aria-label="返回清单" onClick={()=>setSub(undefined)}><Icon slot="ui.arrowLeft"/></button>}
+        <h2>{title}</h2>
+        {sub==="archive"?<span className="task-count num">{archived.length}</span>
+          :sub?null:<span className="task-count num">{done} / {rows.length}</span>}
+        <span className="spacer"/>
+        {!sub&&<button className="icon-btn task-run" aria-pressed={running} data-arming={arming} disabled={locked||(!running&&!canRun)}
+          aria-label={running?"暂停自动推进":arming?"确认开始":"自动推进"}
+          title={running?"暂停":arming?"再点一次开始":paused?"继续":"自动推进"}
+          onClick={toggleRun}><Icon slot={running?"ui.pause":arming?"ui.toolOk":"ui.play"} size={18}/></button>}
+        {!sub&&<button className="icon-btn" aria-label="更多" aria-expanded={menu} onClick={()=>setMenu(!menu)}><Icon slot="ui.moreV"/></button>}
+        <button className="icon-btn" aria-label="关闭任务面板" onClick={close}><Icon slot="ui.x"/></button>
+        {menu&&!sub&&<div className="task-menu">
+          <button aria-label="已归档" onClick={()=>{setMenu(false);setSub("archive");}}><Icon slot="ui.ports" size={16}/>已归档<span className="num">{archived.length}</span></button>
+          <div className="task-menu-sep"/>
+          <button onClick={()=>{setMenu(false);setSub("manage");}}><Icon slot="ui.doc" size={16}/>清单管理</button>
+          {(running||paused)&&<button className="danger" onClick={()=>{setMenu(false);save({kind:"cancel"});}}><Icon slot="ui.x" size={16}/>停止本次执行</button>}
+        </div>}
+      </header>
+      {sub==="archive"?<fieldset disabled={locked} className="task-body"><TaskArchive rows={archived} restore={restore}/></fieldset>
+      :sub==="manage"?<fieldset disabled={locked} className="task-body"><TaskManage board={board} importList={()=>save()} exportMarkdown={()=>send({type:"task-export",sessionFile,requestId:`export-${Date.now()}`})}/></fieldset>
+      :<>
+        <div className="task-track"><i style={{width:`${rows.length?done/rows.length*100:0}%`}}/></div>
+        <fieldset disabled={locked} className="task-seg">
+          <button aria-pressed={tab==="open"} onClick={()=>{setTab("open");setExpanded(undefined);}}>需求 <b className="num">{roots.length?visible.filter(row=>!row.parent&&row.status!=="done").length:0}</b></button>
+          <button aria-pressed={tab==="done"} onClick={()=>{setTab("done");setExpanded(undefined);}}>已完成 <b className="num">{visible.filter(row=>!row.parent&&row.status==="done").length}</b></button>
+        </fieldset>
+        <fieldset disabled={locked} className="task-filters">
+          <div className="task-chips">
+            <button className="task-chip" aria-pressed={!filter} onClick={()=>{setGroup("");setExpanded(undefined);}}>全部</button>
+            {keys.map(key=><button key={key} className="task-chip" aria-pressed={filter===key} onClick={()=>{setGroup(key);setExpanded(undefined);}}>{key}</button>)}
           </div>
-        </div>
-      </fieldset>}
-      {draft&&<TaskForm draft={draft} stale={!waiting&&draft.revision!==revision} waiting={waiting} save={save} cancel={()=>{setDraft(undefined);setError(undefined);}}/>}
+          <button type="button" className="icon-btn task-view-toggle" aria-pressed={view==="flow"}
+            aria-label={view==="flow"?"看列表":"看依赖流程"} title={view==="flow"?"看列表":"看依赖流程"}
+            onClick={()=>setView(view==="flow"?"list":"flow")}><Icon slot={view==="flow"?"ui.checklist":"ui.ports"} size={16}/></button>
+        </fieldset>
+        {dialog&&<button className="ui-btn task-dialog-hint" onClick={close}>会话有待回答问题，返回查看</button>}
+        {error&&<small role="alert" className="error task-error">{error}</small>}
+        <fieldset disabled={locked} className="task-body" key={`${tab}:${filter}`}>
+          {proposals?.filter(goal=>!filter||groupKey(goal.goal)===filter||!filter).map((goal,index)=><ProposalRow key={`proposal-${index}`} text={goal.goal}/>)}
+          {/* 列表与流程图叠在同一格，靠透明度切换；两边的 DOM 都在，切回来不用重建。 */}
+          <div className={`task-view${view==="flow"?" show-flow":""}`}>
+            <div className="task-view-list" aria-hidden={view==="flow"}>
+              {roots.length===0?<div className="task-empty">
+                <Icon slot="ui.toolOk" size={26} className="ic task-empty-mark"/>
+                <p>{tab==="done"?"还没有完成的任务":"需求都做完了"}</p>
+                <button type="button" className="ui-btn" onClick={()=>{setTab(tab==="done"?"open":"done");setExpanded(undefined);}}>{tab==="done"?"看需求":"看已完成"}</button>
+              </div>:roots.map((item,index)=>{
+                const children=visible.filter(row=>row.parent===item.id);
+                const first=roots[index-1]?.group!==item.group;
+                return <div key={item.id}>
+                  {first&&!filter&&groups.length>1&&<h3>{item.group}</h3>}
+                  <TaskRow sessionFile={sessionFile} openApp={openApp} openVersions={openVersions} item={item} children={children} rows={rows}
+                    history={board.history?.filter(event=>event.id===item.id&&event.list===list).reverse()}
+                    expanded={expanded===item.id} toggle={()=>setExpanded(expanded===item.id?undefined:item.id)}
+                    add={()=>setDraft({kind:"add",revision,text:"",parent:item.id})}
+                    change={save} edit={(kind:"rename"|"delete"|"split")=>setDraft({kind,item,revision,text:kind==="split"?"":item.text})}/>
+                </div>;
+              })}
+            </div>
+            <div className="task-view-flow" aria-hidden={view!=="flow"}>
+              <TaskFlow graph={dependencyGraph(visible)} rows={visible} onOpen={id=>{setView("list");setExpanded(id);}}/>
+            </div>
+          </div>
+        </fieldset>
+        {tab==="open"&&!filter.includes("需用户明确授权")&&<fieldset disabled={locked} className="task-add">
+          <button type="button" className="ui-btn" aria-label="新增需求" onClick={()=>setDraft({kind:"add",text:"",revision,group:groups.find(name=>groupKey(name)===filter)})}><Icon slot="ui.plus" size={16}/>新增需求</button>
+        </fieldset>}
       </>}
+      {draft&&!sub&&<TaskForm draft={draft} stale={!pending&&draft.revision!==revision} waiting={!!pending} save={save} cancel={()=>{setDraft(undefined);setError(undefined);}}/>}
     </section>
     {appError&&<p role="alert" className="error task-app-error">{appError}</p>}
     {versions&&<div className="task-app-frame" role="dialog" aria-label="历史版本">

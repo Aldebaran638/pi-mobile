@@ -264,6 +264,8 @@ if [[ -x "$CHROME_PATH" ]]; then
   MOTION=$?
   node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/task-flow-ui-test.mjs
   FLOWUI=$?
+  node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/task-panel-ui.mjs
+  TASKPANELUI=$?
   AUDIT_WIDTHS=320,390,768 node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/audit-screens.mjs
   AUDIT=$?
 else
@@ -339,6 +341,7 @@ echo "chip-ui:    $([ ${CHIPUI:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $CHI
 echo "sidebar-ui:  $([ ${SIDEBARUI:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $SIDEBARUI)")
 echo "motion-audit:$([ ${MOTION:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $MOTION)")
 echo "flow-ui:    $([ ${FLOWUI:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $FLOWUI)")
+echo "task-panel: $([ ${TASKPANELUI:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $TASKPANELUI)")
 echo "audit:      $([ ${AUDIT:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $AUDIT)")
 echo "skill-kinds:$([ ${SKILLKINDS:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $SKILLKINDS)")
 echo "task-app:   $([ ${TASKAPP:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $TASKAPP)")
@@ -444,6 +447,7 @@ SUITE_STAGES=(
 	"cont-hostact ${CONTHOSTACT:-0}"
 	"cont-question ${CONTQ:-0}"
 	"prompt-ui ${PROMPTUI:-0}"
+	"task-panel ${TASKPANELUI:-0}"
 	"net-ui ${NETUI:-0}"
 	"req-ui ${REQUI:-0}"
 )

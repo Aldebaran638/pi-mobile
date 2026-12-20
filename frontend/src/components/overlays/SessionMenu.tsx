@@ -47,6 +47,7 @@ function SessionMenuBody({close,rename,tasks,inbox,prompts,requests,skills}:{clo
           {session.sessionFile&&row("ui.folder","这个会话的 Skill",()=>navigate({screen:"session-skills",sessionFile:session.sessionFile!}))}
           {skills&&row("ui.folder","Skill 管理",skills)}
           {requests&&row("ui.process","请求检查",requests)}
+          {session.sessionFile&&session.cwd&&row("ui.idea","灵感",()=>navigate({screen:"ideas",sessionFile:session.sessionFile!,cwd:session.cwd!}))}
           {tasks&&row("ui.checklist","任务清单",tasks,rows?.length?`${completed(rows)} / ${rows.length}`:undefined,"highlight")}
           {row(plan?"ui.planOn":"ui.planOff",plan?"关闭计划模式":"计划模式（只读）",()=>send({type:"plan-mode"}),plan?"已开启":"已关闭")}
           {plan&&row("ui.doc","审阅计划",()=>send({type:"plan-review"}))}

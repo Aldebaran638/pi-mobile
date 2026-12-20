@@ -56,9 +56,10 @@ test("destructive actions need confirmation, protected tasks only permit a statu
 
 test("project execution needs a separate confirmation; the panel shows evidence and pause controls",()=>{
   const view=render(<TaskPanel {...props}/>);
-  fireEvent.click(button("开始"));
-  expect(send).not.toHaveBeenCalled();
-  fireEvent.click(button("确认执行"));
+  // 开始会真的花钱跑任务：第一次点只是把同一个槽位变成确认，第二次才发。
+  fireEvent.click(button("自动推进"));
+  expect(vi.mocked(send).mock.calls.filter(([message])=>message.type==="task-edit")).toHaveLength(0);
+  fireEvent.click(button("确认开始"));
   expect(send).toHaveBeenCalledWith(expect.objectContaining({edit:{list:"project",change:{kind:"start"}}}));
   const message=vi.mocked(send).mock.calls[0]?.[0];
   if(message?.type!=="task-edit")throw new Error("missing start command");
@@ -67,19 +68,16 @@ test("project execution needs a separate confirmation; the panel shows evidence 
   fireEvent.click(button("展开 T04"));
   expect(screen.getByText("检查通过")).toBeTruthy();
   expect(screen.getByText("写文档")).toBeTruthy();
-  fireEvent.click(button("暂停"));
+  fireEvent.click(button("暂停自动推进"));
   expect(send).toHaveBeenLastCalledWith(expect.objectContaining({edit:{list:"project",change:{kind:"pause"}}}));
 });
 
-test("task mode is off until the user turns it on, and start is unreachable while off",()=>{
-  const view=render(<TaskPanel {...props} board={{...board,mode:"off"}}/>);
-  expect(screen.queryByText("开始")).toBeNull();
-  fireEvent.click(screen.getByRole<HTMLInputElement>("checkbox",{name:"任务模式"}));
+test("任务模式跟着第一次执行一起打开，第一下只是确认",()=>{
+  render(<TaskPanel {...props} board={{...board,mode:"off"}}/>);
+  fireEvent.click(button("自动推进"));
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(button("确认开始"));
   expect(send).toHaveBeenCalledWith({type:"task-mode",sessionFile,enabled:true});
-  view.rerender(<TaskPanel {...props} board={board}/>);
-  expect(button("开始")).toBeTruthy();
-  fireEvent.click(button("开始"));
-  fireEvent.click(button("确认执行"));
   expect(send).toHaveBeenLastCalledWith(expect.objectContaining({edit:{list:"project",change:{kind:"start"}}}));
 });
 
@@ -93,7 +91,7 @@ test("one tree counts roots only and keeps import and audit out of the everyday 
   const message=vi.mocked(send).mock.calls[0]?.[0];
   if(message?.type!=="task-edit")throw new Error("missing edit");
   act(()=>useChatStore.setState({taskResult:{requestId:message.requestId}}));
-  fireEvent.click(button("清单管理"));
+  fireEvent.click(button("更多"));fireEvent.click(button("清单管理"));
   expect(button("导入项目清单")).toBeTruthy();
   fireEvent.click(button("导出 Markdown"));
   expect(vi.mocked(send)).toHaveBeenCalledWith(expect.objectContaining({type:"task-export",sessionFile}));
@@ -112,7 +110,7 @@ test("an old task book is reference only: no approval, details under 清单管�
   // 历史任务书不再占用需求列表首屏，也不再提供任何批准入口。
   expect(screen.queryByText(/任务书 B12345/)).toBeNull();
   expect(screen.queryByText("批准并执行")).toBeNull();
-  fireEvent.click(button("清单管理"));
+  fireEvent.click(button("更多"));fireEvent.click(button("清单管理"));
   fireEvent.click(screen.getByText(/历史任务书 · B12345 v1/));
   fireEvent.click(screen.getByText(/任务书 B12345 · v1/).closest("button")!);
   expect(screen.getByText(/如何核对：刷新后仍可继续/)).toBeTruthy();
@@ -128,7 +126,7 @@ test("a later version shows what changed against the previous one",()=>{
   const book={...historyBook,version:2,baseVersion:1,
     changes:[{field:"scope",kind:"added" as const,now:"新范围"},{field:"risks",kind:"removed" as const,was:"旧风险"}]};
   render(<TaskPanel {...props} board={{...board,book}}/>);
-  fireEvent.click(button("清单管理"));
+  fireEvent.click(button("更多"));fireEvent.click(button("清单管理"));
   fireEvent.click(screen.getByText(/历史任务书 · B12345 v2/));
   fireEvent.click(screen.getByText(/任务书 B12345 · v2/).closest("button")!);
   expect(screen.getByText(/与 v1 相比 · 2 处变化/)).toBeTruthy();
@@ -161,13 +159,13 @@ test("归档的任务不再出现在主列表，但记录仍在",()=>{
   expect(document.body.textContent).toContain("在办");
 
   // 已归档页单独列出来，并按归档时的结果区分完成与部分完成。
-  fireEvent.click(screen.getByRole("button",{name:"已归档"}));
+  fireEvent.click(button("更多"));fireEvent.click(button("已归档"));
   expect(screen.getByText("旧任务A")).toBeTruthy();
   // 「已完成」也是 tab 名，所以只查归档行自己的结果标签。
-  expect(document.querySelector(".task-archived-row small")?.textContent).toBe("已完成");
+  expect(document.querySelector(".task-arch-tag")?.textContent).toBe("已完成");
   // 两条都能打开详情：归档时的预期结果与验收仍可读。
   expect(screen.getByText("旧任务B")).toBeTruthy();
-  const rows=[...document.querySelectorAll(".task-archived-row")];
+  const rows=[...document.querySelectorAll(".task-arch details")];
   expect(rows.length).toBe(2);
   expect(rows[1]?.textContent).toContain("部分完成");
   expect(rows[1]?.textContent).toContain("部分达成的标准");

@@ -104,7 +104,10 @@ export const DEFAULT_THEME = {
       "ports": "<path d=\"M4 8h13m0 0-3-3m3 3-3 3M20 16H7m0 0 3-3m-3 3 3 3\"/>",
       "copy": "<rect x=\"8\" y=\"8\" width=\"12\" height=\"12\" rx=\"2\"/><path d=\"M16 8V4H4v12h4\"/>",
       "info": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 11v5.5\"/><circle cx=\"12\" cy=\"7.8\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/>",
-      "power": "<path d=\"M12 3.5v8\"/><path d=\"M6.8 6.6a7.4 7.4 0 1 0 10.4 0\"/>"
+      "power": "<path d=\"M12 3.5v8\"/><path d=\"M6.8 6.6a7.4 7.4 0 1 0 10.4 0\"/>",
+      "play": "<path d=\"M9 5.6 18.4 12 9 18.4z\"/>",
+      "pause": "<path d=\"M10 5.5v13M14 5.5v13\"/>",
+      "idea": "<path d=\"M12 4a5.2 5.2 0 0 0-3 9.4V16h6v-2.6A5.2 5.2 0 0 0 12 4z\"/><path d=\"M9.6 19h4.8\"/>"
     },
     "thinking": "<path d=\"M10 2 Q11.5 8.5 18 10 Q11.5 11.5 10 18 Q8.5 11.5 2 10 Q8.5 8.5 10 2 Z\" fill=\"currentColor\" stroke=\"none\"/>"
   },
