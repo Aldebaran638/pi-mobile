@@ -114,10 +114,11 @@ describe("侧栏顺序", () => {
 });
 
 describe("板块折叠", () => {
-  test("没有缓存时只展开最近会话，另外两段收起", () => {
+  test("没有缓存时展开最近会话与活跃目录，当前目录收起", () => {
     const {container}=render(<SidebarLists cwd="/repo/alpha"/>);
+    // 打开抽屉第一眼要看到目录，所以 dirs 也默认展开；当前目录的会话仍收着。
     expect([...container.querySelectorAll(".sidebar-section")].map(section=>section.classList.contains("open")))
-      .toEqual([true,false,false]);
+      .toEqual([true,true,false]);
   });
 
   test("点标题折叠，正文收成 0fr，再点恢复", () => {
@@ -141,10 +142,10 @@ describe("板块折叠", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
   });
 
-  test("活跃目录默认收起，但右侧的显示方式开关仍可点", () => {
+  test("活跃目录默认展开，右侧的显示方式开关仍可点", () => {
     const {container}=render(<SidebarLists cwd="/repo/alpha"/>);
     const section=container.querySelectorAll(".sidebar-section")[1]!;
-    expect(section.classList.contains("open")).toBe(false);
+    expect(section.classList.contains("open")).toBe(true);
     expect(section.querySelector(".sidebar-seg button")).not.toBeNull();
     const full=section.querySelectorAll<HTMLButtonElement>(".sidebar-seg button")[1]!;
     fireEvent.click(full);
