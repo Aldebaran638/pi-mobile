@@ -28,7 +28,8 @@ export function AppShell({children,sidebar}:{children:ReactNode;sidebar?:ReactNo
     <div className="app-main">{children}</div>{dev&&<span className="dev-pill">DEV</span>}
   </div>;
 }
-// 侧栏：顶部导航 + 三段列表（活跃目录 / 当前目录的会话 / 最近会话）。
+// 侧栏：顶部导航 + 列表（最近会话 / 活跃目录 / 当前目录）+ 应用。
+// 应用放最后并默认收起：目录与会话才是打开侧栏要找的东西。
 export function ShellNav({cwd,apps}:{cwd?:string;apps?:ReactNode}){
   return <><header className="sidebar-header"><button className="icon-btn" aria-label="折叠导航" onClick={toggleSidebar}><Icon slot="ui.sidebar"/></button><strong>π Mobile</strong></header>
     <div className="sidebar-links">
@@ -37,8 +38,8 @@ export function ShellNav({cwd,apps}:{cwd?:string;apps?:ReactNode}){
       <button onClick={()=>navigate({screen:"ports"})}><Icon slot="ui.ports"/>端口转发</button>
       <button onClick={()=>navigate({screen:"settings"})}><Icon slot="ui.moreV"/>设置</button>
     </div>
-    {apps}
     <div className="sidebar-body"><SidebarLists cwd={cwd}/></div>
+    {apps}
   </>;
 }
 export function NavToggle(){return <button className="icon-btn nav-toggle" aria-label="会话导航" onClick={toggleSidebar}><Icon slot="ui.sidebar"/></button>;}
