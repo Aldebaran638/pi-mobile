@@ -41,7 +41,7 @@ function SessionMenuBody({close,rename,tasks,inbox,prompts,requests,skills}:{clo
       {session&&<>
         <div className="menu-group">
           {inbox&&row("ui.chat","会话待办",inbox,questions?`${questions} 待回答`:undefined,questions?"highlight":"")}
-          {prompts&&row("ui.file","来源总览",prompts)}
+          {prompts&&row("ui.doc","来源总览",prompts)}
           {session.sessionFile&&row("ui.folder","这个会话的 Skill",()=>navigate({screen:"session-skills",sessionFile:session.sessionFile!}))}
           {skills&&row("ui.folder","Skill 管理",skills)}
           {requests&&row("ui.process","请求检查",requests)}

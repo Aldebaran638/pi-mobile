@@ -35,7 +35,10 @@
 	animation: tray-pull var(--dur-enter) var(--ease-out-soft) backwards;
 }
 .pull-tray.closing { animation: tray-dock var(--dur-exit) var(--ease-std) forwards; pointer-events: none; }
-.tray-body { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.tray-body { min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+/* 托盘是唯一滚动容器：里面的 .pop-body 再开一个滚动就会出现两条滚动条，
+   而且两者高度互相牵制，滚到底还会多出 1px 的假溢出。 */
+.pull-tray .pop-body { max-height: none; overflow: visible; }
 @media (prefers-reduced-motion: reduce) { .pull-tray, .pull-tray.closing { animation: none; } }
 .menu-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 /* 「⋯」菜单：贴着顶栏右下角滑下来的面板，不压暗背景 */
