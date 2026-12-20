@@ -17,7 +17,6 @@ export default function Tools({embedded=false}:{embedded?:boolean}={}){
   const load=useCallback((signal:AbortSignal)=>api.sessionTools(sessionFile,signal),[sessionFile]);
   const {data,error,loading}=useRequest<SessionToolsView>(load,revision);
   const [busy,setBusy]=useState(false);
-  const [editing,setEditing]=useState<{scope:"user"|"project";name:string;body:string}|undefined>();
   const toggle=async(name:string,active:boolean)=>{
     if(!sessionFile)return;
     setBusy(true);
@@ -27,37 +26,6 @@ export default function Tools({embedded=false}:{embedded?:boolean}={}){
       const first=result.selection?.rejected?.[0];
       notify(first?`${first.name}：${first.reason}`:active?`已关闭 ${name}，下一轮生效`:`已开启 ${name}，下一轮生效`);
     }catch(cause){notify(cause instanceof Error?cause.message:"改工具失败");}
-    finally{setBusy(false);}
-  };
-
-  // Disabling is a session record; editing writes the shared file, which is why both refresh the view.
-  const toggleSkill=async(name:string,disabled:boolean)=>{
-    if(!sessionFile||!data?.skills)return;
-    const next=disabled?[...data.skills.disabled,name]:data.skills.disabled.filter(item=>item!==name);
-    setBusy(true);
-    try{
-      await api.sessionSkillDisabled({sessionFile,disabled:next});
-      setRevision(value=>value+1);
-      notify(disabled?`已在本会话停用 ${name}`:`已在本会话启用 ${name}`);
-    }catch(cause){notify(cause instanceof Error?cause.message:"改 Skill 失败");}
-    finally{setBusy(false);}
-  };
-  const openEditor=async(name:string)=>{
-    if(!sessionFile)return;
-    setBusy(true);
-    try{const body=await api.sessionSkillRead({sessionFile,name});setEditing({scope:body.scope,name,body:body.body});}
-    catch(cause){notify(cause instanceof Error?cause.message:"读正文失败");}
-    finally{setBusy(false);}
-  };
-  const saveEditor=async()=>{
-    if(!sessionFile||!editing)return;
-    setBusy(true);
-    try{
-      await api.sessionSkillBody({sessionFile,name:editing.name,body:editing.body});
-      setEditing(undefined);
-      setRevision(value=>value+1);
-      notify(`已写回 ${editing.name} 的正文，所有会话共用`);
-    }catch(cause){notify(cause instanceof Error?cause.message:"写正文失败");}
     finally{setBusy(false);}
   };
 
@@ -73,36 +41,27 @@ export default function Tools({embedded=false}:{embedded?:boolean}={}){
     {loading&&<p className="muted">正在读取…</p>}
     {data&&<>
       <h2>Skill</h2>
-      <p className="muted">停用只影响这个会话的下一次请求；改正文写回原文件，所有会话共用。</p>
+      <p className="muted">这里只说明这个会话声明了什么。停用与改正文在会话菜单的「这个会话的 Skill」里。</p>
       <ul className="prompt-list">
         {data.skills&&data.skills.skills.length===0&&<li className="muted">这个会话还没有发现 Skill。</li>}
         {data.skills?.skills.map(skill=><li key={`${skill.scope}-${skill.filePath}`}>
           <div className="prompt-row">
             <span className={`prompt-dot ${skill.disabled?"off":"on"}`} aria-hidden/>
             <span className="prompt-label">{skill.name}</span>
-            <small className="muted">{SOURCE_LABEL[skill.scope]??skill.scope}{skill.hidden?" · 模型不可自行调用":""}</small>
-            <button type="button" className="ui-btn" disabled={busy} onClick={()=>void toggleSkill(skill.name,!skill.disabled)}>
-              {skill.disabled?"启用":"停用"}
-            </button>
-            <button type="button" className="ui-btn" disabled={busy} onClick={()=>void openEditor(skill.name)}>改正文</button>
+            <small className="muted">
+              {SOURCE_LABEL[skill.scope]??skill.scope}
+              {skill.hidden?" · 模型不可自行调用":""}
+              {skill.disabled?" · 本会话已停用":""}
+              {skill.coveredBy?" · 被同名覆盖":""}
+              {!!skill.covers?.length?` · 覆盖 ${skill.covers.length} 个同名`:""}
+            </small>
           </div>
           <p className="muted prompt-path">{skill.description}</p>
-          {skill.conflict&&<p className="muted prompt-path">{skill.conflict}</p>}
           {skill.attachments.map(group=><p key={group.folder} className="muted prompt-path">
             {group.folder}：{group.files.join("、")}
           </p>)}
-          {editing?.name===skill.name&&<div className="skill-editor">
-            <p className="muted">所有会话共用这个文件；保存后其他会话也读到新正文。</p>
-            <textarea className="skill-editor-body" rows={10} aria-label="Skill 正文" value={editing.body}
-              onChange={event=>setEditing({...editing,body:event.target.value})}/>
-            <div className="prompt-row">
-              <button type="button" className="ui-btn" disabled={busy} onClick={()=>void saveEditor()}>保存</button>
-              <button type="button" className="ui-btn" onClick={()=>setEditing(undefined)}>取消</button>
-            </div>
-          </div>}
         </li>)}
       </ul>
-      {data.skills&&data.skills.disabled.length>0&&<p className="muted">本会话停用：{data.skills.disabled.join("、")}</p>}
       <h2>工具</h2>
       <ul className="prompt-list">
         {data.tools.map(tool=><li key={tool.name}>

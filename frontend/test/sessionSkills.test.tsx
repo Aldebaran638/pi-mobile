@@ -2,7 +2,7 @@
 import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {afterEach,describe,expect,test,vi} from "vitest";
 
-const calls:{kind:string;payload:unknown}[]=[];
+const calls:{kind:string;payload:unknown;cwd?:string}[]=[];
 const view={
 	tools:[],extensions:[],handlers:[],errors:[],warnings:[],events:[],
 	skills:{
