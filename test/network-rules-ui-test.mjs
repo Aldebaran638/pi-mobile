@@ -47,6 +47,8 @@ try {
 
 	for (const [label, width, height] of [["320", 320, 720], ["390", 390, 820], ["tablet", 768, 1024]]) {
 		const page = await browser.newPage({ viewport: { width, height } });
+		// 应用段默认收起：先让它展开，否则侧栏里的入口按钮不可见也点不到。
+		await page.addInitScript(() => localStorage.setItem("pi-sidebar-open:apps", "1"));
 		const errors = [];
 		page.on("pageerror", error => errors.push(`pageerror: ${error.message}`));
 		page.on("console", message => { if (message.type() === "error") errors.push(`console: ${message.text().slice(0, 160)}`); });

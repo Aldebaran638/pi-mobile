@@ -8,6 +8,8 @@
 .topbar { animation: topbar-in var(--dur-enter) var(--ease-out-soft) backwards; }
 .sidebar-header { background: var(--surface-1); }
 .sidebar-body { min-height: 0; overflow: auto; flex: 1; padding-bottom: var(--safe-b); }
+/* 列表占满剩余高度，应用段按内容高度排在它下面，不被压缩到与列表重叠。 */
+.app-sidebar > .sidebar-section { flex: none; }
 /* 三段列表：活跃目录 / 当前目录 / 最近会话 */
 .sidebar-lists { display: grid; gap: var(--sp-3); padding: var(--sp-2); }
 .sidebar-section { display: grid; gap: var(--sp-1); min-width: 0; }
