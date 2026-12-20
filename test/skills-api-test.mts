@@ -34,6 +34,8 @@ const personal = skillsStatus(undefined, agent);
 assert.deepEqual(personal.skills.project, [], "无 cwd 时不列任何项目 Skill");
 assert.deepEqual(personal.skills.user.map((row) => row.name).sort(), ["review"]);
 assert.ok(personal.disabled.every((row) => row.scope === "user"), "停用列表只列个人范围");
+assert.ok(personal.trash.every((row) => row.scope === "user"), "回收站只列个人范围");
+assert.ok(personal.history.every((row) => row.scope === "user"), "改动历史只列个人范围");
 
 /** A request body shaped like the real one, so the write path is exercised the same way. */
 const body = (payload: unknown) => ({ setEncoding() { return this; }, async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify(payload)); } }) as never;
