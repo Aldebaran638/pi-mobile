@@ -45,7 +45,13 @@
 .sidebar-links button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @media (hover: hover) { .sidebar-links button:hover { background: var(--surface-2); } }
 /* 桌面端 collapse 只收列宽，侧栏内容跟着列宽一起缩，所以不需要 visibility 硬切断动画 */
-@media (min-width: 1024px) { .app-shell { transition: grid-template-columns var(--dur-drawer) var(--ease-out-soft); } .app-shell.sidebar-collapsed:not(.no-sidebar) { grid-template-columns: 0 minmax(0,1fr); } }
+@media (min-width: 1024px) {
+  .app-shell { transition: grid-template-columns var(--dur-drawer) var(--ease-out-soft); }
+  .app-shell.sidebar-collapsed:not(.no-sidebar) { grid-template-columns: 0 minmax(0,1fr); }
+  /* 侧栏常驻时，顶栏不再重复「π Mobile」和折叠按钮：同一件事各说一遍就是噪音。 */
+  .app-shell:not(.no-sidebar):not(.sidebar-collapsed) .topbar > strong,
+  .app-shell:not(.no-sidebar):not(.sidebar-collapsed) .topbar .nav-toggle { display: none; }
+}
 .drawer-scrim { display: none; }
 .read-width { max-width: var(--read-width); margin-inline: auto; width: 100%; }
 .spacer { flex: 1; min-width: 0; }
