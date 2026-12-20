@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { listAppVersions, revertTaskApp, validateAppHtml, writeTaskApp } from "../server/task-app.mts";
+import { chatAppDir, listAppVersions, listChatAppVersions, revertChatApp, revertTaskApp, validateAppHtml, writeChatApp, writeTaskApp } from "../server/task-app.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "pm-task-app-"));
 const cwd = path.join(root, "work");
@@ -58,5 +58,18 @@ assert.ok(fs.readFileSync(reverted.path, "utf8").includes("第一版"));
 assert.ok(listAppVersions(cwd, "U777777").some(row => row.hash === v2.hash), "被替换的那版也进了历史");
 assert.throws(() => revertTaskApp(cwd, "U777777", "deadbeefdeadbeef"), /没有这个版本/);
 assert.throws(() => revertTaskApp(cwd, "U777777", "../app"), /版本号不合法/);
+
+// 聊天里的应用走同一套写盘：自己的目录、同样的校验、同样保留旧版。
+const chatPage = "<html><body>聊天里做的页面</body></html>";
+const chatStored = writeChatApp(cwd, "landing", chatPage);
+assert.equal(chatStored.path, path.join(chatAppDir(cwd, "landing"), "app.html"));
+assert.ok(chatStored.path.includes(path.join(".pi", "apps", "landing")));
+assert.equal(chatStored.hash.length, 16);
+const chatV2 = writeChatApp(cwd, "landing", "<html><body>第二版</body></html>");
+assert.equal(listChatAppVersions(cwd, "landing").length, 1, "聊天应用也保留旧版");
+assert.equal(revertChatApp(cwd, "landing", chatStored.hash).hash, chatStored.hash, "回退同样可用");
+assert.ok(listChatAppVersions(cwd, "landing").some(row => row.hash === chatV2.hash));
+assert.throws(() => writeChatApp(cwd, "../escape", chatPage), /应用名不合法/);
+assert.throws(() => writeChatApp(cwd, "bad", `<html><script src="https://x/y.js"><\/script></html>`), /引用了外部地址/, "聊天应用同样不许外链");
 
 console.log("task-app: 校验带行号、外链与超限明确拒绝、失败不覆盖上一版、版本可回退");

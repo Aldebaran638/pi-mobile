@@ -74,7 +74,16 @@ export function readAppMeta(cwd: string, taskId: string): { hash: string; at: st
 
 /** Old versions on disk, newest first; the current page is not among them. */
 export function listAppVersions(cwd: string, taskId: string): { hash: string; at: string; size: number }[] {
-	const dir = path.join(taskDir(cwd, taskId), "versions");
+	return versionsIn(taskDir(cwd, taskId));
+}
+
+/** The same list for a chat app. */
+export function listChatAppVersions(cwd: string, appId: string): { hash: string; at: string; size: number }[] {
+	return versionsIn(chatAppDir(cwd, appId));
+}
+
+function versionsIn(base: string): { hash: string; at: string; size: number }[] {
+	const dir = path.join(base, "versions");
 	if (!fs.existsSync(dir)) return [];
 	return fs.readdirSync(dir)
 		.filter(name => name.endsWith(".html"))
@@ -88,17 +97,43 @@ export function listAppVersions(cwd: string, taskId: string): { hash: string; at
 
 /** Put one stored version back as the current page; the page it replaces is kept like any other. */
 export function revertTaskApp(cwd: string, taskId: string, hash: string): StoredApp {
+	return revertIn(taskDir(cwd, taskId), hash, html => writeTaskApp(cwd, taskId, html));
+}
+
+/** The same revert for a chat app. */
+export function revertChatApp(cwd: string, appId: string, hash: string): StoredApp {
+	return revertIn(chatAppDir(cwd, appId), hash, html => writeChatApp(cwd, appId, html));
+}
+
+
+function revertIn(base: string, hash: string, write: (html: string) => StoredApp): StoredApp {
 	if (!/^[a-f0-9]{8,64}$/.test(hash)) throw new Error(`版本号不合法：${hash}`);
-	const file = path.join(taskDir(cwd, taskId), "versions", `${hash}.html`);
+	const file = path.join(base, "versions", `${hash}.html`);
 	if (!fs.existsSync(file)) throw new Error(`没有这个版本：${hash}`);
-	return writeTaskApp(cwd, taskId, fs.readFileSync(file, "utf8"));
+	return write(fs.readFileSync(file, "utf8"));
+}
+
+/** Where a chat-level app lives: its own folder, outside any task. */
+export function chatAppDir(cwd: string, appId: string): string {
+	if (!/^[A-Za-z0-9_-]{1,64}$/.test(appId)) throw new Error(`应用名不合法：${appId}`);
+	return path.join(cwd, ".pi", "apps", appId);
+}
+
+/** Write a chat app's page, with the same validation, atomic swap and version keeping as a task app. */
+export function writeChatApp(cwd: string, appId: string, html: string): StoredApp {
+	validateAppHtml(html);
+	return writeAt(chatAppDir(cwd, appId), html);
 }
 
 /** Write the page into <cwd>/.pi/tasks/<taskId>/app.html, replacing the previous version atomically. */
 export function writeTaskApp(cwd: string, taskId: string, html: string): StoredApp {
 	if (!/^[A-Za-z0-9_-]{1,64}$/.test(taskId)) throw new Error(`任务号不合法：${taskId}`);
 	validateAppHtml(html);
-	const dir = taskDir(cwd, taskId);
+	return writeAt(taskDir(cwd, taskId), html);
+}
+
+/** The one write path: validate first, keep the replaced page, swap atomically, record metadata. */
+function writeAt(dir: string, html: string): StoredApp {
 	const file = path.join(dir, "app.html");
 	fs.mkdirSync(dir, { recursive: true });
 	// Keep the page being replaced, so a bad edit can be rolled back instead of rewritten by hand.
@@ -109,8 +144,11 @@ export function writeTaskApp(cwd: string, taskId: string, html: string): StoredA
 			fs.mkdirSync(versions, { recursive: true });
 			const previousHash = createHash("sha256").update(Buffer.from(previous)).digest("hex").slice(0, 16);
 			fs.writeFileSync(path.join(versions, `${previousHash}.html`), previous);
-			const stored = listAppVersions(cwd, taskId);
-			for (const old of stored.slice(KEEP_VERSIONS)) fs.rmSync(path.join(versions, `${old.hash}.html`), { force: true });
+			const kept = fs.readdirSync(versions).filter(name => name.endsWith(".html")).length;
+			const old = fs.readdirSync(versions).filter(name => name.endsWith(".html"))
+				.map(name => ({ name, at: fs.statSync(path.join(versions, name)).mtimeMs }))
+				.sort((left, right) => right.at - left.at).slice(KEEP_VERSIONS);
+			if (kept > KEEP_VERSIONS) for (const entry of old) fs.rmSync(path.join(versions, entry.name), { force: true });
 		}
 	}
 	// Sibling first, then swap: a failed write leaves the previous page intact.

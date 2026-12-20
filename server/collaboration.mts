@@ -35,7 +35,7 @@ import { wireTrace } from "./trace-wiring.mts";
 import { wireRequestInspection } from "./request-wiring.mts";
 import { Checklist } from "./checklist.mts";
 import { skillRoots, writeSkill } from "./skill-store.mts";
-import { writeTaskApp } from "./task-app.mts";
+import { writeChatApp, writeTaskApp } from "./task-app.mts";
 import type { Handoff } from "./handoff.mts";
 
 const NOTIFICATION = "terminal-command-finished";
@@ -87,7 +87,9 @@ const WRITE = Type.Object(
 );
 const APP_WRITE = Type.Object(
 	{
-		taskId: Type.String({ minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9_-]+$" }),
+		// task: the page attached to a requirement; chat: a page the conversation made for itself.
+		scope: Type.Union([Type.Literal("task"), Type.Literal("chat")]),
+		target: Type.String({ minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9_-]+$" }),
 		html: Type.String({ minLength: 1, maxLength: 262_144 }),
 	},
 	{ additionalProperties: false },
@@ -110,10 +112,14 @@ export function appWriteAction(projectRoot: string, checklist: { recordApp(sessi
 		parameters: APP_WRITE,
 		execute: (input) => {
 			const params = input as Static<typeof APP_WRITE>;
-			const stored = writeTaskApp(projectRoot, params.taskId, params.html);
+			if (params.scope === "chat") {
+				const stored = writeChatApp(projectRoot, params.target, params.html);
+				return `已保存应用 ${params.target}（${Math.round(stored.size / 1024)}KB，哈希 ${stored.hash}）：${stored.path}`;
+			}
+			const stored = writeTaskApp(projectRoot, params.target, params.html);
 			// The task record references the hash; the source stays in the task's own folder.
-			checklist.recordApp(session, params.taskId, { hash: stored.hash, at: stored.at, size: stored.size });
-			return `已保存任务 ${params.taskId} 的应用（${Math.round(stored.size / 1024)}KB，哈希 ${stored.hash}）：${stored.path}`;
+			checklist.recordApp(session, params.target, { hash: stored.hash, at: stored.at, size: stored.size });
+			return `已保存任务 ${params.target} 的应用（${Math.round(stored.size / 1024)}KB，哈希 ${stored.hash}）：${stored.path}`;
 		},
 	};
 }
