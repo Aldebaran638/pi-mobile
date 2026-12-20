@@ -87,6 +87,9 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 		const found = lookup?.(toolFile);
 		if (!found) return { code: 409, body: { error: "会话未打开，先在手机上打开这个会话" } };
 		const session = found.session;
+		// The Skill roots decide whether a shadowed file is personal or project; the catalog needs both.
+		const skillRootsArg = { cwd: session.sessionManager.getHeader()?.cwd,
+			agentDir: process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent") };
 		// Clearing drops only the captured records for this session; the session file and its messages are untouched.
 		if (url.searchParams.get("view") === "requests" && req.method === "POST") {
 			if (url.searchParams.get("environment") !== "host") return { code: 400, body: { error: "仅支持当前本机会话的记录" } };
@@ -159,12 +162,12 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 			}
 			// The trace is what the session really recorded around this conversation, newest first.
 			const events = (found.trace?.list() ?? []).slice(0, 40);
-			return { code: 200, body: { ...listSessionTools(session), skills: listSessionSkills(session, disabledSkills(session.sessionManager)), events } };
+			return { code: 200, body: { ...listSessionTools(session), skills: listSessionSkills(session, disabledSkills(session.sessionManager), skillRootsArg), events } };
 		}
 		const body = await readJson(req);
 		if (!body) return { code: 400, body: { error: "请求格式不对" } };
 		const names = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
-		const skillView = () => listSessionSkills(session, disabledSkills(session.sessionManager));
+		const skillView = () => listSessionSkills(session, disabledSkills(session.sessionManager), skillRootsArg);
 		// Session-level Skill state: disabling writes a session record, editing the body writes the shared file.
 		if (body.skillDisabled !== undefined) {
 			const disabled = setDisabledSkills(session, names(body.skillDisabled));

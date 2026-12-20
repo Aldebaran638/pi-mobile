@@ -1,5 +1,9 @@
 // The Skill catalog: what was discovered, where it came from, which names collide, and no bodies.
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { DefaultResourceLoader } from "@earendil-works/pi-coding-agent";
 import { listSessionSkills } from "../server/session-skills.mts";
 
 const skill = (name: string, scope: string, source: string, path: string, hidden = false) => ({
@@ -30,10 +34,10 @@ const session = {
 
 const view = listSessionSkills(session);
 
-// Sorted by name, then path, so two same-named entries have a stable order.
+// Grouped by scope (personal first), then by name, then path, so same-named entries keep a stable order.
 assert.deepEqual(
 	view.skills.map((entry) => `${entry.name}@${entry.scope}`),
-	["deploy@project", "quiet@user", "review@user", "review@project"],
+	["quiet@user", "review@user", "deploy@project", "review@project"],
 );
 
 // Provenance is reported, not guessed.
@@ -61,3 +65,27 @@ const empty = listSessionSkills({ resourceLoader: { getSkills: () => ({ skills: 
 assert.deepEqual(empty, { skills: [], diagnostics: [], disabled: [], metadataOnly: true });
 
 console.log("PASS session skills: discovery, provenance, shared names marked on every entry, no bodies");
+// Pi keeps the first load: the personal Skill wins a name collision, and the project one is recorded
+// as shadowed. Both must stay on the list, because hiding the loser looks like the Skill vanished.
+const collisionRoot = fs.mkdtempSync(path.join(os.tmpdir(), "pm-skill-collision-"));
+const collisionAgent = path.join(collisionRoot, "agent");
+const collisionCwd = path.join(collisionRoot, "work");
+for (const [root, description] of [[path.join(collisionAgent, "skills"), "个人的说明"], [path.join(collisionCwd, ".pi", "skills"), "项目的说明"]]) {
+	fs.mkdirSync(path.join(root, "dup"), { recursive: true });
+	fs.writeFileSync(path.join(root, "dup", "SKILL.md"), `---\nname: dup\ndescription: ${description}\n---\n\n正文\n`);
+}
+const loader = new DefaultResourceLoader({ cwd: collisionCwd, agentDir: collisionAgent });
+await loader.reload();
+const collisionView = listSessionSkills({ resourceLoader: loader, sessionManager: { getBranch: () => [], appendCustomEntry: () => "" } },
+	[], { cwd: collisionCwd, agentDir: collisionAgent });
+const dupRows = collisionView.skills.filter(row => row.name === "dup");
+assert.equal(dupRows.length, 2, "同名两行都在");
+const winner = dupRows.find(row => !row.coveredBy);
+const shadowed = dupRows.find(row => row.coveredBy);
+assert.ok(winner && shadowed, "一行生效、一行被覆盖");
+console.log("collision winner scope:", winner.scope, "shadowed scope:", shadowed.scope);
+assert.equal(winner.scope, "project", "项目 Skill 生效：后加载的覆盖个人");
+assert.equal(shadowed.scope, "user", "个人那个被覆盖");
+assert.ok(shadowed.description.includes("个人的说明"), "被覆盖行仍能读到自己的说明");
+assert.ok(winner.covers?.some((file) => file.includes(path.join("agent", "skills"))), "生效行记下它覆盖了谁（个人那个）");
+console.log("PASS collision: 同名两行都在，项目覆盖个人");
