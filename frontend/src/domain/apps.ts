@@ -136,6 +136,7 @@ export const traceEventSchema=z.object({
 export const sessionSkillSchema=z.object({
   name:z.string(),description:z.string(),filePath:z.string(),scope:z.string(),source:z.string(),
   hidden:z.boolean(),disabled:z.boolean().optional(),conflict:z.string().optional(),
+  coveredBy:z.string().optional(),covers:z.array(z.string()).optional(),
   attachments:z.array(z.object({folder:z.string(),files:z.array(z.string())})).default([]),
 });
 export const sessionSkillsSchema=z.object({

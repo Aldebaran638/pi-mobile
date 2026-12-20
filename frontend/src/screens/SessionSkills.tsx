@@ -1,0 +1,82 @@
+// The Skill page of one session: this project's Skills plus the personal ones, with the real winner
+// marked when two share a name. Every action lands in the row's own scope, never in a guessed one.
+import {useCallback,useState} from "react";
+import type {SessionToolsView} from "../domain/apps";
+import {api} from "../store/runtime";
+import {notify} from "../store/stores";
+import {useRequest} from "../hooks/useRequest";
+import "./screens.css";
+
+const SCOPE_LABEL:Record<string,string>={user:"个人",project:"项目",package:"扩展包",path:"外部"};
+
+export default function SessionSkills({sessionFile}:{sessionFile:string}){
+	const [revision,setRevision]=useState(0);
+	const load=useCallback((signal:AbortSignal)=>api.sessionTools(sessionFile,signal),[sessionFile]);
+	const {data,error,loading}=useRequest<SessionToolsView>(load,revision);
+	const [busy,setBusy]=useState(false);
+	// One editor at a time, but expanding it must not disturb the rest of the list.
+	const [editing,setEditing]=useState<{name:string;file:string;body:string}|undefined>();
+
+	const skills=data?.skills;
+	const act=async(run:()=>Promise<unknown>,success:string)=>{
+		setBusy(true);
+		try{await run();setRevision(value=>value+1);notify(success);}
+		catch(cause){notify(cause instanceof Error?cause.message:"操作失败");}
+		finally{setBusy(false);}
+	};
+	const toggle=(name:string,disabled:boolean,current:string[])=>void act(
+		()=>api.sessionSkillDisabled({sessionFile,disabled:disabled?[...current,name]:current.filter(item=>item!==name)}),
+		disabled?`已在本会话停用 ${name}`:`已在本会话启用 ${name}`);
+	const openEditor=async(name:string,file:string)=>{
+		try{const body=await api.sessionSkillRead({sessionFile,name,file});setEditing({name,file,body:body.body});}
+		catch(cause){notify(cause instanceof Error?cause.message:"读正文失败");}
+	};
+	const save=()=>{ if(!editing)return;
+		void act(()=>api.sessionSkillBody({sessionFile,name:editing.name,file:editing.file,body:editing.body}),
+			`已写回 ${editing.name} 的正文，所有会话共用`).then(()=>setEditing(undefined)); };
+	const remove=(name:string,file:string)=>void act(()=>api.sessionSkillTrash({sessionFile,name,file}),`已把 ${name} 移进回收站`);
+
+	return <section className="screen session-skills">
+		<header className="screen-head">
+			<h1>这个会话的 Skill</h1>
+			<p>按目录生效：项目的 Skill 只属于这个项目，个人的对所有目录生效。同名时项目那行生效，另一行仍在。</p>
+		</header>
+		{error&&<p role="alert" className="error">{error}</p>}
+		{loading&&<p className="muted">正在读取…</p>}
+		{skills&&<>
+			{skills.skills.length===0&&<p className="muted">这个会话还没有发现 Skill。</p>}
+			<ul className="skill-list">
+				{skills.skills.map(skill=>{
+					const disabled=!!skill.disabled;
+					return <li key={skill.filePath}>
+						<div className="skill-line">
+							<span className={`prompt-dot ${disabled?"off":"on"}`} aria-hidden/>
+							<strong>{skill.name}</strong>
+							<span className="skill-scope">{SCOPE_LABEL[skill.scope]??skill.scope}</span>
+							{skill.coveredBy&&<span className="skill-badge">被同名覆盖</span>}
+							{!!skill.covers?.length&&<span className="skill-badge">覆盖 {skill.covers.length} 个同名</span>}
+							{disabled&&<span className="skill-badge">本会话已停用</span>}
+						</div>
+						<p className="muted skill-desc">{skill.description}</p>
+						{skill.coveredBy&&<p className="muted skill-path">生效的是：{skill.coveredBy}</p>}
+						{skill.attachments.map(group=><p key={group.folder} className="muted skill-path">{group.folder}：{group.files.join("、")}</p>)}
+						<div className="skill-actions">
+							<button type="button" className="ui-btn" disabled={busy} onClick={()=>void openEditor(skill.name,skill.filePath)}>改正文</button>
+							<button type="button" className="ui-btn" disabled={busy} onClick={()=>toggle(skill.name,!disabled,skills.disabled)}>{disabled?"启用":"停用"}</button>
+							<button type="button" className="ui-btn" disabled={busy||skill.scope==="package"||skill.scope==="path"} onClick={()=>remove(skill.name,skill.filePath)}>删除</button>
+						</div>
+						{editing?.file===skill.filePath&&<div className="skill-editor">
+							<p className="muted">所有会话共用这个文件；保存后其他会话也读到新正文。</p>
+							<textarea className="skill-editor-body" rows={10} aria-label="Skill 正文" value={editing.body}
+								onChange={event=>setEditing({...editing,body:event.target.value})}/>
+							<div className="skill-actions">
+								<button type="button" className="ui-btn primary" disabled={busy} onClick={save}>保存</button>
+								<button type="button" className="ui-btn" onClick={()=>setEditing(undefined)}>取消</button>
+							</div>
+						</div>}
+					</li>;
+				})}
+			</ul>
+		</>}
+	</section>;
+}
