@@ -105,17 +105,33 @@ describe("灵感池已完成状态", () => {
     expect(queryByText(/已采纳/)).toBeNull();
   });
 
-  test("勾选交给 AI 讨论不受已完成状态影响", async () => {
-    const {getAllByText,getByLabelText,queryByText}=mount();
+  test("勾选不因标记完成而丢失", async () => {
+    const {getAllByText,queryByText}=mount();
     const checkboxes=document.querySelectorAll<HTMLInputElement>("input[type=checkbox]");
     fireEvent.click(checkboxes[0]!);
-    // 先把第一条标记为已完成，再勾选讨论
+    // 标记完成会写一次，勾选必须还在
     fireEvent.click(getAllByText("标记完成")[0]!);
     settle();
-    const chosen=document.querySelectorAll<HTMLInputElement>("input[type=checkbox]");
-    fireEvent.click(chosen[0]!);
-    expect(getByLabelText("灵感内容")).toBeTruthy();
-    const discuss=queryByText(/交给 AI 讨论/);
-    expect(discuss).not.toBeNull();
+    expect(queryByText(/交给 AI 讨论 · 1 条/)).not.toBeNull();
+    const after=document.querySelectorAll<HTMLInputElement>("input[type=checkbox]");
+    expect((after[0] as HTMLInputElement).checked).toBe(true);
+  });
+
+  test("就地编辑只改那一行，勾选与其它行不动", () => {
+    const {getAllByText,getByLabelText}=mount();
+    const boxes=document.querySelectorAll<HTMLInputElement>("input[type=checkbox]");
+    fireEvent.click(boxes[0]!);
+    fireEvent.click(boxes[1]!);
+    // 编辑第二条：那一行变成输入框，顶部「记下灵感」仍在
+    fireEvent.click(getAllByText("编辑")[1]!);
+    const inline=getByLabelText("修改灵感") as HTMLInputElement;
+    expect(inline.value).toBe("另一条旧灵感");
+    fireEvent.change(inline,{target:{value:"改过的文字"}});
+    fireEvent.click(getAllByText("保存")[0]!);
+    const state=useIdeas.getState().data;
+    expect(state?.items[1]?.text).toBe("改过的文字");
+    expect(state?.items[0]?.text).toBe("旧灵感没有状态");
+    // 勾选还在
+    expect(document.querySelectorAll<HTMLInputElement>("input[type=checkbox]")[0]?.checked).toBe(true);
   });
 });
