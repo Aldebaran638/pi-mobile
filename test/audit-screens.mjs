@@ -59,7 +59,11 @@ try {
 				height: document.documentElement.scrollHeight,
 			}));
 			await page.screenshot({ path: path.join(shots, `${label}-${width}.png`), fullPage: false });
-			console.log(`${width} ${label}: overflow=${measure.overflow} height=${measure.height}${errors.length ? ` errors=${errors.join("; ")}` : ""}`);
+			// 无会话时接口回 409 是预期的，其余控制台错误都算问题。
+			const unexpected = errors.filter(error => !/409/.test(error));
+			assert.deepEqual(unexpected, [], `${width} ${label}: 控制台有错误`);
+			assert.ok(measure.overflow <= 1, `${width} ${label}: 横向溢出 ${measure.overflow}px`);
+			console.log(`${width} ${label}: overflow=${measure.overflow} height=${measure.height}${errors.length ? ` (409 expected)` : ""}`);
 			await page.close();
 		}
 	}

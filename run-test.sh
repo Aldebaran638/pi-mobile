@@ -264,6 +264,8 @@ if [[ -x "$CHROME_PATH" ]]; then
   MOTION=$?
   node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/task-flow-ui-test.mjs
   FLOWUI=$?
+  AUDIT_WIDTHS=320,390,768 node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/audit-screens.mjs
+  AUDIT=$?
 else
   PROMPTUI=0
   NETUI=0
@@ -274,6 +276,7 @@ else
   SIDEBARUI=0
   MOTION=0
   FLOWUI=0
+  AUDIT=0
   echo "[run-test] browser suites skipped (no Chromium at $CHROME_PATH)"
 fi
 
@@ -336,6 +339,7 @@ echo "chip-ui:    $([ ${CHIPUI:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $CHI
 echo "sidebar-ui:  $([ ${SIDEBARUI:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $SIDEBARUI)")
 echo "motion-audit:$([ ${MOTION:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $MOTION)")
 echo "flow-ui:    $([ ${FLOWUI:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $FLOWUI)")
+echo "audit:      $([ ${AUDIT:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $AUDIT)")
 echo "skill-kinds:$([ ${SKILLKINDS:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $SKILLKINDS)")
 echo "task-app:   $([ ${TASKAPP:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $TASKAPP)")
 echo "ideas-store:$([ ${IDEASSTORE:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $IDEASSTORE)")
@@ -419,6 +423,7 @@ SUITE_STAGES=(
 	"sidebar-ui ${SIDEBARUI:-0}"
 	"motion-audit ${MOTION:-0}"
 	"flow-ui ${FLOWUI:-0}"
+	"audit ${AUDIT:-0}"
 	"skill-kinds ${SKILLKINDS:-0}"
 	"task-app ${TASKAPP:-0}"
 	"ideas-store ${IDEASSTORE:-0}"
