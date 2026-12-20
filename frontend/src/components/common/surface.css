@@ -1,0 +1,7 @@
+/* 统一表面基线：细描边、圆角、面板底色，全部读既有令牌。
+   只在显式要求时启用（surface 属性）：既有卡片各自定义了表面，加一层基类就会改长相。 */
+.surface {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+}

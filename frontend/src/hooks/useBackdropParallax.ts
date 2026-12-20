@@ -9,9 +9,10 @@ const DRIFT_PHASE=0.0014,DRIFT_AMPLITUDE=26; // 底层星云漂移：每单位�
 
 const wrapMod=(value:number,period:number)=>((value%period)+period)%period;
 
-export function useBackdropParallax(scroller:RefObject<HTMLElement|null>,backdrop:RefObject<HTMLElement|null>){
+// backdrop 为 null（页面没有挂幕布）时整套视差自然停用。
+export function useBackdropParallax(scroller:RefObject<HTMLElement|null>,backdrop:RefObject<HTMLElement|null>|null){
   useEffect(()=>{
-    const view=scroller.current,layer=backdrop.current;
+    const view=scroller.current,layer=backdrop?.current;
     if(!view||!layer)return;
     const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
     // 主题没激活槽位（基础样式 display:none）或系统要求减少动效时，一个变量都不写。

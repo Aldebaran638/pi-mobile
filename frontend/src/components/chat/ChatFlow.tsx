@@ -6,6 +6,7 @@ import {useBackdropParallax} from "../../hooks/useBackdropParallax";
 import {useChatStore} from "../../store/stores";
 import {usePiMotion} from "../../theme/piMotion";
 import {Icon} from "../common/Icon";
+import {usePageBackdrop} from "../layout/PageBackdrop";
 import {MessageList} from "./MessageList";
 import "./chat.css";
 
@@ -14,8 +15,8 @@ export function ChatFlow({sessionFile}:{sessionFile:string}){
   const scroll=useStickToBottom();
   const sticky=useStickyHead(scroll.scroller,scroll.inner,scroll.jumpTo);
   const page=useHistoryPaging(sessionFile,scroll.scroller,scroll.preserve,scroll.isStuck);
-  // 背景槽位：基础态 display:none 不渲染，主题插件激活它并用视差变量驱动图层。
-  const backdrop=useRef<HTMLDivElement>(null);
+  // 背景幕布挂在壳子最底层（全站共用），这里只接回视差：滚动位置写进幕布的自定义属性。
+  const backdrop=usePageBackdrop();
   useBackdropParallax(scroll.scroller,backdrop);
   const last=chat.items.at(-1), part=last?.kind==="assistant"?last.parts.at(-1):undefined;
   const phase=bash||last?.kind==="tool"&&last.status==="running"||chat.streaming&&part?.type==="toolCall"?"tool":chat.streaming?(part?.type==="thinking"?"thinking":part?.type==="text"?"generating":"waiting"):"idle";
@@ -26,9 +27,6 @@ export function ChatFlow({sessionFile}:{sessionFile:string}){
   useLayoutEffect(()=>{if(!scroll.isStuck)scroll.smoothJump();},[sent]);
   const {smoothJump}=scroll;
   return <div className="chat-area">
-    <div className="theme-backdrop" aria-hidden="true" ref={backdrop}>
-      <span className="theme-bg-base"/><span className="theme-bg-far"/><span className="theme-bg-near"/><span className="theme-bg-grain"/><span className="theme-bg-vignette"/>
-    </div>
     <div className="messages" id="chat-messages" aria-label="对话内容" tabIndex={0} ref={scroll.scroller}>
       <div className="message-content read-width" ref={scroll.inner}>
         <div ref={page.sentinel}/>

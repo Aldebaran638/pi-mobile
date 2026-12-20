@@ -4,13 +4,15 @@ import {useAuthStore,useNavigationStore} from "../../store/stores";
 import {useVisualViewport} from "../../hooks/useVisualViewport";
 import {setMode,useTheme} from "../../theme/themeEngine";
 import {Icon} from "../common/Icon";
+import {IconButton} from "../common/IconButton";
 import {SidebarLists} from "./SidebarLists";
+import {PageBackdrop} from "./PageBackdrop";
 import "./layout.css";
 
 export function Appearance(){
   const mode=useTheme(s=>s.mode);
   const label=mode==="dark"?"切换到日间模式":"切换到夜间模式";
-  return <button className="icon-btn theme-btn" aria-label={label} title={label} onClick={()=>setMode(mode==="dark"?"light":"dark")}><Icon slot={mode==="dark"?"ui.sun":"ui.moon"}/></button>;
+  return <IconButton className="theme-btn" aria-label={label} title={label} onClick={()=>setMode(mode==="dark"?"light":"dark")}><Icon slot={mode==="dark"?"ui.sun":"ui.moon"}/></IconButton>;
 }
 const DESKTOP="(min-width: 1024px)";
 // 同一个按钮两种语义：桌面端折叠侧栏（偏好，切路由保留），移动端开关抽屉（随路由关闭）。
@@ -25,7 +27,7 @@ export function AppShell({children,sidebar}:{children:ReactNode;sidebar?:ReactNo
   const dev=useAuthStore(s=>s.dev);
   return <div className={`app-shell${visible?" drawer-open":""}${collapsed?" sidebar-collapsed":""}${sidebar?"":" no-sidebar"}`} style={height?{height}:undefined}>
     {sidebar && <><button type="button" className="drawer-scrim" aria-label="关闭导航" onClick={()=>useNavigationStore.setState({mobileDrawerOpen:false})}/><aside className="app-sidebar" aria-label="会话导航"><div className="sidebar-inner">{sidebar}</div></aside></>}
-    <div className="app-main">{children}</div>{dev&&<span className="dev-pill">DEV</span>}
+    <div className="app-main"><PageBackdrop>{children}</PageBackdrop></div>{dev&&<span className="dev-pill">DEV</span>}
   </div>;
 }
 // 侧栏：顶部导航 + 列表（最近会话 / 活跃目录 / 当前目录）+ 应用。
@@ -42,4 +44,4 @@ export function ShellNav({cwd,apps}:{cwd?:string;apps?:ReactNode}){
     {apps}
   </>;
 }
-export function NavToggle(){return <button className="icon-btn nav-toggle" aria-label="会话导航" onClick={toggleSidebar}><Icon slot="ui.sidebar"/></button>;}
+export function NavToggle(){return <IconButton className="nav-toggle" aria-label="会话导航" onClick={toggleSidebar}><Icon slot="ui.sidebar"/></IconButton>;}

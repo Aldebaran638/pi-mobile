@@ -7,6 +7,7 @@ import {checkDelivery,discardDelivery,retryDelivery,useDelivery} from "../../sto
 import {send,submitPrompt,refreshSession,api} from "../../store/runtime";
 import {readDraft,setDraft,useAuthStore,useChatStore,useComposerStore,useOverlayStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
+import {IconButton} from "../common/IconButton";
 import {ModelsPopup,PermissionPopup,permissionModes,permissionNames} from "./Popups";
 import {QueueDock} from "./QueueDock";
 import {Effort,ThinkPicker,clampLevel,thinkLabel} from "./ThinkPicker";
@@ -175,7 +176,7 @@ export function Composer({sessionFile}:{sessionFile:string}){
         {chat.streaming&&<><button className="adv-btn" id="btn-steer" aria-label="转向当前回合" title="插入当前回合 (Ctrl+Shift+Enter)" disabled={!ready} onClick={()=>submitPrompt(sessionFile,"steer")}><Icon slot="steer"/></button><button className="adv-btn" id="btn-queue" aria-label="排队为跟进消息" title="排队为跟进消息 (Ctrl+Enter)" disabled={!ready} onClick={()=>submitPrompt(sessionFile,"followUp")}><Icon slot="queue"/></button></>}
       </div>}
       {!!draft.files.length&&<div className="attach-preview">{draft.files.map((file,index)=><div className="attachment" key={`${file.name}-${index}`}>
-        {file.isImage?<img src={`data:${file.mime};base64,${file.data}`} alt=""/>:<Icon slot="ui.doc"/>}<span>{file.name}</span><button className="icon-btn" aria-label={`移除 ${file.name}`} onClick={()=>update({files:draft.files.filter((_x,i)=>index!==i)})}><Icon slot="ui.x" size={15}/></button>
+        {file.isImage?<img src={`data:${file.mime};base64,${file.data}`} alt=""/>:<Icon slot="ui.doc"/>}<span>{file.name}</span><IconButton aria-label={`移除 ${file.name}`} onClick={()=>update({files:draft.files.filter((_x,i)=>index!==i)})}><Icon slot="ui.x" size={15}/></IconButton>
       </div>)}</div>}
       <div className="composer-main">
         {at&&<SkillPicker choices={shown} active={Math.min(atActive,Math.max(shown.length-1,0))} onPick={pickSkill}/>}

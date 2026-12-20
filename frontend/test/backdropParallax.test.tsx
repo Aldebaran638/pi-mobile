@@ -5,6 +5,7 @@ import {cleanup,fireEvent,render,screen} from "@testing-library/react";
 import {afterEach,beforeEach,expect,test,vi} from "vitest";
 import {useBackdropParallax} from "../src/hooks/useBackdropParallax";
 import {ChatFlow} from "../src/components/chat/ChatFlow";
+import {PageBackdrop} from "../src/components/layout/PageBackdrop";
 
 beforeEach(()=>{
   // jsdom 不供 matchMedia，真浏览器一律有；这里只扮"允许动效"，单独用例里再揉掉。
@@ -70,11 +71,22 @@ test("无限滚动：位移收在平铺周期内，节点数零增长",()=>{
   expect(layer().childElementCount).toBe(0);
 });
 
-test("ChatFlow 挂出五层槽位，且排在内容层之前",()=>{
-  vi.stubGlobal("ResizeObserver",class{observe(){}unobserve(){}disconnect(){}});
-  const {container}=render(<ChatFlow sessionFile="/s.jsonl"/>);
+test("壳子的背景幕布挂五层槽位，且排在内容层之前",()=>{
+  const {container}=render(<PageBackdrop><div id="chat-messages"/></PageBackdrop>);
   const slot=container.querySelector(".theme-backdrop");
   expect(slot?.getAttribute("aria-hidden")).toBe("true");
   expect(Array.from(slot?.children??[]).map(node=>node.className)).toEqual(["theme-bg-base","theme-bg-far","theme-bg-near","theme-bg-grain","theme-bg-vignette"]);
   expect(slot?.nextElementSibling?.id).toBe("chat-messages");
+});
+
+// 幕布上提到壳子之后，聊天区必须还能驱动它：这条用例就是"视差没丢"的回归。
+test("聊天区接回壳子的幕布：滚动照样写视差变量",()=>{
+  vi.stubGlobal("ResizeObserver",class{observe(){}unobserve(){}disconnect(){}});
+  const {container}=render(<PageBackdrop><ChatFlow sessionFile="/s.jsonl"/></PageBackdrop>);
+  const slot=container.querySelector(".theme-backdrop") as HTMLElement;
+  const scroller=container.querySelector("#chat-messages") as HTMLElement;
+  slot.style.display="block";                      // 模拟主题插件激活槽位
+  scroller.scrollTop=800;
+  fireEvent.scroll(scroller);
+  expect(slot.style.getPropertyValue("--bg-px-near")).toBe("-96.00px");
 });

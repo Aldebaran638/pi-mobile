@@ -6,6 +6,7 @@ import {updateChat} from "../../store/receive";
 import {requestPanel,useChatStore} from "../../store/stores";
 import {FileLink, ImageButton, MarkdownView} from "../common/MarkdownView";
 import {Icon} from "../common/Icon";
+import {SurfaceCard} from "../common/SurfaceCard";
 import "./task-notices.css";
 import {Disclosure} from "../common/Disclosure";
 
@@ -24,14 +25,14 @@ function SkillChip({skill}:{skill:SkillUse}){
     </button>
     {open&&<div className="skill-overlay" role="dialog" aria-label={`${skill.name} 正文`}
       onClick={event=>{if(event.target===event.currentTarget)setOpen(false);}}>
-      <section className="skill-sheet">
+      <SurfaceCard className="skill-sheet">
         <header className="skill-sheet-head">
           <strong>{skill.name}</strong>
           <button className="icon-btn" aria-label="关闭技能正文" onClick={()=>setOpen(false)}><Icon slot="ui.x" size={16}/></button>
         </header>
         <p className="muted skill-sheet-path">{skill.location}</p>
         <pre className="skill-sheet-body">{skill.body}</pre>
-      </section>
+      </SurfaceCard>
     </div>}
   </>;
 }

@@ -1,14 +1,4 @@
 .chat-area { min-height: 0; flex: 1; position: relative; }
-/* 主题背景槽位：基础态一律不渲染，没启用它的主题零渲染零开销。
-   图层尺寸、配色、动效全在主题侧定义，基座只保证槽位存在、不吃事件、且在内容之下。
-   压层只用 DOM 顺序：槽位在前、内容在后，两边都是 z-index:auto。
-   两条红线，都踩过坑：
-   ① 不给 .messages 正 z-index —— .composer 带 backdrop-filter 是层叠上下文，
-      .ct-pop 的 z-index:40 出不去，弹层会被聊天内容盖住（模型列表点不到）；
-   ② 不用负 z-index + isolation —— 那会把 .chat-area 变成隔离组，输入区高度一变
-      （如队列面板展开）整组要重新合成，手机上表现为屏幕狂闪。 */
-.theme-backdrop { display: none; position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.theme-backdrop > * { position: absolute; pointer-events: none; }
 .messages { position: relative; overflow-x: hidden; overflow-y: auto; height: 100%; overscroll-behavior-y: contain; overflow-anchor: none; scrollbar-gutter: stable; }
 .message-content { padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-4); min-height: 100%; }
 .turn { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }

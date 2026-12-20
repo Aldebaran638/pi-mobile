@@ -2,6 +2,9 @@
 .app-shell.no-sidebar { grid-template-columns: minmax(0,1fr); }
 .app-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; position: relative; }
 .app-sidebar { min-height: 0; display: flex; flex-direction: column; background: var(--surface-1); border-right: 1px solid var(--border); overflow: hidden; min-width: 0; }
+/* 顶栏三分区：两侧按内容宽度不压缩，中间吃剩余宽度并允许收缩 */
+.topbar-group { display: flex; align-items: center; gap: var(--sp-2); flex: none; min-width: 0; }
+.topbar-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); }
 .sidebar-header, .topbar { display: flex; align-items: center; gap: var(--sp-2); padding: var(--safe-t) var(--sp-4) 0; min-height: calc(54px + var(--safe-t)); background: var(--surface-0); }
 /* 顶栏入场：轻轻从上方落下，和输入区的上浮成对 */
 @keyframes topbar-in { from { opacity: 0; transform: translateY(-6px); } }
@@ -58,6 +61,16 @@
   .app-shell:not(.no-sidebar):not(.sidebar-collapsed) .topbar .nav-toggle { display: none; }
 }
 .drawer-scrim { display: none; }
+/* 背景幕布（原聊天区专用，现全站共用）：基础态一律不渲染，没启用它的主题零渲染零开销。
+   图层尺寸、配色、动效全在主题侧定义，基座只保证槽位存在、不吃事件、且在内容之下。
+   压层只用 DOM 顺序：槽位在前、内容在后，两边都是 z-index:auto。
+   两条红线，都踩过坑：
+   ① 不给内容区加正 z-index —— .composer 带 backdrop-filter 是层叠上下文，
+      .ct-pop 的 z-index:40 出不去，弹层会被聊天内容盖住（模型列表点不到）；
+   ② 不用负 z-index + isolation —— 那会把内容区变成隔离组，输入区高度一变
+      （如队列面板展开）整组要重新合成，手机上表现为屏幕狂闪。 */
+.theme-backdrop { display: none; position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.theme-backdrop > * { position: absolute; pointer-events: none; }
 .read-width { max-width: var(--read-width); margin-inline: auto; width: 100%; }
 .spacer { flex: 1; min-width: 0; }
 .dev-pill { position: fixed; top: var(--safe-t); right: var(--sp-2); color: var(--yellow); font-size: .625rem; pointer-events: none; z-index: var(--z-toast); }

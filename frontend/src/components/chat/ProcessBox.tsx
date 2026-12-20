@@ -3,6 +3,7 @@
 import {useLayoutEffect,useRef,useState,type ReactNode} from "react";
 import type {FlowNode} from "../../domain/projectFlow";
 import {Icon} from "../common/Icon";
+import {SurfaceCard} from "../common/SurfaceCard";
 
 const WINDOW_ROWS=3;
 // closed：回合结束收起；drum：自动滚筒；focus：窗口里有卡片被点开，暂停挤出并完整展示；full：用户点开整块
@@ -49,7 +50,7 @@ export function ProcessBox({children,nodes,id,settled,holdAnchor}:{children:Reac
   // 关起整块只属于收工后的回合 —— 进行中把它关死等于藏掉正在走的进度。
   const nextManual=():boolean|undefined=>settled?!open:mode==="full"?undefined:true;
   // active = 这个回合还在跑：图标动效与主题样式都挂在这个状态上（主题动效槽 processIconRunning）
-  return <div className={`process-box${open?" expanded":""}${settled?" done":""}${settled?"":" active"}`} data-mode={mode}>
+  return <SurfaceCard className={`process-box${open?" expanded":""}${settled?" done":""}${settled?"":" active"}`} data-mode={mode}>
     <button className="process-toggle icon-btn" aria-expanded={open} aria-controls={id} aria-label={`过程 · ${nodes.length} 项`} onClick={event=>{
       anchor.current=holdAnchor(event.currentTarget);setManual(nextManual());
     }}><Icon slot="ui.process" size={18}/><span>×{nodes.length}</span></button>
@@ -60,5 +61,5 @@ export function ProcessBox({children,nodes,id,settled,holdAnchor}:{children:Reac
         return <div key={nodes[index]?.id} className={`node-slot${evicted?" evicted":""}`} data-enter={enter} inert={!open||evicted} aria-hidden={evicted||undefined}><div className="node-inner">{child}</div></div>;
       })}</div>
     </div>
-  </div>;
+  </SurfaceCard>;
 }
