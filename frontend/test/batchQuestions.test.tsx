@@ -1,6 +1,6 @@
 import {cleanup,fireEvent,render,screen} from "@testing-library/react";
 import {afterEach,expect,test,vi} from "vitest";
-import {BatchQuestions} from "../src/components/overlays/BatchQuestions";
+import {BatchQuestions} from "../src/components/inbox/BatchQuestions";
 import type {Dialog} from "../src/domain/protocol";
 import {send} from "../src/store/runtime";
 

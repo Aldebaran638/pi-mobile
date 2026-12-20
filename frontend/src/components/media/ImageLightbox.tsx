@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState,type PointerEvent} from "react";
 import {useOverlayStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
+import {Lightbox} from "../overlays/Lightbox";
 
 function Viewer({image}:{image:{src:string;alt:string;gallery?:{src:string;alt:string}[]}}){
   const gallery=image.gallery??[];
@@ -14,9 +15,6 @@ function Viewer({image}:{image:{src:string;alt:string;gallery?:{src:string;alt:s
   const points=useRef(new Map<number,{x:number;y:number}>());
   const dragged=useRef(false);
   const close=()=>useOverlayStore.setState({image:undefined});
-  useEffect(()=>{
-    const key=(e:KeyboardEvent)=>{if(e.key==="Escape")close();};document.addEventListener("keydown",key);return()=>document.removeEventListener("keydown",key);
-  },[]);
   const move=(event:PointerEvent<HTMLDivElement>)=>{
     const prior=points.current.get(event.pointerId);if(!prior)return;
     const pointer={x:event.clientX,y:event.clientY},other=[...points.current.entries()].find(([id])=>id!==event.pointerId)?.[1];
@@ -28,7 +26,10 @@ function Viewer({image}:{image:{src:string;alt:string;gallery?:{src:string;alt:s
     if(other){const from=Math.hypot(prior.x-other.x,prior.y-other.y),to=Math.hypot(pointer.x-other.x,pointer.y-other.y);if(from>3)setView(v=>({...v,scale:Math.max(1,Math.min(6,v.scale*to/from))}));}
     else if(view.scale>1)setView(v=>({...v,x:v.x+pointer.x-prior.x,y:v.y+pointer.y-prior.y}));
   };
-  return <div className="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="图片预览" onClick={event=>{if(event.target===event.currentTarget&&!dragged.current)close();dragged.current=false;}}
+  return <Lightbox id="lightbox" label="图片预览" onClose={close} actions={<>
+      <a className="icon-btn" aria-label="保存图片" href={image.src} download onClick={event=>event.stopPropagation()}><Icon slot="ui.download"/></a>
+      <button className="icon-btn" aria-label="关闭图片" onClick={close}><Icon slot="ui.x"/></button>
+    </>} onClick={event=>{if(event.target===event.currentTarget&&!dragged.current)close();dragged.current=false;}}
     onPointerDown={event=>{start.current=points.current.size?undefined:event.clientX;if(event.target instanceof HTMLImageElement){dragged.current=false;points.current.set(event.pointerId,{x:event.clientX,y:event.clientY});}}}
     onPointerMove={move} onPointerUp={event=>{
       points.current.delete(event.pointerId);
@@ -42,10 +43,6 @@ function Viewer({image}:{image:{src:string;alt:string;gallery?:{src:string;alt:s
       {index+1} / {gallery.length}
       <button className="ui-btn" aria-label="下一张" disabled={index===gallery.length-1} onClick={()=>step(1)}><Icon slot="ui.arrowRight"/></button>
     </div>}
-    <div className="lightbox-actions">
-      <a className="icon-btn" aria-label="保存图片" href={image.src} download onClick={event=>event.stopPropagation()}><Icon slot="ui.download"/></a>
-      <button className="icon-btn" aria-label="关闭图片" onClick={close}><Icon slot="ui.x"/></button>
-    </div>
-  </div>;
+  </Lightbox>;
 }
 export function ImageLightbox(){const image=useOverlayStore(s=>s.image);return image?<Viewer image={image} key={image.src}/>:null;}

@@ -1,5 +1,6 @@
 import {useMemo} from "react";
 import {Disclosure} from "../common/Disclosure";
+import {PullUpTray} from "../overlays/PullUpTray";
 import type {Model} from "../../domain/protocol";
 import {resolveModelVendor,resolveVendor,vendorNames,type Vendor} from "../../domain/modelVendor";
 import {send} from "../../store/runtime";
@@ -49,7 +50,7 @@ export function ModelPicker({closing}:{closing?:boolean}={}){
     const list=new Map<string,Model[]>();for(const model of models){const group=list.get(model.provider)??[];group.push(model);list.set(model.provider,group);}
     return [...list].map(([provider,group]):[string,Model[]]=>[provider,groupByVendor(group)]);
   },[models]);
-  return <div className={`ct-pop ct-pop-model${closing?" closing":""}`} id="model-pop" aria-label="模型目录">
+  return <PullUpTray className="ct-pop-model" id="model-pop" closing={closing} label="模型目录">
     <div className="pop-body">{!groups.length&&<p className="muted">没有可用模型</p>}
     {groups.map(([provider,group])=>{
       const label=providerLabel(provider);
@@ -63,5 +64,5 @@ export function ModelPicker({closing}:{closing?:boolean}={}){
         })}
       </Disclosure>;
     })}</div>
-  </div>;
+  </PullUpTray>;
 }

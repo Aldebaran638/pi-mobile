@@ -1,6 +1,6 @@
 import {act,cleanup,fireEvent,render,screen} from "@testing-library/react";
 import {afterEach,expect,test,vi} from "vitest";
-import {TaskPanel} from "../src/components/overlays/TaskPanel";
+import {TaskPanel} from "../src/components/tasks/TaskPanel";
 import {messageSchema} from "../src/domain/protocol";
 import {boardSchema,type TaskBoard} from "../src/domain/taskBoard";
 import {receive} from "../src/store/receive";

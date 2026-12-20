@@ -1,7 +1,7 @@
 // 清单管理是低频动作的二级页：导入、导出、历史任务书与迁移待复核都收在这里，不再占首屏。
 import type {TaskBoard} from "../../domain/taskBoard";
 import {Icon} from "../common/Icon";
-import {TaskBookView} from "./TaskBookView";
+import {TaskBookView} from "../tasks/TaskBookView";
 
 export function TaskManage({board,exportMarkdown,importList}:{board:TaskBoard;exportMarkdown:()=>void;importList:()=>void}){
   const book=board.book;

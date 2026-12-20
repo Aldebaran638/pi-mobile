@@ -2,6 +2,7 @@ import {useEffect,useRef,useState,type CSSProperties} from "react";
 import type {Model} from "../../domain/protocol";
 import {send} from "../../store/runtime";
 import {useChatStore} from "../../store/stores";
+import {PullUpTray} from "../overlays/PullUpTray";
 import {useTheme} from "../../theme/themeEngine";
 import {DEFAULT_THEME} from "../../theme/defaultTheme";
 import {Glyph} from "../common/Icon";
@@ -78,7 +79,7 @@ export function ThinkPicker({level,model,close,closing}:{level:string;model?:Mod
   },[widget,theme,provider,modelId,level]);
   const current=[preview,level].find(value=>value&&permitted.includes(value))??permitted[0]??"off";
   const actualIndex=Math.max(0,permitted.indexOf(current));
-  return <div className={`ct-pop ct-pop-think${closing?" closing":""}`} id="think-pop"><p className="pop-title">思考强度 · <span className="tsl-cur">{thinkLabel(current)}</span></p>
+  return <PullUpTray className="ct-pop-think" id="think-pop" closing={closing} label="思考强度面板"><p className="pop-title">思考强度 · <span className="tsl-cur">{thinkLabel(current)}</span></p>
     <div className="pop-body">{typeof widget==="object"?<div ref={ref}/>:<div className={`think-widget think-${widget}`}>
       {widget==="slider"&&permitted.length>1&&<input aria-label="思考强度" className="tsl-track" type="range" min={0} max={permitted.length-1} value={actualIndex}
         onChange={event=>{const index=Number(event.target.value);if(event.nativeEvent instanceof KeyboardEvent)commit(index);else setPreview(permitted[index]);}}
@@ -87,5 +88,5 @@ export function ThinkPicker({level,model,close,closing}:{level:string;model?:Mod
       <div className="think-stops">{permitted.map((value,index)=><button type="button" className="tsl-stop" key={value} style={{"--level-color":theme.icons?.effortColors?.[tier(value)]??`var(--effort-${tier(value)})`,"--level-height":`${8+index*3}px`} as CSSProperties}
         onClick={()=>commit(index)} aria-pressed={value===current} aria-label={thinkLabel(value)}><i/><span>{thinkLabel(value)}</span></button>)}</div>
     </div>}</div>
-  </div>;
+  </PullUpTray>;
 }

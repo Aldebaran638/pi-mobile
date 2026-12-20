@@ -1,7 +1,7 @@
 import {cleanup,fireEvent,render,screen} from "@testing-library/react";
 import {afterEach,expect,test} from "vitest";
 import {App} from "../src/App";
-import {ThemeGrid} from "../src/components/overlays/ThemeGrid";
+import {ThemeGrid} from "../src/components/menus/ThemeGrid";
 import {themeEngine} from "../src/theme/themeEngine";
 
 afterEach(cleanup);

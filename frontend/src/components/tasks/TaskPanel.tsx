@@ -5,11 +5,11 @@ import type {Task,TaskBoard,TaskChange} from "../../domain/taskBoard";
 import {api,send} from "../../store/runtime";
 import {useChatStore,useOverlayStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
-import {TaskArchive} from "./TaskArchive";
-import {TaskFlow} from "./TaskFlow";
-import {TaskForm,type Draft} from "./TaskForm";
-import {TaskManage} from "./TaskManage";
-import {TaskRow} from "./TaskRow";
+import {TaskArchive} from "../tasks/TaskArchive";
+import {TaskFlow} from "../tasks/TaskFlow";
+import {TaskForm,type Draft} from "../tasks/TaskForm";
+import {TaskManage} from "../tasks/TaskManage";
+import {TaskRow} from "../tasks/TaskRow";
 import {dependencyGraph} from "../../domain/taskGraph";
 import "./tasks.css";
 

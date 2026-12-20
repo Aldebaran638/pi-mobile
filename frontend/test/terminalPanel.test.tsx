@@ -5,7 +5,7 @@ import {afterEach,beforeEach,describe,expect,test,vi} from "vitest";
 const sent:unknown[]=[];
 vi.mock("../src/store/runtime",()=>({send:(message:unknown)=>{sent.push(message);return true;},api:{fileUrl:()=>""}}));
 
-const {TerminalPanel}=await import("../src/components/overlays/TerminalPanel");
+const {TerminalPanel}=await import("../src/components/terminal/TerminalPanel");
 const {useOverlayStore}=await import("../src/store/stores");
 
 const terminal=(id:string,name:string)=>({id,name,description:"说明",cwd:"/repo",state:"running",commandState:"running",command:"sleep 10",startedAt:1});

@@ -18,7 +18,7 @@
 .skill-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .skill-chip:active { transform: scale(.96); }
 /* The overlay is the only place the injected body is readable; the bubble stays quiet. */
-.skill-overlay { position: fixed; inset: 0; z-index: var(--z-overlay); display: grid; place-items: center; padding: var(--sp-3); background: var(--overlay-scrim); }
+.skill-overlay { padding: var(--sp-3); }
 .skill-sheet { display: flex; flex-direction: column; gap: var(--sp-2); width: min(100%, 640px); max-height: 82dvh; padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-0); box-shadow: var(--shadow-md); }
 .skill-sheet-head { display: flex; align-items: center; gap: var(--sp-2); }
 .skill-sheet-head strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

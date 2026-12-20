@@ -19,7 +19,7 @@ vi.mock("../src/store/runtime",()=>({
 }));
 // 用真实的 stores：TaskPanel 会订阅任务结果与面板状态，替身只会缺东西。
 
-const {TaskPanel}=await import("../src/components/overlays/TaskPanel");
+const {TaskPanel}=await import("../src/components/tasks/TaskPanel");
 
 const board=(app?:{hash:string;at:string;size:number})=>({
   revision:"r",steps:[],

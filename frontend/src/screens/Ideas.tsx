@@ -1,5 +1,5 @@
 // 灵感池是这个目录自己的一页，不挂在任务面板里：入口在会话菜单，返回回到那个会话。
-import {IdeasPanel} from "../components/overlays/IdeasPanel";
+import {IdeasPanel} from "../components/ideas/IdeasPanel";
 import {navigate} from "../store/runtime";
 import {Icon} from "../components/common/Icon";
 import "./screens.css";

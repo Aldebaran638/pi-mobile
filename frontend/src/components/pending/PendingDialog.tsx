@@ -6,10 +6,11 @@ import {useChatStore,useOverlayStore} from "../../store/stores";
 import {clampLevel,permittedLevels,thinkLabel} from "../composer/ThinkPicker";
 import {MarkdownView} from "../common/MarkdownView";
 import {Icon} from "../common/Icon";
-import {PlanGoals} from "./PlanGoals";
-import "./tasks.css";
-import "./planReview.css";
-import {BatchQuestions} from "./BatchQuestions";
+import {InlineBannerSheet} from "../overlays/InlineBannerSheet";
+import {PlanGoals} from "../tasks/PlanGoals";
+import "../tasks/tasks.css";
+import "../tasks/planReview.css";
+import {BatchQuestions} from "../inbox/BatchQuestions";
 
 function PlanChoices({dialog,respond}:{dialog:Extract<Dialog,{type:"ui-select"}>;respond:(message:ClientMessage)=>void}){
   const models=useChatStore(s=>s.models);
@@ -88,7 +89,7 @@ function DialogContent({dialog}:{dialog:Dialog}){
     if(question){if(answer.trim()||choice.length)questionAnswer("answered");}
     else if(dialog.type==="ui-input"||dialog.type==="ui-editor")respond({type:dialog.type==="ui-editor"?"ui-editor-answer":"ui-input-answer",id,sessionFile,value:answer});
   };
-  return <section className={`pending-dialog read-width${dialog.type==="ui-select"&&dialog.execution?.draftId?" plan-review":""}`} id="pending-dialog" role="dialog" aria-label="交互问题" onKeyDown={event=>{if(event.key==="Escape")cancel();}}>
+  return <InlineBannerSheet className={`read-width${dialog.type==="ui-select"&&dialog.execution?.draftId?" plan-review":""}`} label="交互问题">
     <header className="modal-header"><strong>{dialog.type==="ui-question"?dialog.question:dialog.title}</strong><span className="spacer"/><button className="icon-btn" aria-label="关闭" onClick={cancel}><Icon slot="ui.x"/></button></header>
     <div className="dialog-body">
       {restored&&<small className="muted" role="status">已恢复本机草稿，尚未提交。</small>}
@@ -108,7 +109,7 @@ function DialogContent({dialog}:{dialog:Dialog}){
         </div>
       </form>}
     </div>
-  </section>;
+  </InlineBannerSheet>;
 }
 export function PendingDialog(){
   const dialog=useOverlayStore(s=>s.dialog);

@@ -1,7 +1,7 @@
 import {cleanup,render,screen} from "@testing-library/react";
 import {afterEach,expect,test} from "vitest";
 import {groupByRequirement} from "../src/domain/inbox";
-import {SessionInbox} from "../src/components/overlays/SessionInbox";
+import {SessionInbox} from "../src/components/inbox/SessionInbox";
 import {useChatStore,useOverlayStore} from "../src/store/stores";
 
 afterEach(()=>{cleanup();useChatStore.setState({board:undefined});useOverlayStore.setState({questions:[],dialog:undefined,terminals:[]});});

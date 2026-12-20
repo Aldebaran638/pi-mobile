@@ -1,10 +1,11 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useState} from "react";
 import {completed} from "../../domain/taskBoard";
 import {closeSession,navigate,newSession,refreshSession,send} from "../../store/runtime";
 import {useChatStore,useOverlayStore} from "../../store/stores";
 import {useTheme} from "../../theme/themeEngine";
 import {Icon} from "../common/Icon";
-import {ThemeGrid} from "./ThemeGrid";
+import {Popover} from "../overlays/Popover";
+import {ThemeGrid} from "../menus/ThemeGrid";
 
 export function SessionMenu({close,rename,tasks,inbox,prompts,requests,skills}:{close:()=>void;rename?:()=>void;tasks?:()=>void;inbox?:()=>void;prompts?:()=>void;requests?:()=>void;skills?:()=>void}){return SessionMenuBody({close,rename,tasks,inbox,prompts,requests,skills});}
 function SessionMenuBody({close,rename,tasks,inbox,prompts,requests,skills}:{close:()=>void;rename?:()=>void;tasks?:()=>void;inbox?:()=>void;prompts?:()=>void;requests?:()=>void;skills?:()=>void}){
@@ -14,30 +15,24 @@ function SessionMenuBody({close,rename,tasks,inbox,prompts,requests,skills}:{clo
   const questions=useOverlayStore(s=>s.questions.length);
   const theme=useTheme(s=>s.active.name);
   const [themes,setThemes]=useState(false);
-  const panel=useRef<HTMLDivElement>(null);
+  // Esc 逐层退：主题页先退，其余交给 Popover 关闭（capture 阶段抢在 Popover 之前）。
   useEffect(()=>{
+    if(!themes)return;
     const onKey=(event:KeyboardEvent)=>{
-      if(event.key!=="Escape"||event.defaultPrevented)return;
-      if(themes)setThemes(false);else close();
+      if(event.key!=="Escape")return;
+      event.preventDefault();
+      setThemes(false);
     };
-    const onDown=(event:PointerEvent)=>{
-      const target=event.target;
-      if(!(target instanceof Node))return;
-      // 触发按钮自己会 toggle：这里再关一次就成了「关掉又开一遍」，菜单动画会重放。
-      if(target instanceof Element&&target.closest("[data-menu-anchor]"))return;
-      if(!panel.current?.contains(target))close();
-    };
-    document.addEventListener("keydown",onKey);
-    document.addEventListener("pointerdown",onDown);
-    return()=>{document.removeEventListener("keydown",onKey);document.removeEventListener("pointerdown",onDown);};
-  },[close,themes]);
+    document.addEventListener("keydown",onKey,{capture:true});
+    return()=>document.removeEventListener("keydown",onKey,{capture:true});
+  },[themes]);
   function row(slot:string,label:string,action:()=>void,hint?:string,tone=""){
     return <button className={`menu-line ${tone}`} onClick={()=>{close();action();}}>
       <Icon slot={slot} size={18}/><span>{label}</span>{hint&&<small>{hint}</small>}
     </button>;
   }
   const title=themes?"外观与主题":session?"会话选项":"主题与设置";
-  return <div className="menu-pop" id="menu-pop" role="dialog" aria-label={title} ref={panel}>
+  return <Popover open onClose={close} id="menu-pop" className="session-menu" label={title}>
     <header className="modal-header">
       {themes&&<button className="icon-btn" aria-label="返回菜单" onClick={()=>setThemes(false)}><Icon slot="ui.arrowLeft"/></button>}
       <strong>{title}</strong><span className="spacer"/><button className="icon-btn" aria-label="关闭菜单" onClick={close}><Icon slot="ui.x"/></button>
@@ -70,5 +65,5 @@ function SessionMenuBody({close,rename,tasks,inbox,prompts,requests,skills}:{clo
       </div>
       {session&&<div className="menu-group">{row("ui.power","关闭会话",closeSession,undefined,"error")}</div>}
     </>}
-  </div>;
+  </Popover>;
 }

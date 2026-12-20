@@ -12,7 +12,7 @@ vi.mock("../src/store/runtime",()=>({
   api:{fileUrl:()=>"",themePack:async()=>({ticket:"",name:""}),themePackUrl:()=>""},
 }));
 
-const {SessionMenu}=await import("../src/components/overlays/SessionMenu");
+const {SessionMenu}=await import("../src/components/menus/SessionMenu");
 const {useChatStore}=await import("../src/store/stores");
 
 const base={open:true,sessionTitle:"t",streaming:false,compacting:false,model:null,permissionMode:"ask" as const,contextUsage:null,drift:false,cwd:"/tmp"};

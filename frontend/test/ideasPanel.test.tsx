@@ -20,7 +20,7 @@ vi.mock("../src/store/delivery",()=>({
   deliver:async(_file:string,_send:unknown,_queue:unknown,body:string)=>{delivered.push(body);return true;},
   useDelivery:Object.assign(()=>undefined,{setState:()=>{}}),
 }));
-const {IdeasPanel}=await import("../src/components/overlays/IdeasPanel");
+const {IdeasPanel}=await import("../src/components/ideas/IdeasPanel");
 const {useIdeas,receiveIdeas}=await import("../src/store/ideas");
 const {useAuthStore}=await import("../src/store/stores");
 const {useDelivery}=await import("../src/store/delivery");

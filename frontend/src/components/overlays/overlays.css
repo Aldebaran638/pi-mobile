@@ -2,15 +2,44 @@
 @keyframes panel-in { from { opacity: 0; transform: translateY(var(--sp-2)) scale(.985); } }
 @keyframes sheet-in { from { opacity: 0; transform: translateY(var(--sp-4)); } }
 /* A blocking question animates position only: a stalled fade must never leave the sheet invisible. */
-@keyframes sheet-rise { from { transform: translateY(var(--sp-4)); } }
+@keyframes dock-rise { from { transform: translateY(var(--sp-4)); } }
 @keyframes toast-in { from { opacity: 0; transform: translateX(-50%) translateY(var(--sp-2)); } }
 .overlay { animation: scrim-in var(--dur-fast) var(--ease-out-soft) backwards; position: fixed; z-index: var(--z-overlay); inset: 0; display: grid; place-items: center; padding: var(--sp-2); background: var(--overlay-scrim); }
 .term-panel { animation: panel-in var(--dur-enter) var(--ease-out-soft) backwards; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); width: min(100%,560px); max-height: min(86dvh,740px); overflow: auto; padding: var(--sp-3); }
 .modal-header { display: flex; align-items: center; gap: var(--sp-2); }
 .modal-header strong { white-space: pre-line; overflow-wrap: anywhere; }
+/* 输入区托盘：贴着输入区顶边上沿，下角直角，从底边往上掀开。
+   只做纯竖直展开——clip-path 从下往上露出，不做位移与缩放，托盘不会浮空飘过来。
+   高度封顶后滚动交给 .tray-body，内容再长也不会把输入区顶走。 */
+@keyframes tray-pull { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes tray-dock { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(100% 0 0 0); } }
+.pull-tray {
+	position: absolute;
+	left: var(--sp-3);
+	right: var(--sp-3);
+	bottom: 100%;
+	margin-bottom: 0;
+	z-index: var(--z-pop);
+	display: flex;
+	flex-direction: column;
+	max-height: min(56dvh, 480px);
+	overflow: hidden;
+	background: var(--surface-2);
+	background: var(--glass-bg-firm);
+	backdrop-filter: var(--glass-filter);
+	-webkit-backdrop-filter: var(--glass-filter);
+	border: 1px solid var(--border);
+	border-bottom: 0;
+	border-radius: var(--radius) var(--radius) 0 0;
+	box-shadow: var(--shadow-md);
+	animation: tray-pull var(--dur-enter) var(--ease-out-soft) backwards;
+}
+.pull-tray.closing { animation: tray-dock var(--dur-exit) var(--ease-std) forwards; pointer-events: none; }
+.tray-body { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+@media (prefers-reduced-motion: reduce) { .pull-tray, .pull-tray.closing { animation: none; } }
 .menu-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 /* 「⋯」菜单：贴着顶栏右下角滑下来的面板，不压暗背景 */
-@keyframes menu-drop { from { opacity: 0; transform: translateY(-10px) scale(.98); } }
+@keyframes popover-drop { from { opacity: 0; transform: translateY(-10px) scale(.98); } }
 .menu-pop {
 	position: fixed;
 	top: calc(var(--safe-t) + 56px);
@@ -31,12 +60,12 @@
 	border-radius: var(--radius-md);
 	box-shadow: var(--shadow-md);
 	transform-origin: calc(100% - 18px) top;
-	animation: menu-drop var(--dur-enter) var(--ease-out-soft) backwards;
+	animation: popover-drop var(--dur-enter) var(--ease-out-soft) backwards;
 }
 @media (max-width: 600px) {
 	.menu-pop { right: var(--sp-2); top: calc(var(--safe-t) + 52px); width: calc(100vw - 16px); max-height: min(76dvh, 640px); }
 }
-.pending-dialog { animation: sheet-rise var(--dur-enter) var(--ease-out-soft) backwards; background: var(--surface-1); border-top: 1px solid var(--border); padding: var(--sp-2) var(--sp-3); max-height: 48dvh; overflow-y: auto; overflow-x: clip; flex: none; }
+.pending-dialog { animation: dock-rise var(--dur-enter) var(--ease-out-soft) backwards; background: var(--surface-1); border-top: 1px solid var(--border); padding: var(--sp-2) var(--sp-3); max-height: 48dvh; overflow-y: auto; overflow-x: clip; flex: none; }
 /* A long model name must not widen the sheet: the phone cannot be dragged sideways to reach Confirm. */
 .pending-dialog .dialog-body, .pending-dialog .dialog-form, .pending-dialog .page-actions { grid-template-columns: minmax(0,1fr); min-width: 0; }
 .pending-dialog label { display: grid; gap: var(--sp-1); min-width: 0; font-size: .86rem; color: var(--muted); }
@@ -106,6 +135,6 @@
 .toast { animation: toast-in var(--dur-enter) var(--ease-out-soft) backwards; position: fixed; z-index: var(--z-toast); bottom: calc(var(--safe-b) + 84px); left: 50%; transform: translateX(-50%); max-width: 90vw; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--surface-3); box-shadow: var(--shadow-sm); pointer-events: none; overflow-wrap: anywhere; }
 .ui-status { position: absolute; bottom: 0; right: var(--sp-2); pointer-events: none; font-size: .72rem; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) {
-	.overlay, .term-panel, .pending-dialog, .lightbox, .toast, .menu-pop, .term-pages, .tm-info { animation: none; transition: none; }
+	.overlay, .term-panel, .pending-dialog, .lightbox, .toast, .menu-pop, .term-pages, .tm-info, .pull-tray { animation: none; transition: none; }
 }
 @media (max-width: 600px) { .overlay { align-items: end; padding: 0; } .term-panel { border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding-bottom: calc(var(--sp-3) + var(--safe-b)); } }

@@ -52,43 +52,8 @@
 @media (max-width: 640px) { #model-btn-label { display: none; } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes rise-in { from { opacity: 0; transform: translateY(var(--sp-1)) scale(.985); } }
-/* 输入区弹层：贴在输入区上沿、在聊天栏内水平居中，从下方抽出来（宽度按各自内容定，见下方各弹层）。
-   用 absolute 而不是 fixed：containing block 就是 .composer，桌面端有侧栏时居中于聊天栏而不是整窗。 */
-.ct-pop {
-	position: absolute;
-	left: 50%;
-	bottom: 100%;
-	margin-bottom: var(--sp-2);
-	z-index: var(--z-pop);
-	width: fit-content;
-	max-width: min(440px, calc(100vw - 24px));
-	max-height: min(56dvh, 480px);
-	overflow: hidden;                                    /* 滚动交给 .pop-body */
-	padding: 0;
-	/* 毛玻璃：半透明表面 + 背景模糊，先用不透明值兜底，支持 color-mix 时再变透 */
-	background: var(--surface-2);
-	background: var(--glass-bg);
-	backdrop-filter: var(--glass-filter);
-	-webkit-backdrop-filter: var(--glass-filter);
-	border: 1px solid var(--border);
-	border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
-	border-radius: var(--radius);
-	box-shadow: var(--shadow-md);
-	transform: translateX(-50%);
-	transform-origin: 50% calc(100% + var(--sp-2));
-	animation: sheet-rise var(--dur-enter) var(--ease-out-soft) backwards;
-}
-/* 从输入区上沿"拉"出来：位移 + 轻微缩放，起点贴近输入区所以像抽屉 */
-@keyframes sheet-rise {
-	from { opacity: 0; transform: translate(-50%, 22px) scale(.97); }
-	to { opacity: 1; transform: translate(-50%, 0) scale(1); }
-}
-/* 退场：缩回输入区并淡出，比入场快一点 */
-.ct-pop.closing { animation: sheet-fall var(--dur-exit) var(--ease-std) forwards; pointer-events: none; }
-@keyframes sheet-fall {
-	from { opacity: 1; transform: translate(-50%, 0) scale(1); }
-	to { opacity: 0; transform: translate(-50%, 14px) scale(.98); }
-}
+/* 输入区弹层现在统一由 overlays/PullUpTray 提供外壳（贴顶边、下角直角、纯竖直拉开）。
+   这里只管面板内部排版，宽度交给托盘。 */
 /* 三个弹层的宽度按内容定：权限只有三档，思考强度的游标尺需要横向空间 */
 .ct-pop-perm { min-width: 0; }
 /* 权限：三个横向毛玻璃格子，图标在上、文字在下 */
@@ -118,19 +83,15 @@
 		var(--accent-bg);
 	box-shadow: inset 0 0 12px color-mix(in srgb, var(--accent) 18%, transparent), 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
 }
-.ct-pop-think { width: fit-content; min-width: min(340px, calc(100vw - 24px)); }
 /* 目录型面板（模型列表、权限）底色再实一档：整屏都是要读的字，
    背后的聊天内容只该留一层很淡的影子，不能和列表文字抢对比度 */
 .ct-pop-model, .ct-pop-perm { background: var(--glass-bg-firm); }
-.ct-pop-model { width: min(420px, calc(100vw - 24px)); }
-.ct-pop-term { width: min(360px, calc(100vw - 24px)); }
 .tm-empty { margin: var(--sp-1) var(--sp-2); font-size: .82rem; }
 /* 终端行：名称占满，状态小字靠右，箭头提示"进去" */
 .term-row { gap: var(--sp-2); }
 .term-row .term-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .term-row small { color: var(--muted); font-size: .72rem; white-space: nowrap; }
 .ct-pop-term .term-start { display: grid; gap: var(--sp-2); margin-top: var(--sp-1); }
-.file-chooser { min-width: 232px; }
 /* 弹层里保留的少量标题（如思考强度当前档位）就是一行 muted 小字，不再做整条头 */
 .pop-title { display: flex; align-items: center; gap: var(--sp-1); margin: 0 0 var(--sp-1); color: var(--muted); font-size: .74rem; letter-spacing: .04em; }
 .pop-body { display: grid; gap: 2px; min-height: 0; max-height: min(56dvh, 480px); overflow: auto; padding: var(--sp-3); }

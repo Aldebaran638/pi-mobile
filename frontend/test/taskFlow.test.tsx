@@ -2,7 +2,7 @@
 import {cleanup,fireEvent,render} from "@testing-library/react";
 import {afterEach,expect,test,vi} from "vitest";
 import {dependencyGraph} from "../src/domain/taskGraph";
-import {TaskFlow} from "../src/components/overlays/TaskFlow";
+import {TaskFlow} from "../src/components/tasks/TaskFlow";
 import type {Task} from "../src/domain/taskBoard";
 
 const task=(id:string,status:Task["status"],extra:Partial<Task>={}):Task=>({id,group:"测试",text:`任务${id}`,status,...extra} as Task);
@@ -38,7 +38,7 @@ test("按依赖分层竖排，点节点回调",()=>{
 
 // 视图切换与点击：切到流程图再点节点会回到列表并展开那一行，两边 DOM 都在（不重建）。
 test("任务面板里切换视图并点节点回到详情",async()=>{
-  const {TaskPanel}=await import("../src/components/overlays/TaskPanel");
+  const {TaskPanel}=await import("../src/components/tasks/TaskPanel");
   const board={revision:"r",steps:[],history:[],review:[],removed:[],project:[
     {id:"A",group:"测试",text:"任务A",status:"done"},
     {id:"B",group:"测试",text:"任务B",status:"pending",depends:["A"]},

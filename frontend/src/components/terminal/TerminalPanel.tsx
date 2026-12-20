@@ -6,6 +6,7 @@ import {useVisualViewport} from "../../hooks/useVisualViewport";
 import {createPortal} from "react-dom";
 import {useStickToBottom} from "../../hooks/useStickToBottom";
 import {Icon} from "../common/Icon";
+import {ModalSheet} from "../overlays/ModalSheet";
 import type {Terminal} from "../../domain/protocol";
 
 function TerminalAge({start}:{start:number}){
@@ -101,8 +102,7 @@ export function TerminalPanel({close,closing}:{close:()=>void;closing?:boolean})
     useOverlayStore.setState({terminalId:undefined,terminalText:""});
   };
 
-  return createPortal(<div className={`overlay term-overlay${closing?" closing":""}`} id="term-modal" style={{height}} onClick={event=>{if(event.target===event.currentTarget)close();}}>
-    <section className={`term-panel${closing?" closing":""}`} role="dialog" aria-modal="true" aria-label="后台终端">
+  return createPortal(<ModalSheet open closing={closing} onClose={close} id="term-modal" style={{height}} overlayClassName="term-overlay" label="后台终端">
       <header className="modal-header">
         {term
           ? <button className="icon-btn" aria-label="返回终端列表" title="返回终端列表" onClick={back}><Icon slot="ui.arrowLeft"/></button>
@@ -154,6 +154,5 @@ export function TerminalPanel({close,closing}:{close:()=>void;closing?:boolean})
           </div>
         </div>
       </div>
-    </section>
-  </div>,document.body);
+  </ModalSheet>,document.body);
 }

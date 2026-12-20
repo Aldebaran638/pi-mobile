@@ -1,4 +1,4 @@
-// 后台终端弹层：列表必须放在 .pop-body 里，否则 .ct-pop 的 overflow:hidden 会把多出来的终端裁掉。
+// 后台终端弹层：列表放在可滚动的 .pop-body 里，由托盘的 .tray-body 兜住溢出，终端多了也要能滚到底。
 import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {afterEach,describe,expect,test,vi} from "vitest";
 
@@ -24,7 +24,7 @@ describe("terminal popup",()=>{
   test("the list lives inside the scrolling body, not the clipping wrapper",async()=>{
     useOverlayStore.setState({terminals:many});
     const {container}=render(<TerminalPopup onSelect={()=>{}}/>);
-    const body=container.querySelector(".ct-pop-term > .pop-body");
+    const body=container.querySelector(".pull-tray .tray-body > .pop-body");
     expect(body).toBeTruthy();
     // Every row is present, not only the ones that happen to fit: the body scrolls.
     expect(body!.querySelectorAll(".term-row")).toHaveLength(12);

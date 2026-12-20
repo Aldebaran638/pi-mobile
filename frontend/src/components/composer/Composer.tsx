@@ -8,11 +8,12 @@ import {send,submitPrompt,refreshSession,api} from "../../store/runtime";
 import {readDraft,setDraft,useAuthStore,useChatStore,useComposerStore,useOverlayStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
 import {IconButton} from "../common/IconButton";
+import {PullUpTray} from "../overlays/PullUpTray";
 import {ModelsPopup,PermissionPopup,permissionModes,permissionNames} from "./Popups";
 import {QueueDock} from "./QueueDock";
 import {Effort,ThinkPicker,clampLevel,thinkLabel} from "./ThinkPicker";
 import {ModelMark} from "./ModelPicker";
-import {TerminalPanel} from "../overlays/TerminalPanel";
+import {TerminalPanel} from "../terminal/TerminalPanel";
 import {TerminalPopup} from "./TerminalPopup";
 import {SkillPicker,type SkillChoice} from "./SkillPicker";
 import "./composer.css";
@@ -111,13 +112,13 @@ export function Composer({sessionFile}:{sessionFile:string}){
     const timer=setTimeout(()=>{setAdvMounted(false);setAdvClosing(false);},motionTokens().exit);
     return()=>clearTimeout(timer);
   },[showAdv,advMounted]);
-  // 点弹层以外的任何地方都收起（含输入框和工具行）：判据是"点在不在 .ct-pop 里"，
+  // 点弹层以外的任何地方都收起（含输入框和工具行）：判据是"点在不在 .pull-tray 里"，
   // 而不是"点在不在输入区里"——后者会让点输入框时弹层赖着不走。
   useEffect(()=>{
     const outside=(event:PointerEvent)=>{
       const target=event.target;
       if(!popup||!(target instanceof Element))return;
-      if(target.closest(".ct-pop"))return;
+      if(target.closest(".pull-tray"))return;
       close();
     };
     document.addEventListener("pointerdown",outside);
@@ -181,7 +182,7 @@ export function Composer({sessionFile}:{sessionFile:string}){
       <div className="composer-main">
         {at&&<SkillPicker choices={shown} active={Math.min(atActive,Math.max(shown.length-1,0))} onPick={pickSkill}/>}
         <div className="ct-cell"><button className="attach-btn" id="btn-attach" aria-label="附加文件" aria-expanded={popup==="files"} onClick={()=>toggle("files")}><Icon slot="ui.attach" size={22}/></button>
-          {popup==="files"&&<div className={`ct-pop file-chooser${closing?" closing":""}`}><div className="pop-body"><button className="popover-row" onClick={()=>{imagePicker.current?.click();close();}}><Icon slot="ui.image"/>图片 · 相机 / 相册</button><button className="popover-row" onClick={()=>{filePicker.current?.click();close();}}><Icon slot="ui.doc"/>浏览设备文件</button></div></div>}
+          {popup==="files"&&<PullUpTray className="file-chooser" closing={closing} label="添加附件"><div className="pop-body"><button className="popover-row" onClick={()=>{imagePicker.current?.click();close();}}><Icon slot="ui.image"/>图片 · 相机 / 相册</button><button className="popover-row" onClick={()=>{filePicker.current?.click();close();}}><Icon slot="ui.doc"/>浏览设备文件</button></div></PullUpTray>}
         </div>
         <input ref={imagePicker} type="file" hidden multiple accept="image/*" onChange={event=>{add([...event.target.files??[]]);event.target.value="";}}/>
         <input ref={filePicker} type="file" hidden multiple onChange={event=>{add([...event.target.files??[]]);event.target.value="";}}/>
