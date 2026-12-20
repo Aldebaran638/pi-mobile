@@ -1,5 +1,5 @@
-import {useState} from "react";
-import type {ChatItem} from "../../domain/chatModel";
+import {useEffect,useState} from "react";
+import type {ChatItem,SkillUse} from "../../domain/chatModel";
 import {splitUploadNotes} from "../../domain/chatModel";
 import {api} from "../../store/runtime";
 import {updateChat} from "../../store/receive";
@@ -9,14 +9,38 @@ import {Icon} from "../common/Icon";
 import "./task-notices.css";
 import {Disclosure} from "../common/Disclosure";
 
+/** A referenced Skill: the chip carries the name, the overlay carries the body it injected. */
+function SkillChip({skill}:{skill:SkillUse}){
+  const [open,setOpen]=useState(false);
+  useEffect(()=>{
+    if(!open)return;
+    const close=(event:KeyboardEvent)=>{if(event.key==="Escape")setOpen(false);};
+    window.addEventListener("keydown",close);
+    return ()=>window.removeEventListener("keydown",close);
+  },[open]);
+  return <>
+    <button type="button" className="skill-chip" title={skill.location} onClick={()=>setOpen(true)}>
+      <Icon slot="ui.folder" size={14}/><span>{skill.name}</span>
+    </button>
+    {open&&<div className="skill-overlay" role="dialog" aria-label={`${skill.name} 正文`}
+      onClick={event=>{if(event.target===event.currentTarget)setOpen(false);}}>
+      <section className="skill-sheet">
+        <header className="skill-sheet-head">
+          <strong>{skill.name}</strong>
+          <button className="icon-btn" aria-label="关闭技能正文" onClick={()=>setOpen(false)}><Icon slot="ui.x" size={16}/></button>
+        </header>
+        <p className="muted skill-sheet-path">{skill.location}</p>
+        <pre className="skill-sheet-body">{skill.body}</pre>
+      </section>
+    </div>}
+  </>;
+}
 export function UserMessage({item,sessionFile,pending}:{item:Extract<ChatItem,{kind:"user"}>;sessionFile:string;pending?:boolean}){
   const data=splitUploadNotes(item.text);
   return <article className="msg-user" aria-label="用户消息" data-pending={pending?"true":undefined}>
     {pending&&<small className="pending-badge" role="status">消息已保存 · 尚未处理</small>}
     {!!item.skills?.length&&<div className="skill-chips">
-      {item.skills.map(skill=><span className="skill-chip" key={skill.location} title={skill.location}>
-        <Icon slot="ui.folder" size={14}/><span>{skill.name}</span>
-      </span>)}
+      {item.skills.map(skill=><SkillChip key={skill.location} skill={skill}/>)}
     </div>}
     {data.text&&<div className="user-text">{data.text}</div>}
     {item.images.map((image,i)=><ImageButton key={i} src={`data:${/^image\/(png|jpeg|gif|webp|avif|bmp)$/i.test(image.mimeType)?image.mimeType:"image/png"};base64,${image.data}`} alt={`附件图片 ${i+1}`}/>)}

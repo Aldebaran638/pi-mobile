@@ -22,6 +22,14 @@
 .skill-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-block-end: var(--sp-1); }
 .skill-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface-1); font-size: .78rem; }
 .skill-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skill-chip:active { transform: scale(.96); }
+/* The overlay is the only place the injected body is readable; the bubble stays quiet. */
+.skill-overlay { position: fixed; inset: 0; z-index: var(--z-overlay); display: grid; place-items: center; padding: var(--sp-3); background: var(--overlay-scrim); }
+.skill-sheet { display: flex; flex-direction: column; gap: var(--sp-2); width: min(100%, 640px); max-height: 82dvh; padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-0); box-shadow: var(--shadow-md); }
+.skill-sheet-head { display: flex; align-items: center; gap: var(--sp-2); }
+.skill-sheet-head strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skill-sheet-path { margin: 0; font-family: var(--mono); font-size: .76rem; overflow-wrap: anywhere; }
+.skill-sheet-body { margin: 0; flex: 1; min-height: 0; overflow: auto; padding: var(--sp-2); border-radius: var(--radius-sm); background: var(--surface-1); font-family: var(--mono); font-size: .78rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg-user, .custom-msg { min-width: 0; overflow-wrap: anywhere; }
 .msg-user { padding: var(--sp-2) var(--sp-3); border-radius: var(--radius); background: var(--user-bg); width: fit-content; max-width: min(90%,660px); margin-inline-start: auto; }
 .user-text, .thinking-body { white-space: pre-wrap; overflow-wrap: anywhere; }

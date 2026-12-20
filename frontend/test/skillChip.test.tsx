@@ -1,5 +1,5 @@
 // A referenced Skill renders as a chip with its name; the injected body never lands in the bubble.
-import {cleanup,render,screen} from "@testing-library/react";
+import {cleanup,fireEvent,render,screen} from "@testing-library/react";
 import {afterEach,describe,expect,test,vi} from "vitest";
 import {parseSkills} from "../src/domain/chatModel";
 
@@ -36,6 +36,20 @@ describe("skill chip",()=>{
 		expect(text).toContain("把侧栏收起来");
 		expect(text).not.toContain("<skill");
 		expect(text).not.toContain("正文第二段");
+	});
+
+	test("点开 chip 是只读浮层，× 可关",()=>{
+		const parsed=parseSkills(raw);
+		const {container,getByLabelText,queryByRole,getByRole}=render(<UserMessage sessionFile="/s.jsonl"
+			item={{id:"u3",kind:"user",text:parsed.text,images:[],skills:parsed.skills,raw}}/>);
+		expect(queryByRole("dialog")).toBeNull();
+		fireEvent.click(container.querySelector(".skill-chip")!);
+		const dialog=getByRole("dialog");
+		expect(dialog.textContent).toContain("正文第二段");
+		expect(dialog.textContent).toContain("/skills/minimalist/SKILL.md");
+		// Nothing is sent while reading it.
+		fireEvent.click(getByLabelText("关闭技能正文"));
+		expect(queryByRole("dialog")).toBeNull();
 	});
 
 	test("多条技能各一个 chip",()=>{
