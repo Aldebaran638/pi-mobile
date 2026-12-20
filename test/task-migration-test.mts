@@ -67,7 +67,7 @@ try{
  assert(!board.prompt().includes(privateText));
  assert(!JSON.stringify(await tool.execute({read:true})).includes(privateText));
  assert.deepEqual(fs.readFileSync(file),original);
- await tool.execute({id:"U111111",status:"done",result:"migrated"});
+ await tool.execute({ids:["U111111"],status:"done",result:"migrated"});
  await tool.execute({list:"project",change:{kind:"add",text:"tree"}});
  const id=board.snapshot().project.at(-1)!.id;
  await tool.execute({list:"project",change:{kind:"split",id,parts:["one","two"]}});

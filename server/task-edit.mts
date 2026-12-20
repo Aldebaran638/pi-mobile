@@ -16,9 +16,11 @@ export const Notes = { result: Type.Optional(Text), next: Type.Optional(Text), p
 export const Links = { parent: Type.Optional(Id), depends: Type.Optional(Type.Array(Id, { maxItems: 32, uniqueItems: true })) };
 export const Checks = Type.Array(Type.Object({ passed: Type.Boolean(), result: Text, proof: Proof }, { additionalProperties: false }), { minItems: 1, maxItems: 20, description: "One verified result per acceptance criterion, in order. Required to complete approved goals." });
 const GoalText = Type.String({ minLength: 1, maxLength: 2048, pattern: "\\S" });
+/** Ceiling on one board. One constant instead of four literals: the board grew past the old 296. */
+const MAX_TASKS = 600;
 export const Project = Type.Array(Type.Object({ id: Id, group: Text, text: Text, status: Status, ...Notes, ...Links,
 	outcome: Type.Optional(GoalText), acceptance: Type.Optional(Type.Array(GoalText, { minItems: 1, maxItems: 20 })), checks: Type.Optional(Checks) }), {
-	maxItems: 296,
+	maxItems: MAX_TASKS,
 });
 export type Requirements = Static<typeof Project>;
 const strict = { additionalProperties: false };
@@ -118,7 +120,6 @@ export function editTasks(rows: Requirements, edit: Static<typeof TaskEdit>, act
 		}
 		const next = rows.filter(row => !ids.has(row.id));
 		if (next.length === rows.length) throw new Error("没有要归档的任务");
-		if (next.length > 296) throw new Error("此清单最多 296 项，未保存修改");
 		validateTree(next);
 		return next;
 	}
@@ -177,7 +178,7 @@ export function editTasks(rows: Requirements, edit: Static<typeof TaskEdit>, act
 			}
 		}
 	}
-	const limit = 296;
+	const limit = MAX_TASKS;
 	if (next.length > limit) throw new Error(`此清单最多 ${limit} 项，未保存修改`);
 	validateTree(next);
 	return next;
@@ -240,7 +241,7 @@ export function appendTasks(rows: Requirements, items: Append[]) {
 			...(item.next ? { next: item.next } : {}),
 		});
 	}
-	if (next.length > 296) throw new Error("此清单最多 296 项，未保存修改");
+	if (next.length > MAX_TASKS) throw new Error(`此清单最多 ${MAX_TASKS} 项，未保存修改`);
 	validateTree(next);
 	return next;
 }
