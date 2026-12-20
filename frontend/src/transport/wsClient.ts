@@ -43,7 +43,7 @@ export function createWsClient(options:{location:Pick<Location,"protocol"|"host"
         if(parsed.success) options.onMessage(parsed.data);
         // A frame the schema rejects is dropped whole. Say so once per type, otherwise a stale field
         // looks exactly like a server that never answered.
-        else if(!warned.has(String((value as {type?:unknown})?.type))) warned.add(String((value as {type?:unknown})?.type)), console.warn("无法识别的服务端消息", (value as {type?:unknown})?.type, parsed.error.issues[0]?.message);
+        else if(!warned.has(String((value as {type?:unknown})?.type))) warned.add(String((value as {type?:unknown})?.type)), console.warn("无法识别的服务端消息", (value as {type?:unknown})?.type, parsed.error.issues[0]?.path?.join("."), parsed.error.issues[0]?.message);
       },
     };
     try {

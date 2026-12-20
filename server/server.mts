@@ -1667,10 +1667,11 @@ wss.on("connection", (ws, req) => {
 						const snapshot = saving
 							? saveIdeas(cwd, change?.items ?? [], change?.revision)
 							: readIdeas(cwd);
-						ws.send(JSON.stringify({ type: "ideas-result", cwd, sessionFile: vk, requestId, snapshot }));
-						if (saving) sendToViewing(vk, { type: "ideas-changed", cwd, sessionFile: vk, revision: snapshot.revision });
+						// key 而不是 vk：没有打开会话时（直接进灵感页）vk 是空的，帧会被前端协议拒收。
+						ws.send(JSON.stringify({ type: "ideas-result", cwd, sessionFile: key, requestId, snapshot }));
+						if (saving) sendToViewing(key, { type: "ideas-changed", cwd, sessionFile: key, revision: snapshot.revision });
 					} catch (error) {
-						ws.send(JSON.stringify({ type: "ideas-result", cwd, sessionFile: vk, requestId, error: error instanceof Error ? error.message : "暂时无法同步灵感" }));
+						ws.send(JSON.stringify({ type: "ideas-result", cwd, sessionFile: key, requestId, error: error instanceof Error ? error.message : "暂时无法同步灵感" }));
 					}
 					break;
 				}
