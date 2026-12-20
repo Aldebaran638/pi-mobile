@@ -1526,8 +1526,9 @@
 			   玻璃 + 尖角沿用当前外壳语言：底色与模糊走 --glass-* 令牌（触屏自动降级），
 			   圆角吃 --radius-sm（本主题为 0）。弹层只留星网画布与一排方角短杠。 */
 			[data-theme-plugin="${ID}"] .ct-pop-think {
-				/* 基座给了 min-width:340px 与 width:fit-content，这里两个都要压掉才收得袖珍 */
-				width: min(176px, 72vw);
+				/* 外壳现在是贴输入区的全宽托盘，宽度不在这里定：芯片自己按内容居中，
+				   以前写死的 176px 会把它压成贴左边的一小块。 */
+				width: auto;
 				min-width: 0;
 				padding: 6px;
 				border-radius: var(--radius-sm);

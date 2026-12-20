@@ -52,6 +52,10 @@
 @media (max-width: 640px) { #model-btn-label { display: none; } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes rise-in { from { opacity: 0; transform: translateY(var(--sp-1)) scale(.985); } }
+/* 弹层容器：铺满输入区，自身不吃事件（托盘自己恢复 pointer-events），
+   这样 .pull-tray 的 left/right 永远相对输入区宽度，不再随按钮格子变化。 */
+.composer-popups { position: absolute; inset: 0; pointer-events: none; z-index: var(--z-pop); }
+.composer-popups .pull-tray { pointer-events: auto; }
 /* 输入区弹层现在统一由 overlays/PullUpTray 提供外壳（贴顶边、下角直角、纯竖直拉开）。
    这里只管面板内部排版，宽度交给托盘。 */
 /* 三个弹层的宽度按内容定：权限只有三档，思考强度的游标尺需要横向空间 */
@@ -93,6 +97,10 @@
 .term-row small { color: var(--muted); font-size: .72rem; white-space: nowrap; }
 .ct-pop-term .term-start { display: grid; gap: var(--sp-2); margin-top: var(--sp-1); }
 /* 弹层里保留的少量标题（如思考强度当前档位）就是一行 muted 小字，不再做整条头 */
+/* 思考强度托盘：主题自定义的思考选择器是一块固定宽度的控件，托盘变全宽后贴左会显得没对齐，
+   所以托盘内容整体居中，标题也跟着居中。 */
+.ct-pop-think .tray-body { display: grid; justify-items: center; }
+.ct-pop-think .pop-title { justify-content: center; }
 .pop-title { display: flex; align-items: center; gap: var(--sp-1); margin: 0 0 var(--sp-1); color: var(--muted); font-size: .74rem; letter-spacing: .04em; }
 .pop-body { display: grid; gap: 2px; min-height: 0; max-height: min(56dvh, 480px); overflow: auto; padding: var(--sp-3); }
 .popover-row,.model-row { min-height: 36px; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2); border: 0; background: none; text-align: left; border-radius: var(--radius-sm); }

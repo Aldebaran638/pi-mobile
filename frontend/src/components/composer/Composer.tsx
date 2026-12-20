@@ -182,7 +182,6 @@ export function Composer({sessionFile}:{sessionFile:string}){
       <div className="composer-main">
         {at&&<SkillPicker choices={shown} active={Math.min(atActive,Math.max(shown.length-1,0))} onPick={pickSkill}/>}
         <div className="ct-cell"><button className="attach-btn" id="btn-attach" aria-label="附加文件" aria-expanded={popup==="files"} onClick={()=>toggle("files")}><Icon slot="ui.attach" size={22}/></button>
-          {popup==="files"&&<PullUpTray className="file-chooser" closing={closing} label="添加附件"><div className="pop-body"><button className="popover-row" onClick={()=>{imagePicker.current?.click();close();}}><Icon slot="ui.image"/>图片 · 相机 / 相册</button><button className="popover-row" onClick={()=>{filePicker.current?.click();close();}}><Icon slot="ui.doc"/>浏览设备文件</button></div></PullUpTray>}
         </div>
         <input ref={imagePicker} type="file" hidden multiple accept="image/*" onChange={event=>{add([...event.target.files??[]]);event.target.value="";}}/>
         <input ref={filePicker} type="file" hidden multiple onChange={event=>{add([...event.target.files??[]]);event.target.value="";}}/>
@@ -223,16 +222,24 @@ export function Composer({sessionFile}:{sessionFile:string}){
       <div className="composer-tools">
         <button className={`ct-btn bang mode-${draft.bang}`} id="btn-bang" aria-label="切换指令模式" title="指令模式：! 输出喂模型 / !! 只记日志" onClick={()=>{update({bang:draft.bang===0?1:draft.bang===1?2:0});input.current?.focus();}}><Icon slot={`bang.m${draft.bang}`}/></button>
         <button className="ct-btn plan-btn" id="btn-plan" aria-label="计划模式" aria-pressed={plan} title="计划模式 (Alt+P)" onClick={()=>send({type:"plan-mode"})}><Icon slot={plan?"ui.planOn":"ui.planOff"}/></button>
-        <div className="ct-cell"><button className="ct-btn" id="btn-terminals" aria-label="持久终端" aria-expanded={popup==="terminal"} onClick={()=>toggle("terminal")}><Icon slot="terminal"/>{terminals.length>0&&<small>{terminals.length}</small>}</button>{popup==="terminal"&&<TerminalPopup closing={closing} onSelect={id=>{
-            useOverlayStore.setState({terminalId:id,terminalText:""});
-            close();
-            setTerminalOpen(true);
-          }}/>}</div>
+        <div className="ct-cell"><button className="ct-btn" id="btn-terminals" aria-label="持久终端" aria-expanded={popup==="terminal"} onClick={()=>toggle("terminal")}><Icon slot="terminal"/>{terminals.length>0&&<small>{terminals.length}</small>}</button></div>
         <span className="spacer"/>
-        <div className="ct-cell"><button className="ct-btn" id="btn-perm" aria-label="权限模式" aria-expanded={popup==="perm"} title="权限模式 (Shift+Tab 轮换)" onClick={()=>toggle("perm")}><span className="perm-ic"><Icon slot={`permModes.${permission}`} className="ic on"/></span><span className="ct-caption">{permissionNames[permission]}</span></button>{popup==="perm"&&<PermissionPopup current={permission} close={close} closing={closing}/>}</div>
-        <div className="ct-cell model-cell"><button className="ct-btn" id="btn-model" aria-label="模型" aria-expanded={popup==="model"} onClick={()=>toggle("model")}><ModelMark model={session?.model}/><span className="ct-caption" id="model-btn-label">{session?.model?.name??"模型"}</span></button>{popup==="model"&&<ModelsPopup closing={closing}/>}</div>
-        <div className="ct-cell"><button className="ct-btn" id="btn-think" aria-label="思考强度" aria-expanded={popup==="think"} onClick={()=>toggle("think")}><Effort level={effort}/><span className="ct-caption">{thinkLabel(effort)}</span></button>{popup==="think"&&<ThinkPicker level={effort} model={session?.model} close={close} closing={closing}/>}</div>
+        <div className="ct-cell"><button className="ct-btn" id="btn-perm" aria-label="权限模式" aria-expanded={popup==="perm"} title="权限模式 (Shift+Tab 轮换)" onClick={()=>toggle("perm")}><span className="perm-ic"><Icon slot={`permModes.${permission}`} className="ic on"/></span><span className="ct-caption">{permissionNames[permission]}</span></button></div>
+        <div className="ct-cell model-cell"><button className="ct-btn" id="btn-model" aria-label="模型" aria-expanded={popup==="model"} onClick={()=>toggle("model")}><ModelMark model={session?.model}/><span className="ct-caption" id="model-btn-label">{session?.model?.name??"模型"}</span></button></div>
+        <div className="ct-cell"><button className="ct-btn" id="btn-think" aria-label="思考强度" aria-expanded={popup==="think"} onClick={()=>toggle("think")}><Effort level={effort}/><span className="ct-caption">{thinkLabel(effort)}</span></button></div>
       </div>
+    </div>
+    {/* 弹层统一挂在这一层：containing block 固定为输入区宽度，不与按钮格子的定位纠缠 */}
+    <div className="composer-popups">
+      {popup==="files"&&<PullUpTray className="file-chooser" closing={closing} label="添加附件"><div className="pop-body"><button className="popover-row" onClick={()=>{imagePicker.current?.click();close();}}><Icon slot="ui.image"/>图片 · 相机 / 相册</button><button className="popover-row" onClick={()=>{filePicker.current?.click();close();}}><Icon slot="ui.doc"/>浏览设备文件</button></div></PullUpTray>}
+      {popup==="terminal"&&<TerminalPopup closing={closing} onSelect={id=>{
+        useOverlayStore.setState({terminalId:id,terminalText:""});
+        close();
+        setTerminalOpen(true);
+      }}/>}
+      {popup==="perm"&&<PermissionPopup current={permission} close={close} closing={closing}/>}
+      {popup==="model"&&<ModelsPopup closing={closing}/>}
+      {popup==="think"&&<ThinkPicker level={effort} model={session?.model} close={close} closing={closing}/>}
     </div>
     {dragging&&<div className="drop-veil" role="status"><Icon slot="ui.attach"/>松开以添加文件</div>}
     {terminalOpen&&<TerminalPanel closing={terminalClosing} close={closeTerminal}/>}
