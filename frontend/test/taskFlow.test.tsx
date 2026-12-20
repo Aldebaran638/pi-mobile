@@ -35,3 +35,26 @@ test("按依赖分层竖排，点节点回调",()=>{
   fireEvent.click(node);
   expect(opened).toEqual(["B"]);
 });
+
+// 视图切换与点击：切到流程图再点节点会回到列表并展开那一行，两边 DOM 都在（不重建）。
+test("任务面板里切换视图并点节点回到详情",async()=>{
+  const {TaskPanel}=await import("../src/components/overlays/TaskPanel");
+  const board={revision:"r",steps:[],history:[],review:[],removed:[],project:[
+    {id:"A",group:"测试",text:"任务A",status:"done"},
+    {id:"B",group:"测试",text:"任务B",status:"pending",depends:["A"]},
+  ]};
+  const {container}=render(<TaskPanel board={board as never} sessionFile="/s.jsonl" close={()=>{}}/>);
+  const toggle=container.querySelector<HTMLButtonElement>(".task-view-toggle")!;
+  expect(toggle.getAttribute("aria-pressed")).toBe("false");
+  const view=container.querySelector(".task-view")!;
+  // 两种视图同时存在：切换只改 class。
+  expect(container.querySelector(".task-view-list")).toBeTruthy();
+  expect(container.querySelector(".task-view-flow")).toBeTruthy();
+  fireEvent.click(toggle);
+  expect(view.classList.contains("show-flow")).toBe(true);
+  expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  // 点流程图里的节点：回到列表并展开该任务。
+  fireEvent.click(container.querySelectorAll(".task-flow-node")[1]!);
+  expect(view.classList.contains("show-flow")).toBe(false);
+  expect(container.querySelector('.task-detail[aria-expanded=true]')).toBeTruthy();
+});

@@ -144,8 +144,19 @@
 .task-chips .chip { display: inline-flex; align-items: center; gap: 2px; }
 .task-chips .chip b { font-weight: 500; }
 .task-line .icon-btn[aria-expanded=true] .ic { transform: rotate(180deg); }
+/* 两种视图叠在同一格：切换只动透明度，不硬切、不重建。 */
+.task-view { display: grid; }
+.task-view > * { grid-area: 1 / 1; min-width: 0; transition: opacity .18s ease; }
+.task-view .task-view-flow { opacity: 0; pointer-events: none; }
+.task-view.show-flow .task-view-flow { opacity: 1; pointer-events: auto; }
+.task-view.show-flow .task-view-list { opacity: 0; pointer-events: none; }
+.task-view-toggle { margin-inline-start: auto; }
 /* 流程图：每次向下走一层，状态用与列表相同的点，不靠文字。 */
-.task-flow { display: grid; gap: var(--sp-2); align-content: start; }
+/* 长链在容器内滚动，不把面板撑破；连线画在节点下面。 */
+.task-flow-scroll { position: relative; min-height: 0; max-block-size: 56dvh; overflow: auto; padding: var(--sp-2) 0; }
+.task-flow-wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.task-flow-wires path { fill: none; stroke: var(--border); stroke-width: 1.5; }
+.task-flow { position: relative; display: grid; gap: var(--sp-4); align-content: start; }
 .task-flow-tier { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .task-flow-node { display: inline-flex; align-items: center; gap: var(--sp-1); min-block-size: 32px; max-width: 100%; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-0); color: var(--text); }
 .task-flow-node[data-state=done] { opacity: .72; }
