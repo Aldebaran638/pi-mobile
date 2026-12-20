@@ -193,3 +193,11 @@
 - 本规范**不修改 pi 源码**，只约定本仓库的工作方式。
 - 单端口托管启动见 [supervised.md](supervised.md)。原来独立运行的 4780/4781 不会被自动接管或终止。
 - 之前敲定的细节（像素级验证、暗色截图、内联对话框、英文 shell 标签、图标状态指示等 UI 约定）继续有效，不在本文档重复。
+## 7. 上线时要做完的数据迁移
+
+改了数据存放位置，光有迁移工具不算完成：**发布后必须真跑一次迁移并核对条数**，否则用户看到的是空数据。
+
+- 灵感池按目录存：新位置 `<cwd>/.pi/ideas/ideas.json`，旧池在 `~/.pi-mobile/ideas/<hash>.json`。
+  发布后跑 `node --import ../packages/coding-agent/src/experimental/source-resolver.ts tools/migrate-ideas.mts`，核对 dry run 的 `written` 条数，再 `--apply`。
+- 迁移是幂等的（同 id 去重、已完成优先），重复跑安全；旧池只读不删，留作回退依据。
+- 核对方式：直接读新池文件数条数，与旧池逐条比对，不要只看工具返回 ok。
