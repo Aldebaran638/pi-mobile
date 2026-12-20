@@ -32,8 +32,8 @@ export function dirLabel(cwd: string, aliases: Record<string, string>, fullPath:
 }
 
 // 三段都能折叠：折叠状态按 key 记在本地，刷新后保持。右侧的开关（别名/完整路径）不受折叠影响。
-// 没存过时只展开「最近会话」，另外两段收起，抽屉一打开就是一屏内容。
-const DEFAULT_OPEN = new Set(["recent"]);
+// 没存过时展开「最近会话」与「活跃目录」：打开抽屉第一眼要看到目录，而不是只剩标题。
+const DEFAULT_OPEN = new Set(["recent", "dirs"]);
 function readOpen(key: string): boolean {
   try {
     const saved = localStorage.getItem(`pi-sidebar-open:${key}`);
