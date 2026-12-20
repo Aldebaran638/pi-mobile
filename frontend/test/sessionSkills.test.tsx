@@ -21,6 +21,7 @@ vi.mock("../src/store/runtime",()=>({
 		sessionSkillRead:async(payload:{name:string;file?:string})=>{calls.push({kind:"read",payload});return {scope:"user",name:payload.name,description:"x",body:"旧正文",file:payload.file??"/a/skills/dup/SKILL.md"};},
 		sessionSkillBody:async(payload:unknown)=>{calls.push({kind:"save",payload});return structuredClone(view);},
 		sessionSkillTrash:async(payload:unknown)=>{calls.push({kind:"trash",payload});return structuredClone(view);},
+		skillWrite:async(payload:unknown,cwd?:string)=>{calls.push({kind:"project-disable",payload,cwd});return {skills:{user:[],project:[]},trash:[],disabled:[],history:[]};},
 	},
 }));
 vi.mock("../src/store/stores",()=>({notify:vi.fn(),useChatStore:Object.assign(()=>undefined,{getState:()=>({})})}));
@@ -39,11 +40,22 @@ describe("session skills",()=>{
 		expect(screen.getByText(/references：a\.md/)).toBeTruthy();
 	});
 
+	test("在项目里停用与在本会话停用是两个动作",async()=>{
+		render(<SessionSkills sessionFile="/s.jsonl"/>);
+		await screen.findByText("项目版说明");
+		// Only the project row offers the project-wide action.
+		const projectButtons=screen.getAllByText("在项目里停用");
+		expect(projectButtons.length).toBe(1);
+		fireEvent.click(projectButtons[0]!);
+		await waitFor(()=>expect(calls.length).toBe(1));
+		expect(calls[0]).toMatchObject({kind:"project-disable",payload:{action:"enable",scope:"project",name:"dup",enabled:false}});
+	});
+
 	test("停用只改本会话的名单",async()=>{
 		render(<SessionSkills sessionFile="/s.jsonl"/>);
 		await screen.findByText("项目版说明");
 		// dup 已在本会话停用，按钮是「启用」，点了就从名单里移除。
-		fireEvent.click(screen.getAllByText("启用")[0]!);
+		fireEvent.click(screen.getAllByText("本会话启用")[0]!);
 		await waitFor(()=>expect(calls.length).toBe(1));
 		expect(calls[0]).toMatchObject({kind:"disable",payload:{sessionFile:"/s.jsonl",disabled:[]}});
 	});

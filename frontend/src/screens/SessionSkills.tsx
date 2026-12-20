@@ -3,7 +3,7 @@
 import {useCallback,useState} from "react";
 import type {SessionToolsView} from "../domain/apps";
 import {api} from "../store/runtime";
-import {notify} from "../store/stores";
+import {notify,useChatStore} from "../store/stores";
 import {useRequest} from "../hooks/useRequest";
 import "./screens.css";
 
@@ -16,6 +16,7 @@ export default function SessionSkills({sessionFile}:{sessionFile:string}){
 	const [busy,setBusy]=useState(false);
 	// One editor at a time, but expanding it must not disturb the rest of the list.
 	const [editing,setEditing]=useState<{name:string;file:string;body:string}|undefined>();
+	const cwd=useChatStore(s=>s.session?.cwd);
 
 	const skills=data?.skills;
 	const act=async(run:()=>Promise<unknown>,success:string)=>{
@@ -31,6 +32,11 @@ export default function SessionSkills({sessionFile}:{sessionFile:string}){
 		try{const body=await api.sessionSkillRead({sessionFile,name,file});setEditing({name,file,body:body.body});}
 		catch(cause){notify(cause instanceof Error?cause.message:"读正文失败");}
 	};
+	// Two different switches, deliberately separate: one writes a session record, the other moves the
+	// project's file so every session in this project stops seeing it.
+	const disableInProject=(name:string)=>void act(
+		()=>api.skillWrite({action:"enable",scope:"project",name,enabled:false},cwd),
+		`已把 ${name} 移出这个项目，该项目的所有会话都不再声明`);
 	const save=()=>{ if(!editing)return;
 		void act(()=>api.sessionSkillBody({sessionFile,name:editing.name,file:editing.file,body:editing.body}),
 			`已写回 ${editing.name} 的正文，所有会话共用`).then(()=>setEditing(undefined)); };
@@ -40,7 +46,7 @@ export default function SessionSkills({sessionFile}:{sessionFile:string}){
 	return <main className="page read-width session-skills">
 		<header className="screen-head">
 			<h1>这个会话的 Skill</h1>
-			<p>按目录生效：项目的 Skill 只属于这个项目，个人的对所有目录生效。同名时项目那行生效，另一行仍在。</p>
+			<p>「本会话停用」只改这个对话；「在项目里停用」把这个项目里的 Skill 移出去，该项目所有会话都不再声明，可恢复。同名时项目那行生效。</p>
 		</header>
 		{error&&<p role="alert" className="error">{error}</p>}
 		{loading&&<p className="muted">正在读取…</p>}
@@ -64,7 +70,10 @@ export default function SessionSkills({sessionFile}:{sessionFile:string}){
 						{skill.attachments.map(group=><p key={group.folder} className="muted skill-path">{group.folder}：{group.files.join("、")}</p>)}
 						<div className="skill-actions">
 							<button type="button" className="ui-btn" disabled={busy} onClick={()=>void openEditor(skill.name,skill.filePath)}>改正文</button>
-							<button type="button" className="ui-btn" disabled={busy} onClick={()=>toggle(skill.name,!disabled,skills.disabled)}>{disabled?"启用":"停用"}</button>
+							<button type="button" className="ui-btn" disabled={busy} title="只影响当前会话"
+								onClick={()=>toggle(skill.name,!disabled,skills.disabled)}>{disabled?"本会话启用":"本会话停用"}</button>
+							{skill.scope==="project"&&<button type="button" className="ui-btn" disabled={busy} title="移出这个项目，该项目所有会话都不再声明"
+								onClick={()=>disableInProject(skill.name)}>在项目里停用</button>}
 							<button type="button" className="ui-btn" disabled={busy||skill.scope==="package"||skill.scope==="path"} onClick={()=>remove(skill.name,skill.filePath)}>删除</button>
 						</div>
 						{editing?.file===skill.filePath&&<div className="skill-editor">
