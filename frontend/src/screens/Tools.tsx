@@ -72,20 +72,6 @@ export default function Tools({embedded=false}:{embedded?:boolean}={}){
     {error&&<p role="alert" className="error">{error}</p>}
     {loading&&<p className="muted">正在读取…</p>}
     {data&&<>
-      <h2>工具</h2>
-      <ul className="prompt-list">
-        {data.tools.map(tool=><li key={tool.name}>
-          <div className="prompt-row">
-            <span className={`prompt-dot ${tool.active?"on":"off"}`} aria-hidden/>
-            <span className="prompt-label">{tool.name}</span>
-            <small className="muted">{tool.builtin?"内置":ORIGIN_LABEL[tool.origin]??tool.origin} · {SOURCE_LABEL[tool.scope]??tool.scope}</small>
-            <button type="button" className="ui-btn" disabled={busy} onClick={()=>void toggle(tool.name,tool.active)}>
-              {tool.active?"关闭":"开启"}
-            </button>
-          </div>
-          <p className="muted prompt-path">{tool.sourcePath}</p>
-        </li>)}
-      </ul>
       <h2>Skill</h2>
       <p className="muted">停用只影响这个会话的下一次请求；改正文写回原文件，所有会话共用。</p>
       <ul className="prompt-list">
@@ -117,6 +103,20 @@ export default function Tools({embedded=false}:{embedded?:boolean}={}){
         </li>)}
       </ul>
       {data.skills&&data.skills.disabled.length>0&&<p className="muted">本会话停用：{data.skills.disabled.join("、")}</p>}
+      <h2>工具</h2>
+      <ul className="prompt-list">
+        {data.tools.map(tool=><li key={tool.name}>
+          <div className="prompt-row">
+            <span className={`prompt-dot ${tool.active?"on":"off"}`} aria-hidden/>
+            <span className="prompt-label">{tool.name}</span>
+            <small className="muted">{tool.builtin?"内置":ORIGIN_LABEL[tool.origin]??tool.origin} · {SOURCE_LABEL[tool.scope]??tool.scope}</small>
+            <button type="button" className="ui-btn" disabled={busy} onClick={()=>void toggle(tool.name,tool.active)}>
+              {tool.active?"关闭":"开启"}
+            </button>
+          </div>
+          <p className="muted prompt-path">{tool.sourcePath}</p>
+        </li>)}
+      </ul>
       <h2>扩展</h2>
       <ul className="prompt-list">
         {data.extensions.length===0&&<li className="muted">这个会话没有加载扩展。</li>}
