@@ -624,8 +624,10 @@ function normalizeUserText(content: UserMessage["content"]): string {
 	if (typeof content === "string") return content;
 	const text = content.map((b) => (b.type === "text" ? b.text : "")).join("\n");
 	// strip skill blocks, keep the user's actual message (mirrors TUI display)
-	const m = text.match(/^<skill name="[^"]+" location="[^"]+">\n[\s\S]*?\n<\/skill>(?:\n\n([\s\S]+))?$/);
-	if (m) return m[1]?.trim() || text;
+	const m = text.match(/^<skill name="([^"]+)" location="[^"]+">\n[\s\S]*?\n<\/skill>(?:\n\n([\s\S]+))?$/);
+	// A message that was only a skill command has no words of its own: name the skill instead of
+	// dumping the injected body into the title.
+	if (m) return m[2]?.trim() || `技能 · ${m[1]}`;
 	return text;
 }
 
