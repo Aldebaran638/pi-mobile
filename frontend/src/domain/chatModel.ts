@@ -5,7 +5,7 @@ export type Part = WirePart;
 // 组件据此只让真正新到的内容播入场动画，刷新与切会话不会满屏重播。
 interface Item {id:string; timestamp?:number; historyId?:string; enter?:"live"}
 export type ChatItem = Item & (
-  | {kind:"user";text:string;images:Image[]}
+  | {kind:"user";text:string;images:Image[];skills?:SkillUse[];raw?:string}
   | {kind:"assistant";parts:Part[];isStreaming:boolean;stopReason?:string;errorMessage?:string;model?:string;provider?:string;usage?:unknown}
   | {kind:"tool";toolCallId:string;name:string;args:unknown;parentToolCallId?:string;output:string;details?:unknown;status:"running"|"ok"|"error";animate:boolean}
   | {kind:"bash";command:string;output:string;exitCode?:number|null;excluded:boolean;status:"running"|"ok"|"error";cancelled?:boolean;truncated?:boolean}
@@ -72,8 +72,24 @@ export function splitUploadNotes(value:string) {
   const result=value.replace(pattern,"");
   return {files,text:files.length ? result.trim() : result};
 }
-export function unwrapSkill(value:string) {
-  return value.match(/^<skill name="[^"]+" location="[^"]+">\n[\s\S]*?\n<\/skill>\n\n([\s\S]+)$/)?.[1]?.trim() || value;
+export interface SkillUse {
+  name: string;
+  location: string;
+  /** The Skill body Pi inlined; the transcript keeps it for the chip's overlay, never for the bubble. */
+  body: string;
+}
+
+/**
+ * Pull every `<skill name location>…</skill>` block out of a message. What is left is what the user
+ * actually typed, so the bubble can show a chip plus their words instead of the whole injected body.
+ */
+export function parseSkills(value:string):{text:string;skills:SkillUse[]} {
+  const skills:SkillUse[]=[];
+  const text=value.replace(/<skill name="([^"]+)" location="([^"]+)">\n([\s\S]*?)\n<\/skill>/g,(_all,name,location,body)=>{
+    skills.push({name,location,body});
+    return "";
+  }).replace(/\n{3,}/g,"\n\n").trim();
+  return {text,skills};
 }
 export function historyToItems(item:HistoryItem):ChatItem[] {
   const {historyId,timestamp}=item;
@@ -83,7 +99,11 @@ export function historyToItems(item:HistoryItem):ChatItem[] {
     case "deferred":return [{...base,kind:"deferred",wire:item}];
     case "assistant":return [{...base,kind:"assistant",parts:item.parts.map((part, i)=>({...part,contentIndex:part.contentIndex ?? i})),isStreaming:false,stopReason:item.stopReason,errorMessage:item.errorMessage,model:item.model,provider:item.provider,usage:item.usage}];
     case "toolResult":return [{...base,id:toolId(item.toolCallId),kind:"tool",name:item.toolName,args:undefined,toolCallId:item.toolCallId,output:item.text,details:item.details,status:item.isError?"error":"ok",animate:false}];
-    case "user":return [{...base,kind:"user",text:unwrapSkill(item.text),images:item.images??[]}];
+    case "user":{
+      const parsed=parseSkills(item.text);
+      return [{...base,kind:"user",text:parsed.text,images:item.images??[],
+        ...(parsed.skills.length>0?{skills:parsed.skills}:{}),raw:item.text}];
+    }
     case "bash":return [{...base,kind:"bash",command:item.command,output:item.output,exitCode:item.exitCode,excluded:!!item.excluded,status:item.cancelled || typeof item.exitCode==="number"&&item.exitCode!==0?"error":"ok",cancelled:item.cancelled,truncated:item.truncated}];
     default:return [{...item,...base}];
   }

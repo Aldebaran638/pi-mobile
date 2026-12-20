@@ -28,7 +28,10 @@ function Node({item,sessionFile,retry,retryFrom,pendingUser,deliveries}:{item:Fl
 }
 // 一轮里用户真正输入的文字；用户消息本身可能是 level 行，所以要跨行记住上一条。
 function userText(node:FlowNode|undefined):string|undefined {
-  return node&&"text" in node&&node.kind==="user"&&node.text.trim()?node.text:undefined;
+  if(!node||!("text" in node)||node.kind!=="user")return undefined;
+  // Retry resends what the user typed, including any skill command the chip stands for.
+  const text=node.raw??node.text;
+  return text.trim()?text:undefined;
 }
 export function MessageList({chat,sessionFile,holdAnchor}:{chat:Chat;sessionFile:string;holdAnchor:(el:HTMLElement)=>()=>void}){
   const flow=useMemo(()=>projectFlow(chat.items,chat.streaming),[chat.items,chat.streaming]);

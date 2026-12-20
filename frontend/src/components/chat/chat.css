@@ -18,7 +18,11 @@
 .flow-node > * { min-height: 0; overflow: hidden; }
 @keyframes flow-enter { from { grid-template-rows: 0fr; opacity: 0; transform: translateY(var(--sp-2)); } }
 .flow-node[data-enter="live"] { animation: flow-enter var(--dur-enter) var(--ease-out-soft) backwards; }
-.assistant-bubble, .msg-user, .custom-msg { min-width: 0; overflow-wrap: anywhere; }
+.assistant-bubble, /* A referenced Skill is a small chip with its name; the injected body never sits in the bubble. */
+.skill-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-block-end: var(--sp-1); }
+.skill-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface-1); font-size: .78rem; }
+.skill-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-user, .custom-msg { min-width: 0; overflow-wrap: anywhere; }
 .msg-user { padding: var(--sp-2) var(--sp-3); border-radius: var(--radius); background: var(--user-bg); width: fit-content; max-width: min(90%,660px); margin-inline-start: auto; }
 .user-text, .thinking-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .md > :first-child { margin-top: 0; }

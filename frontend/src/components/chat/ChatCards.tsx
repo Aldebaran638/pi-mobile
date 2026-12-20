@@ -13,6 +13,11 @@ export function UserMessage({item,sessionFile,pending}:{item:Extract<ChatItem,{k
   const data=splitUploadNotes(item.text);
   return <article className="msg-user" aria-label="用户消息" data-pending={pending?"true":undefined}>
     {pending&&<small className="pending-badge" role="status">消息已保存 · 尚未处理</small>}
+    {!!item.skills?.length&&<div className="skill-chips">
+      {item.skills.map(skill=><span className="skill-chip" key={skill.location} title={skill.location}>
+        <Icon slot="ui.folder" size={14}/><span>{skill.name}</span>
+      </span>)}
+    </div>}
     {data.text&&<div className="user-text">{data.text}</div>}
     {item.images.map((image,i)=><ImageButton key={i} src={`data:${/^image\/(png|jpeg|gif|webp|avif|bmp)$/i.test(image.mimeType)?image.mimeType:"image/png"};base64,${image.data}`} alt={`附件图片 ${i+1}`}/>)}
     {data.files.map((file,i)=><FileLink key={i} path={`uploads/${file}`} sessionFile={sessionFile}>{file}</FileLink>)}

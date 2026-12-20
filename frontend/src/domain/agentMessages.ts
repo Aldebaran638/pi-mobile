@@ -1,4 +1,4 @@
-import { type ChatItem, contentText, number, object, text, toolId, unwrapSkill } from "./chatModel";
+import { type ChatItem, contentText, number, object, parseSkills, text, toolId } from "./chatModel";
 import { type Image, type WirePart, imageSchema } from "./protocol";
 
 export function contentParts(value:unknown):WirePart[] {
@@ -25,7 +25,10 @@ export function agentItem(id:string, raw:unknown):ChatItem|undefined {
         if(object(part)?.type!=="image")continue;
         const image=imageSchema.safeParse(part);if(image.success)images.push(image.data);
       }
-      return {id,timestamp,kind:"user",text:unwrapSkill(contentText(m.content)),images};
+      const raw=contentText(m.content);
+      const parsed=parseSkills(raw);
+      return {id,timestamp,kind:"user",text:parsed.text,images,
+        ...(parsed.skills.length>0?{skills:parsed.skills}:{}),raw};
     }
     case "assistant":return {id,timestamp,kind:"assistant",parts:contentParts(m.content),isStreaming:false,
       stopReason:text(m.stopReason)||undefined,errorMessage:text(m.errorMessage)||undefined};

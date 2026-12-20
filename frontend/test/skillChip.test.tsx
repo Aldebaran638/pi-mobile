@@ -1,0 +1,47 @@
+// A referenced Skill renders as a chip with its name; the injected body never lands in the bubble.
+import {cleanup,render,screen} from "@testing-library/react";
+import {afterEach,describe,expect,test,vi} from "vitest";
+import {parseSkills} from "../src/domain/chatModel";
+
+vi.mock("../src/store/runtime",()=>({api:{fileUrl:()=>""}}));
+
+const {UserMessage}=await import("../src/components/chat/ChatCards");
+
+const body="正文第一段\n\n正文第二段";
+const raw=`<skill name="minimalist-frontend-ui" location="/skills/minimalist/SKILL.md">\n指的是相对路径。\n\n${body}\n</skill>\n\n把侧栏收起来`;
+
+afterEach(cleanup);
+
+describe("skill chip",()=>{
+	test("解析出技能块与用户自己写的话",()=>{
+		const parsed=parseSkills(raw);
+		expect(parsed.skills).toHaveLength(1);
+		expect(parsed.skills[0]?.name).toBe("minimalist-frontend-ui");
+		expect(parsed.skills[0]?.location).toBe("/skills/minimalist/SKILL.md");
+		expect(parsed.text).toBe("把侧栏收起来");
+	});
+
+	test("整条都是技能时也不留一坨正文",()=>{
+		const parsed=parseSkills(`<skill name="a" location="/a/SKILL.md">\n${body}\n</skill>`);
+		expect(parsed.text).toBe("");
+		expect(parsed.skills).toHaveLength(1);
+	});
+
+	test("气泡里只出现名称与用户的话，看不到原始标记",()=>{
+		const parsed=parseSkills(raw);
+		const {container}=render(<UserMessage sessionFile="/s.jsonl"
+			item={{id:"u1",kind:"user",text:parsed.text,images:[],skills:parsed.skills,raw}}/>);
+		const text=container.textContent??"";
+		expect(text).toContain("minimalist-frontend-ui");
+		expect(text).toContain("把侧栏收起来");
+		expect(text).not.toContain("<skill");
+		expect(text).not.toContain("正文第二段");
+	});
+
+	test("多条技能各一个 chip",()=>{
+		const parsed=parseSkills(`<skill name="one" location="/1/SKILL.md">\nbody\n</skill>\n\n<skill name="two" location="/2/SKILL.md">\nbody\n</skill>\n\n一起看`);
+		const {container}=render(<UserMessage sessionFile="/s.jsonl"
+			item={{id:"u2",kind:"user",text:parsed.text,images:[],skills:parsed.skills,raw:"x"}}/>);
+		expect(container.querySelectorAll(".skill-chip")).toHaveLength(2);
+	});
+});
