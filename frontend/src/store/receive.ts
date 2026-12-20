@@ -15,6 +15,10 @@ export function receive(message:ServerMessage) {
   const state=useChatStore.getState();
   const session=state.session;
   const scope="sessionFile" in message ? message.sessionFile : undefined;
+  // 不在聊天页时 chat store 里没有会话（灵感、会话 Skill 都是自己的页），
+  // 这时按当前路由看的是哪个会话来判断，否则这些页的回执会被当成别人的消息丢掉。
+  const route=useNavigationStore.getState().route;
+  const viewing=session?.sessionFile??(route.screen==="ideas"||route.screen==="session-skills"?route.sessionFile:undefined);
   if(message.type==="session_status") {
     const statuses=useNavigationStore.getState().statuses;
     const previous=statuses[message.sessionFile]?.running;
@@ -30,7 +34,7 @@ export function receive(message:ServerMessage) {
     }
     return;
   }
-  if(scope && scope!==session?.sessionFile)return;
+  if(scope && scope!==viewing)return;
   switch(message.type){
     case "ideas-result":case "ideas-changed":receiveIdeas(message,send);break;
     case "task-state":useChatStore.setState({board:message.board});break;
