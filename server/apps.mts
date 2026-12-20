@@ -15,7 +15,7 @@ import { diffText, fingerprint, listHistory } from "./prompt-history.mts";
 import { listSessionTools, type SessionLike } from "./session-tools.mts";
 import { listSessionSkills, type SkillsSource } from "./session-skills.mts";
 import { disabledSkills, setDisabledSkills } from "./skill-session.mts";
-import { editSkillBody, readSkillBody } from "./skill-session-edit.mts";
+import { editSkillBody, readSkillBody, trashSkillAt } from "./skill-session-edit.mts";
 import { listSourceHistory, recordSourceEdit, restoreSource, writeFileAtomic } from "./prompt-source-history.mts";
 import { applyToolSelection } from "./tool-selection.mts";
 import { writeLayer } from "./prompt-layers.mts";
@@ -101,10 +101,11 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 			// The body as it is on disk right now, located through this session (so the cwd is never guessed).
 			if (url.searchParams.get("view") === "skill") {
 				const name = url.searchParams.get("name") ?? "";
+				const file = url.searchParams.get("file") ?? undefined;
 				const cwd = session.sessionManager.getHeader()?.cwd ?? process.cwd();
 				const agentDir = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent");
 				try {
-					return { code: 200, body: readSkillBody(session, { cwd, agentDir }, name) };
+					return { code: 200, body: readSkillBody(session, { cwd, agentDir }, name, file) };
 				} catch (error) {
 					return { code: 400, body: { error: error instanceof Error ? error.message : String(error) } };
 				}
@@ -173,12 +174,16 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 			const disabled = setDisabledSkills(session, names(body.skillDisabled));
 			return { code: 200, body: { ...listSessionTools(session), skills: skillView(), events: (found.trace?.list() ?? []).slice(0, 40), disabled } };
 		}
-		if (typeof body.skillName === "string" && typeof body.skillBody === "string") {
+		if (typeof body.skillName === "string" && (typeof body.skillBody === "string" || body.skillTrash === true)) {
 			const cwd = session.sessionManager.getHeader()?.cwd ?? process.cwd();
 			const agentDir = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent");
+			// A covered row shares its name with the winner, so the file decides which one is meant.
+			const file = typeof body.skillFile === "string" ? body.skillFile : undefined;
 			try {
-				const written = editSkillBody(session, { cwd, agentDir }, body.skillName, body.skillBody);
-				return { code: 200, body: { ...written, ...listSessionTools(session), skills: skillView() } };
+				const result = typeof body.skillBody === "string"
+					? editSkillBody(session, { cwd, agentDir }, body.skillName, body.skillBody, file)
+					: trashSkillAt(session, { cwd, agentDir }, body.skillName, file);
+				return { code: 200, body: { ...result, ...listSessionTools(session), skills: skillView() } };
 			} catch (error) {
 				return { code: 400, body: { error: error instanceof Error ? error.message : String(error) } };
 			}

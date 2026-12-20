@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { editSkillBody } from "../server/skill-session-edit.mts";
-import { listSkillHistory } from "../server/skill-store.mts";
+import { editSkillBody, trashSkillAt } from "../server/skill-session-edit.mts";
+import { listSkillHistory, listTrash, skillRoots } from "../server/skill-store.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "skill-edit-"));
 const cwd = path.join(root, "project");
@@ -22,7 +22,8 @@ function writeSkillFile(dir: string, name: string, description: string, body: st
 writeSkillFile(userSkills, "alpha", "alpha 的说明", "旧正文", true);
 
 /** A session whose catalog claims the given entries, as discovery would report them. */
-function session(rows: { name: string; dir: string; scope: string; hidden?: boolean }[]) {
+function session(rows: { name: string; dir: string; scope: string; hidden?: boolean }[],
+	collisions: { name: string; winnerPath: string; loserPath: string }[] = []) {
 	return {
 		resourceLoader: { getSkills: () => ({ skills: rows.map(row => ({
 			name: row.name,
@@ -30,7 +31,8 @@ function session(rows: { name: string; dir: string; scope: string; hidden?: bool
 			filePath: path.join(row.dir, "SKILL.md"),
 			sourceInfo: { path: row.dir, source: "local", scope: row.scope, origin: "top-level" },
 			disableModelInvocation: row.hidden ?? false,
-		})), diagnostics: [] }) },
+		})), diagnostics: collisions.map(collision => ({ type: "collision" as const,
+			message: `name "${collision.name}" collision`, collision: { resourceType: "skill", ...collision } })) }) },
 		sessionManager: { getBranch: () => [], appendCustomEntry: () => "" },
 	};
 }
@@ -69,6 +71,24 @@ const project = editSkillBody(
 	{ cwd, agentDir }, "beta", "项目正文");
 assert.equal(project.scope, "project");
 assert.ok(fs.readFileSync(path.join(cwd, ".pi", "skills", "beta", "SKILL.md"), "utf8").includes("项目正文"));
+
+// A covered row is not in the loaded catalog any more, so it can only be reached by its own path.
+const projectDup = path.join(cwd, ".pi", "skills", "alpha");
+writeSkillFile(path.join(cwd, ".pi", "skills"), "alpha", "项目版的说明", "项目正文");
+const twoRows = session([
+	{ name: "alpha", dir: projectDup, scope: "project" },
+], [{ name: "alpha", winnerPath: path.join(projectDup, "SKILL.md"), loserPath: path.join(userSkills, "alpha", "SKILL.md") }]);
+const coveredFile = path.join(userSkills, "alpha", "SKILL.md");
+const coveredEdit = editSkillBody(twoRows, { cwd, agentDir }, "alpha", "被覆盖行的新正文", coveredFile);
+assert.equal(coveredEdit.scope, "user", "被覆盖行写到它自己的作用域");
+assert.ok(fs.readFileSync(coveredFile, "utf8").includes("被覆盖行的新正文"));
+assert.ok(!fs.readFileSync(path.join(projectDup, "SKILL.md"), "utf8").includes("被覆盖行的新正文"), "不动生效的那个文件");
+assert.throws(() => editSkillBody(twoRows, { cwd, agentDir }, "alpha", "x"), /同名 Skill/, "不给路径时拒绝猜");
+const coveredTrash = trashSkillAt(twoRows, { cwd, agentDir }, "alpha", coveredFile);
+assert.equal(coveredTrash.scope, "user");
+assert.ok(!fs.existsSync(path.join(userSkills, "alpha")), "删除按行作用域落盘");
+assert.ok(fs.existsSync(path.join(projectDup, "SKILL.md")), "另一个作用域的文件还在");
+assert.ok(listTrash(skillRoots(cwd, agentDir)).some(entry => entry.scope === "user" && entry.name === "alpha"), "进的是个人范围的回收站");
 
 console.log("skill-edit: 正文写回共用文件，保留说明与附件，越界与冲突被拒绝");
 process.exit(0);
