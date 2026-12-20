@@ -36,15 +36,17 @@ export function syncIdeas(send:Send){
   if(!sent)set({request:undefined,error:"离线 · 仅本机可见"});
   else setTimeout(()=>{if(useIdeas.getState().request===requestId)set({request:undefined,error:"同步未确认，请重试"});},10000);
 }
-export function storeIdeas(data:Ideas,dirty:boolean){
-  const {cwd}=useIdeas.getState();
+export function storeIdeas(data:Ideas,dirty:boolean,owner?:string){
+  const cwd=owner||useIdeas.getState().cwd;
   try{localStorage.setItem(key(cwd),JSON.stringify({data,dirty}));}
   catch{set({error:"本机存储不足，未保存"});return false;}
   set({data,dirty,request:undefined,error:undefined,remote:undefined});return true;
 }
 export function receiveIdeas(message:Reply,send:Send){
   const current=useIdeas.getState();
-  if(current.cwd!==message.cwd)return;
+  // 面板重挂载会先清空 store，回执可能正好落在这个缝里：目录只作附加校验，
+  // 真正的归属靠 requestId 与 sessionFile，落盘目录用回执里的 cwd。
+  if(current.cwd&&current.cwd!==message.cwd)return;
   if(message.type==="ideas-changed"){
     if(!current.request&&!current.dirty&&current.data?.revision!==message.revision)syncIdeas(send);
     return;
@@ -54,11 +56,11 @@ export function receiveIdeas(message:Reply,send:Send){
     if(current.dirty&&current.error){
       const items=current.data?.items;
       if(items&&items.length===message.snapshot.items.length&&items.every((row,i)=>row.id===message.snapshot?.items[i]?.id&&row.text===message.snapshot.items[i]?.text&&row.done===message.snapshot.items[i]?.done)){
-        storeIdeas(message.snapshot,false);return;
+        storeIdeas(message.snapshot,false,message.cwd);return;
       }
       set({remote:message.snapshot,request:undefined});return;
     }
-    storeIdeas(message.snapshot,false);return;
+    storeIdeas(message.snapshot,false,message.cwd);return;
   }
   set({error:message.error??"同步失败",request:undefined});
   if(current.dirty&&message.error?.includes("未覆盖")){

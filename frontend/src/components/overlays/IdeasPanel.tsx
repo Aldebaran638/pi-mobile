@@ -28,7 +28,8 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
   const [uploading,setUploading]=useState(false);
   useEffect(()=>{
     openIdeas(cwd,sessionFile,send);
-    return ()=>useIdeas.setState({cwd:"",sessionFile:"",dirty:false},true);
+    // 卸载时只清会话绑定，保留目录与数据：清空 cwd 会让正好到达的回执被当成别人的。
+    return ()=>useIdeas.setState(state=>({...state,sessionFile:"",dirty:false}),true);
   },[cwd,sessionFile,connection]);
   const {data,remote,request,dirty,error}=state;
   // cwd 为空时不再停在「正在读取」：说清缺什么，并给一个可点的重试。
