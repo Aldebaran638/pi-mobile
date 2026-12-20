@@ -254,12 +254,15 @@ if [[ -x "$CHROME_PATH" ]]; then
   SKILLUI=$?
   node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/session-skills-ui-test.mjs
   SESSKILLUI=$?
+  node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/skill-chip-ui-test.mjs
+  CHIPUI=$?
 else
   PROMPTUI=0
   NETUI=0
   REQUI=0
   SKILLUI=0
   SESSKILLUI=0
+  CHIPUI=0
   echo "[run-test] browser suites skipped (no Chromium at $CHROME_PATH)"
 fi
 
@@ -318,6 +321,7 @@ echo "skill-edit: $([ $SKILLEDIT -eq 0 ] && echo PASS || echo "FAIL (exit $SKILL
 echo "skill-command:$([ $SKILLCMD -eq 0 ] && echo " PASS" || echo " FAIL (exit $SKILLCMD)")
 echo "skill-ui:   $([ ${SKILLUI:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $SKILLUI)")
 echo "sess-skill-ui:$([ ${SESSKILLUI:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $SESSKILLUI)")
+echo "chip-ui:    $([ ${CHIPUI:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $CHIPUI)")
 echo "skill-kinds:$([ ${SKILLKINDS:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $SKILLKINDS)")
 echo "ideas-store:$([ ${IDEASSTORE:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $IDEASSTORE)")
 echo "ideas-migrate:$([ ${IDEASMIGRATE:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $IDEASMIGRATE)")
@@ -396,6 +400,7 @@ SUITE_STAGES=(
 	"skill-command ${SKILLCMD:-0}"
 	"skill-ui ${SKILLUI:-0}"
 	"sess-skill-ui ${SESSKILLUI:-0}"
+	"chip-ui ${CHIPUI:-0}"
 	"skill-kinds ${SKILLKINDS:-0}"
 	"ideas-store ${IDEASSTORE:-0}"
 	"ideas-migrate ${IDEASMIGRATE:-0}"
