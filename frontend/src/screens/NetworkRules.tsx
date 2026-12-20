@@ -24,7 +24,7 @@ export default function NetworkRules(){
 
   const change=async(action:"allow"|"revoke",value:string)=>{
     const needle=value.trim();
-    if(!needle){notify("先填目标，例如 registry.npmjs.org 或 10.0.0.5:8080");return;}
+    if(!needle){notify("先填目标，比如 registry.npmjs.org 或 10.0.0.5:8080");return;}
     setBusy(true);
     try{
       await api.networkChange(action,container.trim(),needle);
@@ -62,7 +62,7 @@ export default function NetworkRules(){
         </li>)}
       </ul>
       <div className="net-add">
-        <input className="ui-input" aria-label="要放行的目标" placeholder="registry.npmjs.org 或 10.0.0.5:8080" value={target} onChange={event=>setTarget(event.target.value)}/>
+        <input className="ui-input rule-input" aria-label="要放行的目标" placeholder="主机或 IP[:端口]" value={target} onChange={event=>setTarget(event.target.value)}/>
         <button type="button" className="ui-btn primary" disabled={busy} onClick={()=>void change("allow",target)}>仅为这个容器放行</button>
       </div>
       <h2>全局规则</h2>

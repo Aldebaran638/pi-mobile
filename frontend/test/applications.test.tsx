@@ -151,3 +151,10 @@ test("应用段默认收起，展开后全部可见，开关记忆生效",async(
   await screen.findByRole("button",{name:"Cockpit"});
   expect(screen.getByRole("button",{name:/^应用$/}).getAttribute("aria-expanded")).toBe("true");
 });
+
+// 路由层面：tab 必须能直达，否则「工具与 Hook」只能靠手点。
+test("来源总览的 tab 参数能直达并被写回地址",()=>{
+  expect(parseRoute(new URL("http://x/#/prompts?tab=tools"))).toEqual({screen:"prompts",tab:"tools"});
+  expect(parseRoute(new URL("http://x/#/prompts"))).toEqual({screen:"prompts"});
+  expect(parseRoute(new URL("http://x/#/tools"))).toEqual({screen:"prompts",tab:"tools"});
+});

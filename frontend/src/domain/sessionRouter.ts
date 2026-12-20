@@ -12,7 +12,7 @@ export function parseRoute(url:URL):Route|undefined {
   const file=query.get("session");
   if(room==="/cockpit")return {screen:"cockpit"};
   if(room==="/qwen")return {screen:"qwen"};
-  if(room==="/prompts")return {screen:"prompts"};
+  if(room==="/prompts")return {screen:"prompts",...(query.get("tab")==="tools"?{tab:"tools" as const}:{})};
   if(room==="/skills")return {screen:"skills"};
   if(room==="/session-skills")return file?{screen:"session-skills",sessionFile:file}:undefined;
   if(room==="/network")return {screen:"network"};
@@ -28,6 +28,7 @@ export function routeHash(route:Route){
   const query=new URLSearchParams();
   if(route.screen==="chat"){query.set("cwd",route.target.cwd);query.set("session",route.target.sessionFile);}
   else if(route.screen==="session-skills")query.set("session",route.sessionFile);
+  else if(route.screen==="prompts"&&route.tab)query.set("tab",route.tab);
   else if((route.screen==="sessions"||route.screen==="browse")&&route.cwd)query.set("cwd",route.cwd);
   const suffix=query.toString();return `#/${route.screen}${suffix?`?${suffix}`:""}`;
 }

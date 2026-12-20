@@ -70,7 +70,8 @@ export default function PromptSources(){
         <button type="button" className="prompt-row" aria-expanded={open===item.id+item.location} onClick={()=>setOpen(current=>current===item.id+item.location?undefined:item.id+item.location)}>
           <span className={`prompt-dot ${item.present?"on":"off"}`} aria-hidden/>
           <span className="prompt-label">{item.label}</span>
-          <small className="muted">{LAYER_LABEL[item.layer]} · {SCOPE_LABEL[item.scope]??item.scope}</small>
+          {/* 层级已经由上面的筛选表达，这里只留作用域与状态，否则窄屏会把名称挤成两行。 */}
+          <small className="muted">{SCOPE_LABEL[item.scope]??item.scope}</small>
           {item.dynamic&&<small className="prompt-tag">动态</small>}
           {item.shadowedBy&&<small className="prompt-tag warn">被取代</small>}
           {item.conflict&&<small className="prompt-tag warn">冲突</small>}

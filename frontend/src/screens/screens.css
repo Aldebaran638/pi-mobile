@@ -4,6 +4,15 @@
 .token-form .brand { color: var(--accent); }
 .page { min-height: 0; overflow: auto; flex: 1; padding: var(--sp-4); padding-bottom: calc(var(--sp-5) + var(--safe-b)); }
 .page-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin-block: var(--sp-3); }
+.shortcut-reset { min-inline-size: 32px; min-block-size: 32px; display: inline-grid; place-items: center; }
+.rule-input { width: 100%; }
+/* 空态给一个能点的下一步，而不是只留一句话。 */
+.empty-action { display: grid; gap: var(--sp-2); justify-items: start; }
+.home-status { display: inline-flex; align-items: center; gap: var(--sp-1); margin: var(--sp-2) 0 var(--sp-3); color: var(--muted); }
+.home-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.home-dot.on { background: var(--green); }
+/* 切换根目录是动作，不是标签：右侧给一个箭头。 */
+.root-chip { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .path-bar { overflow-wrap: anywhere; font-family: var(--mono); color: var(--muted); }
 .row-list { display: grid; gap: var(--sp-1); min-width: 0; }
 .nav-row { display: flex; align-items: center; gap: var(--sp-2); text-align: left; min-height: var(--touch-target); border: 0; border-radius: var(--radius-sm); padding: var(--sp-2); background: none; min-width: 0; }

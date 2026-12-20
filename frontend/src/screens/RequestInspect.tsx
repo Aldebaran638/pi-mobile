@@ -3,7 +3,7 @@
 // mutates state and never proves the provider received the payload.
 import {useCallback,useMemo,useState} from "react";
 import type {RequestSnapshot,SessionRequestsView,SessionTraceView,TimelineStep} from "../domain/apps";
-import {api} from "../store/runtime";
+import {api,navigate} from "../store/runtime";
 import {useChatStore} from "../store/stores";
 import {useRequest} from "../hooks/useRequest";
 import "./screens.css";
@@ -134,7 +134,10 @@ export default function RequestInspect(){
   const base=groups.find(g=>g.requestId===baseId)??groups[groups.length-2];
   const compareRows=base&&target?compareParts(base,target):[];
   if(!sessionFile)return <section className="screen tools"><header className="screen-head"><h1>请求检查</h1></header>
-    <p className="muted">先打开一个会话：这里列的是那个会话真正发出的请求。</p></section>;
+    <div className="empty-action">
+      <p className="muted">先打开一个会话：这里列的是那个会话真正发出的请求。</p>
+      <button type="button" className="ui-btn" onClick={()=>navigate({screen:"sessions"})}>去最近会话</button>
+    </div></section>;
   return <section className="screen tools">
     <header className="screen-head">
       <h1>请求检查</h1>

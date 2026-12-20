@@ -1,7 +1,7 @@
 // Tools and hooks of the running session: what is registered, where it came from, and on/off per tool.
 import {useCallback,useState} from "react";
 import type {SessionToolsView} from "../domain/apps";
-import {api} from "../store/runtime";
+import {api,navigate} from "../store/runtime";
 import {notify,useChatStore} from "../store/stores";
 import {useRequest} from "../hooks/useRequest";
 import "./screens.css";
@@ -30,7 +30,8 @@ export default function Tools({embedded=false}:{embedded?:boolean}={}){
   };
 
   if(!sessionFile){
-    const empty=<p className="muted">先打开一个会话：这里列的是那个会话实际注册的工具。</p>;
+    const empty=<div className="empty-action"><p className="muted">先打开一个会话：这里列的是那个会话实际注册的工具。</p>
+      <button type="button" className="ui-btn" onClick={()=>navigate({screen:"sessions"})}>去最近会话</button></div>;
     if(embedded)return <div className="tools-body">{empty}</div>;
     return <section className="screen tools"><header className="screen-head"><h1>工具与 Hook</h1></header>{empty}</section>;
   }

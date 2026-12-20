@@ -82,11 +82,11 @@ export default function AiUsageScreen(){
       <button className="ui-btn" disabled={backfilling||loading} onClick={backfill}>{backfilling?"补录中…":"重新统计"}</button>
     </div>
     <div className="cp-box">
-      <label className="cp-row">从<input type="date" value={range.from} onChange={e=>setRange(r=>({...r,from:e.target.value}))}/></label>
-      <label className="cp-row">到<input type="date" value={range.to} onChange={e=>setRange(r=>({...r,to:e.target.value}))}/></label>
-      <label className="cp-row">服务商<select value={provider} onChange={e=>{setProvider(e.target.value);setModel("");}}>
+      <label className="cp-filter">从<input type="date" value={range.from} onChange={e=>setRange(r=>({...r,from:e.target.value}))}/></label>
+      <label className="cp-filter">到<input type="date" value={range.to} onChange={e=>setRange(r=>({...r,to:e.target.value}))}/></label>
+      <label className="cp-filter">服务商<select value={provider} onChange={e=>{setProvider(e.target.value);setModel("");}}>
         <option value="">全部</option>{(data?.models.map(m=>m.provider)??[]).filter((p,i,a)=>a.indexOf(p)===i).map(p=><option key={p} value={p}>{p}</option>)}</select></label>
-      <label className="cp-row">模型<select value={model} onChange={e=>setModel(e.target.value)}>
+      <label className="cp-filter">模型<select value={model} onChange={e=>setModel(e.target.value)}>
         <option value="">全部</option>{(data?.models.filter(m=>!provider||m.provider===provider).map(m=>m.model)??[]).filter((p,i,a)=>a.indexOf(p)===i).map(p=><option key={p} value={p}>{p}</option>)}</select></label>
     </div>
     {loading&&!data&&<p role="status">正在统计…</p>}

@@ -21,7 +21,9 @@ export function TokenScreen(){
 export function HomeScreen(){
   const session=useChatStore(s=>s.session),connection=useAuthStore(s=>s.connection);
   return <main className="page read-width" id="screen-home">
-    <h1>π Mobile</h1><p className="muted" role="status">{connection==="online"?"已连接":connection==="connecting"?"正在连接电脑…":"连接暂时中断，正在恢复…"}</p>
+    {/* 顶栏已经有品牌名；这里不再重复，只报连接状态（状态由色点表达）。 */}
+    <p className="home-status" role="status"><span className={`home-dot ${connection==="online"?"on":"off"}`} aria-hidden/>
+      {connection==="online"?"已连接":connection==="connecting"?"正在连接电脑…":"连接暂时中断，正在恢复…"}</p>
     <div className="page-actions"><button className="ui-btn primary" onClick={()=>navigate({screen:"browse"})}>选择工作目录</button><button className="ui-btn" onClick={()=>navigate({screen:"sessions"})}>全部历史会话</button><button className="ui-btn" onClick={()=>navigate({screen:"ports"})}>端口转发</button></div>
     {session?.cwd&&session.sessionFile&&<p><button className="ui-btn" onClick={()=>{if(session.cwd&&session.sessionFile)navigate({screen:"chat",target:{cwd:session.cwd,sessionFile:session.sessionFile}});}}>返回当前会话</button></p>}
     <h2>最近使用</h2>{recents().length?<div className="row-list">{recents().map(cwd=><button key={cwd} className="nav-row" onClick={()=>navigate({screen:"sessions",cwd})}><Icon slot="ui.folder"/><span title={cwd}>{cwd}</span><Icon slot="ui.arrowRight" size={16}/></button>)}</div>:<p className="muted">还没有使用过目录。</p>}
@@ -34,7 +36,9 @@ export function BrowseScreen({cwd}:{cwd?:string}){
   const loader=useCallback((signal:AbortSignal)=>api.browse(cwd??"~",signal),[cwd]);
   const {data,error,loading}=useRequest(loader);
   return <main className="page read-width" id="screen-browse"><h1>选择工作目录</h1><Status loading={loading} error={error}/>
-    <div className="page-actions"><button className="ui-btn" onClick={()=>navigate({screen:"browse",cwd:"/mnt/c"})}>Windows · /mnt/c</button></div>
+    <div className="page-actions"><button className="ui-btn root-chip" aria-haspopup="menu" onClick={()=>navigate({screen:"browse",cwd:"/mnt/c"})}>
+      Windows · /mnt/c<Icon slot="ui.arrowRight" size={14}/>
+    </button></div>
     {data&&<><p className="path-bar">{data.path}</p><div className="row-list">
       {data.parent&&<button className="nav-row" onClick={()=>navigate({screen:"browse",cwd:data.parent??"/"})}><Icon slot="ui.arrowLeft"/>上级目录</button>}
       {data.dirs.map(dir=><button className="nav-row" key={dir} onClick={()=>navigate({screen:"browse",cwd:`${data.path.replace(/\/$/,"")}/${dir}`})}><Icon slot="ui.folder"/><span>{dir}</span><Icon slot="ui.arrowRight" size={16}/></button>)}

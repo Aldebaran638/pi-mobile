@@ -1,5 +1,8 @@
 .cockpit { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; overflow-wrap: anywhere; font-size: 14px; font-variant-numeric: tabular-nums; }
 .cockpit h1 { font-size: 23px; margin: 8px 0; }
+/* 筛选区四行用同一套列宽，标签与控件各自对齐。 */
+.cp-filter { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: var(--sp-2); }
+.cp-filter > input, .cp-filter > select { width: 100%; min-width: 0; }
 .cp-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
 .cp-box { padding: 14px 14px 0; background: var(--surface-1); border: 1px solid var(--border); border-radius: 16px; }
 .cp-overview { background: linear-gradient(120deg,var(--accent-soft),var(--surface-1)); }
