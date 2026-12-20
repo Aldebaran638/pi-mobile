@@ -17,7 +17,7 @@ function Node({item,sessionFile,retry,retryFrom,pendingUser,deliveries}:{item:Fl
     </article>;
     case "user":return <UserMessage item={item} sessionFile={sessionFile} pending={!!pendingUser&&item.historyId===pendingUser}/>;
     case "thinking":return <ThinkingBlock {...item} sessionFile={sessionFile}/>;
-    case "tool":return <ToolCard tool={item}/>;
+    case "tool":return <ToolCard tool={item} sessionFile={sessionFile}/>;
     case "bash":return <BashCard item={item}/>;
     case "compaction":case "branch":return <SummaryCard branch={item.kind==="branch"} summary={item.summary} tokens={item.tokensBefore} sessionFile={sessionFile}/>;
     case "custom":return <CustomCard item={item} sessionFile={sessionFile}/>;

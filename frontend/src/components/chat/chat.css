@@ -18,7 +18,11 @@
 .flow-node > * { min-height: 0; overflow: hidden; }
 @keyframes flow-enter { from { grid-template-rows: 0fr; opacity: 0; transform: translateY(var(--sp-2)); } }
 .flow-node[data-enter="live"] { animation: flow-enter var(--dur-enter) var(--ease-out-soft) backwards; }
-.assistant-bubble, /* A referenced Skill is a small chip with its name; the injected body never sits in the bubble. */
+.assistant-bubble, /* 聊天里交付的应用：一行入口，点开才占屏。 */
+.chat-app-card { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; margin: var(--sp-1) 0; }
+.chat-app-open { display: inline-flex; align-items: center; gap: var(--sp-1); min-block-size: 32px; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); color: var(--text); }
+.chat-app-open:active { transform: scale(.97); }
+/* A referenced Skill is a small chip with its name; the injected body never sits in the bubble. */
 .skill-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-block-end: var(--sp-1); }
 .skill-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-block-size: 32px; padding: 2px var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface-1); font-size: .78rem; }
 .skill-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

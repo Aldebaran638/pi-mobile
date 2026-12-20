@@ -53,6 +53,7 @@ export function createApi(getToken: () => string, request: typeof fetch = (...ar
     revertTaskApp: (sessionFile:string,taskId:string,hash:string)=>json("/api/apps/task-app/revert",
       z.object({current:z.object({hash:z.string(),at:z.string(),size:z.number()}),versions:z.array(z.object({hash:z.string(),at:z.string(),size:z.number()}))}),
       {body:{sessionFile,taskId,hash}}),
+    openChatApp: (sessionFile:string,appId:string)=>json("/api/apps/chat-app/ticket",z.object({ticket:z.string()}),{body:{sessionFile,appId}}),
     openTaskApp: (sessionFile:string,taskId:string)=>json("/api/apps/task-app/ticket",z.object({ticket:z.string(),url:z.string()}),{body:{sessionFile,taskId}}),
     sessionSkillTrash: (payload:{sessionFile:string;name:string;file?:string})=>json(query("/api/apps/tools",{sessionFile:payload.sessionFile}),sessionToolsSchema,{body:{skillName:payload.name,skillTrash:true,...(payload.file?{skillFile:payload.file}:{})}}),
     sessionRequests: (sessionFile:string|undefined,signal?:AbortSignal)=>json(sessionFile?query("/api/apps/tools",{sessionFile,view:"requests",environment:"host"}):query("/api/apps/tools",{view:"requests",environment:"host"}),sessionRequestsSchema,{signal}),

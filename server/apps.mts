@@ -59,7 +59,7 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 		|| req.headers["sec-fetch-site"] === "cross-site") return { code: 403, body: { error: "来源不允许" } };
 	const login = req.method === "POST" && url.pathname === "/api/apps/cockpit/login";
 	const write = login || req.method === "POST" && url.pathname === "/api/apps/cockpit/change";
-	if ((!write && req.method !== "GET" && !(req.method === "POST" && (url.pathname === "/api/apps/aiusage/backfill" || url.pathname === "/api/apps/network" || url.pathname === "/api/apps/prompts" || url.pathname === "/api/apps/tools" || url.pathname === "/api/apps/skills" || url.pathname === "/api/apps/ideas/file" || url.pathname === "/api/apps/task-app/ticket" || url.pathname === "/api/apps/task-app/revert"))) || (url.search && url.pathname !== "/api/apps/aiusage" && url.pathname !== "/api/apps/prompts" && url.pathname !== "/api/apps/network" && url.pathname !== "/api/apps/tools" && url.pathname !== "/api/apps/skills" && url.pathname !== "/api/apps/ideas/file" && url.pathname !== "/api/apps/task-app" && url.pathname !== "/api/apps/task-app/versions")) return { code: 400, body: { error: "请求不支持" } };
+	if ((!write && req.method !== "GET" && !(req.method === "POST" && (url.pathname === "/api/apps/aiusage/backfill" || url.pathname === "/api/apps/network" || url.pathname === "/api/apps/prompts" || url.pathname === "/api/apps/tools" || url.pathname === "/api/apps/skills" || url.pathname === "/api/apps/ideas/file" || url.pathname === "/api/apps/task-app/ticket" || url.pathname === "/api/apps/task-app/revert" || url.pathname === "/api/apps/chat-app/ticket"))) || (url.search && url.pathname !== "/api/apps/aiusage" && url.pathname !== "/api/apps/prompts" && url.pathname !== "/api/apps/network" && url.pathname !== "/api/apps/tools" && url.pathname !== "/api/apps/skills" && url.pathname !== "/api/apps/ideas/file" && url.pathname !== "/api/apps/task-app" && url.pathname !== "/api/apps/task-app/versions" && url.pathname !== "/api/apps/chat-app")) return { code: 400, body: { error: "请求不支持" } };
 	const apps = enabledApps(mode, grantPath);
 	if (url.pathname === "/api/apps") return { code: 200, body: { apps } };
 	if (url.pathname === "/api/apps/network") {
@@ -228,6 +228,26 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 		} catch (error) {
 			return { code: 400, body: { error: error instanceof Error ? error.message : String(error) } };
 		}
+	}
+	if (url.pathname === "/api/apps/chat-app/ticket") {
+		// A page the conversation made for itself: same one-time ticket, no token inside the frame.
+		if (mode !== "authenticated") return { code: 401, body: { error: "需要鉴权" } };
+		const body = await readJson(req);
+		if (!body) return { code: 400, body: { error: "请求格式不对" } };
+		const found = lookup?.(typeof body.sessionFile === "string" ? body.sessionFile : "");
+		if (!found) return { code: 409, body: { error: "会话未打开，先在手机上打开这个会话" } };
+		const cwd = found.session.sessionManager.getHeader()?.cwd ?? "";
+		const appId = typeof body.appId === "string" ? body.appId : "";
+		if (!cwd || !/^[A-Za-z0-9_-]{1,64}$/.test(appId)) return { code: 400, body: { error: "应用名不合法" } };
+		const file = pathMod.join(cwd, ".pi", "apps", appId, "app.html");
+		if (!fs.existsSync(file)) return { code: 404, body: { error: "这个应用还没有页面" } };
+		return { code: 200, body: { ticket: issueAppTicket(file) } };
+	}
+	if (url.pathname === "/api/apps/chat-app") {
+		const file = consumeAppTicket(url.searchParams.get("ticket") ?? "");
+		if (!file) return { code: 404, body: { error: "这个链接已失效，请重新打开" } };
+		return { code: 200, body: fs.readFileSync(file, "utf8"), type: "text/html; charset=utf-8",
+			headers: { "Content-Security-Policy": "sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" } };
 	}
 	if (url.pathname === "/api/apps/task-app/ticket") {
 		// The frame gets a one-time ticket instead of the API token; the page runs without it.

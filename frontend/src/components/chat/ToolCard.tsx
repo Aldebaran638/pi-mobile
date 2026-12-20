@@ -5,6 +5,7 @@ import {object,text} from "../../domain/chatModel";
 import {diffLines} from "../../domain/diff";
 import {Icon} from "../common/Icon";
 import {Disclosure} from "../common/Disclosure";
+import {ChatAppCard,appMarkers} from "./ChatAppCard";
 
 const CLIP=240;
 export function CollapsibleOutput({children}:{children:ReactNode}){
@@ -53,17 +54,20 @@ function ToolStatus({state}:{state:"running"|"ok"|"error"}){
   return <span className={`status ${state}`} data-tool-status={state} aria-label={state==="running"?"执行中":state==="ok"?"成功":"失败"}><Icon slot={state==="running"?"ui.toolRunning":state==="ok"?"ui.toolOk":"ui.toolError"} size={15}/></span>;
 }
 const labels:Record<string,string>={bash:"Bash",read:"读取",edit:"编辑",write:"写入",grep:"搜索",find:"查找",ls:"列目录"};
-export function ToolCard({tool}:{tool:Tool}){
+export function ToolCard({tool,sessionFile}:{tool:Tool;sessionFile?:string}){
   const ref=useRef<HTMLSpanElement>(null), running=useMinimumCycle(ref,tool.status==="running",tool.animate);
   const status=running?"running":tool.status;
   const args=object(tool.args), command=text(args?.command), description=text(args?.description);
   const details=object(tool.details), diff=text(details?.diff);
+  // 工具结果里带了应用标记时，消息里出现的是一张卡片，而不是那行标记与整段路径。
+  const apps=sessionFile?appMarkers(tool.output??""):[];
   const summary=command?command.replace(/\s+/g," "):description||text(args?.path)||text(args?.pattern)||text(args?.action);
   const icon=["read","edit","write","grep","find","ls","bash"].includes(tool.name)?tool.name:"default";
   return <Disclosure className={`tool-exec ${status}${tool.parentToolCallId?" nested-tool":""}`} summary={<>
     <span ref={ref}><Icon slot={`tool.${icon}`} size={16} className={running&&tool.animate?"ic tool-motion":"ic"}/></span>
     <span className="tool-label">{labels[tool.name]??tool.name}</span><span className="tool-args">{summary}</span><ToolStatus state={status}/>
   </>}>
+    {apps.map(app=><ChatAppCard key={`${app.name}-${app.hash}`} {...app} sessionFile={sessionFile!}/>)}
     <CollapsibleOutput>{command&&<pre className="tool-cmd">{command}</pre>}{diff?<pre className="diff">{diffLines(diff).map((line,index)=><span key={index} data-diff={line.kind}>{line.text}{"\n"}</span>)}</pre>:<pre className="tool-out">{tool.output||(tool.status==="running"?"":"(无输出)")}</pre>}</CollapsibleOutput>
   </Disclosure>;
 }

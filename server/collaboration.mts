@@ -114,7 +114,8 @@ export function appWriteAction(projectRoot: string, checklist: { recordApp(sessi
 			const params = input as Static<typeof APP_WRITE>;
 			if (params.scope === "chat") {
 				const stored = writeChatApp(projectRoot, params.target, params.html);
-				return `已保存应用 ${params.target}（${Math.round(stored.size / 1024)}KB，哈希 ${stored.hash}）：${stored.path}`;
+				// The marker is how the phone finds this page in the transcript: one card, not a path dump.
+				return `已保存应用 ${params.target}（${Math.round(stored.size / 1024)}KB，哈希 ${stored.hash}）：${stored.path}\n<app name="${params.target}" hash="${stored.hash}" />`;
 			}
 			const stored = writeTaskApp(projectRoot, params.target, params.html);
 			// The task record references the hash; the source stays in the task's own folder.
