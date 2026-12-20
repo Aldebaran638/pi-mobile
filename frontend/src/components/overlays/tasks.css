@@ -70,6 +70,14 @@
 .task-panel .task-rows { min-height: 200px; }
 .task-panel .task-form { flex: none; }
 .task-panel:has(.task-form) .task-run,.task-panel:has(.task-form) .task-filter { display: none; }
+/* A finished idea is struck through on the row itself, not only in the button that toggles it. */
+.task-description.is-done { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.idea-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.idea-dot.on { background: var(--green); }
+.idea-dot.off { background: var(--muted); opacity: .5; }
+.idea-archive { border-top: 1px solid var(--border); padding-top: var(--sp-2); }
+.idea-archive > summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
+.task-row.is-archived { opacity: .72; }
 .idea-panel { display: flex; flex-direction: column; gap: var(--sp-3); }
 .idea-panel>* { flex-shrink: 0; }
 .idea-panel .task-line { padding-block: var(--sp-2); }

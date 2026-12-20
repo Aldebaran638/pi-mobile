@@ -9,6 +9,8 @@ export interface IdeaItem {
 	text: string;
 	/** Finished ideas stay listed (struck through); they are not removed. */
 	done?: boolean;
+	/** Archived ideas leave the main list but stay recoverable: accepted (done with) or discarded. */
+	archived?: "accepted" | "discarded";
 	createdAt?: number;
 }
 
@@ -59,6 +61,7 @@ export function readIdeas(cwd: string): IdeaPool {
 		const row = entry as Record<string, unknown>;
 		if (typeof row.id !== "string" || typeof row.text !== "string") continue;
 		clean.push({ id: row.id, text: row.text, ...(row.done === true ? { done: true } : {}),
+			...(row.archived === "accepted" || row.archived === "discarded" ? { archived: row.archived } : {}),
 			...(typeof row.createdAt === "number" ? { createdAt: row.createdAt } : {}) });
 	}
 	return { revision: revisionOf(clean), items: clean };
@@ -81,7 +84,9 @@ export function saveIdeas(cwd: string, items: IdeaItem[], expectRevision?: strin
 		const id = item.id || randomUUID();
 		if (seen.has(id)) throw new Error(`灵感 id 重复：${id}`);
 		seen.add(id);
-		return { id, text, ...(item.done === true ? { done: true } : {}), ...(item.createdAt ? { createdAt: item.createdAt } : {}) };
+		return { id, text, ...(item.done === true ? { done: true } : {}),
+			...(item.archived === "accepted" || item.archived === "discarded" ? { archived: item.archived } : {}),
+			...(item.createdAt ? { createdAt: item.createdAt } : {}) };
 	});
 	const current = readIdeas(cwd);
 	if (expectRevision !== undefined && expectRevision !== current.revision) {

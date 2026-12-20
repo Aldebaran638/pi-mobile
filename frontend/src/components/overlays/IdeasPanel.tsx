@@ -19,6 +19,9 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
   const {data,remote,request,dirty,error}=state;
   if(state.cwd!==cwd||!data)return <p className="muted">{error??"正在读取灵感…"} {error&&<button className="ui-btn" onClick={()=>openIdeas(cwd,sessionFile,send)}>重新读取</button>}</p>;
   const {items}=data;
+  // Archived ideas leave the working list but stay reachable below it.
+  const active=items.filter(item=>!item.archived);
+  const archived=items.filter(item=>item.archived);
   const chosen=items.filter(item=>selected.some(row=>row.id===item.id&&row.text===item.text));
   const stale=editing&&items.find(row=>row.id===editing.id)?.text!==editing.original;
   function save(next:typeof items){
@@ -45,14 +48,31 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
     {remote&&<details><summary>同步冲突 · 查看服务器版本</summary>{remote.items.map(item=><p key={item.id}>{item.text}</p>)}
       <button className="ui-btn danger" onClick={()=>storeIdeas(remote,false)}>放弃本机改动，使用服务器版本</button></details>}
     {!!chosen.length&&<button className="ui-btn primary" disabled={!!pending||!!remote||!!request||!!error||dirty||connection!=="online"} onClick={discuss}>{pending?"请先核对待发消息":`交给 AI 讨论 · ${chosen.length} 条`}</button>}
-    {!items.length&&<p className="muted">这里还没有灵感。保存后可以再编辑、勾选和讨论。</p>}
-    {items.map(item=><div className="task-row" key={item.id}>
-      <label className="task-line"><input type="checkbox" checked={chosen.includes(item)} onChange={e=>setSelected(e.target.checked?[...chosen,item]:chosen.filter(row=>row!==item))}/><span className="task-description">{item.text}</span></label>
+    {!active.length&&!archived.length&&<p className="muted">这里还没有灵感。保存后可以再编辑、勾选和讨论。</p>}
+    {active.map(item=><div className="task-row" key={item.id}>
+      <label className="task-line">
+        <input type="checkbox" checked={chosen.includes(item)} onChange={e=>setSelected(e.target.checked?[...chosen,item]:chosen.filter(row=>row!==item))}/>
+        <span className={`idea-dot ${item.done?"off":"on"}`} aria-hidden/>
+        <span className={`task-description${item.done?" is-done":""}`}>{item.text}</span>
+      </label>
       <fieldset disabled={!!editing||!!remote||!!request} className="task-nav">
-        <button onClick={()=>save(items.map(row=>row.id===item.id?{...row,done:!row.done}:row))}>{item.done?"已完成":"未完成"}</button>
+        <button onClick={()=>save(items.map(row=>row.id===item.id?{...row,done:!row.done}:row))}>{item.done?"标记未完成":"标记完成"}</button>
         <button onClick={()=>{setEditing({id:item.id,original:item.text});setText(item.text);}} disabled={!!text}>编辑</button>
+        <button onClick={()=>save(items.map(row=>row.id===item.id?{...row,archived:"accepted"}:row))} disabled={!!text}>采纳</button>
+        <button onClick={()=>save(items.map(row=>row.id===item.id?{...row,archived:"discarded"}:row))} disabled={!!text}>作废</button>
         {deleting===item.id?<><button onClick={()=>setDeleting(undefined)}>取消</button><button onClick={()=>save(items.filter(row=>row!==item))}>确认删除</button></>:<button disabled={!!text} onClick={()=>setDeleting(item.id)}>删除</button>}
       </fieldset>
     </div>)}
+    {!!archived.length&&<details className="idea-archive">
+      <summary>归档 · {archived.length} 条</summary>
+      {archived.map(item=><div className="task-row is-archived" key={item.id}>
+        <span className={`idea-dot ${item.archived==="accepted"?"on":"off"}`} aria-hidden/>
+        <span className={`task-description${item.done?" is-done":""}`}>{item.archived==="accepted"?"已采纳":"已作废"} · {item.text}</span>
+        <fieldset disabled={!!remote||!!request} className="task-nav">
+          <button onClick={()=>save(items.map(row=>row.id===item.id?{...row,archived:undefined}:row))}>还原</button>
+          <button onClick={()=>save(items.filter(row=>row!==item))}>删除</button>
+        </fieldset>
+      </div>)}
+    </details>}
   </div>;
 }
