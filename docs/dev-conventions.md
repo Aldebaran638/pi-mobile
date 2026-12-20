@@ -216,3 +216,21 @@
 - 前端改动**不需要**跑后端回归：那 160 多个段和界面代码无关。
 - `PI_QUICK=1` 会跳过浏览器段，输出里明确写「是按 0 计入的 SKIP，不是真跑过」；发布前必须再用 L3 跑一次。
 - 启动任何回归前先 `bash -n run-test.sh`：我曾在统计行漏一个引号，白跑 15 分钟才在最后炸出来。
+
+### 8.1 按改动选段，别用全量代替判断
+
+155 个后端段每段约 4.6 秒（各自起服务、跑真实会话），所以全量本来就该是十几分钟——并行只省掉了浏览器段那部分。发布前也不该一律全量，按改到的东西选段即可：
+
+| 改了什么 | 跑这些 |
+|---|---|
+| 只改前端组件/样式 | `bash test/front.sh`（9 秒）；动了界面再 `--ui 那一屏`（+13 秒） |
+| 任务表 / 清单 / 催促 / 归档 | `test/checklist-test` `test/plan-tools-test` `test/task-nudge-test` `test/task-stall-test` `test/task-export-test` + `--ui task-panel` |
+| 灵感池 | `test/ideas-store-test` `test/ideas-migrate-test` `test/ideas-ws-test` + `--ui`（若有界面改动） |
+| Skill | `test/skill-*.mts` 系列 + `--ui skills/session-skills/chip` |
+| 计划 / 审阅 / 模型切换 | `test/plan-*.mts` `test/plan-sync-test` `test/plan-model-sync-test` |
+| 提问 / 权限 / 协作 | `test/question-*.mts` `test/collab-test` `test/permission-*` |
+| 会话恢复 / 压缩 / 回退 / 队列 | `test/multi-state-test` `test/compaction-*` `test/rollback-crash-test` `test/queue-*` |
+| `server/server.mts`（单端口路由） | 以上按受影响面尽量齐全，或直接 `PI_QUICK=1` |
+| 发布前 | 受影响面 + `test/front.sh`；全量只在改动跨模块或动了 server.mts 时 |
+
+单段跑法：`node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/xxx-test.mts`
