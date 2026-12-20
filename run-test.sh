@@ -187,6 +187,8 @@ node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/
 SKILLCMD=$?
 node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/skill-disable-kinds-test.mts
 SKILLKINDS=$?
+node --experimental-strip-types test/task-app-test.mts
+TASKAPP=$?
 node --experimental-strip-types test/ideas-store-test.mts
 IDEASSTORE=$?
 node --experimental-strip-types test/ideas-migrate-test.mts
@@ -331,6 +333,7 @@ echo "chip-ui:    $([ ${CHIPUI:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $CHI
 echo "sidebar-ui:  $([ ${SIDEBARUI:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $SIDEBARUI)")
 echo "motion-audit:$([ ${MOTION:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $MOTION)")
 echo "skill-kinds:$([ ${SKILLKINDS:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $SKILLKINDS)")
+echo "task-app:   $([ ${TASKAPP:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $TASKAPP)")
 echo "ideas-store:$([ ${IDEASSTORE:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $IDEASSTORE)")
 echo "ideas-migrate:$([ ${IDEASMIGRATE:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $IDEASMIGRATE)")
 echo "ideas-ws:   $([ ${IDEASWS:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $IDEASWS)")"
@@ -412,6 +415,7 @@ SUITE_STAGES=(
 	"sidebar-ui ${SIDEBARUI:-0}"
 	"motion-audit ${MOTION:-0}"
 	"skill-kinds ${SKILLKINDS:-0}"
+	"task-app ${TASKAPP:-0}"
 	"ideas-store ${IDEASSTORE:-0}"
 	"ideas-migrate ${IDEASMIGRATE:-0}"
 	"ideas-ws ${IDEASWS:-0}"

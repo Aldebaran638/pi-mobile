@@ -35,6 +35,7 @@ import { wireTrace } from "./trace-wiring.mts";
 import { wireRequestInspection } from "./request-wiring.mts";
 import { Checklist } from "./checklist.mts";
 import { skillRoots, writeSkill } from "./skill-store.mts";
+import { writeTaskApp } from "./task-app.mts";
 import type { Handoff } from "./handoff.mts";
 
 const NOTIFICATION = "terminal-command-finished";
@@ -84,6 +85,13 @@ const WRITE = Type.Object(
 	},
 	{ additionalProperties: false },
 );
+const APP_WRITE = Type.Object(
+	{
+		taskId: Type.String({ minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9_-]+$" }),
+		html: Type.String({ minLength: 1, maxLength: 262_144 }),
+	},
+	{ additionalProperties: false },
+);
 const SKILL_WRITE = Type.Object(
 	{
 		scope: Type.Union([Type.Literal("user"), Type.Literal("project")]),
@@ -94,6 +102,19 @@ const SKILL_WRITE = Type.Object(
 	},
 	{ additionalProperties: false },
 );
+
+/** Store the interactive page attached to one task; validation errors name the line so the model can fix it. */
+export function appWriteAction(projectRoot: string): ToolUseAction {
+	return {
+		description: "Attach a self-contained interactive HTML page to one task (the task's expected result). The page runs in a sandbox: it cannot reach the network or read session files. Write the source here, never into the chat. Validation reports the line number when the HTML or its scripts are broken.",
+		parameters: APP_WRITE,
+		execute: (input) => {
+			const params = input as Static<typeof APP_WRITE>;
+			const stored = writeTaskApp(projectRoot, params.taskId, params.html);
+			return `已保存任务 ${params.taskId} 的应用（${Math.round(stored.size / 1024)}KB，哈希 ${stored.hash}）：${stored.path}`;
+		},
+	};
+}
 
 /** Create or replace one Skill from an explicit instruction, recording an ai version; refused in plan mode. */
 export function skillWriteAction(projectRoot: string, agentDir: string, collaboration: { active: boolean }): ToolUseAction {
@@ -423,6 +444,7 @@ export class MobileCollaboration {
 				},
 			}],
 			["skill.write", skillWriteAction(projectRoot, this.agentDir, this.collaboration)],
+			["app.write", appWriteAction(projectRoot)],
 		["skill.draft", skillDraftAction(this.collaboration)],
 		]);
 		if (handoff.managed) {
