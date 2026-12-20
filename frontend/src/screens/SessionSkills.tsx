@@ -36,7 +36,8 @@ export default function SessionSkills({sessionFile}:{sessionFile:string}){
 			`已写回 ${editing.name} 的正文，所有会话共用`).then(()=>setEditing(undefined)); };
 	const remove=(name:string,file:string)=>void act(()=>api.sessionSkillTrash({sessionFile,name,file}),`已把 ${name} 移进回收站`);
 
-	return <section className="screen session-skills">
+	// Same reading column as every other screen: without the page wrapper the heading hugs the edge.
+	return <main className="page read-width session-skills">
 		<header className="screen-head">
 			<h1>这个会话的 Skill</h1>
 			<p>按目录生效：项目的 Skill 只属于这个项目，个人的对所有目录生效。同名时项目那行生效，另一行仍在。</p>
@@ -48,7 +49,8 @@ export default function SessionSkills({sessionFile}:{sessionFile:string}){
 			<ul className="skill-list">
 				{skills.skills.map(skill=>{
 					const disabled=!!skill.disabled;
-					return <li key={skill.filePath}>
+					// A covered row stays listed but steps back: it is real, it is simply not the one that loads.
+					return <li key={skill.filePath} className={skill.coveredBy?"is-covered":undefined}>
 						<div className="skill-line">
 							<span className={`prompt-dot ${disabled?"off":"on"}`} aria-hidden/>
 							<strong>{skill.name}</strong>
@@ -58,7 +60,7 @@ export default function SessionSkills({sessionFile}:{sessionFile:string}){
 							{disabled&&<span className="skill-badge">本会话已停用</span>}
 						</div>
 						<p className="muted skill-desc">{skill.description}</p>
-						{skill.coveredBy&&<p className="muted skill-path">生效的是：{skill.coveredBy}</p>}
+						{skill.coveredBy&&<p className="muted skill-path">生效的是同名的{skill.coveredBy.includes("/.pi/skills/")?"项目":"个人"} Skill</p>}
 						{skill.attachments.map(group=><p key={group.folder} className="muted skill-path">{group.folder}：{group.files.join("、")}</p>)}
 						<div className="skill-actions">
 							<button type="button" className="ui-btn" disabled={busy} onClick={()=>void openEditor(skill.name,skill.filePath)}>改正文</button>
@@ -78,5 +80,5 @@ export default function SessionSkills({sessionFile}:{sessionFile:string}){
 				})}
 			</ul>
 		</>}
-	</section>;
+	</main>;
 }

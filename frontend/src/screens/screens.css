@@ -118,6 +118,7 @@
 .skill-line > strong { flex: 0 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
 .skill-line > span { flex: 0 1 auto; }
 .skill-list > li > .skill-actions { margin-inline-start: auto; }
+.session-skills li.is-covered { opacity: .62; }
 .skill-badge { flex: none; font-size: .7rem; padding: 1px var(--sp-1); border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent); }
 .skill-check { display: flex; align-items: center; gap: var(--sp-2); font-size: .85rem; color: var(--muted); margin-block: var(--sp-2); }
 .skill-body { margin: var(--sp-2) 0; padding: var(--sp-2); background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--mono); font-size: .78rem; white-space: pre-wrap; overflow-wrap: anywhere; max-block-size: 40vh; overflow: auto; }
