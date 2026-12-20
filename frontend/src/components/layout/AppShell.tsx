@@ -4,7 +4,7 @@ import {useAuthStore,useNavigationStore} from "../../store/stores";
 import {useVisualViewport} from "../../hooks/useVisualViewport";
 import {setMode,useTheme} from "../../theme/themeEngine";
 import {Icon} from "../common/Icon";
-import {IconButton} from "../common/IconButton";
+import {IconButton} from "../../components/common/IconButton";
 import {SidebarLists} from "./SidebarLists";
 import {PageBackdrop} from "./PageBackdrop";
 import "./layout.css";
@@ -33,7 +33,7 @@ export function AppShell({children,sidebar}:{children:ReactNode;sidebar?:ReactNo
 // 侧栏：顶部导航 + 列表（最近会话 / 活跃目录 / 当前目录）+ 应用。
 // 应用放最后并默认收起：目录与会话才是打开侧栏要找的东西。
 export function ShellNav({cwd,apps}:{cwd?:string;apps?:ReactNode}){
-  return <><header className="sidebar-header"><button className="icon-btn" aria-label="折叠导航" onClick={toggleSidebar}><Icon slot="ui.sidebar"/></button><strong>π Mobile</strong></header>
+  return <><header className="sidebar-header"><IconButton aria-label="折叠导航" onClick={toggleSidebar}><Icon slot="ui.sidebar"/></IconButton><strong>π Mobile</strong></header>
     <div className="sidebar-links">
       <button onClick={()=>navigate({screen:"browse"})}><Icon slot="ui.folder"/>选择工作目录</button>
       <button onClick={()=>navigate({screen:"sessions"})}><Icon slot="ui.chat"/>全部历史会话</button>

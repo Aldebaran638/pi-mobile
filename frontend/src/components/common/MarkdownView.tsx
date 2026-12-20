@@ -6,6 +6,7 @@ import {highlight,languageOf} from "../../domain/highlight";
 import {api} from "../../store/runtime";
 import {notify,useOverlayStore} from "../../store/stores";
 import {Icon} from "./Icon";
+import {IconButton} from "./IconButton";
 import './media.css';
 
 const imagePattern=/\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i;
@@ -86,7 +87,7 @@ function markdownComponents(sessionFile:string,deliveryFor?:DeliveryFor):Compone
     pre:({children})=>{
       const language=isValidElement<{className?:string}>(children)?children.props.className?.replace(/^language-/,"")??"":"";
       const code=plain(children);
-      return <div className="codeblock"><div className="codeblock-head"><span>{language||"代码"}</span><button className="icon-btn" aria-label="复制代码" onClick={()=>void navigator.clipboard?.writeText(code).then(()=>notify("已复制"),()=>notify("无法访问剪贴板"))}><Icon slot="ui.copy" size={16}/></button></div><pre><CodeBody code={code} language={language}/></pre></div>;
+      return <div className="codeblock"><div className="codeblock-head"><span>{language||"代码"}</span><IconButton aria-label="复制代码" onClick={()=>void navigator.clipboard?.writeText(code).then(()=>notify("已复制"),()=>notify("无法访问剪贴板"))}><Icon slot="ui.copy" size={16}/></IconButton></div><pre><CodeBody code={code} language={language}/></pre></div>;
     },
   };
 }

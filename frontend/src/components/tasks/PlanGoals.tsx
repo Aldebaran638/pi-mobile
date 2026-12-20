@@ -2,6 +2,7 @@ import {useState} from "react";
 import type {TaskBoard,Task} from "../../domain/taskBoard";
 import {api} from "../../store/runtime";
 import {Icon} from "../common/Icon";
+import {IconButton} from "../../components/common/IconButton";
 
 type Plan=NonNullable<TaskBoard["plan"]>;
 
@@ -62,7 +63,7 @@ export function PlanGoals({plan,rows,sessionFile}:{plan:NonNullable<TaskBoard["p
             <span className="chip"><Icon slot="ui.toolOk" size={14}/><b>{goal.acceptance.length}</b></span>
             {evidence.length>0&&<span className="chip"><Icon slot="ui.attach" size={14}/><b>{evidence.length}</b></span>}
           </span>
-          <button type="button" className="icon-btn" aria-label="展开" aria-expanded={expanded} onClick={()=>setOpen(expanded?undefined:index)}><Icon slot="ui.arrowDown" size={16}/></button>
+          <IconButton type="button"  aria-label="展开" aria-expanded={expanded} onClick={()=>setOpen(expanded?undefined:index)}><Icon slot="ui.arrowDown" size={16}/></IconButton>
         </div>
         {expanded&&<div className="task-controls">
           <ol className="task-steps">{goal.steps.map((step,i)=><li key={i}>{step}</li>)}</ol>

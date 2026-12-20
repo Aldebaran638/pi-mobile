@@ -5,6 +5,9 @@ import type {Task,TaskBoard,TaskChange} from "../../domain/taskBoard";
 import {api,send} from "../../store/runtime";
 import {useChatStore,useOverlayStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
+import {ModalSheet} from "../overlays/ModalSheet";
+import {ScreenLayer} from "../overlays/ScreenLayer";
+import {IconButton} from "../../components/common/IconButton";
 import {TaskArchive} from "../tasks/TaskArchive";
 import {TaskFlow} from "../tasks/TaskFlow";
 import {TaskForm,type Draft} from "../tasks/TaskForm";
@@ -119,21 +122,21 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
   };
   const proposals=board.plan?board.plan.requirements:undefined;
   const title=sub==="archive"?"已归档":sub==="manage"?"清单管理":"任务清单";
-  return <div className="overlay task-overlay" onClick={event=>{if(!draft&&event.target===event.currentTarget)close();}}>
-    <section className="task-panel" ref={root} tabIndex={-1} role="dialog" aria-label={title} aria-modal="true"
-      onKeyDown={event=>{if(event.key==="Escape"){event.stopPropagation();if(menu)setMenu(false);else if(draft)setDraft(undefined);else if(sub)setSub(undefined);else close();}}}>
+  return <>
+    <ModalSheet open onClose={()=>{if(!draft)close();}} overlayClassName="task-overlay" className="task-panel" label={title} panelRef={root} tabIndex={-1}
+    onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();if(menu)setMenu(false);else if(draft)setDraft(undefined);else if(sub)setSub(undefined);else close();}}}>
       <header className="task-head" ref={bar}>
-        {sub&&<button className="icon-btn" aria-label="返回清单" onClick={()=>setSub(undefined)}><Icon slot="ui.arrowLeft"/></button>}
+        {sub&&<IconButton aria-label="返回清单" onClick={()=>setSub(undefined)}><Icon slot="ui.arrowLeft"/></IconButton>}
         <h2>{title}</h2>
         {sub==="archive"?<span className="task-count num">{archived.length}</span>
           :sub?null:<span className="task-count num">{done} / {rows.length}</span>}
         <span className="spacer"/>
-        {!sub&&<button className="icon-btn task-run" aria-pressed={running} data-arming={arming} disabled={locked||(!running&&!canRun)}
+        {!sub&&<IconButton className="task-run" aria-pressed={running} data-arming={arming} disabled={locked||(!running&&!canRun)}
           aria-label={running?"暂停自动推进":arming?"确认开始":"自动推进"}
           title={running?"暂停":arming?"再点一次开始":paused?"继续":"自动推进"}
-          onClick={toggleRun}><Icon slot={running?"ui.pause":arming?"ui.toolOk":"ui.play"} size={18}/></button>}
-        {!sub&&<button className="icon-btn" aria-label="更多" aria-expanded={menu} onClick={()=>setMenu(!menu)}><Icon slot="ui.moreV"/></button>}
-        <button className="icon-btn" aria-label="关闭任务面板" onClick={close}><Icon slot="ui.x"/></button>
+          onClick={toggleRun}><Icon slot={running?"ui.pause":arming?"ui.toolOk":"ui.play"} size={18}/></IconButton>}
+        {!sub&&<IconButton aria-label="更多" aria-expanded={menu} onClick={()=>setMenu(!menu)}><Icon slot="ui.moreV"/></IconButton>}
+        <IconButton aria-label="关闭任务面板" onClick={close}><Icon slot="ui.x"/></IconButton>
         {menu&&!sub&&<div className="task-menu">
           <button aria-label="已归档" onClick={()=>{setMenu(false);setSub("archive");}}><Icon slot="ui.ports" size={16}/>已归档<span className="num">{archived.length}</span></button>
           <div className="task-menu-sep"/>
@@ -154,9 +157,9 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
             <button className="task-chip" aria-pressed={!filter} onClick={()=>{setGroup("");setExpanded(undefined);}}>全部</button>
             {keys.map(key=><button key={key} className="task-chip" aria-pressed={filter===key} onClick={()=>{setGroup(key);setExpanded(undefined);}}>{key}</button>)}
           </div>
-          <button type="button" className="icon-btn task-view-toggle" aria-pressed={view==="flow"}
+          <IconButton type="button" className="task-view-toggle" aria-pressed={view==="flow"}
             aria-label={view==="flow"?"看列表":"看依赖流程"} title={view==="flow"?"看列表":"看依赖流程"}
-            onClick={()=>setView(view==="flow"?"list":"flow")}><Icon slot={view==="flow"?"ui.checklist":"ui.ports"} size={16}/></button>
+            onClick={()=>setView(view==="flow"?"list":"flow")}><Icon slot={view==="flow"?"ui.checklist":"ui.ports"} size={16}/></IconButton>
         </fieldset>
         {dialog&&<button className="ui-btn task-dialog-hint" onClick={close}>会话有待回答问题，返回查看</button>}
         {error&&<small role="alert" className="error task-error">{error}</small>}
@@ -192,11 +195,11 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
         </fieldset>}
       </>}
       {draft&&!sub&&<TaskForm draft={draft} stale={!pending&&draft.revision!==revision} waiting={!!pending} save={save} cancel={()=>{setDraft(undefined);setError(undefined);}}/>}
-    </section>
+    </ModalSheet>
     {appError&&<p role="alert" className="error task-app-error">{appError}</p>}
-    {versions&&<div className="task-app-frame" role="dialog" aria-label="历史版本">
+    {versions&&<ScreenLayer className="task-app-frame" role="dialog">
       <header className="task-app-head"><strong>历史版本 · {versions.taskId}</strong>
-        <button className="icon-btn" aria-label="关闭历史版本" onClick={()=>setVersions(undefined)}><Icon slot="ui.x" size={16}/></button>
+        <IconButton aria-label="关闭历史版本" onClick={()=>setVersions(undefined)}><Icon slot="ui.x" size={16}/></IconButton>
       </header>
       <div className="task-app-versions">
         {versions.current&&<div className="task-app-version current"><span>当前</span><small>{versions.current.hash} · {Math.round(versions.current.size/1024)}KB</small></div>}
@@ -207,13 +210,13 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
           <button type="button" className="ui-btn" onClick={()=>void revertTo(version.hash)}>回退到此版</button>
         </div>)}
       </div>
-    </div>}
-    {appFrame&&<div className="task-app-frame" role="dialog" aria-label="任务应用">
+    </ScreenLayer>}
+    {appFrame&&<ScreenLayer className="task-app-frame" role="dialog">
       <header className="task-app-head"><strong>任务应用</strong>
-        <button className="icon-btn" aria-label="关闭应用" onClick={()=>setAppFrame(undefined)}><Icon slot="ui.x" size={16}/></button>
+        <IconButton aria-label="关闭应用" onClick={()=>setAppFrame(undefined)}><Icon slot="ui.x" size={16}/></IconButton>
       </header>
       {/* 沙箱只给脚本，不给同源：页面拿不到会话、存储或 token。 */}
       <iframe className="task-app-view" title="任务应用" src={appFrame.url} sandbox="allow-scripts" referrerPolicy="no-referrer"/>
-    </div>}
-  </div>;
+    </ScreenLayer>}
+  </>;
 }

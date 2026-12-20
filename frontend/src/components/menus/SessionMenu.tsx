@@ -4,6 +4,7 @@ import {closeSession,navigate,newSession,refreshSession,send} from "../../store/
 import {useChatStore,useOverlayStore} from "../../store/stores";
 import {useTheme} from "../../theme/themeEngine";
 import {Icon} from "../common/Icon";
+import {IconButton} from "../../components/common/IconButton";
 import {Popover} from "../overlays/Popover";
 import {ThemeGrid} from "../menus/ThemeGrid";
 
@@ -34,8 +35,8 @@ function SessionMenuBody({close,rename,tasks,inbox,prompts,requests,skills}:{clo
   const title=themes?"外观与主题":session?"会话选项":"主题与设置";
   return <Popover open onClose={close} id="menu-pop" className="session-menu" label={title}>
     <header className="modal-header">
-      {themes&&<button className="icon-btn" aria-label="返回菜单" onClick={()=>setThemes(false)}><Icon slot="ui.arrowLeft"/></button>}
-      <strong>{title}</strong><span className="spacer"/><button className="icon-btn" aria-label="关闭菜单" onClick={close}><Icon slot="ui.x"/></button>
+      {themes&&<IconButton aria-label="返回菜单" onClick={()=>setThemes(false)}><Icon slot="ui.arrowLeft"/></IconButton>}
+      <strong>{title}</strong><span className="spacer"/><IconButton aria-label="关闭菜单" onClick={close}><Icon slot="ui.x"/></IconButton>
     </header>
     {themes?<ThemeGrid/>:<>
       {session&&<>

@@ -1,5 +1,6 @@
 // 任务行：状态点、名称、计数图标与展开后的详情。拆出来是为了让 TaskPanel 保持在 300 行以内。
 import {Icon} from "../common/Icon";
+import {IconButton} from "../../components/common/IconButton";
 import {api} from "../../store/runtime";
 import type {Task,TaskBoard,TaskChange} from "../../domain/taskBoard";
 
@@ -33,7 +34,7 @@ export function TaskRow({sessionFile,item,children,rows,history,expanded,toggle,
         {!!item.acceptance?.length&&<span className="chip" data-kind="acc" aria-label={`验收 ${item.acceptance.length}`}><Icon slot="ui.toolOk" size={14}/><b>{item.acceptance.length}</b></span>}
         {evidence.length>0&&<span className="chip" data-kind="proof" aria-label={`证据 ${evidence.length}`}><Icon slot="ui.attach" size={14}/><b>{evidence.length}</b></span>}
       </span>
-      <button type="button" className="icon-btn" aria-label={`展开 ${id}`} aria-expanded={expanded} onClick={toggle}><Icon slot="ui.arrowDown" size={16}/></button>
+      <IconButton type="button"  aria-label={`展开 ${id}`} aria-expanded={expanded} onClick={toggle}><Icon slot="ui.arrowDown" size={16}/></IconButton>
     </div>
     {/* 展开用 0fr/1fr 过渡，不用条件渲染硬切；内容常驻，收起时高度为 0。 */}
     <div className={`task-collapse${expanded?" open":""}`} aria-hidden={!expanded}><div className="task-collapse-inner"><div className="task-controls">

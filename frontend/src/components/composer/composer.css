@@ -181,7 +181,7 @@
 .q-file { display: inline-flex; align-items: center; gap: var(--sp-1); max-width: 100%; padding: 1px var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); color: var(--muted); font-size: .74rem; }
 .q-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q-file small { color: var(--muted); }
-.drop-veil { animation: fade-in var(--dur-fast) var(--ease-out-soft) backwards; pointer-events: none; position: fixed; z-index: var(--z-overlay); display: grid; place-content: center; justify-items: center; inset: 0; background: var(--overlay-scrim); color: var(--text); }
+.drop-veil { animation: fade-in var(--dur-fast) var(--ease-out-soft) backwards; pointer-events: none; display: grid; place-content: center; justify-items: center; inset: 0; background: var(--overlay-scrim); color: var(--text); }
 
 /* The @ panel sits above the composer, inside it, so it never moves the page. */
 .skill-panel { position: absolute; left: 0; right: 0; bottom: calc(100% + var(--sp-1)); z-index: var(--z-pop); max-height: 44dvh; overflow-y: auto; padding: var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-1); box-shadow: var(--shadow-md); }

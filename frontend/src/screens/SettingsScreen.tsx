@@ -3,6 +3,7 @@ import {bindingFromEvent,conflicting,defaultBindings,shortcutMeta,type Bindings,
 import {navigate} from "../store/runtime";
 import {requestBindings,resetAllBindings,setBinding,useShortcutsStore} from "../store/shortcuts";
 import {Icon} from "../components/common/Icon";
+import {IconButton} from "../components/common/IconButton";
 import "./settings.css";
 
 // 快捷键录制：按下组合键即回写 shortcuts.json；Esc 取消，单独按修饰键不算。
@@ -59,9 +60,9 @@ export function SettingsScreen(){
             </div>
             <kbd className="shortcut-key" aria-label={`${entry.name} 的当前快捷键`}>{active?"按下组合键…":value}</kbd>
             <button className="ui-btn shortcut-record" onClick={()=>active?recorder.cancel():recorder.start(entry.id)}>{active?"取消":"录制"}</button>
-            <button className="icon-btn shortcut-reset" aria-label={`恢复 ${entry.name} 的默认快捷键`} title={`恢复默认（${defaultBindings[entry.id]}）`} disabled={!custom} onClick={()=>{
+            <IconButton className="shortcut-reset" aria-label={`恢复 ${entry.name} 的默认快捷键`} title={`恢复默认（${defaultBindings[entry.id]}）`} disabled={!custom} onClick={()=>{
               setBinding(entry.id,defaultBindings[entry.id]);recorder.cancel();
-            }}><Icon slot="refresh" size={16}/></button>
+            }}><Icon slot="refresh" size={16}/></IconButton>
           </li>;
         })}
       </ul>

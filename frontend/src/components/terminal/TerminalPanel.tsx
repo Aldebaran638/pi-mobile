@@ -6,6 +6,7 @@ import {useVisualViewport} from "../../hooks/useVisualViewport";
 import {createPortal} from "react-dom";
 import {useStickToBottom} from "../../hooks/useStickToBottom";
 import {Icon} from "../common/Icon";
+import {IconButton} from "../../components/common/IconButton";
 import {ModalSheet} from "../overlays/ModalSheet";
 import type {Terminal} from "../../domain/protocol";
 
@@ -32,7 +33,7 @@ function TerminalOutput({text,empty}:{text:string;empty:string}){
   const runs=useMemo(()=>parseAnsi(text.length>PARSE_LIMIT?text.slice(-PARSE_LIMIT):text),[text]);
   return <div className="tm-body-wrap">
     <div className="tm-body" ref={scroller} tabIndex={0} role="log"><div ref={inner}>{text?<pre>{runs.map((run,index)=><span key={index} className={runClass(run)}>{run.text}</span>)}</pre>:<p className="tm-empty-state">{empty}</p>}</div></div>
-    {!isStuck&&<button className="icon-btn tm-jump" aria-label="回到底部" title="回到底部" onClick={jump}><Icon slot="ui.arrowDown" size={16}/></button>}
+    {!isStuck&&<IconButton className="tm-jump" aria-label="回到底部" title="回到底部" onClick={jump}><Icon slot="ui.arrowDown" size={16}/></IconButton>}
   </div>;
 }
 
@@ -105,15 +106,15 @@ export function TerminalPanel({close,closing}:{close:()=>void;closing?:boolean})
   return createPortal(<ModalSheet open closing={closing} onClose={close} id="term-modal" style={{height}} overlayClassName="term-overlay" label="后台终端">
       <header className="modal-header">
         {term
-          ? <button className="icon-btn" aria-label="返回终端列表" title="返回终端列表" onClick={back}><Icon slot="ui.arrowLeft"/></button>
+          ? <IconButton aria-label="返回终端列表" title="返回终端列表" onClick={back}><Icon slot="ui.arrowLeft"/></IconButton>
           : null}
         <span className="term-title">{term?.name??"后台终端"}</span>
         <span className="spacer"/>
         {term&&<>
-          <button className="icon-btn" aria-pressed={info} aria-label="终端信息" title="终端信息" onClick={()=>setInfo(!info)}><Icon slot="ui.info" size={18}/></button>
-          <button className={`icon-btn term-kill${armed?" armed":""}`} aria-label={armed?"再次点击确认结束终端":"结束终端"} title={armed?"再次点击确认结束终端":"结束终端"} onClick={kill}><Icon slot="ui.power" size={18}/></button>
+          <IconButton aria-pressed={info} aria-label="终端信息" title="终端信息" onClick={()=>setInfo(!info)}><Icon slot="ui.info" size={18}/></IconButton>
+          <IconButton className={`term-kill${armed?" armed":""}`} aria-label={armed?"再次点击确认结束终端":"结束终端"} title={armed?"再次点击确认结束终端":"结束终端"} onClick={kill}><Icon slot="ui.power" size={18}/></IconButton>
         </>}
-        <button className="icon-btn" aria-label="关闭终端面板" title="关闭" onClick={close}><Icon slot="ui.x"/></button>
+        <IconButton aria-label="关闭终端面板" title="关闭" onClick={close}><Icon slot="ui.x"/></IconButton>
       </header>
 
       <div className="term-slide">
@@ -148,7 +149,7 @@ export function TerminalPanel({close,closing}:{close:()=>void;closing?:boolean})
                 <span aria-hidden="true">$</span>
                 <input disabled={disabled} className="ui-input" aria-label="向终端输入指令" value={command} onChange={event=>setCommand(event.target.value)}/>
                 <button disabled={disabled} className="ui-btn danger" type="button" aria-label="发送 Ctrl+C 中断" title="发送 Ctrl+C" onClick={()=>send({type:"terminal-signal",id:term.id,signal:"SIGINT"})}>^C</button>
-                <button disabled={disabled} className="icon-btn" aria-label="发送指令" title="发送" type="submit"><Icon slot="send"/></button>
+                <IconButton disabled={disabled}  aria-label="发送指令" title="发送" type="submit"><Icon slot="send"/></IconButton>
               </form>
             </>}
           </div>

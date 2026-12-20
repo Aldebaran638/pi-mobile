@@ -6,6 +6,7 @@ import {useBackdropParallax} from "../../hooks/useBackdropParallax";
 import {useChatStore} from "../../store/stores";
 import {usePiMotion} from "../../theme/piMotion";
 import {Icon} from "../common/Icon";
+import {IconButton} from "../../components/common/IconButton";
 import {usePageBackdrop} from "../layout/PageBackdrop";
 import {MessageList} from "./MessageList";
 import "./chat.css";
@@ -33,10 +34,10 @@ export function ChatFlow({sessionFile}:{sessionFile:string}){
         {page.canLoad&&<details id="history-load-more" onToggle={event=>{if(event.currentTarget.open&&!page.error)void page.load();}}><summary>加载更早的消息</summary>
           <div role="status">{page.error?<button className="expand-btn" onClick={()=>void page.load()}>{page.error} · 重试</button>:page.busy?<><span className="load-dot"/> 正在加载…</>:"等待加载"}</div></details>}
         <MessageList chat={chat} sessionFile={sessionFile} holdAnchor={scroll.holdAnchor}/>
-        <button className={`chat-fab icon-btn st-${phase}`} id="chat-fab" type="button" ref={mark} aria-label={{idle:"空闲",tool:"工具执行中",thinking:"思考中",waiting:"等待模型响应",generating:"正在生成"}[phase]}><Icon slot="pi" pi size={36} view={48} stroke={4.6}/></button>
+        <IconButton className={`chat-fab st-${phase}`} id="chat-fab" type="button" ref={mark} aria-label={{idle:"空闲",tool:"工具执行中",thinking:"思考中",waiting:"等待模型响应",generating:"正在生成"}[phase]}><Icon slot="pi" pi size={36} view={48} stroke={4.6}/></IconButton>
       </div>
     </div>
     <div id="sticky-head" hidden ref={sticky.head} role="button" tabIndex={0} onClick={sticky.activate} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();sticky.activate();}}}/>
-    <button className="jump-btn icon-btn" hidden={scroll.isStuck} id="btn-jump" aria-label="回到底部" title="回到底部" onClick={smoothJump}><Icon slot="ui.arrowDown"/></button>
+    <IconButton className="jump-btn" hidden={scroll.isStuck} id="btn-jump" aria-label="回到底部" title="回到底部" onClick={smoothJump}><Icon slot="ui.arrowDown"/></IconButton>
   </div>;
 }

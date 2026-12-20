@@ -5,6 +5,8 @@ import type {Dialog, QuestionAnswer} from "../../domain/protocol";
 import {batchKey} from "../../store/questionInput";
 import {send} from "../../store/runtime";
 import {Icon} from "../common/Icon";
+import {ModalSheet} from "../overlays/ModalSheet";
+import {IconButton} from "../../components/common/IconButton";
 
 type Batch = Extract<Dialog, { type: "ui-batch" }>;
 type Draft = { text: string; picked: number[] };
@@ -99,12 +101,12 @@ export function BatchQuestions({ dialog, sessionFile }: { dialog: Batch; session
 	};
 	const defer = () => send({type:"ui-batch-answer", id:dialog.id, sessionFile,
 		answers:drafts.map(item=>({status:"deferred",draft:{selectedOptions:item.picked,customAnswer:item.text,text:item.text}}))});
-	return <div className="overlay dialog-overlay">
-		<form className="dialog-card" onSubmit={(event) => { event.preventDefault(); if (allAnswered) submit(); }}>
+	return <ModalSheet open onClose={() => {}} className="dialog-card" overlayClassName="dialog-overlay" label="批量问题">
+		<form onSubmit={(event) => { event.preventDefault(); if (allAnswered) submit(); }}>
 			<header className="modal-header">
 				<strong>{current.question}</strong><span className="spacer" />
 				<small>{index + 1} / {dialog.questions.length}</small>
-				{dialog.canDefer && <button className="icon-btn" type="button" aria-label="暂存并关闭" onClick={defer}><Icon slot="ui.x" /></button>}
+				{dialog.canDefer && <IconButton type="button" aria-label="暂存并关闭" onClick={defer}><Icon slot="ui.x" /></IconButton>}
 			</header>
 			<div className="batch-dots" role="tablist">
 				{dialog.questions.map((question, i) => <button key={question.questionId} type="button" role="tab"
@@ -130,5 +132,5 @@ export function BatchQuestions({ dialog, sessionFile }: { dialog: Batch; session
 				<button className="ui-btn primary" disabled={!allAnswered}>提交全部</button>
 			</div>
 		</form>
-	</div>;
+	</ModalSheet>;
 }

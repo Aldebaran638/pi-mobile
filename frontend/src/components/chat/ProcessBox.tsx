@@ -3,6 +3,7 @@
 import {useLayoutEffect,useRef,useState,type ReactNode} from "react";
 import type {FlowNode} from "../../domain/projectFlow";
 import {Icon} from "../common/Icon";
+import {IconButton} from "../../components/common/IconButton";
 import {SurfaceCard} from "../common/SurfaceCard";
 
 const WINDOW_ROWS=3;
@@ -51,9 +52,9 @@ export function ProcessBox({children,nodes,id,settled,holdAnchor}:{children:Reac
   const nextManual=():boolean|undefined=>settled?!open:mode==="full"?undefined:true;
   // active = 这个回合还在跑：图标动效与主题样式都挂在这个状态上（主题动效槽 processIconRunning）
   return <SurfaceCard className={`process-box${open?" expanded":""}${settled?" done":""}${settled?"":" active"}`} data-mode={mode}>
-    <button className="process-toggle icon-btn" aria-expanded={open} aria-controls={id} aria-label={`过程 · ${nodes.length} 项`} onClick={event=>{
+    <IconButton className="process-toggle" aria-expanded={open} aria-controls={id} aria-label={`过程 · ${nodes.length} 项`} onClick={event=>{
       anchor.current=holdAnchor(event.currentTarget);setManual(nextManual());
-    }}><Icon slot="ui.process" size={18}/><span>×{nodes.length}</span></button>
+    }}><Icon slot="ui.process" size={18}/><span>×{nodes.length}</span></IconButton>
     <div className="process-window" id={id} ref={windowRef}>
       <div className="process-track" ref={trackRef}>{children.map((child,index)=>{
         const evicted=index<clipped;

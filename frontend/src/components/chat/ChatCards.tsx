@@ -6,6 +6,7 @@ import {updateChat} from "../../store/receive";
 import {requestPanel,useChatStore} from "../../store/stores";
 import {FileLink, ImageButton, MarkdownView} from "../common/MarkdownView";
 import {Icon} from "../common/Icon";
+import {IconButton} from "../../components/common/IconButton";
 import {SurfaceCard} from "../common/SurfaceCard";
 import {ModalSheet} from "../overlays/ModalSheet";
 import "./task-notices.css";
@@ -27,7 +28,7 @@ function SkillChip({skill}:{skill:SkillUse}){
     <ModalSheet open={open} onClose={()=>setOpen(false)} overlayClassName="skill-overlay" className="skill-sheet" label={`${skill.name} 正文`}>
         <header className="skill-sheet-head">
           <strong>{skill.name}</strong>
-          <button className="icon-btn" aria-label="关闭技能正文" onClick={()=>setOpen(false)}><Icon slot="ui.x" size={16}/></button>
+          <IconButton aria-label="关闭技能正文" onClick={()=>setOpen(false)}><Icon slot="ui.x" size={16}/></IconButton>
         </header>
         <p className="muted skill-sheet-path">{skill.location}</p>
         <pre className="skill-sheet-body">{skill.body}</pre>

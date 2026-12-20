@@ -6,6 +6,7 @@ import {useChatStore,useOverlayStore} from "../../store/stores";
 import {clampLevel,permittedLevels,thinkLabel} from "../composer/ThinkPicker";
 import {MarkdownView} from "../common/MarkdownView";
 import {Icon} from "../common/Icon";
+import {IconButton} from "../../components/common/IconButton";
 import {InlineBannerSheet} from "../overlays/InlineBannerSheet";
 import {PlanGoals} from "../tasks/PlanGoals";
 import "../tasks/tasks.css";
@@ -90,7 +91,7 @@ function DialogContent({dialog}:{dialog:Dialog}){
     else if(dialog.type==="ui-input"||dialog.type==="ui-editor")respond({type:dialog.type==="ui-editor"?"ui-editor-answer":"ui-input-answer",id,sessionFile,value:answer});
   };
   return <InlineBannerSheet className={`read-width${dialog.type==="ui-select"&&dialog.execution?.draftId?" plan-review":""}`} label="交互问题">
-    <header className="modal-header"><strong>{dialog.type==="ui-question"?dialog.question:dialog.title}</strong><span className="spacer"/><button className="icon-btn" aria-label="关闭" onClick={cancel}><Icon slot="ui.x"/></button></header>
+    <header className="modal-header"><strong>{dialog.type==="ui-question"?dialog.question:dialog.title}</strong><span className="spacer"/><IconButton aria-label="关闭" onClick={cancel}><Icon slot="ui.x"/></IconButton></header>
     <div className="dialog-body">
       {restored&&<small className="muted" role="status">已恢复本机草稿，尚未提交。</small>}
       {question?.canDefer&&<small className="muted">后台问题 · 稍后回答会保存草稿。提交或跳过会通知 AI。</small>}

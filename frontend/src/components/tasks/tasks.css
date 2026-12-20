@@ -221,7 +221,7 @@
 .task-app-entry { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .task-app-error { padding: 0 var(--sp-3) var(--sp-2); }
 /* 任务的页面盖在面板上跑：沙箱里没有同源，读不到会话与存储。 */
-.task-app-frame { position: fixed; inset: 0; z-index: var(--z-overlay); display: flex; flex-direction: column; background: var(--overlay-scrim); padding: var(--sp-3); gap: var(--sp-2); }
+.task-app-frame { display: flex; flex-direction: column; background: var(--overlay-scrim); padding: var(--sp-3); gap: var(--sp-2); }
 .task-app-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--radius) var(--radius) 0 0; background: var(--panel); }
 .task-app-head strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-app-versions { flex: 1; min-height: 0; overflow: auto; background: var(--panel); border-radius: 0 0 var(--radius) var(--radius); padding: var(--sp-2) var(--sp-3); }

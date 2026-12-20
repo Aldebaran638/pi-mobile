@@ -5,6 +5,7 @@ import {hideTheme,restoreThemes,snapshotTheme,themeEngine,useTheme} from "../../
 import type {ThemePlugin} from "../../theme/themeTypes";
 import {DEFAULT_THEME} from "../../theme/defaultTheme";
 import {Glyph,Icon} from "../common/Icon";
+import {IconButton} from "../../components/common/IconButton";
 import "./themes.css";
 
 async function themePack(plugin?:ThemePlugin){
@@ -31,8 +32,8 @@ function Tile({plugin,open,onOpen}:{plugin:ThemePlugin;open:boolean;onOpen:(open
       if(event.key==="Delete"||event.key==="Backspace"){event.preventDefault();onOpen(true);requestAnimationFrame(()=>(remove.current??edit.current)?.focus());}
     }}>
     <div className="theme-actions" aria-hidden={!open} data-open={open || (offset??0)>0}>
-      <button ref={edit} className="icon-btn" tabIndex={open?0:-1} aria-label={`编辑${plugin.name}`} onClick={()=>{void themePack(plugin);onOpen(false);}}><Icon slot="ui.themeEdit"/></button>
-      {deletable&&<button ref={remove} className="icon-btn" tabIndex={open?0:-1} aria-label={confirm?"确定删除":`删除${plugin.name}`} onClick={()=>confirm?hideTheme(plugin.id):setConfirm(true)}>{confirm?"确定？":<Icon slot="ui.themeDelete"/>}</button>}
+      <IconButton ref={edit}  tabIndex={open?0:-1} aria-label={`编辑${plugin.name}`} onClick={()=>{void themePack(plugin);onOpen(false);}}><Icon slot="ui.themeEdit"/></IconButton>
+      {deletable&&<IconButton ref={remove}  tabIndex={open?0:-1} aria-label={confirm?"确定删除":`删除${plugin.name}`} onClick={()=>confirm?hideTheme(plugin.id):setConfirm(true)}>{confirm?"确定？":<Icon slot="ui.themeDelete"/>}</IconButton>}
     </div>
     <button type="button" className="theme-choice theme-face" aria-pressed={active} title={plugin.name}
       style={{transform:`translateX(${offset??(open?reveal:0)}px)`,transition:offset===undefined?undefined:"none"}}

@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState,type PointerEvent} from "react";
 import {useOverlayStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
+import {IconButton} from "../../components/common/IconButton";
 import {Lightbox} from "../overlays/Lightbox";
 
 function Viewer({image}:{image:{src:string;alt:string;gallery?:{src:string;alt:string}[]}}){
@@ -28,7 +29,7 @@ function Viewer({image}:{image:{src:string;alt:string;gallery?:{src:string;alt:s
   };
   return <Lightbox id="lightbox" label="图片预览" onClose={close} actions={<>
       <a className="icon-btn" aria-label="保存图片" href={image.src} download onClick={event=>event.stopPropagation()}><Icon slot="ui.download"/></a>
-      <button className="icon-btn" aria-label="关闭图片" onClick={close}><Icon slot="ui.x"/></button>
+      <IconButton aria-label="关闭图片" onClick={close}><Icon slot="ui.x"/></IconButton>
     </>} onClick={event=>{if(event.target===event.currentTarget&&!dragged.current)close();dragged.current=false;}}
     onPointerDown={event=>{start.current=points.current.size?undefined:event.clientX;if(event.target instanceof HTMLImageElement){dragged.current=false;points.current.set(event.pointerId,{x:event.clientX,y:event.clientY});}}}
     onPointerMove={move} onPointerUp={event=>{

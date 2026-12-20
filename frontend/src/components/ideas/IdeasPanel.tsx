@@ -7,6 +7,7 @@ import {deliver,useDelivery} from "../../store/delivery";
 import {api,send} from "../../store/runtime";
 import {notify} from "../../store/stores";
 import {Icon} from "../common/Icon";
+import {IconButton} from "../../components/common/IconButton";
 
 export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:string;close:()=>void}){
   const connection=useAuthStore(s=>s.connection);
@@ -107,7 +108,7 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
     {!!pendingFiles.length&&<div className="idea-files">
       {pendingFiles.map(file=><span className="idea-file" key={file.path}>
         {file.mime.startsWith("image/")?<img src={api.fileUrl(file.path,sessionFile)} alt={file.name}/>:<span className="idea-file-name">{file.name}</span>}
-        <button className="icon-btn" aria-label={`移除 ${file.name}`} onClick={()=>setPendingFiles(list=>list.filter(row=>row.path!==file.path))}>×</button>
+        <IconButton aria-label={`移除 ${file.name}`} onClick={()=>setPendingFiles(list=>list.filter(row=>row.path!==file.path))}>×</IconButton>
       </span>)}
     </div>}
     <div className="task-filter"><small role="status">{error??(request?"同步中…":dirty?"已暂存本机":"已同步")}</small><span className="spacer"/>
@@ -147,7 +148,7 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
               <span className={`task-description${item.done?" is-done":""}`}>{item.text}</span>
             </button>
             {!!item.files?.length&&<span className="muted idea-file-count">{item.files.length}</span>}
-            <button type="button" className="icon-btn" aria-expanded={isOpen} aria-label={`展开 ${item.id.slice(0,6)}`} onClick={()=>toggleOpen(item.id)}><Icon slot="ui.arrowDown" size={16}/></button>
+            <IconButton type="button"  aria-expanded={isOpen} aria-label={`展开 ${item.id.slice(0,6)}`} onClick={()=>toggleOpen(item.id)}><Icon slot="ui.arrowDown" size={16}/></IconButton>
           </div>
           <div className={`task-collapse${isOpen?" open":""}`} aria-hidden={!isOpen}><div className="task-collapse-inner"><div className="task-controls">
             <p>{item.text}</p>

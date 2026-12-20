@@ -7,8 +7,9 @@ import {checkDelivery,discardDelivery,retryDelivery,useDelivery} from "../../sto
 import {send,submitPrompt,refreshSession,api} from "../../store/runtime";
 import {readDraft,setDraft,useAuthStore,useChatStore,useComposerStore,useOverlayStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
-import {IconButton} from "../common/IconButton";
+import {IconButton} from "../../components/common/IconButton";
 import {PullUpTray} from "../overlays/PullUpTray";
+import {ScreenLayer} from "../overlays/ScreenLayer";
 import {ModelsPopup,PermissionPopup,permissionModes,permissionNames} from "./Popups";
 import {QueueDock} from "./QueueDock";
 import {Effort,ThinkPicker,clampLevel,thinkLabel} from "./ThinkPicker";
@@ -241,7 +242,7 @@ export function Composer({sessionFile}:{sessionFile:string}){
       {popup==="model"&&<ModelsPopup closing={closing}/>}
       {popup==="think"&&<ThinkPicker level={effort} model={session?.model} close={close} closing={closing}/>}
     </div>
-    {dragging&&<div className="drop-veil" role="status"><Icon slot="ui.attach"/>松开以添加文件</div>}
+    {dragging&&<ScreenLayer className="drop-veil" role="status"><Icon slot="ui.attach"/>松开以添加文件</ScreenLayer>}
     {terminalOpen&&<TerminalPanel closing={terminalClosing} close={closeTerminal}/>}
   </footer>;
 }

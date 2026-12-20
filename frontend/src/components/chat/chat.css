@@ -27,6 +27,9 @@
 .msg-user, .custom-msg { min-width: 0; overflow-wrap: anywhere; }
 .msg-user { padding: var(--sp-2) var(--sp-3); border-radius: var(--radius); background: var(--user-bg); width: fit-content; max-width: min(90%,660px); margin-inline-start: auto; }
 .user-text, .thinking-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* 消息正文永远不许横向撑出容器（长图、宽表格、长 URL 都算） */
+.md { min-width: 0; max-width: 100%; }
+.md img, .md video, .md canvas { max-width: 100%; height: auto; }
 .md > :first-child { margin-top: 0; }
 .md > :last-child { margin-bottom: 0; }
 .md p, .md ul, .md ol { margin-block: var(--sp-2); }

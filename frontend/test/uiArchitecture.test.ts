@@ -37,33 +37,7 @@ type Violation = {file: string; line: number; text: string; rule: Rule; hint: st
 
 // 历史遗留：文件 -> 规则 -> 允许的条数上限。只减不增：重构后条数变少请下调数字，清零请删除该行。
 const LEGACY_ALLOWLIST: Record<string, number> = {
-	// 老页面还在手写 <button className="icon-btn">，逐步换成 common/IconButton（只减不增）
-	"components/chat/ChatAppCard.tsx|native-icon-button": 1,
-	"components/chat/ChatCards.tsx|native-icon-button": 1,
-	"components/chat/ChatFlow.tsx|native-icon-button": 2,
-	"components/chat/MessageActions.tsx|native-icon-button": 3,
-	"components/chat/ProcessBox.tsx|native-icon-button": 1,
-	"components/ideas/IdeasPanel.tsx|native-icon-button": 2,
-	"components/inbox/BatchQuestions.tsx|native-icon-button": 1,
-	"components/inbox/SessionInbox.tsx|native-icon-button": 1,
-	"components/media/ImageLightbox.tsx|native-icon-button": 1,
-	"components/menus/SessionMenu.tsx|native-icon-button": 2,
-	"components/menus/ThemeGrid.tsx|native-icon-button": 2,
-	"components/pending/PendingDialog.tsx|native-icon-button": 1,
-	"components/tasks/PlanGoals.tsx|native-icon-button": 1,
-	"components/tasks/TaskPanel.tsx|native-icon-button": 7,
-	"components/tasks/TaskRow.tsx|native-icon-button": 1,
-	"components/terminal/TerminalPanel.tsx|native-icon-button": 6,
-	"screens/ChatScreen.tsx|native-icon-button": 1,
-	"screens/Ideas.tsx|native-icon-button": 1,
-	"screens/SettingsScreen.tsx|native-icon-button": 1,
-	// 三个面板还是自己搓 .overlay + section，应该改成 overlays/ModalSheet
-	"components/inbox/BatchQuestions.tsx|native-overlay-shell": 1,
-	"components/inbox/SessionInbox.tsx|native-overlay-shell": 1,
-	"components/tasks/TaskPanel.tsx|native-overlay-shell": 1,
-	// 拖拽提示层与任务应用预览层：同属浮窗，但一个是 dragover 状态提示、一个是沙箱页面壳
-	"components/composer/composer.css|css-fullscreen-overlay": 1,
-	"components/tasks/tasks.css|css-fullscreen-overlay": 1,
+	// 现在是空的：40 条历史债已全部清掉。新增违规没有余量，直接失败。
 };
 
 const HINTS: Record<Rule, string> = {
@@ -173,7 +147,11 @@ describe("前端架构门禁", () => {
 	for (const violation of violations) grouped.set(key(violation), [...(grouped.get(key(violation)) ?? []), violation]);
 
 	const offenders = [...grouped.entries()].filter(([id, list]) => list.length > (LEGACY_ALLOWLIST[id] ?? 0));
-	const shrinkable = [...grouped.entries()].filter(([id, list]) => list.length < (LEGACY_ALLOWLIST[id] ?? 0));
+	const shrinkable: [string, Violation[]][] = [
+		...[...grouped.entries()].filter(([id, list]) => list.length < (LEGACY_ALLOWLIST[id] ?? 0)),
+		// 键还在但已经一条都不剩：白名单该删行了
+		...Object.keys(LEGACY_ALLOWLIST).filter(id => !grouped.has(id)).map((id): [string, Violation[]] => [id, []]),
+	];
 
 	test("没有绕过 UI 底座的新代码", () => {
 		if (offenders.length) {

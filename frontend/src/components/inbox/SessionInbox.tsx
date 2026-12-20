@@ -4,6 +4,8 @@ import {groupByRequirement} from "../../domain/inbox";
 import {send} from "../../store/runtime";
 import {useChatStore,useOverlayStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
+import {ModalSheet} from "../overlays/ModalSheet";
+import {IconButton} from "../../components/common/IconButton";
 import "./inbox.css";
 
 function dialogLabel(dialog:Dialog){
@@ -34,11 +36,10 @@ export function SessionInbox({sessionFile,close,tasks,terminal}:{sessionFile:str
   useEffect(()=>{panel.current?.focus();},[]);
   const batches=new Set(questions.flatMap(item=>item.batch?[item.batch]:[])).size;
   const current=dialog?.type==="ui-question"?dialog.questionId:undefined;
-  return <div className="overlay inbox-overlay" onClick={event=>{if(event.target===event.currentTarget)close();}}>
-    <section className="session-inbox" tabIndex={-1} ref={panel} role="dialog" aria-label="会话待办" aria-modal="true"
-      onKeyDown={event=>{if(event.key==="Escape"){event.stopPropagation();close();}}}>
+  return <ModalSheet open onClose={close} overlayClassName="inbox-overlay" className="session-inbox" label="会话待办" panelRef={panel} tabIndex={-1}
+    onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();close();}}}>
       <header className="modal-header"><strong>会话待办</strong><span className="spacer"/>
-        <button className="icon-btn" aria-label="关闭待办" onClick={close}><Icon slot="ui.x"/></button></header>
+        <IconButton aria-label="关闭待办" onClick={close}><Icon slot="ui.x"/></IconButton></header>
       <div className="inbox-list">
         <h3>需要你决定 · {questions.length + (dialog ? 1 : 0)}</h3>
         {dialog&&<button className="inbox-item" onClick={close}><strong>{dialogLabel(dialog)}</strong><span>返回聊天查看</span></button>}
@@ -57,6 +58,5 @@ export function SessionInbox({sessionFile,close,tasks,terminal}:{sessionFile:str
         {terminals.length>0&&<><h3>后台终端</h3>{terminals.map(item=><button key={item.id} className="inbox-item" onClick={()=>terminal(item.id)}>
           <span>{item.name}</span><small>运行中</small></button>)}</>}
       </div>
-    </section>
-  </div>;
+  </ModalSheet>;
 }

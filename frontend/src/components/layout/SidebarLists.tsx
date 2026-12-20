@@ -6,6 +6,7 @@ import {useRequest} from "../../hooks/useRequest";
 import type {SessionRow} from "../../domain/protocol";
 import {SessionList} from "../../screens/NavigationScreens";
 import {Icon} from "../common/Icon";
+import {IconButton} from "../../components/common/IconButton";
 import {PendingDetails,SessionMarks} from "../common/SessionMarks";
 
 // 侧栏三段（自上而下）：最近会话（跨目录）、活跃目录（可起别名）、当前目录的会话。
@@ -144,8 +145,8 @@ export function RecentDirs({current}: {current?: string}) {
           <span className="dir-name">{dirLabel(cwd, aliases, fullPath)}</span>
           {alias && !fullPath && <small className="dir-path">{cwd}</small>}
         </button>
-        <button type="button" className="icon-btn dir-alias" aria-label={`给 ${dirLabel(cwd, aliases, false)} 起别名`} title="起别名"
-          onClick={() => { setDraft(alias ?? ""); setEditing(cwd); }}><Icon slot="ui.themeEdit" size={15}/></button>
+        <IconButton type="button" className="dir-alias" aria-label={`给 ${dirLabel(cwd, aliases, false)} 起别名`} title="起别名"
+          onClick={() => { setDraft(alias ?? ""); setEditing(cwd); }}><Icon slot="ui.themeEdit" size={15}/></IconButton>
       </div>;
     })}</div>
   </SidebarSection>;

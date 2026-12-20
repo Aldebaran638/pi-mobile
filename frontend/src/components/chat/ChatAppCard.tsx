@@ -2,6 +2,7 @@
 import {useEffect,useState} from "react";
 import {api} from "../../store/runtime";
 import {Icon} from "../common/Icon";
+import {IconButton} from "../../components/common/IconButton";
 
 /** Every `<app name="…" hash="…" />` marker in a tool result, in order. */
 export function appMarkers(text:string):{name:string;hash:string}[] {
@@ -34,7 +35,7 @@ export function ChatAppCard({name,hash,sessionFile}:{name:string;hash:string;ses
 		</div>
 		{url&&<div className="task-app-frame" role="dialog" aria-label="应用">
 			<header className="task-app-head"><strong>{name}</strong>
-				<button className="icon-btn" aria-label="关闭应用" onClick={()=>setUrl(undefined)}><Icon slot="ui.x" size={16}/></button>
+				<IconButton aria-label="关闭应用" onClick={()=>setUrl(undefined)}><Icon slot="ui.x" size={16}/></IconButton>
 			</header>
 			<iframe className="task-app-view" title={name} src={url} sandbox="allow-scripts" referrerPolicy="no-referrer"/>
 		</div>}

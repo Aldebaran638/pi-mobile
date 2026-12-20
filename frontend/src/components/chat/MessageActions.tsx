@@ -4,6 +4,7 @@ import {useState} from "react";
 import {send} from "../../store/runtime";
 import {notify,useAuthStore,useChatStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
+import {IconButton} from "../../components/common/IconButton";
 
 export type MessageMeta = {model?:string;provider?:string;stopReason?:string;usage?:unknown;errorMessage?:string};
 
@@ -65,9 +66,9 @@ export function MessageActions({text,timestamp,meta,attachments,retryFrom}:Props
     ];
   })();
   return <div className="msg-tools">
-    <button type="button" className="msg-tool icon-btn" aria-label="复制这条消息" title="复制" onClick={copy}><Icon slot="ui.copy" size={18}/></button>
-    {retryFrom?.trim()&&<button type="button" className="msg-tool icon-btn" aria-label="重试这一轮" title={busy?"等这一轮结束再重试":"把这轮的输入再发一次"} disabled={!online||busy} onClick={retry}><Icon slot="refresh" size={18}/></button>}
-    <button type="button" className="msg-tool icon-btn" aria-expanded={open} aria-label="消息详情" title="详情" onClick={()=>setOpen(!open)}><Icon slot="ui.info" size={18}/></button>
+    <IconButton type="button" className="msg-tool" aria-label="复制这条消息" title="复制" onClick={copy}><Icon slot="ui.copy" size={18}/></IconButton>
+    {retryFrom?.trim()&&<IconButton type="button" className="msg-tool" aria-label="重试这一轮" title={busy?"等这一轮结束再重试":"把这轮的输入再发一次"} disabled={!online||busy} onClick={retry}><Icon slot="refresh" size={18}/></IconButton>}
+    <IconButton type="button" className="msg-tool" aria-expanded={open} aria-label="消息详情" title="详情" onClick={()=>setOpen(!open)}><Icon slot="ui.info" size={18}/></IconButton>
     <div className="msg-detail" data-open={open?"":undefined} aria-hidden={!open}>
       <div className="msg-detail-inner">
         {rows.length?rows.map(row=><div className="msg-detail-row" key={row.label}><span>{row.label}</span><b>{row.value}</b></div>):<p className="muted">这条消息没有更多信息。</p>}

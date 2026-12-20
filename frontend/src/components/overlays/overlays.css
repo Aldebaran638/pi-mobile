@@ -4,8 +4,12 @@
 /* A blocking question animates position only: a stalled fade must never leave the sheet invisible. */
 @keyframes dock-rise { from { transform: translateY(var(--sp-4)); } }
 @keyframes toast-in { from { opacity: 0; transform: translateX(-50%) translateY(var(--sp-2)); } }
+/* 无关闭语义的全屏覆盖层（拖拽提示、沙箱页面壳）：业务 CSS 只管内容，不再自己写 fixed+inset:0 */
+.screen-layer { position: fixed; inset: 0; z-index: var(--z-overlay); }
 .overlay { animation: scrim-in var(--dur-fast) var(--ease-out-soft) backwards; position: fixed; z-index: var(--z-overlay); inset: 0; display: grid; place-items: center; padding: var(--sp-2); background: var(--overlay-scrim); }
-.term-panel { animation: panel-in var(--dur-enter) var(--ease-out-soft) backwards; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); width: min(100%,560px); max-height: min(86dvh,740px); overflow: auto; padding: var(--sp-3); }
+/* 面板默认皮肤用 :where() 保持零特异性：自带皮肤的业务面板（.task-panel / .session-inbox /
+   .dialog-card）与 TerminalPanel 的第二段 .term-panel 规则都要能盖住它，不受打包顺序影响。 */
+:where(.term-panel) { animation: panel-in var(--dur-enter) var(--ease-out-soft) backwards; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); width: min(100%,560px); max-height: min(86dvh,740px); overflow: auto; padding: var(--sp-3); }
 .modal-header { display: flex; align-items: center; gap: var(--sp-2); }
 .modal-header strong { white-space: pre-line; overflow-wrap: anywhere; }
 /* 输入区托盘：贴着输入区顶边上沿，下角直角，从底边往上掀开。
