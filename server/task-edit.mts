@@ -35,6 +35,7 @@ export const TaskEdit = Type.Object(
 			Type.Object({ kind: Type.Literal("delete"), id: Id }, strict),
 			// Bulk archive: unrelated history leaves the active tree in one operation, still recorded.
 			Type.Object({ kind: Type.Literal("archive"), ids: Type.Array(Id, { minItems: 1, maxItems: 200 }) }, strict),
+			Type.Object({ kind: Type.Literal("unarchive"), ids: Type.Array(Id, { minItems: 1, maxItems: 200 }) }, strict),
 			Type.Object(
 				{ kind: Type.Literal("move"), id: Id, direction: Type.Union([Type.Literal("up"), Type.Literal("down")]) },
 				strict,
@@ -113,13 +114,22 @@ export function editTasks(rows: Requirements, edit: Static<typeof TaskEdit>, act
 	if (change.kind === "book-approve") throw new Error("任务书由会话处理，不经过单项编辑");
 	if (change.kind === "archive") {
 		const ids = new Set(change.ids);
-		for (const row of rows) {
-			if (!ids.has(row.id)) continue;
-			const blocker = rows.find(other => !ids.has(other.id) && (other.parent === row.id || other.depends?.includes(row.id)));
-			if (blocker) throw new Error(`任务 ${row.id} 仍被 ${blocker.id} 引用，请一并归档`);
-		}
-		const next = rows.filter(row => !ids.has(row.id));
-		if (next.length === rows.length) throw new Error("没有要归档的任务");
+		if (!rows.some(row => ids.has(row.id) && !row.archived)) throw new Error("没有要归档的任务");
+		// Archiving is a marker, not a delete: the row keeps its state and can be restored later.
+		const next = rows.map(row => ids.has(row.id)
+			? { ...row, archived: true as const, archiveResult: (row.status === "done" ? "done" : "partial") as "done" | "partial" }
+			: row);
+		validateTree(next);
+		return next;
+	}
+	if (change.kind === "unarchive") {
+		const ids = new Set(change.ids);
+		if (!rows.some(row => ids.has(row.id) && row.archived)) throw new Error("没有可还原的任务");
+		const next = rows.map(row => {
+			if (!ids.has(row.id)) return row;
+			const { archived: _archived, archiveResult: _result, ...rest } = row;
+			return rest as Requirements[number];
+		});
 		validateTree(next);
 		return next;
 	}
@@ -277,16 +287,21 @@ export function validateTree(rows: Requirements) {
 	for (const row of rows) {
 		if (row.status !== "done") continue;
 		if (row.acceptance && (row.checks?.length !== row.acceptance.length || row.checks.some(check => !check.passed))) throw new Error("需求缺少通过的验收证据");
-		if ([...(children.get(row.id) ?? []), ...(row.depends ?? [])].some(id => byId.get(id)?.status !== "done"))
-			throw new Error("仍有未完成的子项或依赖，请先调整完成状态");
+		// Archived children and archived prerequisites no longer block: they are settled either way.
+		if ([...(children.get(row.id) ?? []), ...(row.depends ?? [])].some(id => {
+			const other = byId.get(id);
+			return other ? other.status !== "done" && !other.archived : false;
+		})) throw new Error("仍有未完成的子项或依赖，请先调整完成状态");
 	}
 }
 
 export function available(row: Requirements[number], rows: Requirements) {
-	if (rows.some(other => other.parent === row.id && other.status !== "done")) return false;
+	if (row.archived) return false;
+	if (rows.some(other => other.parent === row.id && !other.archived && other.status !== "done")) return false;
 	for (let node: Requirements[number] | undefined = row; node; ) {
-		if (node.status === "blocked" || node.status === "done" || protectedGroup(node.group)) return false;
-		if (node.depends?.some(id => !rows.some(other => other.id === id && other.status === "done"))) return false;
+		if (node.archived || node.status === "blocked" || node.status === "done" || protectedGroup(node.group)) return false;
+		// An archived prerequisite counts as settled, so later work is not stuck behind it.
+		if (node.depends?.some(id => !rows.some(other => other.id === id && (other.status === "done" || other.archived)))) return false;
 		const parent: string | undefined = node.parent;
 		node = parent ? rows.find(other => other.id === parent) : undefined;
 	}

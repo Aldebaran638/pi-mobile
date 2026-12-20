@@ -125,15 +125,21 @@ try {
 	assert.equal(archived.added.length, 2);
 	assert.equal(archived.added[1]!.text, "batch child");
 	assert.equal(reopened.checklist.detail([archived.added[1]!.id]).rows.find(row => row.id === archived.added[1]!.id)?.parent, batchParent);
-	await assert.rejects(
-		() => reopened.update.execute({ list: "project", change: { kind: "archive", ids: [batchParent] } }),
-		/引用/,
-	);
+	// 归档是标记而不是删除：被归档的行留在记录里，可以还原，也不再把子项一起拖走。
 	const archivable = reopened.checklist.snapshot().project.map(row => row.id).filter(id => id !== "T01" && id !== batchParent && id !== archived.added[1]!.id);
+	await reopened.update.execute({ list: "project", change: { kind: "archive", ids: [batchParent] } });
+	const afterArchive = (id: string) => reopened.checklist.snapshot().project.find(row => row.id === id);
+	assert.equal(afterArchive(batchParent)?.archived, true, "父项被标记归档");
+	assert.equal(afterArchive(batchParent)?.archiveResult, "partial", "未完成的归档记作部分完成");
+	assert.ok(afterArchive(archived.added[1]!.id), "子项没有被一起删掉");
+	await reopened.update.execute({ list: "project", change: { kind: "unarchive", ids: [batchParent] } });
+	assert.equal(afterArchive(batchParent)?.archived, undefined, "还原后不再是归档状态");
+	assert.equal(afterArchive(batchParent)?.status, "active", "还原不动原来的状态");
 	await reopened.update.execute({ list: "project", change: { kind: "archive", ids: archivable } });
-	assert.deepEqual(reopened.checklist.snapshot().project.map(row => row.id).sort(), [batchParent, archived.added[1]!.id, "T01"].sort());
+	assert.ok(archivable.every(id => afterArchive(id)?.archived === true), "批量归档都只是标记");
+	assert.equal(reopened.checklist.snapshot().project.length, 3 + archivable.length, "行数不变，归档不删行");
 	reopened.checklist.importProject(reopened.session, "## A · x\n- [ ] A01 first");
-	assert.equal(reopened.checklist.snapshot().project.some(row => row.id === archivable[0]), false);
+	assert.equal(reopened.checklist.snapshot().project.find(row => row.id === archivable[0])?.archived, true, "重新导入不清掉归档标记");
 	// Writing a task book was removed with the plan-review rework; the tool names the closed entry.
 	await reopened.update.execute({ read: true });
 	const closedBook = { requirement: "T01", title: "旧入口", purpose: "p", outcome: "o", current: "c",

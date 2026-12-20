@@ -2,7 +2,7 @@ import {act,cleanup,fireEvent,render,screen} from "@testing-library/react";
 import {afterEach,expect,test,vi} from "vitest";
 import {TaskPanel} from "../src/components/overlays/TaskPanel";
 import {messageSchema} from "../src/domain/protocol";
-import type {TaskBoard} from "../src/domain/taskBoard";
+import {boardSchema,type TaskBoard} from "../src/domain/taskBoard";
 import {receive} from "../src/store/receive";
 import {send} from "../src/store/runtime";
 import {useChatStore} from "../src/store/stores";
@@ -147,4 +147,15 @@ test("wire board is validated and scoped to the current session",()=>{
   receive(messageSchema.parse(frame));
   expect(useChatStore.getState().board).toEqual(board);
   expect(messageSchema.safeParse({...frame,board:{...board,steps:[{...row,status:"unknown"}]}}).success).toBe(false);
+});
+
+// 归档是标记而不是删除：主列表过滤掉，行本身还在（已归档页要能还原）。
+test("归档的任务不再出现在主列表，但记录仍在",()=>{
+  const board=boardSchema.parse({revision:"r",steps:[],project:[
+    {id:"T01",group:"测试",text:"在办",status:"active"},
+    {id:"T02",group:"测试",text:"已归档",status:"done",archived:true,archiveResult:"done"},
+  ]});
+  render(<TaskPanel board={board} sessionFile="demo" close={()=>{}}/>);
+  expect(document.body.textContent).not.toContain("已归档");
+  expect(document.body.textContent).toContain("在办");
 });

@@ -133,7 +133,8 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
   const [versions,setVersions]=useState<{taskId:string;current?:{hash:string;at:string;size:number};versions:{hash:string;at:string;size:number}[]}|undefined>(undefined);
   const dialog=useOverlayStore(state=>state.dialog);
   const root=useRef<HTMLElement>(null);
-  const rows=board[list];
+  // 归档是标记：主列表与进度都不再算上它们（已归档页单独列，归 U477811）。
+  const rows=board[list].filter(row=>!row.archived);
   const goals=rows.filter(row=>!row.parent);
   const groups=[...new Set(goals.map(row=>row.group))];
   const filter=groups.includes(group)?group:"";
