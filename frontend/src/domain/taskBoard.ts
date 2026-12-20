@@ -1,7 +1,7 @@
 import {z} from "zod";
 
 const status=z.enum(["pending","active","done","blocked"]);
-const row=z.object({outcome:z.string().optional(),acceptance:z.array(z.string()).optional(),checks:z.array(z.object({passed:z.boolean(),result:z.string(),proof:z.string()})).optional(),parent:z.string().optional(),depends:z.array(z.string()).optional(),id:z.string(),group:z.string(),text:z.string(),status,result:z.string().optional(),next:z.string().optional(),proof:z.string().optional()});
+const row=z.object({outcome:z.string().optional(),acceptance:z.array(z.string()).optional(),checks:z.array(z.object({passed:z.boolean(),result:z.string(),proof:z.string()})).optional(),parent:z.string().optional(),depends:z.array(z.string()).optional(),id:z.string(),group:z.string(),text:z.string(),status,result:z.string().optional(),next:z.string().optional(),proof:z.string().optional(),app:z.object({hash:z.string(),at:z.string(),size:z.number()}).optional()});
 const run=z.object({list:z.enum(["steps","project"]),state:z.enum(["running","paused","cancelled","finished"]),reason:z.string(),scope:z.array(z.string()).optional()});
 // mode 旧服务端没有：缺省按关闭处理，不让清单自动催促模型。
 const review=z.object({id:z.string(),reason:z.string(),original:z.string().optional(),status:z.string().optional()});

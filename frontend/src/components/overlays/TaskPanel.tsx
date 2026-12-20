@@ -44,7 +44,7 @@ function nextStatus(status:Task["status"]):Task["status"]{
   return status==="pending"?"active":status==="active"?"done":status==="blocked"?"pending":"pending";
 }
 
-function TaskRow({sessionFile,item,children,rows,history,expanded,toggle,change,edit,add,first,last}:{sessionFile:string;children:Task[];rows:Task[];history:TaskBoard["history"];add:()=>void;item:Task;expanded:boolean;toggle:()=>void;change:(action:TaskChange)=>void;edit:(kind:"rename"|"delete"|"split")=>void;first:boolean;last:boolean}){
+function TaskRow({sessionFile,item,children,rows,history,expanded,toggle,change,edit,add,first,last,openApp}:{sessionFile:string;children:Task[];rows:Task[];history:TaskBoard["history"];add:()=>void;item:Task;expanded:boolean;toggle:()=>void;change:(action:TaskChange)=>void;edit:(kind:"rename"|"delete"|"split")=>void;first:boolean;last:boolean;openApp:(taskId:string)=>void}){
   const {id,text,status}=item;
   const locked=item.group.includes("需用户明确授权");
   const mark=(value:Task["status"])=>change({kind:"status",id,status:value});
@@ -67,6 +67,10 @@ function TaskRow({sessionFile,item,children,rows,history,expanded,toggle,change,
     {/* 展开用 0fr/1fr 过渡，不用条件渲染硬切；内容常驻，收起时高度为 0。 */}
     <div className={`task-collapse${expanded?" open":""}`} aria-hidden={!expanded}><div className="task-collapse-inner"><div className="task-controls">
       {item.outcome&&<p className="task-outcome">{item.outcome}</p>}
+      {item.app&&<div className="task-app-entry">
+        <button type="button" className="ui-btn" onClick={()=>openApp(id)}><Icon slot="ui.doc" size={14}/>打开应用</button>
+        <small className="muted">哈希 {item.app.hash} · {Math.round(item.app.size/1024)}KB</small>
+      </div>}
       {children.length>0&&<ol className="task-steps">{children.map(child=><li key={child.id} data-state={child.status}>{child.text}{child.result&&<small> · {child.result}</small>}</li>)}</ol>}
       {!!item.acceptance?.length&&<ul className="task-accept">{item.acceptance.map((criterion,index)=>{
         const check=item.checks?.[index];
@@ -121,6 +125,9 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
   const [confirm,setConfirm]=useState<{kind:"start"|"cancel";revision:string}>();
   const [error,setError]=useState<string>();
   const result=useChatStore(state=>state.taskResult);
+  // 任务应用在自己的沙箱里跑：一次性票换 HTML，frame 拿不到 token。
+  const [appFrame,setAppFrame]=useState<{taskId:string;url:string}|undefined>(undefined);
+  const [appError,setAppError]=useState<string|undefined>(undefined);
   const dialog=useOverlayStore(state=>state.dialog);
   const root=useRef<HTMLElement>(null);
   const rows=board[list];
@@ -135,7 +142,7 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
       const first=roots[index-1]?.group!==item.group;
       return <div key={item.id}>
         {first&&!filter&&groups.length>1&&<h3>{item.group}</h3>}
-        <TaskRow sessionFile={sessionFile} item={item} children={children} rows={rows}
+        <TaskRow sessionFile={sessionFile} openApp={openApp} item={item} children={children} rows={rows}
           history={board.history?.filter(event=>event.id===item.id&&event.list===list).reverse()}
           expanded={expanded===item.id} toggle={()=>setExpanded(expanded===item.id?undefined:item.id)}
           add={()=>setDraft({kind:"add",revision,text:"",parent:item.id})}
@@ -168,6 +175,13 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
     if(sent){setPending(requestId);setError(undefined);}
   }
   const book=board.book;
+  const openApp=async(taskId:string)=>{
+    setAppError(undefined);
+    try{
+      const {ticket}=await api.openTaskApp(sessionFile,taskId);
+      setAppFrame({taskId,url:`/api/apps/task-app?ticket=${encodeURIComponent(ticket)}`});
+    }catch(cause){setAppError(cause instanceof Error?cause.message:"打开应用失败");}
+  };
   const shown=book&&(!filter||book.draft.requirement===filter)?book:undefined;
   const proposals=tab==="open"&&board.plan?board.plan.requirements:undefined;
   return <div className="overlay task-overlay" onClick={event=>{if(!draft&&event.target===event.currentTarget)close();}}>
@@ -217,5 +231,13 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
       {draft&&<TaskForm draft={draft} stale={!waiting&&draft.revision!==revision} waiting={waiting} save={save} cancel={()=>{setDraft(undefined);setError(undefined);}}/>}
       </>}
     </section>
+    {appError&&<p role="alert" className="error task-app-error">{appError}</p>}
+    {appFrame&&<div className="task-app-frame" role="dialog" aria-label="任务应用">
+      <header className="task-app-head"><strong>任务应用</strong>
+        <button className="icon-btn" aria-label="关闭应用" onClick={()=>setAppFrame(undefined)}><Icon slot="ui.x" size={16}/></button>
+      </header>
+      {/* 沙箱只给脚本，不给同源：页面拿不到会话、存储或 token。 */}
+      <iframe className="task-app-view" title="任务应用" src={appFrame.url} sandbox="allow-scripts" referrerPolicy="no-referrer"/>
+    </div>}
   </div>;
 }

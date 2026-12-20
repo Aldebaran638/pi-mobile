@@ -4,6 +4,7 @@ import { lstat, open } from "node:fs/promises";
 import { statSync } from "node:fs";
 import { spawn } from "node:child_process";
 import * as fsMod from "node:fs";
+import fs from "node:fs";
 import * as pathMod from "node:path";
 import http from "node:http";
 import { homedir } from "node:os";
@@ -22,6 +23,7 @@ import { writeLayer } from "./prompt-layers.mts";
 import { allowForContainer, defaultNetworkPaths, readNetworkState, revokeForContainer } from "./network-api.mts";
 import { skillsStatus, writeSkillSetting } from "./skills-api.mts";
 import { saveIdeaFile } from "./ideas-store.mts";
+import { consumeAppTicket, issueAppTicket } from "./task-app-ticket.mts";
 import { qwenUsage } from "./qwen-usage.mts";
 import { aiUsageQuery } from "./ai-usage-query.mts";
 import { sessionInspection } from "./request-wiring.mts";
@@ -56,7 +58,7 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 		|| req.headers["sec-fetch-site"] === "cross-site") return { code: 403, body: { error: "来源不允许" } };
 	const login = req.method === "POST" && url.pathname === "/api/apps/cockpit/login";
 	const write = login || req.method === "POST" && url.pathname === "/api/apps/cockpit/change";
-	if ((!write && req.method !== "GET" && !(req.method === "POST" && (url.pathname === "/api/apps/aiusage/backfill" || url.pathname === "/api/apps/network" || url.pathname === "/api/apps/prompts" || url.pathname === "/api/apps/tools" || url.pathname === "/api/apps/skills" || url.pathname === "/api/apps/ideas/file"))) || (url.search && url.pathname !== "/api/apps/aiusage" && url.pathname !== "/api/apps/prompts" && url.pathname !== "/api/apps/network" && url.pathname !== "/api/apps/tools" && url.pathname !== "/api/apps/skills" && url.pathname !== "/api/apps/ideas/file")) return { code: 400, body: { error: "请求不支持" } };
+	if ((!write && req.method !== "GET" && !(req.method === "POST" && (url.pathname === "/api/apps/aiusage/backfill" || url.pathname === "/api/apps/network" || url.pathname === "/api/apps/prompts" || url.pathname === "/api/apps/tools" || url.pathname === "/api/apps/skills" || url.pathname === "/api/apps/ideas/file" || url.pathname === "/api/apps/task-app/ticket"))) || (url.search && url.pathname !== "/api/apps/aiusage" && url.pathname !== "/api/apps/prompts" && url.pathname !== "/api/apps/network" && url.pathname !== "/api/apps/tools" && url.pathname !== "/api/apps/skills" && url.pathname !== "/api/apps/ideas/file" && url.pathname !== "/api/apps/task-app")) return { code: 400, body: { error: "请求不支持" } };
 	const apps = enabledApps(mode, grantPath);
 	if (url.pathname === "/api/apps") return { code: 200, body: { apps } };
 	if (url.pathname === "/api/apps/network") {
@@ -197,6 +199,28 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 		const cwd = url.searchParams.get("cwd") ?? process.cwd();
 		if (req.method === "POST") return await writePromptSetting(req, cwd, agentDir);
 		return { code: 200, body: promptStatus(cwd, agentDir) };
+	}
+	if (url.pathname === "/api/apps/task-app/ticket") {
+		// The frame gets a one-time ticket instead of the API token; the page runs without it.
+		if (mode !== "authenticated") return { code: 401, body: { error: "需要鉴权" } };
+		const body = await readJson(req);
+		if (!body) return { code: 400, body: { error: "请求格式不对" } };
+		const found = lookup?.(typeof body.sessionFile === "string" ? body.sessionFile : "");
+		if (!found) return { code: 409, body: { error: "会话未打开，先在手机上打开这个会话" } };
+		const cwd = found.session.sessionManager.getHeader()?.cwd ?? "";
+		const taskId = typeof body.taskId === "string" ? body.taskId : "";
+		if (!cwd || !/^[A-Za-z0-9_-]{1,64}$/.test(taskId)) return { code: 400, body: { error: "任务号不合法" } };
+		const file = pathMod.join(cwd, ".pi", "tasks", taskId, "app.html");
+		if (!fs.existsSync(file)) return { code: 404, body: { error: "这个任务还没有应用" } };
+		return { code: 200, body: { ticket: issueAppTicket(file), url: `/api/apps/task-app?ticket=` } };
+	}
+	if (url.pathname === "/api/apps/task-app") {
+		const ticket = url.searchParams.get("ticket") ?? "";
+		const file = consumeAppTicket(ticket);
+		if (!file) return { code: 404, body: { error: "这个链接已失效，请重新打开" } };
+		// Served as its own document, sandboxed: it may run scripts but gets an opaque origin and no network.
+		return { code: 200, body: fs.readFileSync(file, "utf8"), type: "text/html; charset=utf-8",
+			headers: { "Content-Security-Policy": "sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" } };
 	}
 	if (url.pathname === "/api/apps/ideas/file") {
 		// An idea's picture or file is written under that directory's own ideas folder, never elsewhere.

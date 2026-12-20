@@ -46,6 +46,8 @@ export function createApi(getToken: () => string, request: typeof fetch = (...ar
     sessionSkillRead: (payload:{sessionFile:string;name:string;file?:string})=>json(query("/api/apps/tools",{sessionFile:payload.sessionFile,view:"skill",name:payload.name,...(payload.file?{file:payload.file}:{})}),skillBodySchema),
     // An idea attachment lands in the directory's own ideas folder; same token as every other call.
     uploadIdeaFile: (payload:{sessionFile:string;cwd:string;name:string;mime:string;data:string})=>json("/api/apps/ideas/file",ideaFileSchema,{body:payload}),
+    // 任务应用的 iframe 不能带 token，先换一次性票；票只能开一次。
+    openTaskApp: (sessionFile:string,taskId:string)=>json("/api/apps/task-app/ticket",z.object({ticket:z.string(),url:z.string()}),{body:{sessionFile,taskId}}),
     sessionSkillTrash: (payload:{sessionFile:string;name:string;file?:string})=>json(query("/api/apps/tools",{sessionFile:payload.sessionFile}),sessionToolsSchema,{body:{skillName:payload.name,skillTrash:true,...(payload.file?{skillFile:payload.file}:{})}}),
     sessionRequests: (sessionFile:string|undefined,signal?:AbortSignal)=>json(sessionFile?query("/api/apps/tools",{sessionFile,view:"requests",environment:"host"}):query("/api/apps/tools",{view:"requests",environment:"host"}),sessionRequestsSchema,{signal}),
     sessionTrace: (sessionFile:string|undefined,signal?:AbortSignal)=>json(sessionFile?query("/api/apps/tools",{sessionFile,view:"trace",environment:"host"}):query("/api/apps/tools",{view:"trace",environment:"host"}),sessionTraceSchema,{signal}),

@@ -1235,6 +1235,13 @@ const server = http.createServer(async (req, res) => {
 			const entry = sessions.get(file);
 			return entry?.session ? { session: entry.session, trace: entry.collab?.trace } : undefined;
 		});
+			// A page for the sandboxed frame is served as itself, with its own headers; everything else is JSON.
+			const page = result as { code: number; body: unknown; type?: string; headers?: Record<string, string> };
+			if (page.type) {
+				res.writeHead(page.code, { "Content-Type": page.type, "Cache-Control": "no-store", ...page.headers });
+				res.end(String(page.body));
+				return;
+			}
 			return sendJson(res, result.code, result.body);
 		}
 
