@@ -178,7 +178,7 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
       <fieldset disabled={locked} className="task-nav task-tabs">
         {(["ideas","open","done"] as const).map(key=><button key={key} aria-pressed={tab===key} onClick={()=>{setTab(key);setMaintenance(false);setGroup("");setExpanded(undefined);}}>{{ideas:"灵感",open:"需求",done:"已完成"}[key]}</button>)}
       </fieldset>
-      {tab==="ideas"?<IdeasPanel key={sessionFile} file={sessionFile} close={close}/>:<>
+      {tab==="ideas"?<IdeasPanel key={sessionFile} cwd={useChatStore.getState().session?.cwd??""} sessionFile={sessionFile} close={close}/>:<>
       <div className="task-track"><div style={{width:`${goals.length?goals.filter(row=>row.status==="done").length/goals.length*100:0}%`}}/></div>
       {tab==="open"&&!maintenance&&<fieldset className="task-run" disabled={locked&&!confirm||waiting}>
         <label className="task-mode"><input type="checkbox" aria-label="任务模式" checked={modeOn} onChange={event=>setMode(event.target.checked)}/></label>

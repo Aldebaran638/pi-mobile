@@ -557,7 +557,7 @@ try {
 	let current = (await tablet.take("hello")).board;
 	const initial = current;
 	const notes = async (phone, requestId, change) => {
-		phone.send({ type: change ? "ideas-save" : "ideas-get", sessionFile: file, requestId, change });
+		phone.send({ type: change ? "ideas-save" : "ideas-get", cwd: job, sessionFile: file, requestId, change });
 		return phone.take("ideas-result", frame => frame.requestId === requestId);
 	};
 	const empty = (await notes(client, "empty")).snapshot;

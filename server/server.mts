@@ -31,7 +31,7 @@ import { exportMarkdown } from "./task-export.mts";
 import { GenerationJournal, type Generation } from "./generation-journal.mts";
 import { MessageQueue, type QueueFile } from "./message-queue.mts";
 import { stopBlocksResume } from "./queue-resume.mts";
-import { privateIdeas } from "./private-ideas.mts";
+import { readIdeas, saveIdeas } from "./ideas-store.mts";
 import { SessionRegistry } from "./session-registry.mts";
 import { promptText, promptTexts, summarizationPrompts } from "./prompt-runtime.mts";
 import { configureModelNetwork } from "./model-network.mts";
@@ -1641,13 +1641,19 @@ wss.on("connection", (ws, req) => {
 				case "ideas-save": {
 					const entry = vk ? sessions.get(vk) : undefined;
 					if (!entry || !vk || vk !== msg.sessionFile || !requestId) throw new Error("灵感会话不匹配");
+					// The pool belongs to the directory, so the client's cwd must be this session's own.
+					const cwd = typeof msg.cwd === "string" ? msg.cwd : "";
+					if (!cwd || path.resolve(cwd) !== path.resolve(entry.cwd)) throw new Error("灵感目录与会话不匹配");
 					try {
 						const saving = msg.type === "ideas-save";
-						const snapshot = privateIdeas(TOKEN_DIR, entry.sm, saving ? msg.change ?? null : undefined);
-						ws.send(JSON.stringify({ type: "ideas-result", sessionFile: vk, requestId, snapshot }));
-						if (saving) sendToViewing(vk, { type: "ideas-changed", sessionFile: vk, revision: snapshot.revision });
+						const change = saving ? msg.change : undefined;
+						const snapshot = saving
+							? saveIdeas(cwd, change?.items ?? [], change?.revision)
+							: readIdeas(cwd);
+						ws.send(JSON.stringify({ type: "ideas-result", cwd, sessionFile: vk, requestId, snapshot }));
+						if (saving) sendToViewing(vk, { type: "ideas-changed", cwd, sessionFile: vk, revision: snapshot.revision });
 					} catch (error) {
-						ws.send(JSON.stringify({ type: "ideas-result", sessionFile: vk, requestId, error: error instanceof Error ? error.message : "暂时无法同步灵感" }));
+						ws.send(JSON.stringify({ type: "ideas-result", cwd, sessionFile: vk, requestId, error: error instanceof Error ? error.message : "暂时无法同步灵感" }));
 					}
 					break;
 				}

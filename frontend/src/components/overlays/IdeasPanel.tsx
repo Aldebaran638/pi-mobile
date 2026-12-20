@@ -4,20 +4,20 @@ import {useAuthStore} from "../../store/stores";
 import {deliver,useDelivery} from "../../store/delivery";
 import {send} from "../../store/runtime";
 
-export function IdeasPanel({file,close}:{file:string;close:()=>void}){
+export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:string;close:()=>void}){
   const connection=useAuthStore(s=>s.connection);
   const state=useIdeas();
-  const pending=useDelivery(s=>s[file]);
+  const pending=useDelivery(s=>s[sessionFile]);
   const [text,setText]=useState("");
   const [editing,setEditing]=useState<{id:string;original:string}>();
   const [selected,setSelected]=useState<{id:string;text:string}[]>([]);
   const [deleting,setDeleting]=useState<string>();
   useEffect(()=>{
-    openIdeas(file,send);
-    return ()=>useIdeas.setState({file:"",dirty:false},true);
-  },[file,connection]);
+    openIdeas(cwd,sessionFile,send);
+    return ()=>useIdeas.setState({cwd:"",sessionFile:"",dirty:false},true);
+  },[cwd,sessionFile,connection]);
   const {data,remote,request,dirty,error}=state;
-  if(state.file!==file||!data)return <p className="muted">{error??"正在读取灵感…"} {error&&<button className="ui-btn" onClick={()=>openIdeas(file,send)}>重新读取</button>}</p>;
+  if(state.cwd!==cwd||!data)return <p className="muted">{error??"正在读取灵感…"} {error&&<button className="ui-btn" onClick={()=>openIdeas(cwd,sessionFile,send)}>重新读取</button>}</p>;
   const {items}=data;
   const chosen=items.filter(item=>selected.some(row=>row.id===item.id&&row.text===item.text));
   const stale=editing&&items.find(row=>row.id===editing.id)?.text!==editing.original;
@@ -31,7 +31,7 @@ export function IdeasPanel({file,close}:{file:string;close:()=>void}){
   }
   async function discuss(){
     const body=chosen.map((item,i)=>`${i+1}. ${item.text}`).join("\n\n");
-    if(await deliver(file,send,"followUp",`仅讨论以下灵感，不代表立项或授权执行：\n\n${body}`))close();
+    if(await deliver(sessionFile,send,"followUp",`仅讨论以下灵感，不代表立项或授权执行：\n\n${body}`))close();
   }
   return <div className="task-rows idea-panel">
     <small>保存不发给 AI。只讨论你选中的内容，忙时排在当前工作之后。</small>

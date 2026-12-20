@@ -18,21 +18,22 @@ const {useAuthStore}=await import("../src/store/stores");
 const {useDelivery}=await import("../src/store/delivery");
 
 const file="/tmp/session.jsonl";
+const cwd="/tmp/work";
 const fresh={id:"a".repeat(32),text:"旧灵感没有状态"};
 const legacy={id:"b".repeat(32),text:"另一条旧灵感"};
 const data={anchor:"branch",revision:"r1",items:[fresh,legacy]};
 
 function settle(){
   const requestId=useIdeas.getState().request;
-  if(requestId)receiveIdeas({type:"ideas-result",sessionFile:file,requestId,snapshot:data} as never,
+  if(requestId)receiveIdeas({type:"ideas-result",cwd,sessionFile:file,requestId,snapshot:data} as never,
     ((message:unknown)=>{sent.push(message);return true;}) as never);
 }
 
 function mount(){
-  localStorage.setItem(`private-ideas:${file}`,JSON.stringify({data,dirty:false}));
+  localStorage.setItem(`private-ideas:${cwd}`,JSON.stringify({data,dirty:false}));
   useAuthStore.setState({connection:"online",token:"t"});
   useChatStoreIdle();
-  const view=render(<IdeasPanel file={file} close={()=>{}}/>);
+  const view=render(<IdeasPanel cwd={cwd} sessionFile={file} close={()=>{}}/>);
   settle();
   return view;
 }
@@ -41,7 +42,7 @@ function useChatStoreIdle(){
   useDelivery.setState({[file]:undefined});
 }
 
-afterEach(()=>{cleanup();sent.length=0;localStorage.clear();useIdeas.setState({file:"",dirty:false});
+afterEach(()=>{cleanup();sent.length=0;localStorage.clear();useIdeas.setState({cwd:"",sessionFile:"",dirty:false});
   useDelivery.setState({[file]:undefined});});
 
 describe("灵感池已完成状态", () => {

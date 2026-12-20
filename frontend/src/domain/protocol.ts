@@ -84,8 +84,8 @@ export type AgentEvent = z.infer<typeof eventSchema>;
 export const ideaSchema=z.object({anchor:str,revision:str,items:z.array(z.object({id:str,text:str,done:z.boolean().optional()}))});
 export type Ideas=z.infer<typeof ideaSchema>;
 export const messageSchema = z.union([
-  z.object({type:z.literal("ideas-result"),sessionFile:str,requestId:str,snapshot:ideaSchema.optional(),error:str.optional()}),
-  z.object({type:z.literal("ideas-changed"),sessionFile:str,revision:str}),
+  z.object({type:z.literal("ideas-result"),cwd:str,sessionFile:str,requestId:str,snapshot:ideaSchema.optional(),error:str.optional()}),
+  z.object({type:z.literal("ideas-changed"),cwd:str,sessionFile:str,revision:str}),
   helloSchema, dialogSchema,
   z.object({type:z.literal("questions-state"),sessionFile:str,questions:questionsSchema}),
   z.object({type:z.literal("task-state"),sessionFile:str,board:boardSchema}),
@@ -120,8 +120,9 @@ export type ServerMessage = z.infer<typeof messageSchema>;
 export type Attachment = {name:string;data:string;mime:string;isImage:boolean};
 export type QuestionAnswer = {status:"answered"|"deferred"|"cancelled"|"skipped";answer?:string;option?:number;options?:number[];customAnswer?:string;draft?:QuestionDraft};
 export type ClientMessage =
-  | {type:"ideas-get";sessionFile:string;requestId:string}
-  | {type:"ideas-save";sessionFile:string;requestId:string;change:Ideas}
+  // cwd is the pool key; sessionFile still routes the reply to the session that asked.
+  | {type:"ideas-get";cwd:string;sessionFile:string;requestId:string}
+  | {type:"ideas-save";cwd:string;sessionFile:string;requestId:string;change:Ideas}
   | {type:"question-open";sessionFile:string;id:string}
   | {type:"task-mode";sessionFile:string;enabled:boolean}
   | {type:"task-edit";sessionFile:string;requestId:string;revision:string;edit:{list:TaskList;change:TaskChange}}

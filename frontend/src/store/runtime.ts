@@ -107,7 +107,7 @@ function acceptHello(message:Hello,target:Target){
     useNavigationStore.setState(s=>({listRevision:s.listRevision+1}));
     writeUrl({screen:"chat",target});
   }else showViewing();
-  resumeIdeas(target.sessionFile,send);
+  resumeIdeas(target.cwd,target.sessionFile,send);
   if(!isContainerCwd(target.cwd))void restoreDelivery(target.sessionFile,send);
   ws.send({type:"terminals"});
 }
