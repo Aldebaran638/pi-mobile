@@ -1,4 +1,4 @@
-import {aiUsageSchema,networkSchema,promptCatalogSchema,qwenUsageSchema,loginResult,skillCatalogSchema,skillBodySchema,type LoginRequest,type CockpitChange,appsSchema,cockpitSchema,sessionToolsSchema,sessionRequestsSchema,sessionTraceSchema} from "../domain/apps";
+import {aiUsageSchema,ideaFileSchema,networkSchema,promptCatalogSchema,qwenUsageSchema,loginResult,skillCatalogSchema,skillBodySchema,type LoginRequest,type CockpitChange,appsSchema,cockpitSchema,sessionToolsSchema,sessionRequestsSchema,sessionTraceSchema} from "../domain/apps";
 export type SkillWritePayload={action:"read"|"edit"|"import"|"copy"|"move"|"enable"|"trash"|"restore"|"drop";scope?:"user"|"project";name?:string;fromScope?:"user"|"project";fromName?:string;toScope?:"user"|"project";toName?:string;description?:string;body?:string;hidden?:boolean;sourceDir?:string;enabled?:boolean;key?:string};
 import { z } from "zod";
 import { browseSchema, historyItemSchema, historyPageSchema, modelSchema, packSchema, portsSchema, sessionsSchema, stateSchema } from "../domain/protocol";
@@ -44,6 +44,8 @@ export function createApi(getToken: () => string, request: typeof fetch = (...ar
     sessionSkillDisabled: (payload:{sessionFile:string;disabled:string[]})=>json(query("/api/apps/tools",{sessionFile:payload.sessionFile}),sessionToolsSchema,{body:{skillDisabled:payload.disabled}}),
     sessionSkillBody: (payload:{sessionFile:string;name:string;body:string;file?:string})=>json(query("/api/apps/tools",{sessionFile:payload.sessionFile}),sessionToolsSchema,{body:{skillName:payload.name,skillBody:payload.body,...(payload.file?{skillFile:payload.file}:{})}}),
     sessionSkillRead: (payload:{sessionFile:string;name:string;file?:string})=>json(query("/api/apps/tools",{sessionFile:payload.sessionFile,view:"skill",name:payload.name,...(payload.file?{file:payload.file}:{})}),skillBodySchema),
+    // An idea attachment lands in the directory's own ideas folder; same token as every other call.
+    uploadIdeaFile: (payload:{sessionFile:string;cwd:string;name:string;mime:string;data:string})=>json("/api/apps/ideas/file",ideaFileSchema,{body:payload}),
     sessionSkillTrash: (payload:{sessionFile:string;name:string;file?:string})=>json(query("/api/apps/tools",{sessionFile:payload.sessionFile}),sessionToolsSchema,{body:{skillName:payload.name,skillTrash:true,...(payload.file?{skillFile:payload.file}:{})}}),
     sessionRequests: (sessionFile:string|undefined,signal?:AbortSignal)=>json(sessionFile?query("/api/apps/tools",{sessionFile,view:"requests",environment:"host"}):query("/api/apps/tools",{view:"requests",environment:"host"}),sessionRequestsSchema,{signal}),
     sessionTrace: (sessionFile:string|undefined,signal?:AbortSignal)=>json(sessionFile?query("/api/apps/tools",{sessionFile,view:"trace",environment:"host"}):query("/api/apps/tools",{view:"trace",environment:"host"}),sessionTraceSchema,{signal}),

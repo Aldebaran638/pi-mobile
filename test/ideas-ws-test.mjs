@@ -42,6 +42,22 @@ try {
   const wrong=await ask({type:"ideas-get",cwd:path.join(root,"elsewhere"),sessionFile:file});
   const refused = wrong.type==="error" ? wrong.message : wrong.error ?? "";
   if(!/不匹配/.test(String(refused))) throw new Error("错目录应被拒: "+JSON.stringify(wrong));
-  console.log("ideas-ws: 按 cwd 读写在会话通道生效，错目录被拒");
+  // An attachment is written under the directory's own ideas folder, and a wrong directory is refused.
+  const upload = async (target) => fetch(`http://127.0.0.1:${port}/api/apps/ideas/file`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ sessionFile: file, cwd: target, name: "a.png", mime: "image/png",
+      data: Buffer.from("hello").toString("base64") }),
+  });
+  const savedFile = await upload(cwd);
+  if (savedFile.status !== 200) throw new Error(`上传应成功：${savedFile.status} ${await savedFile.text()}`);
+  const stored = await savedFile.json();
+  if (!stored.path.startsWith(path.join(cwd, ".pi", "ideas", "files"))) throw new Error(`附件应落在目录内：${stored.path}`);
+  if (!fs.existsSync(stored.path)) throw new Error("附件没有真的写盘");
+  if (stored.size !== 5) throw new Error(`体积不对：${stored.size}`);
+  const wrongDir = await upload(path.join(root, "elsewhere"));
+  if (wrongDir.status !== 400) throw new Error(`错目录应被拒：${wrongDir.status}`);
+
+  console.log("ideas-ws: 按 cwd 读写在会话通道生效，错目录被拒，附件落在目录内");
 } finally { worker.kill("SIGTERM"); }
 process.exit(0);

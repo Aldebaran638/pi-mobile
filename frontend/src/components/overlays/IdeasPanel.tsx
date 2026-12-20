@@ -2,7 +2,8 @@ import {useEffect,useState} from "react";
 import {openIdeas,storeIdeas,syncIdeas,useIdeas} from "../../store/ideas";
 import {useAuthStore,useChatStore} from "../../store/stores";
 import {deliver,useDelivery} from "../../store/delivery";
-import {send} from "../../store/runtime";
+import {api,send} from "../../store/runtime";
+import {notify} from "../../store/stores";
 
 export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:string;close:()=>void}){
   const connection=useAuthStore(s=>s.connection);
@@ -14,6 +15,9 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
   // Selection is a set of ids: a save must never drop what the user ticked.
   const [selected,setSelected]=useState<string[]>([]);
   const [deleting,setDeleting]=useState<string>();
+  // Attachments for the idea being written; they travel with it into the pool.
+  const [pendingFiles,setPendingFiles]=useState<{name:string;path:string;size:number;mime:string}[]>([]);
+  const [uploading,setUploading]=useState(false);
   useEffect(()=>{
     openIdeas(cwd,sessionFile,send);
     return ()=>useIdeas.setState({cwd:"",sessionFile:"",dirty:false},true);
@@ -31,10 +35,25 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
     setDeleting(undefined);
     syncIdeas(send);
   }
+  async function upload(file:File){
+    setUploading(true);
+    try{
+      const data64=await new Promise<string>((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(String(reader.result).split(",")[1]??"");
+        reader.onerror=()=>reject(new Error("读取文件失败"));
+        reader.readAsDataURL(file);
+      });
+      const saved=await api.uploadIdeaFile({sessionFile,cwd,name:file.name,mime:file.type||"application/octet-stream",data:data64});
+      setPendingFiles(list=>[...list,saved]);
+    }catch(cause){notify(cause instanceof Error?cause.message:"附件上传失败");}
+    finally{setUploading(false);}
+  }
   function add(){
     const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
-    if(!data||!storeIdeas({...data,items:[{id,text:text.trim()},...items]},true))return;
-    setText("");syncIdeas(send);
+    const next={id,text:text.trim(),...(pendingFiles.length>0?{files:pendingFiles}:{})};
+    if(!data||!storeIdeas({...data,items:[next,...items]},true))return;
+    setText("");setPendingFiles([]);syncIdeas(send);
   }
   function saveEdit(){
     if(!editing)return;
@@ -42,12 +61,28 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
     setEditing(undefined);
   }
   async function discuss(){
-    const body=chosen.map((item,i)=>`${i+1}. ${item.text}`).join("\n\n");
+    const body=chosen.map((item,i)=>{
+      const files=(item.files??[]).map(file=>`\n   附件：${file.path}`).join("");
+      return `${i+1}. ${item.text}${files}`;
+    }).join("\n\n");
     if(await deliver(sessionFile,send,"followUp",`仅讨论以下灵感，不代表立项或授权执行：\n\n${body}`))close();
   }
   return <div className="task-rows idea-panel">
     <small>保存不发给 AI。只讨论你选中的内容，忙时排在当前工作之后。</small>
     <textarea className="ui-input" aria-label="灵感内容" value={text} rows={3} maxLength={4096} placeholder="随手记下一个想法" onChange={event=>setText(event.target.value)}/>
+    <div className="task-filter">
+      <label className="ui-btn" aria-disabled={uploading}>
+        {uploading?"上传中…":"加图片或文件"}
+        <input type="file" hidden multiple aria-label="灵感附件" disabled={uploading}
+          onChange={event=>{void Promise.all([...event.target.files??[]].map(file=>upload(file)));event.target.value="";}}/>
+      </label>
+    </div>
+    {!!pendingFiles.length&&<div className="idea-files">
+      {pendingFiles.map(file=><span className="idea-file" key={file.path}>
+        {file.mime.startsWith("image/")?<img src={api.fileUrl(file.path,sessionFile)} alt={file.name}/>:<span className="idea-file-name">{file.name}</span>}
+        <button className="icon-btn" aria-label={`移除 ${file.name}`} onClick={()=>setPendingFiles(list=>list.filter(row=>row.path!==file.path))}>×</button>
+      </span>)}
+    </div>}
     <div className="task-filter"><small role="status">{error??(request?"同步中…":dirty?"已暂存本机":"已同步")}</small><span className="spacer"/>
       {error&&!remote&&<button className="ui-btn" onClick={()=>syncIdeas(send)}>重试同步</button>}
       <button className="ui-btn primary" disabled={!text.trim()||!!request||!!remote} onClick={add}>记下灵感</button>
@@ -75,6 +110,7 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
           <input type="checkbox" checked={selected.includes(item.id)} onChange={event=>toggle(event.target.checked)}/>
           <span className={`idea-dot ${item.done?"off":"on"}`} aria-hidden/>
           <span className={`task-description${item.done?" is-done":""}`}>{item.text}</span>
+          {!!item.files?.length&&<span className="muted idea-file-count">{item.files.length} 个附件</span>}
         </label>
         <fieldset disabled={!!remote||!!request} className="task-nav">
           <button onClick={()=>save(items.map(row=>row.id===item.id?{...row,done:!row.done}:row))}>{item.done?"标记未完成":"标记完成"}</button>

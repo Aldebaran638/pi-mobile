@@ -62,6 +62,7 @@ export const skillCatalogSchema=z.object({
 });
 export type SkillCatalog=z.infer<typeof skillCatalogSchema>;
 export type SkillRow=z.infer<typeof skillRowSchema>;
+export const ideaFileSchema=z.object({name:z.string(),path:z.string(),size:z.number(),mime:z.string()});
 export const skillBodySchema=z.object({scope:z.enum(["user","project"]),name:z.string(),description:z.string(),body:z.string(),file:z.string()});
 
 export const networkRuleSchema=z.object({host:z.string(),port:z.number().optional(),allow:z.boolean()});

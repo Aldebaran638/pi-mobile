@@ -21,6 +21,7 @@ import { applyToolSelection } from "./tool-selection.mts";
 import { writeLayer } from "./prompt-layers.mts";
 import { allowForContainer, defaultNetworkPaths, readNetworkState, revokeForContainer } from "./network-api.mts";
 import { skillsStatus, writeSkillSetting } from "./skills-api.mts";
+import { saveIdeaFile } from "./ideas-store.mts";
 import { qwenUsage } from "./qwen-usage.mts";
 import { aiUsageQuery } from "./ai-usage-query.mts";
 import { sessionInspection } from "./request-wiring.mts";
@@ -55,7 +56,7 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 		|| req.headers["sec-fetch-site"] === "cross-site") return { code: 403, body: { error: "来源不允许" } };
 	const login = req.method === "POST" && url.pathname === "/api/apps/cockpit/login";
 	const write = login || req.method === "POST" && url.pathname === "/api/apps/cockpit/change";
-	if ((!write && req.method !== "GET" && !(req.method === "POST" && (url.pathname === "/api/apps/aiusage/backfill" || url.pathname === "/api/apps/network" || url.pathname === "/api/apps/prompts" || url.pathname === "/api/apps/tools" || url.pathname === "/api/apps/skills"))) || (url.search && url.pathname !== "/api/apps/aiusage" && url.pathname !== "/api/apps/prompts" && url.pathname !== "/api/apps/network" && url.pathname !== "/api/apps/tools" && url.pathname !== "/api/apps/skills")) return { code: 400, body: { error: "请求不支持" } };
+	if ((!write && req.method !== "GET" && !(req.method === "POST" && (url.pathname === "/api/apps/aiusage/backfill" || url.pathname === "/api/apps/network" || url.pathname === "/api/apps/prompts" || url.pathname === "/api/apps/tools" || url.pathname === "/api/apps/skills" || url.pathname === "/api/apps/ideas/file"))) || (url.search && url.pathname !== "/api/apps/aiusage" && url.pathname !== "/api/apps/prompts" && url.pathname !== "/api/apps/network" && url.pathname !== "/api/apps/tools" && url.pathname !== "/api/apps/skills" && url.pathname !== "/api/apps/ideas/file")) return { code: 400, body: { error: "请求不支持" } };
 	const apps = enabledApps(mode, grantPath);
 	if (url.pathname === "/api/apps") return { code: 200, body: { apps } };
 	if (url.pathname === "/api/apps/network") {
@@ -196,6 +197,23 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 		const cwd = url.searchParams.get("cwd") ?? process.cwd();
 		if (req.method === "POST") return await writePromptSetting(req, cwd, agentDir);
 		return { code: 200, body: promptStatus(cwd, agentDir) };
+	}
+	if (url.pathname === "/api/apps/ideas/file") {
+		// An idea's picture or file is written under that directory's own ideas folder, never elsewhere.
+		if (mode !== "authenticated") return { code: 401, body: { error: "需要鉴权" } };
+		const body = await readJson(req, 12 * 1024 * 1024);
+		if (!body) return { code: 400, body: { error: "请求格式不对" } };
+		const found = lookup?.(typeof body.sessionFile === "string" ? body.sessionFile : "");
+		if (!found) return { code: 409, body: { error: "会话未打开，先在手机上打开这个会话" } };
+		const cwd = found.session.sessionManager.getHeader()?.cwd ?? "";
+		const asked = typeof body.cwd === "string" ? body.cwd : "";
+		if (!cwd || pathMod.resolve(asked) !== pathMod.resolve(cwd)) return { code: 400, body: { error: "灵感目录与会话不匹配" } };
+		if (typeof body.name !== "string" || typeof body.data !== "string") return { code: 400, body: { error: "缺附件内容" } };
+		try {
+			return { code: 200, body: saveIdeaFile(cwd, body.name, String(body.mime ?? ""), body.data) };
+		} catch (error) {
+			return { code: 400, body: { error: error instanceof Error ? error.message : String(error) } };
+		}
 	}
 	if (url.pathname === "/api/apps/skills") {
 		// Skill management is file-level, like prompts: it works on cwd + agentDir and never needs a live session.

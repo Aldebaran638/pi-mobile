@@ -1,17 +1,25 @@
 // 灵感池已完成状态：旧灵感默认未完成，点击翻转并随整组保存，同步中禁用，不影响讨论勾选。
-import {act,cleanup,fireEvent,render} from "@testing-library/react";
+import {act,cleanup,fireEvent,render,waitFor} from "@testing-library/react";
 import {afterEach,describe,expect,test,vi} from "vitest";
 
 const sent:unknown[]=[];
+const uploads:{name:string}[]=[];
 vi.mock("../src/store/runtime",()=>({
   send:(message:unknown)=>{sent.push(message);return true;},
   navigate:()=>{},
   refreshSession:()=>{},
   newSession:()=>{},
   closeSession:()=>{},
-  api:{fileUrl:()=>"",themePack:async()=>({ticket:"",name:""}),themePackUrl:()=>""},
+  api:{fileUrl:()=>"",themePack:async()=>({ticket:"",name:""}),themePackUrl:()=>"",
+    uploadIdeaFile:async(payload:{name:string})=>{uploads.push(payload);return {name:payload.name,path:`/work/.pi/ideas/files/${payload.name}`,size:3,mime:"image/png"};}},
 }));
 
+const {delivered}=vi.hoisted(()=>({delivered:[] as string[]}));
+// The real deliver needs browser persistence, which jsdom lacks; the body it would send is what matters here.
+vi.mock("../src/store/delivery",()=>({
+  deliver:async(_file:string,_send:unknown,_queue:unknown,body:string)=>{delivered.push(body);return true;},
+  useDelivery:Object.assign(()=>undefined,{setState:()=>{}}),
+}));
 const {IdeasPanel}=await import("../src/components/overlays/IdeasPanel");
 const {useIdeas,receiveIdeas}=await import("../src/store/ideas");
 const {useAuthStore}=await import("../src/store/stores");
@@ -25,7 +33,9 @@ const data={anchor:"branch",revision:"r1",items:[fresh,legacy]};
 
 function settle(){
   const requestId=useIdeas.getState().request;
-  if(requestId)receiveIdeas({type:"ideas-result",cwd,sessionFile:file,requestId,snapshot:data} as never,
+  // Acknowledge whatever the panel currently holds, so a local save is not replaced by the seed data.
+  const snapshot=useIdeas.getState().data??data;
+  if(requestId)receiveIdeas({type:"ideas-result",cwd,sessionFile:file,requestId,snapshot} as never,
     ((message:unknown)=>{sent.push(message);return true;}) as never);
 }
 
@@ -115,6 +125,23 @@ describe("灵感池已完成状态", () => {
     expect(queryByText(/交给 AI 讨论 · 1 条/)).not.toBeNull();
     const after=document.querySelectorAll<HTMLInputElement>("input[type=checkbox]");
     expect((after[0] as HTMLInputElement).checked).toBe(true);
+  });
+
+  test("附件随灵感保存，讨论时正文带上路径", async () => {
+    const {getByLabelText,getAllByText}=mount();
+    const input=getByLabelText("灵感附件") as HTMLInputElement;
+    fireEvent.change(input,{target:{files:[new File(["abc"],"a.png",{type:"image/png"})]}});
+    await waitFor(()=>expect(uploads.length).toBe(1));
+    fireEvent.change(getByLabelText("灵感内容"),{target:{value:"带图的灵感"}});
+    fireEvent.click(getAllByText("记下灵感")[0]!);
+    const saved=useIdeas.getState().data?.items[0];
+    expect(saved?.files?.[0]?.path).toContain("/.pi/ideas/files/");
+    settle();
+    fireEvent.click(document.querySelectorAll<HTMLInputElement>("input[type=checkbox]")[0]!);
+    fireEvent.click(getAllByText(/交给 AI 讨论/)[0]!);
+    await waitFor(()=>expect(delivered.length).toBe(1));
+    expect(delivered[0]).toContain("附件：/work/.pi/ideas/files/a.png");
+    expect(delivered[0]).toContain("带图的灵感");
   });
 
   test("就地编辑只改那一行，勾选与其它行不动", () => {

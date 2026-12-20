@@ -11,7 +11,17 @@ export interface IdeaItem {
 	done?: boolean;
 	/** Archived ideas leave the main list but stay recoverable: accepted (done with) or discarded. */
 	archived?: "accepted" | "discarded";
+	/** Pictures and files attached to this idea, stored under <cwd>/.pi/ideas/files. */
+	files?: IdeaFile[];
 	createdAt?: number;
+}
+
+export interface IdeaFile {
+	name: string;
+	/** Absolute path on disk; the phone reads it through the same authenticated file endpoint. */
+	path: string;
+	size: number;
+	mime: string;
 }
 
 export interface IdeaPool {
@@ -23,6 +33,23 @@ export interface IdeaPool {
 const MAX_ITEMS = 500;
 const MAX_TEXT = 4096;
 const MAX_BYTES = 1024 * 1024;
+const MAX_FILE_BYTES = 8 * 1024 * 1024;
+
+/** Attachments live beside the pool; names are sanitized and content-addressed so two uploads coexist. */
+export function saveIdeaFile(cwd: string, name: string, mime: string, base64: string): IdeaFile {
+	const target = path.resolve(cwd);
+	if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) throw new Error(`目录不存在：${target}`);
+	const buffer = Buffer.from(base64, "base64");
+	if (buffer.length === 0) throw new Error("附件是空的");
+	if (buffer.length > MAX_FILE_BYTES) throw new Error(`附件最多 ${Math.round(MAX_FILE_BYTES / 1024 / 1024)}MB`);
+	const dir = path.join(target, ".pi", "ideas", "files");
+	fs.mkdirSync(dir, { recursive: true });
+	const safe = (name || "file").replace(/[^\w.-]+/g, "_").slice(0, 80);
+	const digest = createHash("sha256").update(buffer).digest("hex").slice(0, 16);
+	const file = path.join(dir, `${digest}-${safe}`);
+	if (!fs.existsSync(file)) fs.writeFileSync(file, buffer);
+	return { name: safe, path: file, size: buffer.length, mime: mime || "application/octet-stream" };
+}
 
 /** The one file this pool may live in; nothing outside it is ever read or written. */
 export function ideasFile(cwd: string): string {
@@ -60,7 +87,11 @@ export function readIdeas(cwd: string): IdeaPool {
 		if (!entry || typeof entry !== "object") continue;
 		const row = entry as Record<string, unknown>;
 		if (typeof row.id !== "string" || typeof row.text !== "string") continue;
-		clean.push({ id: row.id, text: row.text, ...(row.done === true ? { done: true } : {}),
+		const files = Array.isArray(row.files)
+			? row.files.filter((file): file is IdeaFile => !!file && typeof file === "object"
+				&& typeof (file as IdeaFile).path === "string" && typeof (file as IdeaFile).name === "string")
+			: [];
+		clean.push({ id: row.id, text: row.text, ...(files.length > 0 ? { files } : {}), ...(row.done === true ? { done: true } : {}),
 			...(row.archived === "accepted" || row.archived === "discarded" ? { archived: row.archived } : {}),
 			...(typeof row.createdAt === "number" ? { createdAt: row.createdAt } : {}) });
 	}
@@ -84,7 +115,7 @@ export function saveIdeas(cwd: string, items: IdeaItem[], expectRevision?: strin
 		const id = item.id || randomUUID();
 		if (seen.has(id)) throw new Error(`灵感 id 重复：${id}`);
 		seen.add(id);
-		return { id, text, ...(item.done === true ? { done: true } : {}),
+		return { id, text, ...(item.files && item.files.length > 0 ? { files: item.files } : {}), ...(item.done === true ? { done: true } : {}),
 			...(item.archived === "accepted" || item.archived === "discarded" ? { archived: item.archived } : {}),
 			...(item.createdAt ? { createdAt: item.createdAt } : {}) };
 	});

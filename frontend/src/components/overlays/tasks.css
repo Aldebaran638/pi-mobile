@@ -75,6 +75,11 @@
 .idea-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
 .idea-dot.on { background: var(--green); }
 .idea-dot.off { background: var(--muted); opacity: .5; }
+.idea-files { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.idea-file { display: inline-flex; align-items: center; gap: var(--sp-1); padding: 2px var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.idea-file img { width: 40px; height: 40px; object-fit: cover; border-radius: 4px; }
+.idea-file-name { max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .78rem; }
+.idea-file-count { font-size: .74rem; }
 .idea-archive { border-top: 1px solid var(--border); padding-top: var(--sp-2); }
 .idea-archive > summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
 .task-row.is-archived { opacity: .72; }
