@@ -213,12 +213,20 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
       </fieldset>
       {tab==="archived"?<div className="task-archived">
         {archivedRows.length===0&&<p className="muted">还没有归档的任务。归档后它会出现在这里，可随时还原。</p>}
-        {archivedRows.map(item=><div className="task-archived-row" key={item.id} data-result={item.archiveResult??"partial"}>
-          <Icon slot={item.archiveResult==="done"?"ui.toolOk":"ui.toolRunning"} size={14}/>
-          <span className="task-archived-text">{item.text}</span>
-          <small className="muted">{item.archiveResult==="done"?"已完成":"部分完成"}</small>
-          <button type="button" className="ui-btn" onClick={()=>restore([item.id])}>还原</button>
-        </div>)}
+        {archivedRows.map(item=><details className="task-archived-row" key={item.id} data-result={item.archiveResult??"partial"}>
+          <summary>
+            <Icon slot={item.archiveResult==="done"?"ui.toolOk":"ui.toolRunning"} size={14}/>
+            <span className="task-archived-text">{item.text}</span>
+            <small className="muted">{item.archiveResult==="done"?"已完成":"部分完成"}</small>
+            {/* 还原按钮放在 summary 里，点它不要顺带展开或收起详情。 */}
+            <button type="button" className="ui-btn" onClick={event=>{event.preventDefault();event.stopPropagation();restore([item.id]);}}>还原</button>
+          </summary>
+          {item.outcome&&<p className="task-outcome">{item.outcome}</p>}
+          {item.result&&<p className="task-outcome">{item.result}</p>}
+          {!!item.acceptance?.length&&<ul className="task-accept">{item.acceptance.map((criterion,index)=><li key={index} data-passed={item.checks?.[index]?.passed}>
+            <Icon slot={item.checks?.[index]?.passed?"ui.toolOk":"ui.toolRunning"} size={14}/><span>{criterion}</span>
+          </li>)}</ul>}
+        </details>)}
         {archivedRows.length>1&&<button type="button" className="ui-btn" onClick={()=>restore(archivedRows.map(row=>row.id))}>全部还原</button>}
       </div>:null}
       {tab!=="archived"&&tab==="ideas"?<IdeasPanel key={sessionFile} cwd={useChatStore.getState().session?.cwd??""} sessionFile={sessionFile} close={close}/>:<>

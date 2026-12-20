@@ -153,7 +153,8 @@ test("wire board is validated and scoped to the current session",()=>{
 test("归档的任务不再出现在主列表，但记录仍在",()=>{
   const board=boardSchema.parse({revision:"r",steps:[],project:[
     {id:"T01",group:"测试",text:"在办",status:"active"},
-    {id:"T02",group:"测试",text:"旧任务A",status:"done",archived:true,archiveResult:"done"},
+    {id:"T02",group:"测试",text:"旧任务A",status:"done",archived:true,archiveResult:"done",outcome:"归档时的预期效果"},
+    {id:"T03",group:"测试",text:"旧任务B",status:"active",archived:true,archiveResult:"partial",acceptance:["部分达成的标准"],checks:[{passed:false,result:"差一点",proof:"uploads/a.png"}]},
   ]});
   render(<TaskPanel board={board} sessionFile="demo" close={()=>{}}/>);
   expect(document.body.textContent).not.toContain("旧任务A");
@@ -164,8 +165,15 @@ test("归档的任务不再出现在主列表，但记录仍在",()=>{
   expect(screen.getByText("旧任务A")).toBeTruthy();
   // 「已完成」也是 tab 名，所以只查归档行自己的结果标签。
   expect(document.querySelector(".task-archived-row small")?.textContent).toBe("已完成");
+  // 两条都能打开详情：归档时的预期结果与验收仍可读。
+  expect(screen.getByText("旧任务B")).toBeTruthy();
+  const rows=[...document.querySelectorAll(".task-archived-row")];
+  expect(rows.length).toBe(2);
+  expect(rows[1]?.textContent).toContain("部分完成");
+  expect(rows[1]?.textContent).toContain("部分达成的标准");
+  expect(rows[0]?.textContent).toContain("归档时的预期效果");
   // 还原走用户通道：发的是 task-edit 帧，不是模型工具。
-  fireEvent.click(screen.getByText("还原"));
+  fireEvent.click(screen.getAllByText("还原")[0]!);
   const last=vi.mocked(send).mock.calls.at(-1)?.[0];
   expect(JSON.stringify(last)).toContain('"unarchive"');
 });

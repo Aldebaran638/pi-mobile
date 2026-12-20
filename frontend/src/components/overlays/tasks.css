@@ -145,7 +145,9 @@
 .task-chips .chip b { font-weight: 500; }
 .task-line .icon-btn[aria-expanded=true] .ic { transform: rotate(180deg); }
 .task-archived { display: grid; gap: var(--sp-1); padding-block: var(--sp-2); }
-.task-archived-row { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); opacity: .8; }
+.task-archived-row { padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); opacity: .8; }
+.task-archived-row > summary { display: flex; align-items: center; gap: var(--sp-2); cursor: pointer; list-style: none; }
+.task-archived-row > summary::-webkit-details-marker { display: none; }
 .task-archived-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-archived-row[data-result=partial] svg { color: var(--yellow); }
 .task-app-entry { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
