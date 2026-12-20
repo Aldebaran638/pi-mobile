@@ -36,10 +36,16 @@ export interface SkillCatalog {
 	history: { at: string; scope: SkillScope; name: string; actor: string; before: string; after: string }[];
 }
 
-/** The catalog as it sits on disk: metadata only, no bodies, so the directory never drags text along. */
-export function skillsStatus(cwd: string, agentDir: string): SkillCatalog {
-	const roots = skillRoots(cwd, agentDir);
+/**
+ * The catalog as it sits on disk: metadata only, no bodies, so the directory never drags text along.
+ * Without a cwd there is no project identity, so only the personal scope is reported — never the
+ * server process's own working directory.
+ */
+export function skillsStatus(cwd: string | undefined, agentDir: string): SkillCatalog {
+	const roots = skillRoots(cwd ?? "", agentDir);
+	const personalOnly = <T extends { scope: SkillScope }>(rows: T[]): T[] => (cwd ? rows : rows.filter((row) => row.scope === "user"));
 	const scan = (scope: SkillScope): SkillRow[] => {
+		if (!cwd && scope === "project") return [];
 		let names: string[];
 		try {
 			names = fs.readdirSync(roots[scope], { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
@@ -55,15 +61,16 @@ export function skillsStatus(cwd: string, agentDir: string): SkillCatalog {
 			})
 			.sort((left, right) => left.name.localeCompare(right.name));
 	};
-	const history = listSkillHistory(agentDir, undefined, 20).map((entry) => ({
+	const history = personalOnly(listSkillHistory(agentDir, undefined, 20).map((entry) => ({
 		at: entry.at,
 		scope: entry.scope,
 		name: entry.name,
 		actor: entry.actor,
 		before: entry.before,
 		after: entry.after,
-	}));
-	return { skills: { user: scan("user"), project: scan("project") }, trash: listTrash(roots), disabled: listDisabled(roots), history };
+	})));
+	return { skills: { user: scan("user"), project: cwd ? scan("project") : [] },
+		trash: personalOnly(listTrash(roots)), disabled: personalOnly(listDisabled(roots)), history };
 }
 
 function scopeOf(value: unknown): SkillScope | undefined {
@@ -74,10 +81,18 @@ function nameOf(value: unknown): string {
 }
 
 /** The phone's write actions. The read action returns just one Skill's body; everything else returns the whole catalog. */
-export async function writeSkillSetting(req: http.IncomingMessage, cwd: string, agentDir: string): Promise<{ code: number; body: unknown }> {
+export async function writeSkillSetting(req: http.IncomingMessage, cwd: string | undefined, agentDir: string): Promise<{ code: number; body: unknown }> {
 	const body = await readBody(req);
 	if (!body) return { code: 400, body: { error: "请求格式不对" } };
-	const roots = skillRoots(cwd, agentDir);
+	const roots = skillRoots(cwd ?? "", agentDir);
+	/** A project write needs the project it belongs to; the server's own cwd is not that project. */
+	const rootFor = (scope: SkillScope): string => {
+		if (scope === "project" && !cwd) throw new Error("改项目 Skill 需要先打开那个目录");
+		return roots[scope];
+	};
+	const needProjectCwd = (...scopes: SkillScope[]) => {
+		if (!cwd && scopes.includes("project")) throw new Error("改项目 Skill 需要先打开那个目录");
+	};
 	const action = typeof body.action === "string" ? body.action : "";
 	try {
 		switch (action) {
@@ -85,7 +100,7 @@ export async function writeSkillSetting(req: http.IncomingMessage, cwd: string, 
 				const scope = scopeOf(body.scope);
 				const name = nameOf(body.name);
 				if (!scope) return { code: 400, body: { error: "缺作用域" } };
-				const { description, body: text, file } = readSkill(roots[scope], name);
+				const { description, body: text, file } = readSkill(rootFor(scope), name);
 				return { code: 200, body: { scope, name, description, body: text, file } };
 			}
 			case "edit": {
@@ -93,7 +108,7 @@ export async function writeSkillSetting(req: http.IncomingMessage, cwd: string, 
 				if (!scope) return { code: 400, body: { error: "缺作用域" } };
 				const description = typeof body.description === "string" ? body.description : "";
 				const text = typeof body.body === "string" ? body.body : "";
-				writeSkill(roots[scope], nameOf(body.name), { description, body: text, hidden: body.hidden === true }, { agentDir, scope, actor: "user" });
+				writeSkill(rootFor(scope), nameOf(body.name), { description, body: text, hidden: body.hidden === true }, { agentDir, scope, actor: "user" });
 				return { code: 200, body: skillsStatus(cwd, agentDir) };
 			}
 			case "import": {
@@ -101,6 +116,7 @@ export async function writeSkillSetting(req: http.IncomingMessage, cwd: string, 
 				const sourceDir = typeof body.sourceDir === "string" ? body.sourceDir : "";
 				if (!scope) return { code: 400, body: { error: "缺作用域" } };
 				if (!sourceDir) return { code: 400, body: { error: "缺来源目录" } };
+				needProjectCwd(scope);
 				importSkill(roots, scope, nameOf(body.name), sourceDir);
 				return { code: 200, body: skillsStatus(cwd, agentDir) };
 			}
@@ -108,6 +124,7 @@ export async function writeSkillSetting(req: http.IncomingMessage, cwd: string, 
 				const from = scopeOf(body.fromScope);
 				const to = scopeOf(body.toScope);
 				if (!from || !to) return { code: 400, body: { error: "缺作用域" } };
+				needProjectCwd(from, to);
 				copySkill(roots, from, nameOf(body.fromName), to, nameOf(body.toName));
 				return { code: 200, body: skillsStatus(cwd, agentDir) };
 			}
@@ -115,6 +132,7 @@ export async function writeSkillSetting(req: http.IncomingMessage, cwd: string, 
 				const from = scopeOf(body.fromScope);
 				const to = scopeOf(body.toScope);
 				if (!from || !to) return { code: 400, body: { error: "缺作用域" } };
+				needProjectCwd(from, to);
 				moveSkill(roots, from, nameOf(body.fromName), to, nameOf(body.toName));
 				return { code: 200, body: skillsStatus(cwd, agentDir) };
 			}
@@ -122,12 +140,14 @@ export async function writeSkillSetting(req: http.IncomingMessage, cwd: string, 
 				const scope = scopeOf(body.scope);
 				if (!scope) return { code: 400, body: { error: "缺作用域" } };
 				if (typeof body.enabled !== "boolean") return { code: 400, body: { error: "缺 enabled" } };
+				needProjectCwd(scope);
 				setSkillEnabled(roots, scope, nameOf(body.name), body.enabled);
 				return { code: 200, body: skillsStatus(cwd, agentDir) };
 			}
 			case "trash": {
 				const scope = scopeOf(body.scope);
 				if (!scope) return { code: 400, body: { error: "缺作用域" } };
+				needProjectCwd(scope);
 				trashSkill(roots, scope, nameOf(body.name));
 				return { code: 200, body: skillsStatus(cwd, agentDir) };
 			}
