@@ -68,11 +68,12 @@ export function Composer({sessionFile}:{sessionFile:string}){
   // Insert the skill command where the @ sits; the caret stays right after it.
   const pickSkill=(name:string)=>{
     const value=draft?.text??"";
-    const caret=input.current?.selectionStart??value.length;
-    const found=findAt(value,caret);
+    // The caret can be reset by a re-render, so the @ recorded when the panel opened decides the range.
+    const found=at;
     if(!found){setAt(undefined);return;}
+    const end=found.start+1+found.query.length;
     const command=`/skill:${name} `;
-    update({text:`${value.slice(0,found.start)}${command}${value.slice(caret)}`});
+    update({text:`${value.slice(0,found.start)}${command}${value.slice(end)}`});
     setAt(undefined);
     requestAnimationFrame(()=>{
       const element=input.current;

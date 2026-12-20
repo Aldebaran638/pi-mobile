@@ -1,5 +1,5 @@
 // 输入框 @ 面板：只列 Skill，可过滤，点选后插入 skill 命令；没有 Skill 时说明而不是空白。
-import {cleanup,fireEvent,render,screen} from "@testing-library/react";
+import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {afterEach,beforeEach,describe,expect,test,vi} from "vitest";
 
 const state=vi.hoisted(()=>({
@@ -69,10 +69,10 @@ describe("@ 引用 Skill",()=>{
     const input=setup();
     type(input,"@rel");
     fireEvent.mouseDown(await screen.findByText("release"));
-    expect(draft().text).toBe("/skill:release ");
+    await waitFor(()=>expect(draft().text).toBe("/skill:release "));
     type(input,"/skill:release @");
     fireEvent.mouseDown(await screen.findByText("code-review"));
-    expect(draft().text).toBe("/skill:release /skill:code-review ");
+    await waitFor(()=>expect(draft().text).toBe("/skill:release /skill:code-review "));
   });
 
   test("词中间打 @ 不弹面板，避免邮箱和路径被当成引用",async()=>{

@@ -19,7 +19,8 @@ export default function Skills(){
 
 	// One active editor: a Skill being edited, or the blank form for a new one.
 	const [draft,setDraft]=useState<{name:string;description:string;body:string;hidden:boolean}|null>(null);
-	const [scope,setScope]=useState<"user"|"project">("user");
+	// This screen is the personal scope only; project Skills belong to their own session.
+	const scope = "user" as const;
 	const [bodyView,setBodyView]=useState<{scope:"user"|"project";name:string;text?:string}|null>(null);
 	const [importRow,setImportRow]=useState<{name:string;sourceDir:string}|null>(null);
 	const [copyRow,setCopyRow]=useState<{fromScope:"user"|"project";fromName:string;toScope:"user"|"project";toName:string}|null>(null);
@@ -35,15 +36,15 @@ export default function Skills(){
 		try{const body=await api.skillBody(row.scope,row.name,undefined);setBodyView({...row,text:body.body});}
 		catch(cause){notify(cause instanceof Error?cause.message:"读正文失败");}
 	};
-	const openEditor=async(row:{scope:"user"|"project";name:string;description:string;hidden:boolean})=>{
-		try{const body=await api.skillBody(row.scope,row.name,undefined);setScope(row.scope);setDraft({name:row.name,description:row.description,body:body.body,hidden:row.hidden});}
+	const openEditor=async(row:{name:string;description:string;hidden:boolean})=>{
+		try{const body=await api.skillBody(scope,row.name,undefined);setDraft({name:row.name,description:row.description,body:body.body,hidden:row.hidden});}
 		catch(cause){notify(cause instanceof Error?cause.message:"读正文失败");}
 	};
 
 	return <section className="screen skill-center">
 		<header className="screen-head">
 			<h1>Skill 管理</h1>
-			<p>个人与项目 Skill 都在这里。停用不等于删除，删除进回收站，改正文只动 SKILL.md，旁边的资源原封不动。</p>
+			<p>这里只管个人 Skill，对所有目录生效。要改某个项目的 Skill，从那个项目的会话进。停用不等于删除，删除进回收站，改正文只动 SKILL.md。</p>
 		</header>
 		{error&&<p role="alert" className="error">{error}</p>}
 		{loading&&<p className="muted">正在读取…</p>}
@@ -55,11 +56,6 @@ export default function Skills(){
 
 			{draft&&<div className="skill-form">
 				<h2>新建 Skill</h2>
-				<label className="ui-field">作用域
-					<select className="ui-input" aria-label="作用域" value={scope} onChange={e=>setScope(e.target.value as "user"|"project")}>
-						<option value="user">个人</option><option value="project">项目</option>
-					</select>
-				</label>
 				<label className="ui-field">名字<input className="ui-input" aria-label="Skill 名" value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label>
 				<label className="ui-field">说明<input className="ui-input" aria-label="说明" value={draft.description} onChange={e=>setDraft({...draft,description:e.target.value})}/></label>
 				<label className="ui-field">正文<textarea className="ui-input" rows={6} aria-label="正文" value={draft.body} onChange={e=>setDraft({...draft,body:e.target.value})}/></label>
@@ -73,11 +69,6 @@ export default function Skills(){
 			{importRow&&<div className="skill-form">
 				<h2>导入 Skill</h2>
 				<p className="muted">从一个含 SKILL.md 的目录整体导入，资源和相对路径一并保留。同名会被拒。</p>
-				<label className="ui-field">作用域
-					<select className="ui-input" aria-label="导入作用域" value={scope} onChange={e=>setScope(e.target.value as "user"|"project")}>
-						<option value="user">个人</option><option value="project">项目</option>
-					</select>
-				</label>
 				<label className="ui-field">导入成的名字<input className="ui-input" aria-label="导入名" value={importRow.name} onChange={e=>setImportRow({...importRow,name:e.target.value})}/></label>
 				<label className="ui-field">来源目录<input className="ui-input" aria-label="来源目录" placeholder="/path/to/skill" value={importRow.sourceDir} onChange={e=>setImportRow({...importRow,sourceDir:e.target.value})}/></label>
 				<div className="skill-actions">
@@ -86,25 +77,25 @@ export default function Skills(){
 				</div>
 			</div>}
 
-			{(["user","project"] as const).map(s=><div key={s} className="skill-group">
-				<h2>{SCOPE_LABEL[s]} Skill</h2>
-				{state.skills[s].length===0&&<p className="muted">还没有 {SCOPE_LABEL[s]} Skill。</p>}
+			<div className="skill-group">
+				<h2>个人 Skill</h2>
+				{state.skills.user.length===0&&<p className="muted">还没有个人 Skill。</p>}
 				<ul className="skill-list">
-					{state.skills[s].map(row=><li key={`${s}-${row.name}`}>
+					{state.skills.user.map(row=><li key={`user-${row.name}`}>
 						<div className="skill-line">
 							<strong>{row.name}</strong>
 							{row.hidden&&<span className="skill-badge">不自动调用</span>}
 							<span className="muted">{row.description}</span>
 						</div>
 						<div className="skill-actions">
-							<button type="button" className="ui-btn" disabled={busy} onClick={()=>void openBody({scope:s,name:row.name})}>读正文</button>
-							<button type="button" className="ui-btn" disabled={busy} onClick={()=>void openEditor({scope:s,name:row.name,description:row.description,hidden:row.hidden})}>编辑</button>
-							<button type="button" className="ui-btn" disabled={busy} onClick={()=>setCopyRow({fromScope:s,fromName:row.name,toScope:s,toName:`${row.name}-copy`})}>复制</button>
-							<button type="button" className="ui-btn" disabled={busy} onClick={()=>void act({action:"trash",scope:s,name:row.name})}>删除</button>
+							<button type="button" className="ui-btn" disabled={busy} onClick={()=>void openBody({scope,name:row.name})}>读正文</button>
+							<button type="button" className="ui-btn" disabled={busy} onClick={()=>void openEditor({name:row.name,description:row.description,hidden:row.hidden})}>编辑</button>
+							<button type="button" className="ui-btn" disabled={busy} onClick={()=>setCopyRow({fromScope:scope,fromName:row.name,toScope:scope,toName:`${row.name}-copy`})}>复制</button>
+							<button type="button" className="ui-btn" disabled={busy} onClick={()=>void act({action:"trash",scope,name:row.name})}>删除</button>
 						</div>
 					</li>)}
 				</ul>
-			</div>)}
+			</div>
 
 			<div className="skill-group">
 				<h2>已停用</h2>
@@ -139,11 +130,6 @@ export default function Skills(){
 			{copyRow&&<div className="skill-form">
 				<h2>复制 Skill</h2>
 				<p className="muted">源保留，资源和相对路径一并带过去。</p>
-				<label className="ui-field">目标作用域
-					<select className="ui-input" aria-label="目标作用域" value={copyRow.toScope} onChange={e=>setCopyRow({...copyRow,toScope:e.target.value as "user"|"project"})}>
-						<option value="user">个人</option><option value="project">项目</option>
-					</select>
-				</label>
 				<label className="ui-field">目标名字<input className="ui-input" aria-label="目标名字" value={copyRow.toName} onChange={e=>setCopyRow({...copyRow,toName:e.target.value})}/></label>
 				<div className="skill-actions">
 					<button type="button" className="ui-btn primary" disabled={busy} onClick={()=>{setCopyRow(null);void act({action:"copy",fromScope:copyRow.fromScope,fromName:copyRow.fromName,toScope:copyRow.toScope,toName:copyRow.toName});}}>复制</button>

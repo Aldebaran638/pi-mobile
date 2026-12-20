@@ -4,7 +4,7 @@ import {afterEach,describe,expect,test,vi} from "vitest";
 
 const catalog={
 	skills:{
-		user:[{name:"review",description:"审阅改动",hidden:false,file:"/a/skills/review/SKILL.md"}],
+		user:[{name:"review",description:"审阅改动",hidden:true,file:"/a/skills/review/SKILL.md"}],
 		project:[{name:"deploy",description:"部署",hidden:true,file:"/b/.pi/skills/deploy/SKILL.md"}],
 	},
 	trash:[{key:"2026-01-01__project__old",name:"old",scope:"project",at:"2026-01-01T00:00:00Z"}],
@@ -27,10 +27,12 @@ const {notify}=await import("../src/store/stores");
 afterEach(()=>{cleanup();writeCalls=[];});
 
 describe("skill center screen",()=>{
-	test("lists both scopes with hidden badge, metadata only",async()=>{
+	test("lists personal Skills only and never the project scope",async()=>{
 		render(<Skills/>);
 		await waitFor(()=>expect(screen.getByText("review")).toBeTruthy());
-		expect(screen.getByText("deploy")).toBeTruthy();
+		// The app page has no project identity: a project Skill must not appear here at all.
+		expect(screen.queryByText("deploy")).toBeNull();
+		expect(screen.getByText(/这里只管个人 Skill/)).toBeTruthy();
 		expect(screen.getByText("不自动调用")).toBeTruthy();
 		// The catalog never carries a body; only the name/description show before an explicit read.
 		expect(screen.queryByText("正文内容")).toBeNull();
