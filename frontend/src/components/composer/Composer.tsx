@@ -102,8 +102,19 @@ export function Composer({sessionFile}:{sessionFile:string}){
     },motionTokens().exit);
   },[]);
   useEffect(()=>()=>clearTimeout(terminalTimer.current),[]);
+  // drift 是「会话文件尾 id ≠ 内存尾 id」，切档/改权限这类会写会话文件的操作会在写入瞬间
+  // 报一次假漂移，这一行就连带闪一下（刷新图标还变黄）。确认 450ms 仍在才显示：真漂移照旧提示，
+  // 写入竞态里的假信号就过去了。
+  const driftNow=!!session?.drift;
+  const [driftShown,setDriftShown]=useState(driftNow);
+  useEffect(()=>{
+    // 两个方向都要迟滞：真漂移要确认 450ms 才亮，亮着的时候抖一下 false 也要撑 600ms 才收，
+    // 否则一次切档的写入窗口就能让整行高度 0↔44 弹一下。
+    const timer=setTimeout(()=>setDriftShown(driftNow),driftNow?450:600);
+    return()=>clearTimeout(timer);
+  },[driftNow]);
   // 刷新/压缩/转向/排队这一行按需出现，出现和消失都走动画（和聊天区同一套入场节奏）
-  const showAdv=busy||!!session?.drift||(session?.contextUsage?.percent??0)>75;
+  const showAdv=busy||driftShown||(session?.contextUsage?.percent??0)>75;
   const [advMounted,setAdvMounted]=useState(showAdv);
   const [advClosing,setAdvClosing]=useState(false);
   useEffect(()=>{
@@ -172,8 +183,8 @@ export function Composer({sessionFile}:{sessionFile:string}){
         {pending.state==="missing"&&<><button className="ui-btn" onClick={()=>retryDelivery(sessionFile,send)}>重试原消息</button><button className="ui-btn" onClick={()=>discardDelivery(sessionFile)}>取消待发</button></>}
       </div>}
       <QueueDock queue={chat.queue} sessionFile={sessionFile}/>
-      {advMounted&&<div className={`composer-adv ${advClosing?"out":"in"}`} id="composer-adv" aria-hidden={advClosing||undefined}>
-        <button className={`adv-btn${session?.drift?" drift":""}`} id="btn-refresh" title="从会话文件刷新状态 (Alt+R)" aria-label="刷新" onClick={refreshSession}><Icon slot="refresh"/></button>
+      {advMounted&&<div className={`composer-adv ${advClosing?"out":"in"}`} id="composer-adv" data-reason={busy?"busy":driftShown?"drift":"context"} aria-hidden={advClosing||undefined}>
+        <button className={`adv-btn${driftShown?" drift":""}`} id="btn-refresh" title="从会话文件刷新状态 (Alt+R)" aria-label="刷新" onClick={refreshSession}><Icon slot="refresh"/></button>
         <button className={`adv-btn${session?.compacting?" busy":""}`} id="btn-compact" title="压缩上下文" aria-label="压缩上下文" onClick={()=>send({type:session?.compacting?"abort":"compact"})}><Icon slot="compact"/></button>
         {chat.streaming&&<><button className="adv-btn" id="btn-steer" aria-label="转向当前回合" title="插入当前回合 (Ctrl+Shift+Enter)" disabled={!ready} onClick={()=>submitPrompt(sessionFile,"steer")}><Icon slot="steer"/></button><button className="adv-btn" id="btn-queue" aria-label="排队为跟进消息" title="排队为跟进消息 (Ctrl+Enter)" disabled={!ready} onClick={()=>submitPrompt(sessionFile,"followUp")}><Icon slot="queue"/></button></>}
       </div>}

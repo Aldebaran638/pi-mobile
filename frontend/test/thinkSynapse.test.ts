@@ -1,5 +1,5 @@
-// TNO 突触星网思考强度盘：校验插件契约、DOM 结构、单档锁定与清理；
-// 拖动/磁吸的手感在真浏览器里验（jsdom 没有 getTotalLength 与 PointerEvent 合成）。
+// TNO 活体泰森多边形思考强度盘：校验插件契约、DOM 结构与 canvas 接线、单档锁定与清理；
+// 细胞分裂与漂移的手感在真浏览器里验（jsdom 没有 canvas 2d 上下文与 PointerEvent 合成）。
 import {readFileSync} from "node:fs";
 import path from "node:path";
 import {afterEach,beforeAll,describe,expect,test} from "vitest";
@@ -60,15 +60,18 @@ describe("TNO 突触星网思考强度盘", () => {
     expect(typeof plugin.widgets?.thinkSelector?.render).toBe("function");
   });
 
-  test("七档：逐档一根短杠，26 个节点、46 条发光丝线", () => {
+  test("七档：逐档一根短杠，画布接管绘制，HUD 与 aria 同步", () => {
     const view = mount(["off", "minimal", "low", "medium", "high", "xhigh", "max"], 3);
     const box = view.host.querySelector(".tno-syn")!;
     expect(view.host.querySelectorAll(".tno-syn-bar")).toHaveLength(7);
     expect(view.host.querySelectorAll(".tno-syn-dots i")).toHaveLength(7);
-    expect(view.host.querySelectorAll(".tno-syn-nodes .tno-syn-node")).toHaveLength(25);
-    expect(view.host.querySelectorAll(".tno-syn-lit path")).toHaveLength(46);
-    expect(view.host.querySelectorAll(".tno-syn-net path")).toHaveLength(46);
-    expect(box.querySelectorAll(".tno-syn-cross")).toHaveLength(4); // 5/11/17/22 四个节点带星芒
+    // v4：绘制层是 canvas，不再有 SVG 节点图元
+    expect(view.host.querySelectorAll("canvas.tno-syn-canvas")).toHaveLength(1);
+    expect(view.host.querySelector(".tno-syn-svg")).toBeNull();
+    expect(view.host.querySelectorAll(".tno-syn-node, .tno-syn-lit path, .tno-syn-net path")).toHaveLength(0);
+    // 游丝 + 方角游标仍在，颜色由 --syn 驱动
+    expect(view.host.querySelectorAll(".tno-syn-wire i")).toHaveLength(1);
+    expect((box as HTMLElement).style.getPropertyValue("--syn")).not.toBe("");
     expect(view.host.querySelector(".tno-syn-stage")?.getAttribute("aria-valuenow")).toBe("3");
     expect(view.host.querySelector(".tno-syn-code")?.textContent).toBe("MED");
     view.cleanup();
@@ -108,6 +111,7 @@ describe("TNO 突触星网思考强度盘", () => {
     expect(css).toMatch(/\.ct-pop-think\s*\{[^}]*background:\s*var\(--glass-bg\)/);
     expect(css).toMatch(/\.ct-pop-think\s*\{[^}]*min-width:\s*0/);
     expect(css).toMatch(/\.tno-syn-bar\.on::before[^{]*\{[^}]*var\(--syn/);
-    expect(css).toMatch(/prefers-reduced-motion: reduce[\s\S]*?\.tno-syn-halo[\s\S]*?animation:\s*none/);
+    expect(css).toMatch(/\.tno-syn-canvas\s*\{\s*display:\s*block/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce[\s\S]*?\.tno-syn[\s\S]*?animation:\s*none/);
   });
 });
