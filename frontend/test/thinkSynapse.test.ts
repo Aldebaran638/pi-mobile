@@ -15,7 +15,8 @@ type Ctx = {
   onCommit: (index: number) => void;
   onCancel: () => void;
 };
-type Widget = {type: "custom"; render: (ctx: Ctx) => () => void};
+type Handle = {update?(index: number): void; destroy(): void};
+type Widget = {type: "custom"; render: (ctx: Ctx) => (() => void) | Handle};
 type Plugin = {css?: string; widgets?: {thinkSelector?: Widget}};
 
 const themeDir = path.resolve(process.cwd(), "..", "themes");
@@ -36,13 +37,15 @@ function mount(levels: string[], initialIndex = 0) {
   document.body.append(host);
   const previews: number[] = [], commits: number[] = [];
   const widget = plugin.widgets!.thinkSelector!;
-  const cleanup = widget.render({
+  const returned = widget.render({
     container: host, levels, initialIndex,
     colors: ["#476867", "#2e7f7c", "#54dcd3", "#7ef0e8", "#c9b36b", "#f2c45a", "#eb6b76"].slice(0, levels.length),
     icons: levels.map(() => ""),
     onPreview: (index) => previews.push(index), onCommit: (index) => commits.push(index), onCancel: () => {},
   });
-  return { host, previews, commits, cleanup };
+  // 新插件返回 {update, destroy}，老插件只返回 cleanup 函数，两种都认
+  const handle: Handle = typeof returned === "function" ? {destroy: returned} : returned;
+  return { host, previews, commits, handle, cleanup: () => handle.destroy() };
 }
 
 // 用例失败时也要把上一个用例挂上去的 DOM 清掉，否则后面的断言会读到残留
@@ -82,13 +85,13 @@ describe("TNO 突触星网思考强度盘", () => {
     const view = mount(["off", "minimal", "low", "medium", "high"], 4);
     expect(view.host.querySelectorAll(".tno-syn-bar")).toHaveLength(5);
     expect(view.host.querySelectorAll(".tno-syn-dots i")).toHaveLength(5);
-    expect(view.host.querySelector(".tno-syn-code")?.textContent).toBe("HI");
+    expect(view.host.querySelector(".tno-syn-code")?.textContent).toBe("HIGH");
     expect(view.host.querySelector(".tno-syn")?.classList.contains("max")).toBe(true);
     view.cleanup();
   });
 
   test("不支持 off/minimal 的模型（Cockpit astra）：最左档是 LOW，不是 OFF", () => {
-    for (const [index, code] of ["LOW", "MED", "HI", "XH", "MAX"].entries()) {
+    for (const [index, code] of ["LOW", "MED", "HIGH", "XHIGH", "MAX"].entries()) {
       const view = mount(["low", "medium", "high", "xhigh", "max"], index);
       expect(view.host.querySelector(".tno-syn-code")?.textContent).toBe(code);
       view.cleanup();

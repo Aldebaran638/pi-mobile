@@ -65,18 +65,24 @@ export function ThinkPicker({level,model,close,closing}:{level:string;model?:Mod
   };
   const customRef=useRef({permitted,level,close,commit});customRef.current={permitted,level,close,commit};
   const provider=model?.provider,modelId=model?.id;
-  // level 也进依赖：档位被服务端改掉（比如 pi 把 off 夹到 low）时，小组件按新值重建一次，
-  // 画布状态跟真实档位一致。拖动期间 level 不变，所以不会重建、不会打断连续生长。
+  const handle=useRef<{update?(index:number):void;destroy?():void}|undefined>(undefined);
+  // 小组件只在"换了实现/主题/模型"时重建。档位变化一律走 update() 平滑对齐：
+  // 重建会清空容器、重置 canvas，连带把上方那一行推一下，就是切档时 #btn-refresh 闪跳的根因。
   useEffect(()=>{
     const element=ref.current;
     if(typeof widget!=="object"||!element)return;
     const latest=customRef.current;
-    const cleanup=widget.render({container:element,levels:latest.permitted,initialIndex:Math.max(0,latest.permitted.indexOf(latest.level)),
+    const result=widget.render({container:element,levels:latest.permitted,initialIndex:Math.max(0,latest.permitted.indexOf(latest.level)),
       colors:latest.permitted.map(value=>theme.icons?.effortColors?.[tier(value)]??getComputedStyle(document.documentElement).getPropertyValue(`--effort-${tier(value)}`).trim()),
       icons:latest.permitted.map(value=>theme.icons?.effort?.[tier(value)]??DEFAULT_THEME.icons.effort[tier(value)]??""),
       onPreview:index=>setPreview(customRef.current.permitted[index]),onCommit:index=>customRef.current.commit(index),onCancel:()=>customRef.current.close()});
-    return()=>{cleanup?.();element.replaceChildren();};
-  },[widget,theme,provider,modelId,level]);
+    // 老插件只返回 cleanup 函数，新插件返回 {update, destroy}
+    handle.current=typeof result==="function"?{destroy:result}:(result??undefined);
+    return()=>{handle.current?.destroy?.();handle.current=undefined;element.replaceChildren();};
+  },[widget,theme,provider,modelId]);
+  // 服务端广播把档位改掉（或 pi 把 off 夹到 low）时只同步目标，不重建
+  const levelIndex=permitted.indexOf(level);
+  useEffect(()=>{if(levelIndex>=0)handle.current?.update?.(levelIndex);},[levelIndex,permitted.length]);
   const current=[preview,level].find(value=>value&&permitted.includes(value))??permitted[0]??"off";
   const actualIndex=Math.max(0,permitted.indexOf(current));
   return <PullUpTray className="ct-pop-think" id="think-pop" closing={closing} label="思考强度面板"><p className="pop-title">思考强度 · <span className="tsl-cur">{thinkLabel(current)}</span></p>

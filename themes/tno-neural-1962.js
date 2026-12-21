@@ -44,9 +44,8 @@
 		const from = hex2rgb(a), to = hex2rgb(b);
 		return `rgb(${Math.round(from[0] + (to[0] - from[0]) * t)},${Math.round(from[1] + (to[1] - from[1]) * t)},${Math.round(from[2] + (to[2] - from[2]) * t)})`;
 	};
-	// v4 思考强度：活体泰森多边形（拉盖尔加权 Power Diagram）。
-	// 交互契约与 v2.3 / v3 完全一致（拖拽 / 轻点落档 / 滚轮 / 方向键 / Escape / locked / 卸载清理），
-	// 绘制层换成随强度连续出芽的三色彩绘玻璃细胞：单调相位 + 加权中垂线，升降温都不跳。
+// 1962 活体泰森多边形思考强度盘（拉盖尔加权 Power Diagram）。
+	// 渲染与交互都在这里：容器只挂一次，档位变化走 update() 平滑对齐，绝不重建 DOM 或重置 canvas。
 	const SYN_MULBERRY32 = (seed) => () => {
 		seed = (seed + 0x6d2b79f5) | 0;
 		let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -72,17 +71,12 @@
 		}
 		return seeds;
 	})();
-	// 第一版 12 号的三色彩绘玻璃（暗夜 / 1962 解密档案纸）
+	// 第一版 12 号的三色彩绘玻璃（暗夜 CRT / 1962 解密档案纸）
 	const SYN_GLASS = {
 		dark: { bg: "#030809", cells: ["#f5b971", "#5eead4", "#93c5fd"] },
 		light: { bg: "#e6dfd0", cells: ["#8c441e", "#1e3a5f", "#266150"] },
 	};
-	// HUD（档位码 / 方点 / 游标）随档位连续变色的序列
-	const SYN_CORE = {
-		dark: ["#4e6e72", "#54dcd3", "#52b6f0", "#8796f5", "#c88ce8", "#eb849c"],
-		light: ["#7b7565", "#0e6e68", "#1d5d85", "#424f8c", "#6f4b82", "#9e3f56"],
-	};
-	const SYN_CORE_SEED = { dark: "#8cf8f0", light: "#0c5c58" };
+	const SYN_CELL_CODES = { off: "OFF", minimal: "MIN", low: "LOW", medium: "MED", high: "HIGH", xhigh: "XHIGH", max: "MAX" };
 
 	function renderSynapse(ctx) {
 		const levels = ctx.levels.length ? ctx.levels : ["off"];
@@ -90,9 +84,18 @@
 		const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 		const light = document.documentElement.dataset.theme === "light";
 		const glass = SYN_GLASS[light ? "light" : "dark"];
-		const coreSeq = SYN_CORE[light ? "light" : "dark"];
-		const coreSeed = SYN_CORE_SEED[light ? "light" : "dark"];
+		const clamp = (value, low, high) => (value < low ? low : value > high ? high : value);
+		const smoothstep = (edge0, edge1, value) => {
+			const t = clamp((value - edge0) / (edge1 - edge0 || 1), 0, 1);
+			return t * t * (3 - 2 * t);
+		};
+		const hex2rgb = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+		const rgba = (hex, alpha) => {
+			const [r, g, b] = hex2rgb(hex);
+			return `rgba(${r},${g},${b},${clamp(alpha, 0, 1).toFixed(3)})`;
+		};
 
+		// ---- DOM：机箱 + 视窗 + 三件套 HUD + 档位按钮，只建一次 ----
 		const root = document.createElement("div");
 		root.className = "tno-syn";
 		const stage = document.createElement("div");
@@ -109,7 +112,6 @@
 		const board = canvas.getContext("2d");
 		const dpr = Math.min(typeof devicePixelRatio === "number" ? devicePixelRatio : 1, 2);
 
-		// HUD：左上档位简码，右上等量荧光管微点
 		const code = document.createElement("span");
 		code.className = "tno-syn-code";
 		const dots = document.createElement("span");
@@ -121,97 +123,72 @@
 			pips.push(pip);
 		}
 		stage.append(code, dots);
-		// 底边游丝 + 方角游标
 		const wire = document.createElement("div");
 		wire.className = "tno-syn-wire";
 		const cursor = document.createElement("i");
 		wire.append(cursor);
 		stage.append(wire);
-		// 刻度行：每档一根无字方角短杠，点一下直达
+		root.append(stage);
+
 		const detents = document.createElement("div");
 		detents.className = "tno-syn-detents";
-		const bars = [];
-		levels.forEach((level, index) => {
+		const bars = levels.map((level, index) => {
 			const bar = document.createElement("button");
 			bar.type = "button";
 			bar.className = "tno-syn-bar";
-			const label = `思考强度 ${index + 1}/${levels.length}`;
-			bar.setAttribute("aria-label", label);
-			bar.title = label;
-			bar.addEventListener("click", () => commitAt(index));
+			bar.setAttribute("aria-label", `思考强度 ${index + 1}/${levels.length}`);
+			bar.title = bar.getAttribute("aria-label") || "";
+			bar.addEventListener("click", () => pickDetent(index));
 			detents.append(bar);
-			bars.push(bar);
+			return bar;
 		});
-		root.append(stage, detents);
+		root.append(detents);
 		ctx.container.append(root);
 
-		let display = Number.isFinite(ctx.initialIndex) ? ctx.initialIndex : 0;
-		let target = display;
-		let frame = 0;
-		let dragging = false;
-		let moved = false;
-		let startX = 0;
-		let startFloat = 0;
-		let lastIdx = -1;
-		let perStep = 24;
-		let nearIdx = -1;   // 已经提交给 pi 的档位，用来去重（点击/滚轮/松手都会立即提交）
-		// 绘制状态：两个相位各自单调累加（绝不 t * speed），smoothLevel 只做档位阻尼
-		let smoothLevel = display;
-		let intensity = maxIdx ? display / maxIdx : 0;
+		// ---- 状态机 ----
+		let committedIdx = clamp(Math.round(Number.isFinite(ctx.initialIndex) ? ctx.initialIndex : 0), 0, maxIdx);
+		let targetLevel = committedIdx;   // 连续浮点目标（拖动时跟指针，松手吸附到整数）
+		let smoothLevel = committedIdx;
 		let driftPhase = 0;
 		let pulsePhase = 0;
+		let intensity = maxIdx ? smoothLevel / maxIdx : 0;
+		let frame = 0;
 		let lastStamp = 0;
 		let width = 0;
 		let height = 0;
+		let dragging = false;
+		let moved = false;
+		let startX = 0;
+		let startLevel = 0;
+		let hoverIdx = committedIdx;
+		let hudCode = "";
+		let hudRatio = -1;
 
-		const rgba = (hex, alpha) => {
-			const [r, g, b] = hex2rgb(hex);
-			return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, alpha)).toFixed(3)})`;
-		};
-		const coreColorAt = (value) => {
-			const x = Math.max(0, Math.min(coreSeq.length - 1, (maxIdx ? value / maxIdx : 0) * (coreSeq.length - 1)));
-			const i = Math.floor(x), f = x - i;
-			return mixHex(coreSeq[i], coreSeq[Math.min(coreSeq.length - 1, i + 1)], f);
-		};
-		// 半平面裁剪：保留 (x - mx)·n >= 0 的一侧，Sutherland-Hodgman
-		const clip = (poly, mx, my, nx, ny) => {
-			const out = [];
-			for (let i = 0; i < poly.length; i++) {
-				const a = poly[i], b = poly[(i + 1) % poly.length];
-				const sa = (a.x - mx) * nx + (a.y - my) * ny;
-				const sb = (b.x - mx) * nx + (b.y - my) * ny;
-				if (sa >= 0) out.push(a);
-				if (sa >= 0 !== sb >= 0) {
-					const t = sa / (sa - sb);
-					out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-				}
+		const stop = () => { if (frame) { cancelAnimationFrame(frame); frame = 0; } };
+
+		// ---- HUD：只在真的变了才写 DOM（每帧改 textContent / class 会让浏览器每帧重算样式）----
+		const paintHud = () => {
+			const nearest = clamp(Math.round(smoothLevel), 0, maxIdx);
+			const label = SYN_CELL_CODES[levels[nearest]] ?? String(nearest + 1);
+			if (label !== hudCode) {
+				hudCode = label;
+				code.textContent = label;
+				pips.forEach((pip, index) => pip.classList.toggle("on", index <= nearest));
+				bars.forEach((bar, index) => bar.classList.toggle("on", index === nearest));
+				root.classList.toggle("max", nearest === maxIdx && maxIdx > 0);
+				// HUD（档位码 / 方点 / 游标）与档位按钮的强调色都吃 --syn
+				root.style.setProperty("--syn", ctx.colors?.[nearest] || "currentColor");
+				stage.setAttribute("aria-valuenow", String(nearest));
+				stage.setAttribute("aria-valuetext", levels[nearest] || "");
 			}
-			return out;
-		};
-
-		const drawCell = (cell, poly, cx, cy, padX, padY) => {
-			const fade = smoothstep(0, 0.25, cell.birth);
-			const dist = Math.hypot((cell.x - cx) / padX, (cell.y - cy) / padY);
-			const pulse = 0.5 + 0.5 * Math.sin(pulsePhase - dist * 3.5 + cell.i * 0.4);
-			const colour = glass.cells[cell.i % 3];
-			board.beginPath();
-			poly.forEach((point, index) => (index ? board.lineTo(point.x, point.y) : board.moveTo(point.x, point.y)));
-			board.closePath();
-			board.fillStyle = rgba(colour, (0.035 + pulse * 0.085) * (0.4 + intensity * 0.7) * Math.max(0.25, 1 - dist * 0.55) * fade);
-			board.fill();
-			board.lineWidth = 0.95;
-			board.lineCap = "butt";
-			board.strokeStyle = rgba(colour, (0.22 + intensity * 0.42) * Math.max(0.3, 1 - dist * 0.4) * fade);
-			board.stroke();
-			const dot = (1.3 + pulse * intensity * 1.4) * fade;
-			if (dot > 0.2) {
-				board.beginPath();
-				board.arc(cell.x, cell.y, dot, 0, Math.PI * 2);
-				board.fillStyle = rgba(colour, (0.5 + pulse * 0.4) * fade);
-				board.fill();
+			const ratio = maxIdx ? smoothLevel / maxIdx : 0;
+			if (Math.abs(ratio - hudRatio) > 0.0015) {
+				hudRatio = ratio;
+				cursor.style.left = `calc(${(ratio * 100).toFixed(2)}% - 2.5px)`;
 			}
 		};
 
+		// ---- 绘制 ----
 		const draw = () => {
 			if (!width || !height) return;
 			board.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -240,7 +217,7 @@
 					birth,
 					x: cx + (seed.bx + Math.sin(driftPhase * seed.fx + seed.ph) * seed.ax) * padX,
 					y: cy + (seed.by + Math.cos(driftPhase * seed.fy + seed.ph) * seed.ay) * padY,
-					// 拉盖尔权值：长成的细胞 0，初生细胞 -R²（从零面积起涨）
+					// 拉盖尔权值：长成的细胞 0，初生细胞 -R²（从零面积起涨、温柔推开邻壁）
 					weight: -(1 - birth) * radius2,
 				});
 			}
@@ -250,174 +227,182 @@
 					if (other === cell) continue;
 					const dx = other.x - cell.x, dy = other.y - cell.y;
 					const u = 0.5 + (cell.weight - other.weight) / (2 * Math.max(1e-4, dx * dx + dy * dy));
-					poly = clip(poly, cell.x + dx * u, cell.y + dy * u, -dx, -dy);
+					const mx = cell.x + dx * u, my = cell.y + dy * u;
+					// Sutherland-Hodgman：保留 (x - mx)·(-dx) + (y - my)·(-dy) >= 0
+					const out = [];
+					for (let k = 0; k < poly.length; k++) {
+						const a = poly[k], b = poly[(k + 1) % poly.length];
+						const sa = (a.x - mx) * -dx + (a.y - my) * -dy;
+						const sb = (b.x - mx) * -dx + (b.y - my) * -dy;
+						if (sa >= 0) out.push(a);
+						if (sa >= 0 !== sb >= 0) {
+							const t = sa / (sa - sb);
+							out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+						}
+					}
+					poly = out;
 					if (poly.length < 3) break;
 				}
-				if (poly.length >= 3) drawCell(cell, poly, cx, cy, padX, padY);
-			}
-			root.style.setProperty("--syn", coreColorAt(smoothLevel));
-		};
-
-		const resize = () => {
-			const rect = canvas.getBoundingClientRect();
-			if (!rect.width || !rect.height) return;
-			width = rect.width;
-			height = rect.height;
-			canvas.width = Math.round(width * dpr);
-			canvas.height = Math.round(height * dpr);
-			draw();
-		};
-		const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(resize);
-		observer?.observe(canvas);
-		resize();
-
-		const nearestOf = (value) => Math.max(0, Math.min(maxIdx, Math.round(value)));
-		const colorOf = (index) => ctx.colors[Math.max(0, Math.min(ctx.colors.length - 1, index))] || coreSeed;
-
-		// HUD 与 aria 的同步（绘制交给帧循环；reduced 时单帧重绘）
-		// HUD 只在真的变了才写 DOM：每帧无条件改 textContent / classList 会让浏览器每帧
-		// 重算样式，档位稳住之后看着像"整块又刷新了一下"。
-		let shownCode = "", shownSyn = "", shownMax = null, shownRatio = -1;
-		const sync = (floatIdx) => {
-			const nearest = nearestOf(floatIdx);
-			const syn = colorOf(nearest);
-			if (syn !== shownSyn) { shownSyn = syn; root.style.setProperty("--syn", syn); }
-			const isMax = nearest === maxIdx && maxIdx > 0;
-			if (isMax !== shownMax) { shownMax = isMax; root.classList.toggle("max", isMax); }
-			const ratio = maxIdx ? floatIdx / maxIdx : 0;
-			// 游标跟随的是平滑值，只在肉眼可见的变化（0.2%）时写，避免每帧改内联样式
-			if (Math.abs(ratio - shownRatio) > 0.002) {
-				shownRatio = ratio;
-				cursor.style.left = `calc(${(ratio * 100).toFixed(2)}% - 2.5px)`;
-			}
-			const label = SYN_CODES[levels[nearest]] ?? String(nearest + 1);
-			if (label !== shownCode) {
-				shownCode = label;
-				code.textContent = label;
-				pips.forEach((pip, index) => pip.classList.toggle("on", index <= nearest));
-				bars.forEach((bar, index) => bar.classList.toggle("on", index === nearest));
-				root.style.setProperty("--syn", colorOf(floatIdx));
-			}
-			if (nearest !== lastIdx) {
-				lastIdx = nearest;
-				stage.setAttribute("aria-valuenow", String(nearest));
-				stage.setAttribute("aria-valuetext", levels[nearest] || "");
-				ctx.onPreview(nearest);
-				if (dragging && typeof navigator.vibrate === "function") navigator.vibrate(6);
-			}
-			if (reduced) {
-				smoothLevel = floatIdx;
-				intensity = maxIdx ? smoothLevel / maxIdx : 0;
-				draw();
+				if (poly.length < 3) continue;
+				const fade = smoothstep(0, 0.25, cell.birth);
+				const dist = Math.hypot((cell.x - cx) / padX, (cell.y - cy) / padY);
+				const pulse = 0.5 + 0.5 * Math.sin(pulsePhase - dist * 3.5 + cell.i * 0.4);
+				const colour = glass.cells[cell.i % 3];
+				board.beginPath();
+				poly.forEach((point, index) => (index ? board.lineTo(point.x, point.y) : board.moveTo(point.x, point.y)));
+				board.closePath();
+				board.fillStyle = rgba(colour, (0.035 + pulse * 0.085) * (0.4 + intensity * 0.7) * Math.max(0.25, 1 - dist * 0.55) * fade);
+				board.fill();
+				board.lineWidth = 0.95;
+				board.lineCap = "butt";
+				board.strokeStyle = rgba(colour, (0.22 + intensity * 0.42) * Math.max(0.3, 1 - dist * 0.4) * fade);
+				board.stroke();
+				const dot = (1.3 + pulse * intensity * 1.4) * fade;
+				if (dot > 0.2) {
+					board.beginPath();
+					board.arc(cell.x, cell.y, dot, 0, Math.PI * 2);
+					board.fillStyle = rgba(colour, (0.5 + pulse * 0.4) * fade);
+					board.fill();
+				}
 			}
 		};
 
-		// 常驻帧循环：细胞漂移与脉冲是持续动画，不能只挂在档位过渡上（停在稳档那一刻就死掉了）。
-		// 空闲时降到 30fps 省电，过渡/拖拽时全速；切到后台整条循环停掉。
+		// 常驻帧循环：细胞漂移与脉冲是持续动画；空闲降到 30fps，拖拽/收敛时全速
 		const IDLE_STEP = 1000 / 30;
 		let lastDrawAt = 0;
 		const tick = (stamp) => {
 			frame = 0;
 			const dt = lastStamp ? Math.min(0.05, (stamp - lastStamp) / 1000) : 0.016;
 			lastStamp = stamp;
-			display += (target - display) * (dragging ? 0.36 : 0.22);
-			// 相位按各自速率单调累加：切档只改速率，相位不会倒转，也没有 t * speed 的跳变
-			const live = maxIdx ? display / maxIdx : 0;
+			// 相位各自单调累加：切档只改速率，永不倒转、永不跳变
+			const live = maxIdx ? smoothLevel / maxIdx : 0;
 			driftPhase += dt * (0.42 + live * 0.58);
 			pulsePhase += dt * (1.5 + live * 1.4);
-			smoothLevel += (display - smoothLevel) * (1 - Math.exp(-dt * 4.2));
+			smoothLevel += (targetLevel - smoothLevel) * (1 - Math.exp(-dt * 4.2));
+			if (Math.abs(targetLevel - smoothLevel) < 0.002) smoothLevel = targetLevel;
 			intensity = maxIdx ? smoothLevel / maxIdx : 0;
-			const settled = Math.abs(target - display) < 0.004 && Math.abs(display - smoothLevel) < 0.004;
-			if (settled) {
-				display = target;
-				smoothLevel = target;
-				intensity = maxIdx ? smoothLevel / maxIdx : 0;
-			}
-			sync(display);
-			if (!settled || stamp - lastDrawAt >= IDLE_STEP) {
+			paintHud();
+			const moving = Math.abs(targetLevel - smoothLevel) > 0.002;
+			if (moving || stamp - lastDrawAt >= IDLE_STEP) {
 				lastDrawAt = stamp;
 				draw();
-			}
-			// 提交已经在点击/滚轮/松手时立即发生；这里只补一个兜底（例如拖拽中被取消）
-			if (settled && !dragging && nearestOf(display) !== nearIdx) {
-				nearIdx = nearestOf(display);
-				ctx.onCommit(nearIdx);
 			}
 			if (!document.hidden) frame = requestAnimationFrame(tick);
 			else lastStamp = 0;
 		};
-		const drive = () => { if (!frame && !reduced) frame = requestAnimationFrame(tick); };
-		const onVisibility = () => { lastStamp = 0; drive(); };
-		const commitAt = (index) => {
-			const next = Math.max(0, Math.min(maxIdx, index));
-			if (reduced) {
-				display = target = next;
-				lastIdx = -1;
-				nearIdx = next;
-				sync(display);
-				ctx.onCommit(next);
-				return;
+		const start = () => { if (!frame && !reduced) { lastStamp = 0; frame = requestAnimationFrame(tick); } };
+
+		const resize = () => {
+			const rect = canvas.getBoundingClientRect();
+			if (!rect.width || !rect.height) return;
+			width = rect.width;
+			height = rect.height;
+			const nextW = Math.round(width * dpr), nextH = Math.round(height * dpr);
+			// 尺寸没变就不动 canvas.width：赋值会清空画布并重置上下文，切档时闪一下就是这个
+			if (canvas.width !== nextW || canvas.height !== nextH) {
+				canvas.width = nextW;
+				canvas.height = nextH;
 			}
-			target = next;
-			// 档位立刻生效：不等细胞动画走完，pi 那边马上收到新的思考强度
-			if (nearIdx !== next) { nearIdx = next; ctx.onCommit(next); }
-			drive();
+			draw();
 		};
-		const stepBy = (delta) => {
-			const from = Math.round(target);
-			const next = Math.max(0, Math.min(maxIdx, from + delta));
-			if (next === from) return;
-			target = next;
-			if (reduced) { display = next; sync(display); ctx.onCommit(next); return; }
-			if (nearIdx !== next) { nearIdx = next; ctx.onCommit(next); }
-			drive();
+		const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(resize);
+		observer?.observe(canvas);
+		resize();
+
+		// ---- 提交：只有松手 / 点档 / 键盘 / 滚轮才发，且同一档位只发一次 ----
+		const commit = (index) => {
+			const next = clamp(index, 0, maxIdx);
+			if (next === committedIdx) return;
+			committedIdx = next;
+			ctx.onCommit(next);
+		};
+		const pickDetent = (index) => {
+			targetLevel = clamp(index, 0, maxIdx);
+			if (reduced) { smoothLevel = targetLevel; intensity = maxIdx ? smoothLevel / maxIdx : 0; paintHud(); draw(); }
+			commit(index);
+			start();
+		};
+		const previewAt = (value) => {
+			const nearest = clamp(Math.round(value), 0, maxIdx);
+			if (nearest === hoverIdx) return;
+			hoverIdx = nearest;
+			ctx.onPreview(nearest);
 		};
 
+		// ---- 指针 / 滚轮 / 键盘 ----
+		const ratioAt = (clientX) => {
+			const rect = stage.getBoundingClientRect();
+			return clamp((clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+		};
 		const onDown = (event) => {
+			if (maxIdx <= 0) return;
 			if (event.button !== undefined && event.button !== 0) return;
 			dragging = true;
 			moved = false;
 			startX = event.clientX;
-			startFloat = target;
-			perStep = Math.max(14, stage.getBoundingClientRect().width / Math.max(1, maxIdx));
+			startLevel = targetLevel;
 			try { stage.setPointerCapture(event.pointerId); } catch { /* 合成指针没有活动指针可捕获 */ }
-			if (!frame) { display = target; smoothLevel = target; sync(display); draw(); }
+			start();
 		};
 		const onMove = (event) => {
 			if (!dragging) return;
 			const dx = event.clientX - startX;
-			if (!moved && Math.abs(dx) > 4) moved = true;
+			if (!moved && Math.abs(dx) > 3) moved = true;
 			if (!moved) return;
 			event.preventDefault();
-			target = Math.max(0, Math.min(maxIdx, startFloat + dx / perStep));
-			if (reduced) { display = target; sync(display); return; }
-			drive();
+			// 拖动只跟指针走 + 报预览，绝不提交
+			targetLevel = clamp(startLevel + (dx / Math.max(1, stage.getBoundingClientRect().width)) * maxIdx, 0, maxIdx);
+			previewAt(targetLevel);
 		};
 		const onUp = (event) => {
 			if (!dragging) return;
 			dragging = false;
 			try { stage.releasePointerCapture(event.pointerId); } catch { /* 同上 */ }
 			if (!moved) {
-				const rect = stage.getBoundingClientRect();
-				commitAt(Math.round(((event.clientX - rect.left) / Math.max(1, rect.width)) * maxIdx));
-				return;
+				// 轻点：直接落到点到的档位
+				const idx = Math.round(ratioAt(event.clientX) * maxIdx);
+				targetLevel = idx;
+				commit(idx);
+			} else {
+				const idx = clamp(Math.round(targetLevel), 0, maxIdx);
+				targetLevel = idx;
+				commit(idx);
 			}
-			target = nearestOf(target);
-			if (reduced) { display = target; sync(display); ctx.onCommit(target); return; }
-			// 松手立刻落地：滑到哪一档就是哪一档，不等视觉动画
-			if (nearIdx !== target) { nearIdx = target; ctx.onCommit(target); }
-			drive();
+			if (reduced) { smoothLevel = targetLevel; intensity = maxIdx ? smoothLevel / maxIdx : 0; paintHud(); draw(); }
+			start();
 		};
-		const onCancelUp = () => { if (dragging) { dragging = false; target = nearestOf(target); drive(); } };
+		const onCancelUp = () => {
+			if (!dragging) return;
+			dragging = false;
+			targetLevel = clamp(Math.round(targetLevel), 0, maxIdx);
+			start();
+		};
+		let wheelLock = 0;
 		const onWheel = (event) => {
+			if (maxIdx <= 0) return;
 			event.preventDefault();
-			stepBy(event.deltaY > 0 ? 1 : -1);
+			const now = Date.now();
+			if (now - wheelLock < 120) return;   // 节流：一次滚轮只走一档
+			wheelLock = now;
+			const next = clamp(Math.round(targetLevel) + (event.deltaY > 0 ? 1 : -1), 0, maxIdx);
+			targetLevel = next;
+			commit(next);
+			start();
 		};
 		const onKey = (event) => {
-			if (event.key === "ArrowRight" || event.key === "ArrowUp") { event.preventDefault(); stepBy(1); }
-			else if (event.key === "ArrowLeft" || event.key === "ArrowDown") { event.preventDefault(); stepBy(-1); }
+			const step = (delta) => {
+				if (maxIdx <= 0) return;
+				const next = clamp(Math.round(targetLevel) + delta, 0, maxIdx);
+				targetLevel = next;
+				commit(next);
+				start();
+			};
+			if (event.key === "ArrowRight" || event.key === "ArrowUp") { event.preventDefault(); step(1); }
+			else if (event.key === "ArrowLeft" || event.key === "ArrowDown") { event.preventDefault(); step(-1); }
 			else if (event.key === "Escape") { event.preventDefault(); ctx.onCancel(); }
 		};
+		const onVisibility = () => { lastStamp = 0; if (document.hidden) stop(); else start(); };
+
 		if (maxIdx > 0) {
 			stage.addEventListener("pointerdown", onDown);
 			stage.addEventListener("pointermove", onMove);
@@ -430,23 +415,32 @@
 			stage.setAttribute("aria-disabled", "true");
 		}
 		stage.addEventListener("keydown", onKey);
-		display = target = smoothLevel = Math.max(0, Math.min(maxIdx, display));
-		intensity = maxIdx ? smoothLevel / maxIdx : 0;
-		sync(display);
 		document.addEventListener("visibilitychange", onVisibility);
-		drive();
+		paintHud();
+		start();
 
-		return () => {
-			if (frame) cancelAnimationFrame(frame);
-			document.removeEventListener("visibilitychange", onVisibility);
-			observer?.disconnect();
-			stage.removeEventListener("pointerdown", onDown);
-			stage.removeEventListener("pointermove", onMove);
-			stage.removeEventListener("pointerup", onUp);
-			stage.removeEventListener("pointercancel", onCancelUp);
-			stage.removeEventListener("wheel", onWheel);
-			stage.removeEventListener("keydown", onKey);
-			root.remove();
+		return {
+			// 外部（服务端广播 / 预览）改档：只对齐目标，不重建、不打断相位
+			update(index) {
+				const next = clamp(Math.round(index), 0, maxIdx);
+				committedIdx = next;
+				if (!dragging) targetLevel = next;
+				hoverIdx = next;
+				if (reduced) { smoothLevel = next; intensity = maxIdx ? smoothLevel / maxIdx : 0; paintHud(); draw(); return; }
+				start();
+			},
+			destroy() {
+				stop();
+				document.removeEventListener("visibilitychange", onVisibility);
+				observer?.disconnect();
+				stage.removeEventListener("pointerdown", onDown);
+				stage.removeEventListener("pointermove", onMove);
+				stage.removeEventListener("pointerup", onUp);
+				stage.removeEventListener("pointercancel", onCancelUp);
+				stage.removeEventListener("wheel", onWheel);
+				stage.removeEventListener("keydown", onKey);
+				root.remove();
+			},
 		};
 	}
 
@@ -1683,8 +1677,8 @@
 			/* 凹陷 CRT 视窗：整个面板就是拖动区 */
 			[data-theme-plugin="${ID}"] .tno-syn-stage {
 				position: relative;
-				width: min(200px, 58vw);
-				height: 132px;
+				width: min(276px, 80vw);
+				height: 148px;   /* 固定高度：切档时绝不重排，输入区上方那行才不会位移 */
 				border-radius: var(--radius-sm);
 				background: var(--code-bg);
 				border: 1px solid var(--border);
@@ -1704,6 +1698,11 @@
 			}
 			/* v3 偏振虹彩菌丝盘：底纹、菌丝、六边形 Π 核全部画在同一块高分 canvas 上 */
 			[data-theme-plugin="${ID}"] .tno-syn-canvas { display: block; width: 100%; height: 100%; }
+			[data-theme-plugin="${ID}"] .tno-syn-code,
+			[data-theme-plugin="${ID}"] .tno-syn-dots,
+			[data-theme-plugin="${ID}"] .tno-syn-wire { pointer-events: none; }
+			/* 托盘内高度锁死：档位在 OFF→MAX 之间怎么切都不改布局 */
+			[data-theme-plugin="${ID}"] .ct-pop-think { contain: layout style; }
 			[data-theme-plugin="${ID}"] .tno-syn-code,
 			[data-theme-plugin="${ID}"] .tno-syn-dots,
 			[data-theme-plugin="${ID}"] .tno-syn-wire i { transition: color 0.18s var(--ease-std), background 0.18s var(--ease-std), box-shadow 0.18s var(--ease-std); }
