@@ -297,12 +297,16 @@
 			}
 		};
 
+		// 常驻帧循环：细胞漂移与脉冲是持续动画，不能只挂在档位过渡上（停在稳档那一刻就死掉了）。
+		// 空闲时降到 30fps 省电，过渡/拖拽时全速；切到后台整条循环停掉。
+		const IDLE_STEP = 1000 / 30;
+		let committed = -1;
+		let lastDrawAt = 0;
 		const tick = (stamp) => {
 			frame = 0;
 			const dt = lastStamp ? Math.min(0.05, (stamp - lastStamp) / 1000) : 0.016;
 			lastStamp = stamp;
-			const diff = target - display;
-			display += diff * (dragging ? 0.36 : 0.22);
+			display += (target - display) * (dragging ? 0.36 : 0.22);
 			// 相位按各自速率单调累加：切档只改速率，相位不会倒转，也没有 t * speed 的跳变
 			const live = maxIdx ? display / maxIdx : 0;
 			driftPhase += dt * (0.42 + live * 0.58);
@@ -314,17 +318,21 @@
 				display = target;
 				smoothLevel = target;
 				intensity = maxIdx ? smoothLevel / maxIdx : 0;
-				sync(display);
-				draw();
-				lastStamp = 0;
-				if (!dragging) ctx.onCommit(nearestOf(display));
-				return;
 			}
 			sync(display);
-			draw();
-			frame = requestAnimationFrame(tick);
+			if (!settled || stamp - lastDrawAt >= IDLE_STEP) {
+				lastDrawAt = stamp;
+				draw();
+			}
+			if (settled && !dragging && nearestOf(display) !== committed) {
+				committed = nearestOf(display);
+				ctx.onCommit(committed);
+			}
+			if (!document.hidden) frame = requestAnimationFrame(tick);
+			else lastStamp = 0;
 		};
-		const drive = () => { if (!frame && !reduced) { lastStamp = 0; frame = requestAnimationFrame(tick); } };
+		const drive = () => { if (!frame && !reduced) frame = requestAnimationFrame(tick); };
+		const onVisibility = () => { lastStamp = 0; drive(); };
 		const commitAt = (index) => {
 			const next = Math.max(0, Math.min(maxIdx, index));
 			if (reduced) {
@@ -404,9 +412,12 @@
 		display = target = smoothLevel = Math.max(0, Math.min(maxIdx, display));
 		intensity = maxIdx ? smoothLevel / maxIdx : 0;
 		sync(display);
+		document.addEventListener("visibilitychange", onVisibility);
+		drive();
 
 		return () => {
 			if (frame) cancelAnimationFrame(frame);
+			document.removeEventListener("visibilitychange", onVisibility);
 			observer?.disconnect();
 			stage.removeEventListener("pointerdown", onDown);
 			stage.removeEventListener("pointermove", onMove);
