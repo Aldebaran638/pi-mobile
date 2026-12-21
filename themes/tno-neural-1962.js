@@ -154,7 +154,9 @@
 			const random = makeRandom(1962);
 			strands = [];
 			const cx = width / 2, cy = height / 2;
-			const unit = Math.min(width, height);
+			// 反推 5 代菌丝的可用尺度：水平按 1.24 拉展、垂直按 0.8 压扁，各留 6px 边距，
+			// 视窗变窄时枝条跟着缩，不会顶到边框被裁。
+			const unit = Math.min((width / 2 - 6) / 0.87, (height / 2 - 6) / 0.54);
 			const grow = (x, y, angle, length, gen, order, rootId) => {
 				// 水平略拉展：横向视窗里菌丝才铺得开，纵向压一点不顶到上下边框
 				const ex = x + Math.cos(angle) * length * 1.24;
@@ -1735,8 +1737,8 @@
 			/* 凹陷 CRT 视窗：整个面板就是拖动区 */
 			[data-theme-plugin="${ID}"] .tno-syn-stage {
 				position: relative;
-				width: min(268px, 78vw);
-				height: 148px;
+				width: min(200px, 58vw);
+				height: 132px;
 				border-radius: var(--radius-sm);
 				background: var(--code-bg);
 				border: 1px solid var(--border);
