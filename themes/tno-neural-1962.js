@@ -44,34 +44,54 @@
 		const from = hex2rgb(a), to = hex2rgb(b);
 		return `rgb(${Math.round(from[0] + (to[0] - from[0]) * t)},${Math.round(from[1] + (to[1] - from[1]) * t)},${Math.round(from[2] + (to[2] - from[2]) * t)})`;
 	};
-	// 六条主枝的偏振色相（暗夜 CRT / 1962 解密档案纸），按 rootId % 6 分配
-	const SYN_PRISM = {
-		dark: ["#54dcd3", "#52b6f0", "#8796f5", "#c88ce8", "#e28496", "#56cfa0"],
-		light: ["#0e6e68", "#1d5d85", "#424f8c", "#6f4b82", "#9c4858", "#1e6e52"],
+	// v4 思考强度：活体泰森多边形（拉盖尔加权 Power Diagram）。
+	// 交互契约与 v2.3 / v3 完全一致（拖拽 / 轻点落档 / 滚轮 / 方向键 / Escape / locked / 卸载清理），
+	// 绘制层换成随强度连续出芽的三色彩绘玻璃细胞：单调相位 + 加权中垂线，升降温都不跳。
+	const SYN_MULBERRY32 = (seed) => () => {
+		seed = (seed + 0x6d2b79f5) | 0;
+		let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 	};
-	// Π 核与 HUD 的连续变色序列（OFF → MAX）
+	// 34 个黄金角螺旋种子点：确定性生成，同一个盘每次打开都是同一张胞网
+	const SYN_SEEDS = (() => {
+		const rng = SYN_MULBERRY32(6212);
+		const seeds = [];
+		for (let i = 0; i < 34; i++) {
+			const angle = (i / 34) * Math.PI * 2 * 2.39996 + rng() * 0.4;
+			const radial = Math.sqrt((i + 0.5) / 34);
+			seeds.push({
+				bx: Math.cos(angle) * radial * 0.92,
+				by: Math.sin(angle) * radial * 0.88,
+				ax: 0.024 + rng() * 0.032,
+				ay: 0.024 + rng() * 0.032,
+				fx: 0.35 + rng() * 0.55,
+				fy: 0.35 + rng() * 0.55,
+				ph: rng() * Math.PI * 2,
+			});
+		}
+		return seeds;
+	})();
+	// 第一版 12 号的三色彩绘玻璃（暗夜 / 1962 解密档案纸）
+	const SYN_GLASS = {
+		dark: { bg: "#030809", cells: ["#f5b971", "#5eead4", "#93c5fd"] },
+		light: { bg: "#e6dfd0", cells: ["#8c441e", "#1e3a5f", "#266150"] },
+	};
+	// HUD（档位码 / 方点 / 游标）随档位连续变色的序列
 	const SYN_CORE = {
 		dark: ["#4e6e72", "#54dcd3", "#52b6f0", "#8796f5", "#c88ce8", "#eb849c"],
 		light: ["#7b7565", "#0e6e68", "#1d5d85", "#424f8c", "#6f4b82", "#9e3f56"],
 	};
 	const SYN_CORE_SEED = { dark: "#8cf8f0", light: "#0c5c58" };
-	const SYN_PAPER = {
-		dark: { bg: "#030809", grid: "rgba(42,93,96,0.16)", scale: "rgba(42,93,96,0.34)" },
-		light: { bg: "#e6dfd0", grid: "rgba(143,135,115,0.14)", scale: "rgba(143,135,115,0.28)" },
-	};
 
-// v3 思考强度：偏振虹彩 · 真菌菌丝调节盘。
-	// 交互契约与 v2.3 完全一致（拖拽 / 轻点落档 / 滚轮 / 方向键 / Escape / locked / 卸载清理），
-	// 只把"静态星网 SVG"换成按档位生长的 canvas 菌丝：相位解耦、档位指数阻尼、统一位移场。
 	function renderSynapse(ctx) {
 		const levels = ctx.levels.length ? ctx.levels : ["off"];
 		const maxIdx = Math.max(0, levels.length - 1);
 		const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 		const light = document.documentElement.dataset.theme === "light";
-		const palette = SYN_PRISM[light ? "light" : "dark"];
+		const glass = SYN_GLASS[light ? "light" : "dark"];
 		const coreSeq = SYN_CORE[light ? "light" : "dark"];
 		const coreSeed = SYN_CORE_SEED[light ? "light" : "dark"];
-		const paper = SYN_PAPER[light ? "light" : "dark"];
 
 		const root = document.createElement("div");
 		root.className = "tno-syn";
@@ -134,217 +154,106 @@
 		let startFloat = 0;
 		let lastIdx = -1;
 		let perStep = 24;
-		// 绘制用状态：两个相位各自累加，永远不用 t * intensity（否则切档会让枝条整体抽搐）
+		// 绘制状态：两个相位各自单调累加（绝不 t * speed），smoothLevel 只做档位阻尼
 		let smoothLevel = display;
-		let breathPhase = 0;
-		let wavePhase = 0;
+		let intensity = maxIdx ? display / maxIdx : 0;
+		let driftPhase = 0;
+		let pulsePhase = 0;
 		let lastStamp = 0;
 		let width = 0;
 		let height = 0;
-		let strands = [];
 
-		const radius = () => Math.min(width, height) * 0.5;
-		// 确定性伪随机：同一个盘每次打开都是同一株菌丝
-		const makeRandom = (seed) => () => {
-			seed = (seed * 1664525 + 1013904223) % 4294967296;
-			return seed / 4294967296;
+		const rgba = (hex, alpha) => {
+			const [r, g, b] = hex2rgb(hex);
+			return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, alpha)).toFixed(3)})`;
 		};
-
-		const buildMycelium = () => {
-			const random = makeRandom(1962);
-			strands = [];
-			const cx = width / 2, cy = height / 2;
-			// 反推 5 代菌丝的可用尺度：水平按 1.24 拉展、垂直按 0.8 压扁，各留 6px 边距，
-			// 视窗变窄时枝条跟着缩，不会顶到边框被裁。
-			const unit = Math.min((width / 2 - 6) / 0.87, (height / 2 - 6) / 0.54);
-			const grow = (x, y, angle, length, gen, order, rootId) => {
-				// 水平略拉展：横向视窗里菌丝才铺得开，纵向压一点不顶到上下边框
-				const ex = x + Math.cos(angle) * length * 1.24;
-				const ey = y + Math.sin(angle) * length * 0.8;
-				const nx = -Math.sin(angle), ny = Math.cos(angle);
-				const bend = (random() - 0.5) * length * 0.52;
-				const node = {
-					rootId, gen, order,
-					p0: { x, y },
-					ctrl: { x: (x + ex) / 2 + nx * bend, y: (y + ey) / 2 + ny * bend },
-					p1: { x: ex, y: ey },
-					u: 0,
-					children: [],
-				};
-				strands.push(node);
-				if (gen >= 5) return node;
-				// 段数收着长：手机上每帧要重画的曲线不能无限膨胀
-				const kids = gen === 1 ? 3 : 2;
-				for (let i = 0; i < kids; i++) {
-					const spread = (i - (kids - 1) / 2) * (0.46 + random() * 0.26);
-					const drift = (random() - 0.5) * 0.24;
-					node.children.push(grow(ex, ey, angle + spread + drift, length * (0.64 + random() * 0.14), gen + 1, order + random() * 0.26, rootId));
-				}
-				return node;
-			};
-			for (let i = 0; i < 6; i++) {
-				const angle = (Math.PI * 2 * i) / 6 - Math.PI / 2;
-				grow(cx + Math.cos(angle) * unit * 0.1, cy + Math.sin(angle) * unit * 0.1, angle, unit * 0.25, 1, 0, i);
-			}
-			void random;
-		};
-
-		// 统一位移场：父子共用同一个连续函数，关节因此 100% 咬合、不会撕开
-		const displace = (x, y, amp) => ({
-			x: x + Math.sin(x * 0.029 + breathPhase) * Math.cos(y * 0.024 + breathPhase * 0.7) * amp,
-			y: y + Math.cos(x * 0.021 - breathPhase * 0.9) * Math.sin(y * 0.031 - breathPhase * 0.5) * amp,
-		});
-		const bezierAt = (p0, ctrl, p1, t) => {
-			const inv = 1 - t;
-			return {
-				x: inv * inv * p0.x + 2 * inv * t * ctrl.x + t * t * p1.x,
-				y: inv * inv * p0.y + 2 * inv * t * ctrl.y + t * t * p1.y,
-			};
-		};
-
 		const coreColorAt = (value) => {
 			const x = Math.max(0, Math.min(coreSeq.length - 1, (maxIdx ? value / maxIdx : 0) * (coreSeq.length - 1)));
 			const i = Math.floor(x), f = x - i;
 			return mixHex(coreSeq[i], coreSeq[Math.min(coreSeq.length - 1, i + 1)], f);
 		};
-
-		// 底纹：网格 + 中心十字轴线 + 等距微刻度 + 底部左右角标
-		const paintPaper = () => {
-			board.fillStyle = paper.bg;
-			board.fillRect(0, 0, width, height);
-			board.strokeStyle = paper.grid;
-			board.lineWidth = 0.5;
-			const gap = 18;
-			board.beginPath();
-			for (let x = gap; x < width; x += gap) {
-				board.moveTo(x, 0);
-				board.lineTo(x, height);
-			}
-			for (let y = gap; y < height; y += gap) {
-				board.moveTo(0, y);
-				board.lineTo(width, y);
-			}
-			board.stroke();
-			board.strokeStyle = paper.scale;
-			board.beginPath();
-			board.moveTo(0, height / 2);
-			board.lineTo(width, height / 2);
-			board.moveTo(width / 2, 0);
-			board.lineTo(width / 2, height);
-			// 微刻度：横轴每 9px 一格，中心两侧对称
-			for (let x = width / 2 - 9; x > 0; x -= 9) {
-				const h = Math.abs(x - width / 2) % 36 < 9 ? 4 : 2;
-				board.moveTo(x, height / 2 - h);
-				board.lineTo(x, height / 2 + h);
-				board.moveTo(width - x, height / 2 - h);
-				board.lineTo(width - x, height / 2 + h);
-			}
-			board.stroke();
-			// 底部角标
-			board.strokeStyle = paper.scale;
-			board.beginPath();
-			for (const [x, dir] of [[6, 1], [width - 6, -1]]) {
-				board.moveTo(x, height - 12);
-				board.lineTo(x, height - 6);
-				board.lineTo(x + 6 * dir, height - 6);
-			}
-			board.stroke();
-		};
-
-		const paintStrand = (node, fromX, fromY) => {
-			const shiftX = fromX - node.p0.x, shiftY = fromY - node.p0.y;
-			const p0 = { x: node.p0.x + shiftX, y: node.p0.y + shiftY };
-			const ctrl = { x: node.ctrl.x + shiftX, y: node.ctrl.y + shiftY };
-			const p1 = { x: node.p1.x + shiftX, y: node.p1.y + shiftY };
-			const u = node.u;
-			const end = bezierAt(p0, ctrl, p1, Math.max(u, 0.0001));
-			if (u > 0.012) {
-				const mid = bezierAt(p0, ctrl, p1, u * 0.5);
-				const dist = Math.hypot(mid.x - width / 2, mid.y - height / 2);
-				const amp = 1.38 * Math.min(1, dist / Math.max(1, radius()));
-				// 余辉微澜：只改线自己的明度，不画粒子
-				const wave = Math.max(0, Math.sin(wavePhase * 1.95 - dist * 0.044)) * 0.26;
-				const base = palette[node.rootId % palette.length];
-				board.lineWidth = Math.max(0.48, 1.56 - (node.gen - 1) * 0.25);
-				board.lineCap = "round";
-				board.strokeStyle = node.gen <= 2
-					? (() => {
-						const grad = board.createLinearGradient(p0.x, p0.y, p1.x, p1.y);
-						grad.addColorStop(0, mixHex(base, coreSeed, node.gen === 1 ? 0.55 : 0.24));
-						grad.addColorStop(1, base);
-						return grad;
-					})()
-					: base;
-				board.globalAlpha = Math.min(1, 0.34 + 0.66 * u + wave);
-				// 只给粗一点的前两代加光晕：细线加了也看不见，只是白白拉高每帧开销
-				board.shadowBlur = light || node.gen > 2 ? 0 : node.gen <= 2 ? 3.5 : 2;
-				board.shadowColor = base;
-				board.beginPath();
-				const steps = 10;
-				for (let i = 0; i <= steps; i++) {
-					const point = bezierAt(p0, ctrl, p1, Math.max(u, 0.0001) * (i / steps));
-					const moved = displace(point.x, point.y, amp);
-					if (i === 0) board.moveTo(moved.x, moved.y);
-					else board.lineTo(moved.x, moved.y);
+		// 半平面裁剪：保留 (x - mx)·n >= 0 的一侧，Sutherland-Hodgman
+		const clip = (poly, mx, my, nx, ny) => {
+			const out = [];
+			for (let i = 0; i < poly.length; i++) {
+				const a = poly[i], b = poly[(i + 1) % poly.length];
+				const sa = (a.x - mx) * nx + (a.y - my) * ny;
+				const sb = (b.x - mx) * nx + (b.y - my) * ny;
+				if (sa >= 0) out.push(a);
+				if (sa >= 0 !== sb >= 0) {
+					const t = sa / (sa - sb);
+					out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 				}
-				board.stroke();
-				board.shadowBlur = 0;
-				board.globalAlpha = 1;
 			}
-			for (const child of node.children) paintStrand(child, end.x, end.y);
+			return out;
 		};
 
-		// 六边形 1962 遮罩底框 + 平头方角 Π
-		const paintCore = () => {
-			const cx = width / 2, cy = height / 2;
-			const r = Math.min(width, height) * 0.19;
-			const tint = coreColorAt(smoothLevel);
-			board.save();
+		const drawCell = (cell, poly, cx, cy, padX, padY) => {
+			const fade = smoothstep(0, 0.25, cell.birth);
+			const dist = Math.hypot((cell.x - cx) / padX, (cell.y - cy) / padY);
+			const pulse = 0.5 + 0.5 * Math.sin(pulsePhase - dist * 3.5 + cell.i * 0.4);
+			const colour = glass.cells[cell.i % 3];
 			board.beginPath();
-			for (let i = 0; i < 6; i++) {
-				const angle = (Math.PI / 3) * i - Math.PI / 2;
-				const x = cx + Math.cos(angle) * r, y = cy + Math.sin(angle) * r * 0.92;
-				i ? board.lineTo(x, y) : board.moveTo(x, y);
-			}
+			poly.forEach((point, index) => (index ? board.lineTo(point.x, point.y) : board.moveTo(point.x, point.y)));
 			board.closePath();
-			board.fillStyle = paper.bg;
+			board.fillStyle = rgba(colour, (0.035 + pulse * 0.085) * (0.4 + intensity * 0.7) * Math.max(0.25, 1 - dist * 0.55) * fade);
 			board.fill();
-			board.strokeStyle = tint;
-			board.lineWidth = 1.4;
+			board.lineWidth = 0.95;
 			board.lineCap = "butt";
-			board.join = "miter";
-			board.shadowColor = tint;
-			board.shadowBlur = light ? 0 : 3 + (maxIdx ? smoothLevel / maxIdx : 0) * 5;
+			board.strokeStyle = rgba(colour, (0.22 + intensity * 0.42) * Math.max(0.3, 1 - dist * 0.4) * fade);
 			board.stroke();
-			board.shadowBlur = 0;
-			// Π 字符：三笔平头方角线
-			const h = r * 0.62, w = r * 0.5;
-			board.strokeStyle = tint;
-			board.lineWidth = 1.6;
-			board.beginPath();
-			board.moveTo(cx - w, cy - h / 2);
-			board.lineTo(cx + w, cy - h / 2);
-			board.moveTo(cx - w * 0.56, cy - h / 2);
-			board.lineTo(cx - w * 0.56, cy + h / 2);
-			board.moveTo(cx + w * 0.56, cy - h / 2);
-			board.lineTo(cx + w * 0.56, cy + h / 2);
-			board.stroke();
-			board.restore();
+			const dot = (1.3 + pulse * intensity * 1.4) * fade;
+			if (dot > 0.2) {
+				board.beginPath();
+				board.arc(cell.x, cell.y, dot, 0, Math.PI * 2);
+				board.fillStyle = rgba(colour, (0.5 + pulse * 0.4) * fade);
+				board.fill();
+			}
 		};
 
-		const paint = () => {
+		const draw = () => {
 			if (!width || !height) return;
 			board.setTransform(dpr, 0, 0, dpr, 0, 0);
 			board.clearRect(0, 0, width, height);
-			paintPaper();
-			const span = maxIdx || 1;
-			const scaled = (smoothLevel / span) * 5;
-			for (const node of strands) node.u = smoothstep(node.gen - 1 + node.order, node.gen - 1 + node.order + 0.86, scaled);
-			board.save();
-			for (const node of strands) if (node.gen === 1) paintStrand(node, node.p0.x, node.p0.y);
-			board.restore();
-			paintCore();
-			// --syn 同步驱动 HUD（档位码 / 方点 / 游标）与第 1 代起笔色
+			board.fillStyle = glass.bg;
+			board.fillRect(0, 0, width, height);
+			const cx = width / 2, cy = height / 2;
+			const padX = width * 0.44, padY = height * 0.43;
+			const inset = 8;
+			const box = [
+				{ x: inset, y: inset },
+				{ x: width - inset, y: inset },
+				{ x: width - inset, y: height - inset },
+				{ x: inset, y: height - inset },
+			];
+			const radius2 = Math.pow(Math.max(width, height) * 0.36, 2);
+			// 连续出芽：前 8 个常驻，其余按 activeFloat 平滑落 0..1，不 round 增删
+			const activeFloat = 8 + intensity * 26;
+			const cells = [];
+			for (let i = 0; i < SYN_SEEDS.length; i++) {
+				const seed = SYN_SEEDS[i];
+				const birth = i < 8 ? 1 : smoothstep(i - 1.2, i + 1.2, activeFloat);
+				if (birth <= 0.002) continue;
+				cells.push({
+					i,
+					birth,
+					x: cx + (seed.bx + Math.sin(driftPhase * seed.fx + seed.ph) * seed.ax) * padX,
+					y: cy + (seed.by + Math.cos(driftPhase * seed.fy + seed.ph) * seed.ay) * padY,
+					// 拉盖尔权值：长成的细胞 0，初生细胞 -R²（从零面积起涨）
+					weight: -(1 - birth) * radius2,
+				});
+			}
+			for (const cell of cells) {
+				let poly = box;
+				for (const other of cells) {
+					if (other === cell) continue;
+					const dx = other.x - cell.x, dy = other.y - cell.y;
+					const u = 0.5 + (cell.weight - other.weight) / (2 * Math.max(1e-4, dx * dx + dy * dy));
+					poly = clip(poly, cell.x + dx * u, cell.y + dy * u, -dx, -dy);
+					if (poly.length < 3) break;
+				}
+				if (poly.length >= 3) drawCell(cell, poly, cx, cy, padX, padY);
+			}
 			root.style.setProperty("--syn", coreColorAt(smoothLevel));
 		};
 
@@ -355,8 +264,7 @@
 			height = rect.height;
 			canvas.width = Math.round(width * dpr);
 			canvas.height = Math.round(height * dpr);
-			buildMycelium();
-			paint();
+			draw();
 		};
 		const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(resize);
 		observer?.observe(canvas);
@@ -365,7 +273,7 @@
 		const nearestOf = (value) => Math.max(0, Math.min(maxIdx, Math.round(value)));
 		const colorOf = (index) => ctx.colors[Math.max(0, Math.min(ctx.colors.length - 1, index))] || coreSeed;
 
-		// paint 老名字留给交互层：只更新 HUD 与 aria，绘制交给帧循环（reduced 时单帧重绘）
+		// HUD 与 aria 的同步（绘制交给帧循环；reduced 时单帧重绘）
 		const sync = (floatIdx) => {
 			const nearest = nearestOf(floatIdx);
 			root.style.setProperty("--syn", colorOf(nearest));
@@ -382,7 +290,11 @@
 				ctx.onPreview(nearest);
 				if (dragging && typeof navigator.vibrate === "function") navigator.vibrate(6);
 			}
-			if (reduced) { smoothLevel = floatIdx; paint(); }
+			if (reduced) {
+				smoothLevel = floatIdx;
+				intensity = maxIdx ? smoothLevel / maxIdx : 0;
+				draw();
+			}
 		};
 
 		const tick = (stamp) => {
@@ -390,25 +302,26 @@
 			const dt = lastStamp ? Math.min(0.05, (stamp - lastStamp) / 1000) : 0.016;
 			lastStamp = stamp;
 			const diff = target - display;
-			const ease = dragging ? 0.36 : 0.22;
-			display += diff * ease;
-			// 相位按各自的速率累加，与档位无关：切档只改强度系数，不会让已有相位跳变
-			const intensity = maxIdx ? display / maxIdx : 0;
-			breathPhase += dt * (0.38 + intensity * 0.18);
-			wavePhase += dt * (0.5 + intensity * 0.36);
-			smoothLevel += (display - smoothLevel) * (1 - Math.exp(-dt * 4));
+			display += diff * (dragging ? 0.36 : 0.22);
+			// 相位按各自速率单调累加：切档只改速率，相位不会倒转，也没有 t * speed 的跳变
+			const live = maxIdx ? display / maxIdx : 0;
+			driftPhase += dt * (0.42 + live * 0.58);
+			pulsePhase += dt * (1.5 + live * 1.4);
+			smoothLevel += (display - smoothLevel) * (1 - Math.exp(-dt * 4.2));
+			intensity = maxIdx ? smoothLevel / maxIdx : 0;
 			const settled = Math.abs(target - display) < 0.004 && Math.abs(display - smoothLevel) < 0.004;
 			if (settled) {
 				display = target;
 				smoothLevel = target;
+				intensity = maxIdx ? smoothLevel / maxIdx : 0;
 				sync(display);
-				paint();
+				draw();
 				lastStamp = 0;
 				if (!dragging) ctx.onCommit(nearestOf(display));
 				return;
 			}
 			sync(display);
-			paint();
+			draw();
 			frame = requestAnimationFrame(tick);
 		};
 		const drive = () => { if (!frame && !reduced) { lastStamp = 0; frame = requestAnimationFrame(tick); } };
@@ -441,7 +354,7 @@
 			startFloat = target;
 			perStep = Math.max(14, stage.getBoundingClientRect().width / Math.max(1, maxIdx));
 			try { stage.setPointerCapture(event.pointerId); } catch { /* 合成指针没有活动指针可捕获 */ }
-			if (!frame) { display = target; smoothLevel = target; sync(display); paint(); }
+			if (!frame) { display = target; smoothLevel = target; sync(display); draw(); }
 		};
 		const onMove = (event) => {
 			if (!dragging) return;
@@ -489,6 +402,7 @@
 		}
 		stage.addEventListener("keydown", onKey);
 		display = target = smoothLevel = Math.max(0, Math.min(maxIdx, display));
+		intensity = maxIdx ? smoothLevel / maxIdx : 0;
 		sync(display);
 
 		return () => {
