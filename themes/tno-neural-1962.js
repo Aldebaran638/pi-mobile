@@ -154,6 +154,7 @@
 		let startFloat = 0;
 		let lastIdx = -1;
 		let perStep = 24;
+		let nearIdx = -1;   // 已经提交给 pi 的档位，用来去重（点击/滚轮/松手都会立即提交）
 		// 绘制状态：两个相位各自单调累加（绝不 t * speed），smoothLevel 只做档位阻尼
 		let smoothLevel = display;
 		let intensity = maxIdx ? display / maxIdx : 0;
@@ -274,19 +275,33 @@
 		const colorOf = (index) => ctx.colors[Math.max(0, Math.min(ctx.colors.length - 1, index))] || coreSeed;
 
 		// HUD 与 aria 的同步（绘制交给帧循环；reduced 时单帧重绘）
+		// HUD 只在真的变了才写 DOM：每帧无条件改 textContent / classList 会让浏览器每帧
+		// 重算样式，档位稳住之后看着像"整块又刷新了一下"。
+		let shownCode = "", shownSyn = "", shownMax = null, shownRatio = -1;
 		const sync = (floatIdx) => {
 			const nearest = nearestOf(floatIdx);
-			root.style.setProperty("--syn", colorOf(nearest));
-			root.classList.toggle("max", nearest === maxIdx && maxIdx > 0);
+			const syn = colorOf(nearest);
+			if (syn !== shownSyn) { shownSyn = syn; root.style.setProperty("--syn", syn); }
+			const isMax = nearest === maxIdx && maxIdx > 0;
+			if (isMax !== shownMax) { shownMax = isMax; root.classList.toggle("max", isMax); }
 			const ratio = maxIdx ? floatIdx / maxIdx : 0;
-			cursor.style.left = `calc(${(ratio * 100).toFixed(2)}% - 2.5px)`;
-			code.textContent = SYN_CODES[levels[nearest]] ?? String(nearest + 1);
-			pips.forEach((pip, index) => pip.classList.toggle("on", index <= nearest));
-			bars.forEach((bar, index) => bar.classList.toggle("on", index === nearest));
-			stage.setAttribute("aria-valuenow", String(nearest));
-			stage.setAttribute("aria-valuetext", levels[nearest] || "");
+			// 游标跟随的是平滑值，只在肉眼可见的变化（0.2%）时写，避免每帧改内联样式
+			if (Math.abs(ratio - shownRatio) > 0.002) {
+				shownRatio = ratio;
+				cursor.style.left = `calc(${(ratio * 100).toFixed(2)}% - 2.5px)`;
+			}
+			const label = SYN_CODES[levels[nearest]] ?? String(nearest + 1);
+			if (label !== shownCode) {
+				shownCode = label;
+				code.textContent = label;
+				pips.forEach((pip, index) => pip.classList.toggle("on", index <= nearest));
+				bars.forEach((bar, index) => bar.classList.toggle("on", index === nearest));
+				root.style.setProperty("--syn", colorOf(floatIdx));
+			}
 			if (nearest !== lastIdx) {
 				lastIdx = nearest;
+				stage.setAttribute("aria-valuenow", String(nearest));
+				stage.setAttribute("aria-valuetext", levels[nearest] || "");
 				ctx.onPreview(nearest);
 				if (dragging && typeof navigator.vibrate === "function") navigator.vibrate(6);
 			}
@@ -300,7 +315,6 @@
 		// 常驻帧循环：细胞漂移与脉冲是持续动画，不能只挂在档位过渡上（停在稳档那一刻就死掉了）。
 		// 空闲时降到 30fps 省电，过渡/拖拽时全速；切到后台整条循环停掉。
 		const IDLE_STEP = 1000 / 30;
-		let committed = -1;
 		let lastDrawAt = 0;
 		const tick = (stamp) => {
 			frame = 0;
@@ -324,9 +338,10 @@
 				lastDrawAt = stamp;
 				draw();
 			}
-			if (settled && !dragging && nearestOf(display) !== committed) {
-				committed = nearestOf(display);
-				ctx.onCommit(committed);
+			// 提交已经在点击/滚轮/松手时立即发生；这里只补一个兜底（例如拖拽中被取消）
+			if (settled && !dragging && nearestOf(display) !== nearIdx) {
+				nearIdx = nearestOf(display);
+				ctx.onCommit(nearIdx);
 			}
 			if (!document.hidden) frame = requestAnimationFrame(tick);
 			else lastStamp = 0;
@@ -338,11 +353,14 @@
 			if (reduced) {
 				display = target = next;
 				lastIdx = -1;
+				nearIdx = next;
 				sync(display);
 				ctx.onCommit(next);
 				return;
 			}
 			target = next;
+			// 档位立刻生效：不等细胞动画走完，pi 那边马上收到新的思考强度
+			if (nearIdx !== next) { nearIdx = next; ctx.onCommit(next); }
 			drive();
 		};
 		const stepBy = (delta) => {
@@ -351,6 +369,7 @@
 			if (next === from) return;
 			target = next;
 			if (reduced) { display = next; sync(display); ctx.onCommit(next); return; }
+			if (nearIdx !== next) { nearIdx = next; ctx.onCommit(next); }
 			drive();
 		};
 
@@ -385,6 +404,8 @@
 			}
 			target = nearestOf(target);
 			if (reduced) { display = target; sync(display); ctx.onCommit(target); return; }
+			// 松手立刻落地：滑到哪一档就是哪一档，不等视觉动画
+			if (nearIdx !== target) { nearIdx = target; ctx.onCommit(target); }
 			drive();
 		};
 		const onCancelUp = () => { if (dragging) { dragging = false; target = nearestOf(target); drive(); } };
