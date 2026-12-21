@@ -1677,7 +1677,7 @@
 			/* 凹陷 CRT 视窗：整个面板就是拖动区 */
 			[data-theme-plugin="${ID}"] .tno-syn-stage {
 				position: relative;
-				width: min(276px, 80vw);
+				width: min(200px, 58vw);
 				height: 148px;   /* 固定高度：切档时绝不重排，输入区上方那行才不会位移 */
 				border-radius: var(--radius-sm);
 				background: var(--code-bg);
