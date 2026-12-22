@@ -130,7 +130,8 @@
 .idea-panel .task-nav { display: flex; align-items: center; gap: var(--sp-2); justify-content: flex-end; }
 .idea-panel .task-nav button { min-height: var(--touch-target); border: 0; background: none; color: var(--muted); }
 .idea-panel .task-filter { display: flex; align-items: center; gap: var(--sp-2); }
-.idea-panel textarea { width: 100%; resize: vertical; }
+/* 矮屏（如 390×500）下输入区会把列表挤到 79px：给输入框限高，列表总有可读空间。 */
+.idea-panel textarea { width: 100%; resize: vertical; max-height: 26vh; }
 /* A finished idea is struck through on the row itself, not only in the button that toggles it. */
 .task-description.is-done { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
 /* 完成状态点比勾选框小一号：并排时不会看成第二个勾选 */

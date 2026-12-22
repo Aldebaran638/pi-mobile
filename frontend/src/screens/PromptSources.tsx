@@ -3,6 +3,7 @@ import {useCallback,useMemo,useState} from "react";
 import type {PromptSource as Source} from "../domain/apps";
 import {useRequest} from "../hooks/useRequest";
 import {CollapsePanel} from "../components/common/Collapse";
+import {Disclosure} from "../components/common/Disclosure";
 import {api} from "../store/runtime";
 import {notify} from "../store/stores";
 import {useChatStore,useNavigationStore} from "../store/stores";
@@ -103,7 +104,8 @@ export default function PromptSources(){
     </ul>
     {!loading&&!shown.length&&<p className="muted">没有匹配的来源。</p>}
     {!!data?.settings.length&&<>
-      <h2>可编辑文案</h2>
+      {/* 这一块有三十来项，整页 8000 多字符：默认收起，需要时再展开，别把来源目录顶下去 */}
+      <Disclosure className="prompt-settings-fold" summary={<span><strong>可编辑文案</strong> · {data.settings.length} 项</span>}>
       <p className="muted">每一项写明当前是默认文本，还是被哪一层改写或停用。程序强制的项没有可编辑文本。</p>
       <ul className="prompt-list setting-list">
         {data.settings.map(item=>{
@@ -137,6 +139,7 @@ export default function PromptSources(){
           </li>;
         })}
       </ul>
+      </Disclosure>
     </>}
   </>}
   </section>;
