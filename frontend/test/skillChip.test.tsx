@@ -71,3 +71,16 @@ describe("skill chip",()=>{
 		expect(container.querySelectorAll(".skill-chip")).toHaveLength(2);
 	});
 });
+test("图片缩放/转码备注不显示在用户气泡里，模型仍收得到原文", () => {
+  const raw = "看看这个\n\n[Image: original 1260x2800, displayed at 900x2000. Multiply coordinates by 1.40 to map to original image.]";
+  const parsed = parseSkills(raw);
+  expect(parsed.text).toBe("看看这个");
+  const onlyImageNote = parseSkills("[Image: original 10x10, displayed at 8x8. Multiply coordinates by 1.25 to map to original image.]");
+  expect(onlyImageNote.text).toBe("");
+  const converted = parseSkills("看图\n\n[Image converted from image/bmp to image/png.]");
+  expect(converted.text).toBe("看图");
+  const omitted = parseSkills("[Image omitted: could not be resized below the inline image size limit.]");
+  expect(omitted.text).toContain("Image omitted");
+  const [item] = historyToItems({historyId:"h", timestamp:"2026-01-01T00:00:00Z", kind:"user", text:raw});
+  expect(item?.kind === "user" && item.text).toBe("看看这个");
+});

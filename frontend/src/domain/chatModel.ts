@@ -83,12 +83,21 @@ export interface SkillUse {
  * Pull every `<skill name location>…</skill>` block out of a message. What is left is what the user
  * actually typed, so the bubble can show a chip plus their words instead of the whole injected body.
  */
+// Pi 把图片缩放/转码的备注拼进用户消息正文给模型看（用来换算坐标）。那是给模型的，不是用户写的，
+// 聊天气泡只留用户自己的话；[Image omitted…] 是失败反馈，仍然露出。
+const IMAGE_NOTE=/^\[Image: original \d+x\d+, displayed at \d+x\d+\. Multiply coordinates by [\d.]+ to map to original image\.\]$/gm;
+const IMAGE_CONVERTED_NOTE=/^\[Image converted from [^\]]+\.\]$/gm;
 export function parseSkills(value:string):{text:string;skills:SkillUse[]} {
   const skills:SkillUse[]=[];
-  const text=value.replace(/<skill name="([^"]+)" location="([^"]+)">\n([\s\S]*?)\n<\/skill>/g,(_all,name,location,body)=>{
-    skills.push({name,location,body});
-    return "";
-  }).replace(/\n{3,}/g,"\n\n").trim();
+  const text=value
+    .replace(IMAGE_NOTE,"")
+    .replace(IMAGE_CONVERTED_NOTE,"")
+    .replace(/<skill name="([^"]+)" location="([^"]+)">\n([\s\S]*?)\n<\/skill>/g,(_all,name,location,body)=>{
+      skills.push({name,location,body});
+      return "";
+    })
+    .replace(/\n{3,}/g,"\n\n")
+    .trim();
   return {text,skills};
 }
 export function historyToItems(item:HistoryItem):ChatItem[] {
