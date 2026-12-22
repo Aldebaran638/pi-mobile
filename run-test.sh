@@ -214,6 +214,8 @@ node --experimental-strip-types test/lab-start-test.mts
 LABSTART=$?
 node --experimental-strip-types test/lab-storage-test.mts
 LABSTORE=$?
+node --experimental-strip-types test/lab-preview-test.mts
+LABPREVIEW=$?
 node --experimental-strip-types test/host-guard-test.mts
 GUARD=$?
 node --experimental-strip-types test/network-rules-test.mts
@@ -537,6 +539,7 @@ SUITE_STAGES=(
 	"lab-config ${LABCFG:-0}"
 	"lab-start ${LABSTART:-0}"
 	"lab-storage ${LABSTORE:-0}"
+	"lab-preview ${LABPREVIEW:-0}"
 	"host-guard ${GUARD:-0}"
 	"net-rules ${RULES:-0}"
 	"net-gateway ${GATEWAY:-0}"

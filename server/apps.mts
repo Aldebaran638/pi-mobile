@@ -33,6 +33,7 @@ import type { Trace as importedTrace } from "./session-events.mts";
 import { labSettings } from "./lab-config.mts";
 import { defaultLabRoot, labBatchAction, labBatchesState } from "./lab-batches-app.mts";
 import { readTrialTrace } from "./lab-trace-store.mts";
+import { issueLabPreviewTicket, PreviewError, resolveLabPreview } from "./lab-preview.mts";
 import { unifiedTimeline } from "./lab-trace-view.mts";
 import { attachRealUsage, estimateOccupancy, realUsageFor, type Occupancy } from "./context-occupancy.mts";
 
@@ -58,9 +59,38 @@ export type SessionLookup = (sessionFile: string) => {
 export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mode,
 	grantPath = process.env.PI_MOBILE_COCKPIT_GRANT ?? DEFAULT_GRANT, port = 18474,
 	lookup?: SessionLookup, onFeedbackToggle?: (enabled: boolean) => void) {
+	if ((req.method === "GET" || req.method === "HEAD") && url.pathname.startsWith("/api/apps/lab/preview/")) {
+		const rest = url.pathname.slice("/api/apps/lab/preview/".length);
+		const slash = rest.indexOf("/");
+		const ticketRaw = slash >= 0 ? rest.slice(0, slash) : rest;
+		const relRaw = slash >= 0 ? rest.slice(slash + 1) : "";
+		let ticket; let rel;
+		try { ticket = decodeURIComponent(ticketRaw); rel = decodeURIComponent(relRaw); }
+		catch { return {code:400,body:{error:"预览路径不合法"}}; }
+		if (!ticket) return {code:404,body:{error:"预览票据无效"}};
+		try {
+			const file = resolveLabPreview(defaultLabRoot(), ticket, rel);
+			const csp = "sandbox allow-scripts; default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'none'; media-src 'self' data:; object-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'";
+			return {code:200,body:file.data,type:file.type,headers:{"Content-Security-Policy":csp,"Cache-Control":"no-store","Referrer-Policy":"no-referrer","Content-Length":String(file.data.length)}};
+		} catch (error) {
+			const status = error instanceof PreviewError ? error.status : 500;
+			return {code:status,body:{error:error instanceof Error ? error.message : "预览不可用"}};
+		}
+	}
 	const { origin, host } = req.headers;
 	if (!host || (origin !== undefined && origin !== `https://${host}` && origin !== `http://${host}`)
 		|| req.headers["sec-fetch-site"] === "cross-site") return { code: 403, body: { error: "来源不允许" } };
+	if (url.pathname === "/api/apps/lab/preview-ticket") {
+		if (mode !== "authenticated") return {code:401,body:{error:"需要鉴权"}};
+		if (req.method !== "POST") return {code:405,body:{error:"请求不支持"}};
+		const body = await readJson(req, 16000);
+		if (!body || typeof body.trialId !== "string") return {code:400,body:{error:"缺少试做号"}};
+		try { return {code:200,body:issueLabPreviewTicket(defaultLabRoot(), body.trialId)}; }
+		catch (error) {
+			const status = error instanceof PreviewError ? error.status : 500;
+			return {code:status,body:{error:error instanceof Error ? error.message : "无法预览"}};
+		}
+	}
 	if (url.pathname === "/api/apps/lab/trace") {
 		if (mode !== "authenticated") return {code:401,body:{error:"需要鉴权"}};
 		if (req.method !== "GET") return {code:405,body:{error:"轨迹只支持读取"}};

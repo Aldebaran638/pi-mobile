@@ -287,3 +287,6 @@ export type LabAttempt=z.infer<typeof labAttemptSchema>;
 export type LabBatch=z.infer<typeof labBatchSchema>;
 export type LabBatchesState=z.infer<typeof labBatchesSchema>;
 export type LabBatchActionState=z.infer<typeof labBatchActionSchema>;
+
+export const labPreviewTicketSchema=z.object({ticket:z.string(),url:z.string(),expiresAt:z.string()});
+export type LabPreviewTicket=z.infer<typeof labPreviewTicketSchema>;

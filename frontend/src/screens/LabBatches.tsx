@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import {ListRow,SegmentedControl} from "../components/common/Atoms";
 import {Button} from "../components/common/Controls";
 import {StatusDot,type StatusTone} from "../components/common/Status";
+import {ModalSheet} from "../components/overlays/ModalSheet";
 import type {LabAttempt,LabBatch,LabBatchActionState,LabBatchesState} from "../domain/apps";
 import {api} from "../store/runtime";
 import {useAuthStore} from "../store/stores";
@@ -28,6 +29,7 @@ export default function LabBatches(){
   const [revision,setRevision]=useState(0);
   const [busy,setBusy]=useState(false);
   const [confirmCleanup,setConfirmCleanup]=useState<string>();
+  const [preview,setPreview]=useState<{title:string;url:string;nonce:number}>();
   const listRef=useRef<HTMLDivElement>(null);
 
   // Reconnect and manual refresh only re-read the snapshot; filter and scroll stay untouched.
@@ -64,6 +66,16 @@ export default function LabBatches(){
     void run({action:"rate",batchId:batch.batchId,attemptId:attempt.id,state:next},()=>next==="rated"?"已记为可评":"已取消评价");
   };
   const copy=(batch:LabBatch)=>void run({action:"copy",batchId:batch.batchId},result=>`已复制为 ${result.batch?.batchId??"新批次"}`);
+  const openPreview=async(attempt:LabAttempt)=>{
+    if(!attempt.trialId)return;
+    setBusy(true);
+    try{
+      const ticket=await api.labPreviewTicket(attempt.trialId);
+      setPreview({title:`${attempt.sample} · 第 ${attempt.repeatIndex+1} 次`,url:ticket.url,nonce:0});
+      setError("");
+    }catch(cause){setError(cause instanceof Error?cause.message:"无法预览");}
+    finally{setBusy(false);}
+  };
   const cleanup=(batch:LabBatch)=>{
     if(confirmCleanup!==batch.batchId){setConfirmCleanup(batch.batchId);setMessage("再点一次确认清理；被其他批次引用的共享成果会保留");return;}
     void run({action:"cleanup",batchId:batch.batchId,confirm:true},result=>{
@@ -97,7 +109,10 @@ export default function LabBatches(){
             {batch.attempts.map(attempt=><li className="lab-attempt" data-phase={attempt.phase} key={attempt.id}>
               <StatusDot tone={PHASE_TONE[attempt.phase]} label={PHASE_LABEL[attempt.phase]}/>
               <span className="lab-attempt-name">{attempt.sample} · 第 {attempt.repeatIndex+1} 次 · {PHASE_LABEL[attempt.phase]}{attempt.rating.state==="rated"?" · 已评":""}</span>
-              {(attempt.phase==="done"||attempt.phase==="failed")&&<span className="lab-attempt-actions"><Button disabled={busy} onClick={()=>rate(batch,attempt)}>{attempt.rating.state==="rated"?"取消评价":"评为可评"}</Button></span>}
+              {(attempt.phase==="done"||attempt.phase==="failed")&&<span className="lab-attempt-actions">
+                {attempt.trialId&&<Button disabled={busy} onClick={()=>void openPreview(attempt)}>预览</Button>}
+                <Button disabled={busy} onClick={()=>rate(batch,attempt)}>{attempt.rating.state==="rated"?"取消评价":"评为可评"}</Button>
+              </span>}
             </li>)}
           </ul>
           {batch.pauseReason&&<p className="muted">{batch.pauseReason}</p>}
@@ -108,5 +123,13 @@ export default function LabBatches(){
         </article>;
       })}
     </div>
+    <ModalSheet open={!!preview} onClose={()=>setPreview(undefined)} className="lab-preview-panel" overlayClassName="lab-preview-overlay" label="作品预览">
+      <header className="lab-preview-head">
+        <strong>{preview?.title}</strong>
+        <Button disabled={!preview} onClick={()=>setPreview(current=>current?{...current,nonce:current.nonce+1}:current)}>重置</Button>
+        <Button onClick={()=>setPreview(undefined)}>关闭</Button>
+      </header>
+      {preview&&<iframe key={preview.nonce} className="lab-preview-frame" title={preview.title} src={preview.url} sandbox="allow-scripts" referrerPolicy="no-referrer"/>}
+    </ModalSheet>
   </section>;
 }

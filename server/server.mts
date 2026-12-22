@@ -1261,6 +1261,17 @@ const server = http.createServer(async (req, res) => {
 			return res.end(fs.readFileSync(full));
 		}
 
+		// Sandboxed lab preview: the opaque ticket is the capability; the frame URL carries no Mobile token.
+		if ((req.method === "GET" || req.method === "HEAD") && url.pathname.startsWith("/api/apps/lab/preview/")) {
+			const result = await appResponse(req, url, NO_AUTH ? "anonymous" : "authenticated", undefined, undefined, undefined, undefined);
+			const page = result as { code: number; body: unknown; type?: string; headers?: Record<string, string> };
+			if (page.type) {
+				res.writeHead(page.code, { "Content-Type": page.type, "Cache-Control": "no-store", ...(page.headers ?? {}) });
+				res.end(req.method === "HEAD" ? undefined : (page.body as string | Buffer));
+				return;
+			}
+			return sendJson(res, result.code, page.body);
+		}
 		if (!checkAuth(req, url)) return sendJson(res, 401, { error: "unauthorized" });
 		if (handoff.frozen && req.method !== "GET") return sendJson(res, 503, {error:"正在切换后端，请稍后重试"});
 

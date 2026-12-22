@@ -16,3 +16,8 @@
 .lab-attempt { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; min-inline-size: 0; }
 .lab-attempt-name { flex: 0 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
 .lab-attempt-actions { margin-inline-start: auto; }
+
+.lab-preview-panel { width: min(94vw, 860px); height: min(82dvh, 760px); display: flex; flex-direction: column; gap: var(--sp-2); }
+.lab-preview-head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; min-inline-size: 0; }
+.lab-preview-head strong { flex: 1 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
+.lab-preview-frame { flex: 1 1 auto; width: 100%; min-height: 0; border: 0; background: var(--surface); }
