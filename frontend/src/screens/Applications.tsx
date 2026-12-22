@@ -12,7 +12,7 @@ const modules=import.meta.glob<{default:ComponentType}>("./*.tsx");
 type AppGroup="work"|"observe"|"ops";
 const GROUP_TITLES:Record<AppGroup,string>={work:"工作台",observe:"能力与观测",ops:"运维与系统"};
 type App=
-  | {screen:"cockpit"|"qwen"|"prompts"|"network"|"requests"|"skills";name:string;kind:"page";Page:LazyExoticComponent<ComponentType>;group:AppGroup}
+  | {screen:"cockpit"|"qwen"|"prompts"|"network"|"requests"|"skills"|"feedback";name:string;kind:"page";Page:LazyExoticComponent<ComponentType>;group:AppGroup}
   | {screen:"container";name:string;kind:"target";target:{cwd:string;sessionFile:string};group:AppGroup};
 const registry:App[]=[
   {screen:"cockpit",name:"Cockpit",kind:"page",Page:lazy(modules["./Cockpit.tsx"]!),group:"work"},
@@ -21,6 +21,7 @@ const registry:App[]=[
   {screen:"skills",name:"Skill 管理",kind:"page",Page:lazy(modules["./Skills.tsx"]!),group:"observe"},
   {screen:"network",name:"网络规则",kind:"page",Page:lazy(modules["./NetworkRules.tsx"]!),group:"ops"},
   {screen:"requests",name:"请求检查",kind:"page",Page:lazy(modules["./RequestInspect.tsx"]!),group:"observe"},
+  {screen:"feedback",name:"工具反馈",kind:"page",Page:lazy(modules["./Feedback.tsx"]!),group:"observe"},
   // The dev container opens the normal chat screen on its own target; it never creates a host session.
   {screen:"container",name:"开发容器",kind:"target",target:containerTarget,group:"work"},
 ];

@@ -21,6 +21,7 @@ const ROUTES = [
   "#/prompts",
   "#/skills",
   "#/requests",
+  "#/feedback",
   "#/network",
   "#/qwen",
   "#/ports",

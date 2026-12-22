@@ -1,4 +1,4 @@
-import {aiUsageSchema,ideaFileSchema,networkSchema,promptCatalogSchema,qwenUsageSchema,loginResult,skillCatalogSchema,skillBodySchema,type LoginRequest,type CockpitChange,appsSchema,cockpitSchema,sessionToolsSchema,sessionRequestsSchema,sessionTraceSchema} from "../domain/apps";
+import {aiUsageSchema,ideaFileSchema,networkSchema,promptCatalogSchema,qwenUsageSchema,loginResult,skillCatalogSchema,skillBodySchema,toolFeedbackSchema,type LoginRequest,type CockpitChange,appsSchema,cockpitSchema,sessionToolsSchema,sessionRequestsSchema,sessionTraceSchema} from "../domain/apps";
 export type SkillWritePayload={action:"read"|"edit"|"import"|"copy"|"move"|"enable"|"trash"|"restore"|"drop";scope?:"user"|"project";name?:string;fromScope?:"user"|"project";fromName?:string;toScope?:"user"|"project";toName?:string;description?:string;body?:string;hidden?:boolean;sourceDir?:string;enabled?:boolean;key?:string};
 import { z } from "zod";
 import { browseSchema, historyItemSchema, historyPageSchema, modelSchema, packSchema, portsSchema, sessionsSchema, stateSchema } from "../domain/protocol";
@@ -59,6 +59,9 @@ export function createApi(getToken: () => string, request: typeof fetch = (...ar
     sessionRequests: (sessionFile:string|undefined,signal?:AbortSignal)=>json(sessionFile?query("/api/apps/tools",{sessionFile,view:"requests",environment:"host"}):query("/api/apps/tools",{view:"requests",environment:"host"}),sessionRequestsSchema,{signal}),
     sessionTrace: (sessionFile:string|undefined,signal?:AbortSignal)=>json(sessionFile?query("/api/apps/tools",{sessionFile,view:"trace",environment:"host"}):query("/api/apps/tools",{view:"trace",environment:"host"}),sessionTraceSchema,{signal}),
     promptWrite: (payload:{layer:"global"|"project";id:string;mode?:"replace"|"append"|"disable"|"revoke";text?:string;action?:"restore"|"edit-source"|"restore-source";at?:string;expect?:string},cwd:string|undefined)=>json(cwd?query("/api/apps/prompts",{cwd}):"/api/apps/prompts",promptCatalogSchema,{body:payload}),
+    // 工具反馈：读列表、换开关、处理单条（采纳/忽略/重开/删除）。
+    toolFeedback: (signal?:AbortSignal)=>json("/api/apps/feedback",toolFeedbackSchema,{signal}),
+    toolFeedbackSet: (payload:{enabled?:boolean;action?:"accept"|"ignore"|"reopen"|"delete";id?:string;revision?:string})=>json("/api/apps/feedback",toolFeedbackSchema,{body:payload}),
     skillCatalog: (cwd:string|undefined,signal?:AbortSignal)=>json(cwd?query("/api/apps/skills",{cwd}):"/api/apps/skills",skillCatalogSchema,{signal}),
     skillWrite: (payload:SkillWritePayload,cwd:string|undefined)=>json(cwd?query("/api/apps/skills",{cwd}):"/api/apps/skills",skillCatalogSchema,{body:payload}),
     skillBody: (scope:"user"|"project",name:string,cwd:string|undefined)=>json(cwd?query("/api/apps/skills",{cwd}):"/api/apps/skills",skillBodySchema,{body:{action:"read",scope,name}}),

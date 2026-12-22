@@ -159,3 +159,19 @@
 
 /* 应用页顶部「返回当前会话」这类入口按钮别铺满整行，靠左放一个小按钮。 */
 .app-page > .ui-btn { align-self: flex-start; }
+
+/* 工具反馈页：总开关一行、按状态筛选、逐条采纳/忽略/重开/删除。 */
+.feedback-page { display: flex; flex-direction: column; gap: var(--sp-3); }
+.fb-switch { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-1); }
+.fb-switch-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.fb-switch-copy strong { font-size: .95rem; }
+.fb-switch-copy p { margin: 0; font-size: .82rem; }
+.fb-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.fb-row { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-1); min-width: 0; }
+.fb-line { display: flex; align-items: flex-start; gap: var(--sp-2); min-width: 0; }
+.fb-line .ui-dot { margin-block-start: 6px; }
+.fb-text { margin: 0; font-size: .92rem; overflow-wrap: anywhere; min-width: 0; }
+.fb-row.is-handled .fb-text { color: var(--muted); }
+.fb-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; }
+.fb-meta small { font-size: .76rem; overflow-wrap: anywhere; }
+.fb-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }

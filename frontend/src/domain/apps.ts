@@ -241,3 +241,13 @@ export const sessionTraceSchema=z.object({
 export type SessionUsage=z.infer<typeof sessionUsageSchema>;
 export type TimelineStep=z.infer<typeof timelineStepSchema>;
 export type SessionTraceView=z.infer<typeof sessionTraceSchema>;
+
+// 工具反馈：全局一份（~/.pi-mobile/tool-feedback），默认关闭；开关与每条记录都在同一个回应里。
+export const toolFeedbackItemSchema=z.object({
+  id:z.string(), text:z.string(), status:z.enum(["open","accepted","ignored"]), at:z.number(),
+  tool:z.string().optional(), kind:z.enum(["missing-param","unclear-description","redundant-step","other"]).optional(),
+  cwd:z.string().optional(), sessionFile:z.string().optional(),
+});
+export const toolFeedbackSchema=z.object({revision:z.string(), items:z.array(toolFeedbackItemSchema), enabled:z.boolean()});
+export type ToolFeedbackItem=z.infer<typeof toolFeedbackItemSchema>;
+export type ToolFeedbackPool=z.infer<typeof toolFeedbackSchema>;
