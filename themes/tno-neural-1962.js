@@ -1892,6 +1892,15 @@
 				box-shadow: var(--tno-bevel);
 			}
 			[data-theme-plugin="${ID}"] .page-stage .pill { border-color: var(--tno-steel); }
+			/* 侧栏当前项与分节标题：只在侧栏这层子树里加机箱标记，聊天区不动 */
+			[data-theme-plugin="${ID}"] .app-sidebar .nav-row[aria-current="page"] {
+				box-shadow: inset 3px 0 0 var(--accent);
+				background: var(--surface-2);
+			}
+			[data-theme-plugin="${ID}"] .app-sidebar .sidebar-group-title::before {
+				content: "▸ ";
+				color: var(--accent);
+			}
 			/* 进度条改 CRT 分段刻度：webkit 的 value 伪元素铺 5px 亮 / 2px 暗的竖纹，
 			   原生 accent-color 是整条实心，看不出"机箱刻度"的质感。 */
 			[data-theme-plugin="${ID}"] .page-stage progress,
