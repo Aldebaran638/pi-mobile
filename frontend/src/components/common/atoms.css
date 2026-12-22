@@ -12,6 +12,10 @@
 }
 .collapse-wrap.open { grid-template-rows: 1fr; opacity: 1; }
 .collapse-inner { overflow: hidden; min-height: 0; }
+/* 收起时把内容移出焦点顺序：visibility 的延迟与高度过渡同长，收起动画照样看得见。 */
+.collapse-wrap:not(.open) { pointer-events: none; }
+.collapse-wrap:not(.open) .collapse-inner { visibility: hidden; transition: visibility 0s linear var(--dur-base); }
+.collapse-wrap.open .collapse-inner { visibility: visible; transition-delay: 0s; }
 
 .removable-row {
   display: grid;

@@ -6,6 +6,7 @@ import type {RequestSnapshot,SessionRequestsView,SessionTraceView,TimelineStep} 
 import {api,navigate} from "../store/runtime";
 import {useChatStore} from "../store/stores";
 import {useRequest} from "../hooks/useRequest";
+import {Disclosure} from "../components/common/Disclosure";
 import "./screens.css";
 import "./requestTrace.css";
 
@@ -104,18 +105,19 @@ function TimelineStepRow({step}:{step:TimelineStep}){
       <small className="muted">{new Date(step.at).toLocaleTimeString()}</small>
     </div>
     <p className="trace-summary">{step.summary}</p>
-    {step.rewrite&&<details><summary>{step.actor} · 改写前后</summary><pre className="req-text">改写前：{step.rewrite.before}{"\n"}改写后：{step.rewrite.after}</pre></details>}
+    {step.rewrite&&<Disclosure className="req-part" summary={<span className="prompt-row"><span className="prompt-label">{step.actor} · 改写前后</span></span>}>
+      <pre className="req-text">改写前：{step.rewrite.before}{"\n"}改写后：{step.rewrite.after}</pre>
+    </Disclosure>}
     {step.incomplete&&<p className="muted">记录不完整，无法比较相邻请求。</p>}
     {step.diff&&step.diff.length>0&&<div className="trace-diff">
       {step.diff.map(row=><span key={row.part} className={`trace-diff-row ${row.kind}`}>{partLabel(row.part)} · {DIFF_LABEL[row.kind]}</span>)}
     </div>}
-    {isSend&&step.parts&&step.parts.map(part=><details key={part.part} className="req-part">
-      <summary className="prompt-row">
-        <span className="prompt-label">{partLabel(part.part)}</span>
-        <small className="muted">{part.irreducible?(part.truncated?"已截断 · 不可还原":"不可还原"):`${part.text.length} 字符`}</small>
-      </summary>
+    {isSend&&step.parts&&step.parts.map(part=><Disclosure key={part.part} className="req-part" summary={<>
+      <span className="prompt-label">{partLabel(part.part)}</span>
+      <small className="muted">{part.irreducible?(part.truncated?"已截断 · 不可还原":"不可还原"):`${part.text.length} 字符`}</small>
+    </>}>
       <pre className="req-text">{part.text}</pre>
-    </details>)}
+    </Disclosure>)}
   </li>;
 }
 
@@ -159,12 +161,11 @@ export default function RequestInspect(){
         {groups.map((group,index)=>{
           const attempts=group.attempts;
           return <li key={group.requestId}>
-            <details className="req-group" open={index===groups.length-1}>
-              <summary className="prompt-row">
-                <span className={`prompt-dot on`}/>
-                <span className="prompt-label">请求 {groups.length-index}</span>
-                <small className="muted">{attempts.length>1?`${attempts.length} 次尝试`:"1 次尝试"} · {SOURCE_LABEL[attempts[0]?.parts[0]?.source ?? "chat"]} · {KIND_LABEL[attempts[0]?.kind ?? "pre-send"]}</small>
-              </summary>
+            <Disclosure className="req-group" defaultOpen={index===groups.length-1} summary={<>
+              <span className={`prompt-dot on`}/>
+              <span className="prompt-label">请求 {groups.length-index}</span>
+              <small className="muted">{attempts.length>1?`${attempts.length} 次尝试`:"1 次尝试"} · {SOURCE_LABEL[attempts[0]?.parts[0]?.source ?? "chat"]} · {KIND_LABEL[attempts[0]?.kind ?? "pre-send"]}</small>
+            </>}>
               <div className="req-meta">
                 <span>{new Date(group.firstAt).toLocaleTimeString()}</span>
                 {group.replyId&&<span>已关联回复</span>}
@@ -175,15 +176,14 @@ export default function RequestInspect(){
                     <span>尝试 {attempt.attempt}</span>
                     <small className="muted">{KIND_LABEL[attempt.kind]} · {new Date(attempt.firstAt).toLocaleTimeString()}</small>
                   </div>
-                  {attempt.parts.map(part=><details key={part.part} className="req-part">
-                    <summary className="prompt-row">
-                      <span className="prompt-label">{partLabel(part.part)}</span>
-                      <small className="muted">{part.irreducible?(part.truncated?"已截断 · 不可还原":"不可还原"):`${part.text.length} 字符`}</small>
-                    </summary>
+                  {attempt.parts.map(part=><Disclosure key={part.part} className="req-part" summary={<>
+                    <span className="prompt-label">{partLabel(part.part)}</span>
+                    <small className="muted">{part.irreducible?(part.truncated?"已截断 · 不可还原":"不可还原"):`${part.text.length} 字符`}</small>
+                  </>}>
                     <pre className="req-text">{part.text}</pre>
-                  </details>)}
+                  </Disclosure>)}
                 </div>)}
-            </details>
+            </Disclosure>
           </li>;
         })}
       </ul>

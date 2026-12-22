@@ -2,6 +2,7 @@
 import {useCallback,useMemo,useState} from "react";
 import type {PromptSource as Source} from "../domain/apps";
 import {useRequest} from "../hooks/useRequest";
+import {CollapsePanel} from "../components/common/Collapse";
 import {api} from "../store/runtime";
 import {notify} from "../store/stores";
 import {useChatStore,useNavigationStore} from "../store/stores";
@@ -77,7 +78,7 @@ export default function PromptSources(){
           {item.conflict&&<small className="prompt-tag warn">冲突</small>}
           {!item.present&&<small className="prompt-tag">不存在</small>}
         </button>
-        {open===item.id+item.location&&<div className="prompt-detail">
+        <CollapsePanel open={open===item.id+item.location}><div className="prompt-detail">
           <p className="muted">{item.location}</p>
           {item.shadowedBy&&<p role="note">已被 {item.shadowedBy} 取代，此项不生效。</p>}
           {item.conflict&&<p role="note">{item.conflict}</p>}
@@ -97,7 +98,7 @@ export default function PromptSources(){
                 onClick={()=>void write({layer:"global",id:item.id,action:"restore-source",at:row.at})}>恢复此版本</button>
             </div>)}
           </>}
-        </div>}
+        </div></CollapsePanel>
       </li>)}
     </ul>
     {!loading&&!shown.length&&<p className="muted">没有匹配的来源。</p>}
@@ -117,7 +118,7 @@ export default function PromptSources(){
               <small className="muted">{KIND_LABEL[item.kind]}</small>
               <small className="muted">{item.resolved.summary}</small>
             </button>
-            {expanded&&<div className="prompt-detail">
+            <CollapsePanel open={expanded}><div className="prompt-detail">
               {item.text&&<pre className="prompt-text">{item.text}</pre>}
               {layers.map(layer=><button key={layer} type="button" className="ui-btn" disabled={busy}
                 onClick={()=>void write({layer,id:item.id,mode:"revoke",expect:item.entries[layer]})}>
@@ -132,7 +133,7 @@ export default function PromptSources(){
                   onClick={()=>void write({layer:layerOf(row.file),id:item.id,action:"restore",at:row.at})}>恢复此版本</button>
               </div>)}
               {!rows.length&&<p className="muted">还没有改动记录。</p>}
-            </div>}
+            </div></CollapsePanel>
           </li>;
         })}
       </ul>

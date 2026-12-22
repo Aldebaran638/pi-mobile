@@ -65,7 +65,7 @@ describe("skill center screen",()=>{
 	test("a disabled skill re-enables",async()=>{
 		render(<Skills/>);
 		await waitFor(()=>expect(screen.getByText("paused")).toBeTruthy());
-		within(screen.getByText("paused").closest("li")!).getByText("启用").click();
+		within(screen.getByText("paused").closest("li")!).getByRole("switch",{name:"paused 启用"}).click();
 		await waitFor(()=>expect(writeCalls.some(c=>c.action==="enable"&&c.name==="paused"&&c.enabled===true)).toBeTruthy());
 	});
 	test("import takes a source dir",async()=>{

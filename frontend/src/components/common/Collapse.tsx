@@ -1,10 +1,10 @@
 // 零抖动高度容器：展开用 0fr→1fr，移除用 1fr→0fr，都不用 display 或高度硬切。
 // 外层严格零边距，间距放在内层，否则收起末端会跳一下。
 import type {ReactNode} from "react";
-import "./primitives.css";
+import "./atoms.css";
 
 export function CollapsePanel({open, className, children}:{open: boolean; className?: string; children: ReactNode}){
-  return <div className={`collapse-wrap${open ? " open" : ""}${className ? ` ${className}` : ""}`}>
+  return <div className={`collapse-wrap${open ? " open" : ""}${className ? ` ${className}` : ""}`} aria-hidden={!open}>
     <div className="collapse-inner">{children}</div>
   </div>;
 }

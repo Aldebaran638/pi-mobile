@@ -2,6 +2,7 @@
 // Bodies are read through their own action, never mixed into the catalog.
 import {useCallback,useMemo,useState} from "react";
 import {useRequest} from "../hooks/useRequest";
+import {Switch} from "../components/common/Atoms";
 import {api} from "../store/runtime";
 import type {SkillWritePayload} from "../transport/apiClient";
 import {notify} from "../store/stores";
@@ -86,6 +87,7 @@ export default function Skills(){
 							<strong>{row.name}</strong>
 							{row.hidden&&<span className="skill-badge">不自动调用</span>}
 							<span className="muted">{row.description}</span>
+							<Switch label={`${row.name} 启用`} checked disabled={busy} onChange={next=>void act({action:"enable",scope,name:row.name,enabled:next})}/>
 						</div>
 						<div className="skill-actions">
 							<button type="button" className="ui-btn" disabled={busy} onClick={()=>void openBody({scope,name:row.name})}>读正文</button>
@@ -102,8 +104,9 @@ export default function Skills(){
 				{state.disabled.length===0&&<p className="muted">没有停用的 Skill。</p>}
 				<ul className="skill-list">
 					{state.disabled.map(row=><li key={`d-${row.scope}-${row.name}`}>
-						<div className="skill-line"><strong>{row.name}</strong><span className="muted">{SCOPE_LABEL[row.scope]}</span></div>
-						<div className="skill-actions"><button type="button" className="ui-btn" disabled={busy} onClick={()=>void act({action:"enable",scope:row.scope,name:row.name,enabled:true})}>启用</button></div>
+						<div className="skill-line"><strong>{row.name}</strong><span className="muted">{SCOPE_LABEL[row.scope]}</span>
+							<Switch label={`${row.name} 启用`} checked={false} disabled={busy} onChange={()=>void act({action:"enable",scope:row.scope,name:row.name,enabled:true})}/>
+						</div>
 					</li>)}
 				</ul>
 			</div>

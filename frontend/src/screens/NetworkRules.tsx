@@ -2,6 +2,7 @@
 import {useCallback,useMemo,useState} from "react";
 import type {NetworkRule} from "../domain/apps";
 import {useRequest} from "../hooks/useRequest";
+import {SegmentedControl} from "../components/common/Atoms";
 import {api} from "../store/runtime";
 import {notify} from "../store/stores";
 import "./screens.css";
@@ -20,6 +21,8 @@ export default function NetworkRules(){
   const [container,setContainer]=useState("pi-mobile-dev");
   const [target,setTarget]=useState("");
   const [busy,setBusy]=useState(false);
+  // 三段分开展示：容器自己的规则、只读的全局规则、最近被拒的记录。
+  const [tab,setTab]=useState<"own"|"global"|"denied">("own");
   const state=useMemo(()=>data,[data]);
 
   const change=async(action:"allow"|"revoke",value:string)=>{
@@ -52,7 +55,12 @@ export default function NetworkRules(){
       {conflicts.length>0&&<ul className="net-conflicts" role="alert">
         {conflicts.map(item=><li key={item.target}>{item.target} 已被全局禁止规则覆盖，这条放行不会生效。</li>)}
       </ul>}
-      <h2>这个容器的放行</h2>
+      <SegmentedControl label="规则分类" value={tab} onChange={setTab} options={[
+        {value:"own",text:"本容器",count:own.length},
+        {value:"global",text:"全局",count:state.rules.global.length},
+        {value:"denied",text:"已拦截",count:state.rejections.length},
+      ]}/>
+      {tab==="own"&&<><h2>这个容器的放行</h2>
       <ul className="net-list">
         {own.length===0&&<li className="muted">还没有只属于这个容器的规则。</li>}
         {own.map(rule=><li key={ruleText(rule)}>
@@ -65,7 +73,8 @@ export default function NetworkRules(){
         <input className="ui-input rule-input" aria-label="要放行的目标" placeholder="主机或 IP[:端口]" value={target} onChange={event=>setTarget(event.target.value)}/>
         <button type="button" className="ui-btn primary" disabled={busy} onClick={()=>void change("allow",target)}>仅为这个容器放行</button>
       </div>
-      <h2>全局规则</h2>
+      </>}
+      {tab==="global"&&<><h2>全局规则</h2>
       <ul className="net-list readonly">
         {state.rules.global.map(rule=><li key={`g-${ruleText(rule)}`}>
           <span className={rule.allow?"net-allow":"net-deny"}>{rule.allow?"放行":"禁止"}</span>
@@ -73,7 +82,8 @@ export default function NetworkRules(){
           <small className="muted">只读</small>
         </li>)}
       </ul>
-      <h2>最近被拒</h2>
+      </>}
+      {tab==="denied"&&<><h2>最近被拒</h2>
       <ul className="net-list">
         {state.rejections.length===0&&<li className="muted">没有拒绝记录。</li>}
         {state.rejections.map((item,index)=><li key={`${item.at}-${item.target}-${index}`}>
@@ -82,7 +92,7 @@ export default function NetworkRules(){
           <small className="muted">{item.reason}</small>
           <button type="button" className="ui-btn" disabled={busy} onClick={()=>void change("allow",item.target)}>仅为这个容器放行</button>
         </li>)}
-      </ul>
+      </ul></>}
     </>}
   </section>;
 }
