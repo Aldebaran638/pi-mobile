@@ -20,6 +20,7 @@ import {
 	TASK_MODE_ON_RUNNING,
 	TASK_STEPS,
 	TASK_VERIFY,
+	TOOL_FEEDBACK,
 	STALL_PAUSE,
 	nudgeContinue,
 	nudgeReplan,
@@ -66,6 +67,7 @@ const text = (
 
 export const PROMPT_SETTINGS: PromptSetting[] = [
 	text("chat-guidance", "进度汇报要求", "global", "messages", CHAT_GUIDANCE),
+	text("tool-feedback", "工具反馈提醒", "global", "messages", TOOL_FEEDBACK),
 	text("plan-mode-rule", "计划模式规则", "mode", "messages", PLAN_MODE_RULE),
 	text("task-ask-goal", "提问与预期结果要求", "mode", "messages", TASK_ASK_GOAL),
 	text("task-verify", "逐项验收与证据要求", "mode", "messages", TASK_VERIFY),

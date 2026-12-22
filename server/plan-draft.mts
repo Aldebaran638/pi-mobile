@@ -5,7 +5,8 @@ import type { CollaborationControls } from "@earendil-works/pi-coding-agent/mode
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 import type { Checklist } from "./checklist.mts";
-import { CHAT_GUIDANCE, PLAN_MODE_RULE } from "./prompt-defaults.mts";
+import { CHAT_GUIDANCE, PLAN_MODE_RULE, TOOL_FEEDBACK } from "./prompt-defaults.mts";
+import { isToolFeedbackEnabled } from "./tool-feedback-store.mts";
 import { type Requirements, validateTree } from "./task-edit.mts";
 
 export const chatGuidance = CHAT_GUIDANCE;
@@ -15,7 +16,11 @@ export const planPrompt = `${chatGuidance}\n${PLAN_MODE_RULE}`;
 export function planPromptWith(prompts: { texts?: Record<string, string>; disabled?: string[] } = {}): string {
 	const get = (id: string, fallback: string) =>
 		prompts.disabled?.includes(id) ? "" : (prompts.texts?.[id] ?? fallback);
-	return [get("chat-guidance", CHAT_GUIDANCE), get("plan-mode-rule", PLAN_MODE_RULE)].filter(Boolean).join("\n");
+	return [
+		get("chat-guidance", CHAT_GUIDANCE),
+		...(isToolFeedbackEnabled() ? [get("tool-feedback", TOOL_FEEDBACK)] : []),
+		get("plan-mode-rule", PLAN_MODE_RULE),
+	].filter(Boolean).join("\n");
 }
 const key = "mobile-plan-draft";
 const text = Type.String({ minLength: 1, maxLength: 2048, pattern: "\\S" });

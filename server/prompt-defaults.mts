@@ -49,5 +49,8 @@ export const nudgeContinue = (target: string) => `任务模式 · 任务 · ${ta
 /** 自动催促：停滞自查一轮（模板变量 target） */
 export const nudgeReplan = (target: string) => `任务模式 · 任务 · ${target}。最近几轮没有新增完成项，先自查而不是重复同一操作：哪一步被卡住、能否拆小、能否标为阻塞并转做独立项。记录结果和下一步；确实无法推进就说明原因。`;
 
+/** 工具反馈提醒（工具反馈开关打开后每轮注入；关了就不带） */
+export const TOOL_FEEDBACK = "遇到工具本身的问题——缺参数、说明有歧义、步骤多余或白跑一趟——不要默默绕开，用 tool_use 的 feedback.submit 记一条：写清哪个工具、什么问题、希望怎么改。用户会在手机的「工具反馈」页看到并处理。不要用它汇报进度或提功能需求。";
+
 /** 停滞暂停原因（模板变量 rounds） */
 export const STALL_PAUSE = (rounds: string) => `连续${rounds}轮没有新增完成项，已暂停。请检查阻塞原因、拆小步骤，再点继续。`;

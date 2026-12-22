@@ -204,6 +204,8 @@ node --experimental-strip-types test/tool-feedback-api-test.mts
 TOOLFBAPI=$?
 node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/tool-feedback-action-test.mts
 TOOLFBACTION=$?
+node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/tool-feedback-prompt-test.mts
+TOOLFBPROMPT=$?
 node --experimental-strip-types test/host-guard-test.mts
 GUARD=$?
 node --experimental-strip-types test/network-rules-test.mts
@@ -379,6 +381,7 @@ echo "ideas-ws:   $([ ${IDEASWS:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $ID
 echo "tool-fb-store:$([ ${TOOLFBSTORE:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $TOOLFBSTORE)")"
 echo "tool-fb-api:  $([ ${TOOLFBAPI:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $TOOLFBAPI)")"
 echo "tool-fb-action:$([ ${TOOLFBACTION:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $TOOLFBACTION)")"
+echo "tool-fb-prompt:$([ ${TOOLFBPROMPT:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $TOOLFBPROMPT)")"
 echo "host-guard: $([ $GUARD -eq 0 ] && echo PASS || echo "FAIL (exit $GUARD)")"
 echo "net-rules:  $([ $RULES -eq 0 ] && echo PASS || echo "FAIL (exit $RULES)")"
 echo "net-gateway:$([ $GATEWAY -eq 0 ] && echo " PASS" || echo " FAIL (exit $GATEWAY)")"
@@ -467,6 +470,7 @@ SUITE_STAGES=(
 	"tool-fb-store ${TOOLFBSTORE:-0}"
 	"tool-fb-api ${TOOLFBAPI:-0}"
 	"tool-fb-action ${TOOLFBACTION:-0}"
+	"tool-fb-prompt ${TOOLFBPROMPT:-0}"
 	"host-guard ${GUARD:-0}"
 	"net-rules ${RULES:-0}"
 	"net-gateway ${GATEWAY:-0}"

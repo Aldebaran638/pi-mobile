@@ -80,11 +80,13 @@ const MOBILE_TEXT: { id: string; label: string; kind: SourceKind; scope: PromptS
 	{ id: "mobile-file-send", order: 15, layer: "system", label: "Mobile 运行环境与文件发送说明", kind: "mobile-system", scope: "pi", location: "pi-mobile/server/server.mts（FILE_SEND_INSTRUCTION）", editable: false },
 	{ id: "mobile-plan-mode", order: 70, layer: "messages", dynamic: true, label: "计划模式规则", kind: "mode", scope: "mode", location: "pi-mobile/server/plan-draft.mts（planPrompt）", editable: false },
 	{ id: "mobile-task-mode", order: 71, layer: "messages", dynamic: true, label: "任务模式与验收规则", kind: "mode", scope: "mode", location: "pi-mobile/server/checklist.mts（prompt）", editable: false },
+	{ id: "mobile-tool-feedback", order: 72, layer: "messages", dynamic: true, label: "工具反馈提醒", kind: "automation", scope: "session", location: "pi-mobile/server/prompt-defaults.mts（TOOL_FEEDBACK）", editable: false },
 	{ id: "mobile-nudge", order: 80, layer: "messages", dynamic: true, label: "自动催促与停滞判断", kind: "automation", scope: "session", location: "pi-mobile/server/task-run.mts / task-stall.mts", editable: false },
 	{ id: "mobile-resume", order: 81, layer: "messages", dynamic: true, label: "中断恢复与队列说明", kind: "automation", scope: "session", location: "pi-mobile/server/handoff.mts / queue-resume.mts", editable: false },
 	{ id: "compaction", order: 85, layer: "messages", dynamic: true, label: "上下文压缩与摘要指令", kind: "compaction", scope: "pi", location: "packages/coding-agent/src/core/compaction/compaction.ts", editable: false },
 	{ id: "tool-use", order: 60, layer: "tools", label: "tool_use 动作声明", kind: "tool", scope: "pi", location: "packages/coding-agent/src/core/tool-use.ts（description）", editable: false },
 	{ id: "tool-fetch", order: 61, layer: "tools", label: "fetch 工具说明", kind: "tool", scope: "pi", location: "packages/coding-agent/src/core/tools/fetch.ts", editable: false },
+	{ id: "tool-feedback", order: 62, layer: "tools", label: "feedback.submit 工具说明", kind: "tool", scope: "pi", location: "pi-mobile/server/collaboration.mts（feedback.submit）", editable: false },
 ];
 
 /**
