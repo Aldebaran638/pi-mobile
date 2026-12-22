@@ -1477,7 +1477,8 @@ function withStatus<T extends { path: string }>(list: T[]) {
 			// 不带 limit 时仍然是全量（老客户端行为不变）。
 			const raw = Number(url.searchParams.get("limit"));
 			const limit = Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), 500) : 0;
-			const all = await SessionManager.listAll();
+			// 只要元数据：跳过 allMessagesText 拼接（513 条会话拼全文要 8 秒以上）
+			const all = await SessionManager.listAll(undefined, undefined, undefined, { text: false });
 			if (!limit || all.length <= limit) return sendJson(res, 200, { sessions: trimSessionText(withStatus(all)) });
 			const recent = [...all].sort((a, b) => b.modified.getTime() - a.modified.getTime()).slice(0, limit);
 			return sendJson(res, 200, { sessions: trimSessionText(withStatus(recent)) });
