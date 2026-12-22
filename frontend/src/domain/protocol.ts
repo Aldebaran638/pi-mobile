@@ -150,7 +150,7 @@ export type ClientMessage =
   | {type:"aliases-get"} | {type:"aliases-set";cwd:string;alias:string};
 
 export const browseSchema = z.object({path:str,parent:str.nullable(),dirs:z.array(str),files:z.array(str)});
-export const sessionsSchema = z.object({sessions:z.array(z.object({path:str,id:str,cwd:str,name:str.optional(),parentSessionPath:str.optional(),created:str,modified:str,messageCount:num,firstMessage:str,allMessagesText:str,open:bool,running:bool,interrupted:bool,phase:phaseSchema.optional(),pending:pendingSchema.optional()}))});
+export const sessionsSchema = z.object({sessions:z.array(z.object({path:str,id:str,cwd:str,name:str.optional(),parentSessionPath:str.optional(),created:str,modified:str,messageCount:num,firstMessage:str,allMessagesText:str.optional(),open:bool,running:bool,interrupted:bool,phase:phaseSchema.optional(),pending:pendingSchema.optional()}))});
 export type SessionRow = z.infer<typeof sessionsSchema>["sessions"][number];
 export const portsSchema = z.object({wslIp:str.nullable(),rules:z.array(z.object({listenAddress:str,listenPort:num,connectAddress:str,connectPort:num,status:z.enum(["ok","stale","windows","external"])})),firewallRule:bool,firewallLan:bool});
 export const packSchema = z.object({name:str,ticket:str});

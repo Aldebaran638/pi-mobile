@@ -1446,6 +1446,12 @@ function sessionCompleted(file: string): boolean {
 	}
 }
 
+// 列表接口不需要全文：513 条会话的 allMessagesText 加起来 4.4M 字符、响应 8.65MB，
+// 浏览器解析要好几秒，会话页和首页 KPI 因此一直「正在加载…」。前端也没用到这个字段。
+function trimSessionText<T extends { path: string; allMessagesText?: string }>(list: T[]): T[] {
+	return list.map(s => (s.allMessagesText ? { ...s, allMessagesText: "" } : s));
+}
+
 function withStatus<T extends { path: string }>(list: T[]) {
 	return list.map(s => {
 		const key = path.resolve(s.path);
@@ -1463,7 +1469,7 @@ function withStatus<T extends { path: string }>(list: T[]) {
 			const cwd = url.searchParams.get("cwd");
 			if (!cwd) return sendJson(res, 400, { error: "cwd required" });
 			const sessions = await SessionManager.list(path.resolve(cwd));
-			return sendJson(res, 200, { sessions: withStatus(sessions) });
+			return sendJson(res, 200, { sessions: trimSessionText(withStatus(sessions)) });
 		}
 
 		if (req.method === "GET" && url.pathname === "/api/sessions-all") {
@@ -1472,9 +1478,9 @@ function withStatus<T extends { path: string }>(list: T[]) {
 			const raw = Number(url.searchParams.get("limit"));
 			const limit = Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), 500) : 0;
 			const all = await SessionManager.listAll();
-			if (!limit || all.length <= limit) return sendJson(res, 200, { sessions: withStatus(all) });
+			if (!limit || all.length <= limit) return sendJson(res, 200, { sessions: trimSessionText(withStatus(all)) });
 			const recent = [...all].sort((a, b) => b.modified.getTime() - a.modified.getTime()).slice(0, limit);
-			return sendJson(res, 200, { sessions: withStatus(recent) });
+			return sendJson(res, 200, { sessions: trimSessionText(withStatus(recent)) });
 		}
 
 		if (req.method === "POST" && url.pathname === "/api/open") {
