@@ -79,17 +79,37 @@ export default function AiUsageScreen(){
   const pick=(date:string)=>setPicked(p=>(p===date?null:date));
   return <section className="cockpit">
     <div className="cp-row"><h1>AI 用量</h1></div>
-    <div className="cp-box">
-      {/* 这是写操作（补录历史），与下面的筛选（只查）分开放在一处并写清作用 */}
-      <div className="cp-row"><strong>筛选</strong>
+    <div className="cp-box usage-filters">
+      {/* 写操作（补录历史）与只读筛选分开：按钮靠右，说明写在标题旁 */}
+      <div className="cp-row usage-filters-head">
+        <strong>筛选</strong>
+        <span className="cp-muted">按范围与模型筛选</span>
         <Button disabled={backfilling||loading} onClick={backfill} title="把能确认来源的历史调用补录进来">{backfilling?"补录中…":"补录历史"}</Button>
       </div>
-      <label className="cp-filter">从<Input type="date" value={range.from} onChange={e=>setRange(r=>({...r,from:e.target.value}))}/></label>
-      <label className="cp-filter">到<Input type="date" value={range.to} onChange={e=>setRange(r=>({...r,to:e.target.value}))}/></label>
-      <label className="cp-filter">服务商<select value={provider} onChange={e=>{setProvider(e.target.value);setModel("");}}>
-        <option value="">全部</option>{(data?.models.map(m=>m.provider)??[]).filter((p,i,a)=>a.indexOf(p)===i).map(p=><option key={p} value={p}>{p}</option>)}</select></label>
-      <label className="cp-filter">模型<select value={model} onChange={e=>setModel(e.target.value)}>
-        <option value="">全部</option>{(data?.models.filter(m=>!provider||m.provider===provider).map(m=>m.model)??[]).filter((p,i,a)=>a.indexOf(p)===i).map(p=><option key={p} value={p}>{p}</option>)}</select></label>
+      {/* 标签用 htmlFor 而不是把控件包进 label：包起来会让手机浏览器把点击派发两次，
+          下拉和日期选择器一闪就被关掉，看起来就是点了没反应。 */}
+      <div className="usage-filter-grid">
+        <div className="usage-field">
+          <label htmlFor="usage-from">从</label>
+          <Input id="usage-from" type="date" value={range.from} onChange={e=>setRange(r=>({...r,from:e.target.value}))}/>
+        </div>
+        <div className="usage-field">
+          <label htmlFor="usage-to">到</label>
+          <Input id="usage-to" type="date" value={range.to} onChange={e=>setRange(r=>({...r,to:e.target.value}))}/>
+        </div>
+        <div className="usage-field">
+          <label htmlFor="usage-provider">服务商</label>
+          <select id="usage-provider" value={provider} onChange={e=>{setProvider(e.target.value);setModel("");}}>
+            <option value="">全部</option>{(data?.models.map(m=>m.provider)??[]).filter((p,i,a)=>a.indexOf(p)===i).map(p=><option key={p} value={p}>{p}</option>)}
+          </select>
+        </div>
+        <div className="usage-field">
+          <label htmlFor="usage-model">模型</label>
+          <select id="usage-model" value={model} onChange={e=>setModel(e.target.value)}>
+            <option value="">全部</option>{(data?.models.filter(m=>!provider||m.provider===provider).map(m=>m.model)??[]).filter((p,i,a)=>a.indexOf(p)===i).map(p=><option key={p} value={p}>{p}</option>)}
+          </select>
+        </div>
+      </div>
     </div>
     {loading&&!data&&<p role="status">正在统计…</p>}
     {error!==undefined&&<div role="alert">无法读取用量。<Button onClick={()=>trigger(n=>n+1)}>重试</Button></div>}

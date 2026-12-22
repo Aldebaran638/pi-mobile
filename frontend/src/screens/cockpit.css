@@ -1,8 +1,26 @@
 .cockpit { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; overflow-wrap: anywhere; font-size: 14px; font-variant-numeric: tabular-nums; }
 .cockpit h1 { font-size: 23px; margin: 8px 0; }
 /* 筛选区四行用同一套列宽，标签与控件各自对齐。 */
-.cp-filter { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: var(--sp-2); }
-.cp-filter > input, .cp-filter > select { width: 100%; min-width: 0; }
+/* 用量页筛选卡：标签在上、控件在下，两列排（手机上日期各占一格）。 */
+.usage-filters { display: grid; gap: 12px; padding: 14px; }
+.usage-filters-head { justify-content: flex-start; }
+.usage-filters-head .cp-muted { flex: 1; min-width: 0; font-size: 12px; }
+.usage-filter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+@media (max-width: 340px) { .usage-filter-grid { grid-template-columns: minmax(0, 1fr); } }
+.usage-field { display: grid; gap: 4px; min-width: 0; }
+.usage-field label { font-size: .78rem; color: var(--muted); }
+.usage-field > input, .usage-field > select { width: 100%; min-width: 0; }
+/* 原生下拉之前没吃到 .cockpit input 的样式，只有 20px 高：手机上又丑又点不中。 */
+.cockpit select {
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
 .cp-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
 .cp-box { padding: 14px 14px 0; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .cp-overview { background: linear-gradient(120deg,var(--accent-soft),var(--surface-1)); }

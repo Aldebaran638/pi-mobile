@@ -41,3 +41,18 @@ test("没有记录时不显示假数据",async()=>{
   await screen.findByText("这段时间没有已记录的调用。");
   expect(screen.getByText("暂无记录")).toBeTruthy();
 });
+
+test("筛选控件不能被 label 包住，标签用 for 关联：包起来手机点一次会开又关",async()=>{
+  vi.stubGlobal("fetch",async()=>Response.json(usage));
+  const {container}=render(<AiUsageScreen/>);
+  await screen.findByText("12-15");
+  for(const field of container.querySelectorAll(".usage-field")){
+    const label=field.querySelector("label")!;
+    const control=field.querySelector("input,select")!;
+    expect(control.closest("label")).toBeNull();
+    expect(label.getAttribute("for")).toBe(control.id);
+  }
+  const selects=[...container.querySelectorAll<HTMLSelectElement>(".usage-field select")];
+  expect(selects).toHaveLength(2);
+  expect(selects[0]?.tagName).toBe("SELECT");
+});

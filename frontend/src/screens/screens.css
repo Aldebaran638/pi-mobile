@@ -152,3 +152,6 @@
 /* Session-level Skill editor: the textarea holds the body of a shared SKILL.md. */
 .skill-editor { margin: var(--sp-1) 0 var(--sp-2); padding: var(--sp-2); border: 1px solid var(--border); border-radius: 10px; background: var(--surface-1); }
 .skill-editor-body { width: 100%; box-sizing: border-box; font-family: var(--mono); font-size: .82rem; line-height: 1.45; color: var(--text); background: var(--surface-0); border: 1px solid var(--border); border-radius: 8px; padding: var(--sp-1); resize: vertical; }
+
+/* 应用页顶部「返回当前会话」这类入口按钮别铺满整行，靠左放一个小按钮。 */
+.app-page > .ui-btn { align-self: flex-start; }
