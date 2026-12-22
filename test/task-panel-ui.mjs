@@ -138,12 +138,42 @@ try {
 		assert.equal(Number(first.count.split("/")[0].trim()), doneCount, `${tag}: 标题栏与已完成计数不一致`);
 		await page.screenshot({ path: `${shots}/${tag}-open.png` });
 
-		// 展开第一行：验收与依赖都在，且展开不改变其它行。
-		await page.locator(".task-view-list .task-row .icon-btn").first().click();
+		// 展开第一行：详情走 0fr/1fr 的 CollapsePanel（.collapse-wrap.open）。
+		await page.locator('.task-view-list .task-row .icon-btn[aria-label^="展开"]').first().click();
 		await page.waitForTimeout(350);
-		const expandedOpen = await page.evaluate(() => document.querySelectorAll(".task-collapse.open").length);
+		const expandedOpen = await page.evaluate(() => document.querySelectorAll(".collapse-wrap.open").length);
 		assert.equal(expandedOpen, 1, `${tag}: 展开没有生效`);
 		await page.screenshot({ path: `${shots}/${tag}-expanded.png` });
+
+		// 状态与低频操作收进行的 ⋮ 菜单：菜单在面板内、不被裁；依赖改带搜索的选择浮层。
+		await page.locator(".task-view-list .task-row .task-ops-toggle").first().click();
+		await page.waitForSelector(".task-row-menu", { timeout: 5000 });
+		await page.waitForTimeout(120);
+		const menuBox = await page.evaluate(() => {
+			const panel = document.querySelector(".task-panel").getBoundingClientRect();
+			const menu = document.querySelector(".task-row-menu");
+			const box = menu.getBoundingClientRect();
+			return { items: [...menu.querySelectorAll("button")].map(button => button.textContent.trim()),
+				inside: box.left >= panel.left - 1 && box.right <= panel.right + 1 && box.width > 0 };
+		});
+		for (const item of ["待办", "进行中", "阻塞", "完成", "上移", "拆分", "删除", "依赖…"])
+			assert.ok(menuBox.items.includes(item), `${tag}: ⋮ 菜单缺「${item}」 ${JSON.stringify(menuBox)}`);
+		assert.equal(menuBox.inside, true, `${tag}: ⋮ 菜单超出面板`);
+		await page.screenshot({ path: `${shots}/${tag}-row-menu.png` });
+		await page.getByRole("menuitem", { name: "依赖…" }).click();
+		await page.waitForSelector(".dep-overlay", { timeout: 5000 });
+		const dep = await page.evaluate(() => {
+			const picker = document.querySelector(".dep-overlay");
+			const box = picker.querySelector(".choice-sheet").getBoundingClientRect();
+			return { rows: picker.querySelectorAll(".choice-row").length, width: box.width,
+				overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth };
+		});
+		assert.ok(dep.rows >= 2, `${tag}: 依赖浮层候选不对 ${JSON.stringify(dep)}`);
+		assert.equal(dep.overflowX, false, `${tag}: 依赖浮层横向溢出`);
+		await page.screenshot({ path: `${shots}/${tag}-deps.png` });
+		await page.locator(".dep-overlay").getByRole("button", { name: "取消" }).click();
+		await page.waitForTimeout(320);
+		assert.equal(await page.locator(".dep-overlay").count(), 0, `${tag}: 依赖浮层没有收起`);
 
 		// 空态：没有任何已完成任务时，那一页必须给一句人话 + 一个动作，而不是空白。
 		if (doneCount === 0) {
@@ -166,7 +196,7 @@ try {
 		await page.screenshot({ path: `${shots}/${tag}-arming.png` });
 
 		// 更多 -> 已归档：二级视图只列归档行，主列表不重复渲染。
-		await page.getByRole("button", { name: "更多" }).click();
+		await page.getByRole("button", { name: "更多", exact: true }).click();
 		await page.waitForTimeout(200);
 		await page.screenshot({ path: `${shots}/${tag}-menu.png` });
 		await page.getByRole("button", { name: "已归档" }).click();
