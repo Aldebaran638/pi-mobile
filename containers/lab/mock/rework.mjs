@@ -33,7 +33,7 @@ http.createServer(async (req, res) => {
   const tool = (id, name, args, text = null) => {
     send({ role: "assistant", content: text, tool_calls: [{ index: 0, id, type: "function", function: { name, arguments: "" } }] });
     send({ tool_calls: [{ index: 0, function: { arguments: JSON.stringify(args) } }] });
-    send({}, "tool_calls");
+    send({}, "tool_calls", { usage: { prompt_tokens: 10, completion_tokens: 6, total_tokens: 16 } });
   };
   if (n === 0) tool("w1", "write", { path: "/workspace/src/exercise/bookmarks/data.js", content: broken }, "初稿先写好了。");
   else if (n === 1) tool("c1", "lab_check", {});
@@ -46,7 +46,7 @@ http.createServer(async (req, res) => {
   else if (n === 6) tool("c2", "lab_check", {});
   else {
     send({ role: "assistant", content: "已修复并重新通过检查，交付完成。" });
-    send({}, "stop");
+    send({}, "stop", { usage: { prompt_tokens: 10, completion_tokens: 6, total_tokens: 16 } });
   }
   res.end("data: [DONE]\n\n");
 }).listen(port, "127.0.0.1");

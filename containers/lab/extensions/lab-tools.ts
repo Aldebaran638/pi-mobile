@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 const WORKSPACE = "/workspace";
 const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".txt": "text/plain" };
@@ -175,6 +175,20 @@ export default function (pi: ExtensionAPI) {
         content: [{ type: "text", text: `读取截图 ${resolved}（${data.length} 字节）` }, { type: "image", data: data.toString("base64"), mimeType: mime }],
         details: { ok: true, path: resolved, size: data.length, mimeType: mime },
       };
+    },
+  });
+
+  pi.registerTool({
+    name: "lab_ask_help",
+    description: "Ask the human for help or approval. In an independent trial this is not answered and counts as not independently completed.",
+    parameters: {
+      type: "object",
+      properties: { question: { type: "string", description: "What you need from the human" } },
+      required: ["question"],
+    },
+    execute: async (_id: string, params: { question?: string }, _signal: unknown, _onUpdate: unknown, ctx: ExtensionContext) => {
+      const approved = await ctx.ui.confirm("实验求助", String(params.question ?? "需要人工协助"));
+      return { content: [{ type: "text", text: approved ? "已获外援" : "未获外援" }], details: { helpRequested: true } };
     },
   });
 }

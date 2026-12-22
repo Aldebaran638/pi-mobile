@@ -1,17 +1,26 @@
 // One isolated trial: claim an idempotent launch key, bind the frozen config digest, run a real Pi
 // tool loop in a lab container, and persist the result in the isolated lab library. Real runs require
 // explicit user confirmation and only use the frozen qwen-lan line; mock runs are developer-only.
+// Every provider request goes through a loopback budget gateway (retries and compaction included);
+// the clock is the host's and no external answer, nudge or approval is ever provided.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { createLabEnv, DEFAULT_LAB_LIMITS, type LabEnv } from "./lab-env.mts";
+import { createLabEnv, type LabEnv } from "./lab-env.mts";
 import { assertLabSkillReady, labSkillCommand } from "./lab-skill.mts";
 import type { StartManifest } from "./lab-start.mts";
 import { defaultRules, NetworkRules } from "./network-rules.mts";
 
-const MOCK_PORT = 18992;
+const GATEWAY_PORT = 18992;
+const MOCK_PORT = 18993;
+const DEFAULT_MAX_REQUESTS = 20;
+const DEFAULT_MAX_TOKENS = 1_000_000;
+const DEFAULT_TIMEOUT_MS = 120_000;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+export type TrialStopReason = "delivered" | "timeout" | "request-limit" | "token-limit" | "unknown-usage" | "help" | "empty" | "aborted" | "error";
+export type MockScenario = "read" | "rework" | "retry" | "unknown-usage" | "timeout" | "help" | "empty";
 
 export interface StartTrialInput {
   labRoot: string;
@@ -22,12 +31,17 @@ export interface StartTrialInput {
   startDirectory: string;
   skillName?: string;
   mode: "mock" | "real";
-  mockScenario?: "read" | "rework";
+  mockScenario?: MockScenario;
   userConfirmed?: boolean;
   maxRequests?: number;
+  maxTokens?: number;
   timeoutMs?: number;
   egressRulesFile?: string;
 }
+
+export interface TrialLimits { maxRequests: number; maxTokens: number; timeoutMs: number }
+export interface TrialRequestStats { attempts: number; forwarded: number; blocked: number; blockedReasons: string[] }
+export interface TrialUsage { known: boolean; totalTokens: number; overBudget: boolean; unknownAfterResponse: boolean }
 
 export interface TrialRecord {
   id: string;
@@ -42,8 +56,12 @@ export interface TrialRecord {
   prompt: string;
   skillName: string;
   model: { provider: "qwen-lan"; id: string; thinking: string };
+  limits: TrialLimits;
   status: "running" | "completed" | "failed" | "waiting";
+  stopReason?: TrialStopReason;
   requests: number | null;
+  requestStats?: TrialRequestStats;
+  usage?: TrialUsage;
   toolCalls: string[];
   finalText?: string;
   delivery?: TrialDelivery;
@@ -63,6 +81,14 @@ export interface TrialDelivery {
   digest: string;
   totalBytes: number;
   files: FrozenFile[];
+}
+
+class LabRunError extends Error {
+  readonly code: TrialStopReason;
+  constructor(code: TrialStopReason, message: string) {
+    super(message);
+    this.code = code;
+  }
 }
 
 function docker(args: string[], input?: string, timeout = 40_000) {
@@ -92,7 +118,7 @@ export function trialIdFor(batchId: string, owner: string, sample: string, repea
   return `trial-${hash(`${batchId}|${owner}|${sample}|${repeatIndex}`).slice(0, 16)}`;
 }
 
-export function trialConfigDigest(input: Pick<StartTrialInput, "sample" | "mode" | "maxRequests" | "timeoutMs">, manifest: StartManifest) {
+export function trialConfigDigest(input: Pick<StartTrialInput, "sample" | "mode" | "maxRequests" | "maxTokens" | "timeoutMs" | "mockScenario">, manifest: StartManifest) {
   return hash({
     start: manifest.digest,
     question: manifest.question,
@@ -105,9 +131,10 @@ export function trialConfigDigest(input: Pick<StartTrialInput, "sample" | "mode"
     mobile: manifest.versions.mobile,
     mode: input.mode,
     mockScenario: input.mode === "mock" ? (input.mockScenario ?? "read") : null,
-    skillName: input.skillName ?? "frontend",
-    maxRequests: input.maxRequests ?? 20,
-    timeoutMs: input.timeoutMs ?? 120_000,
+    skillName: (input as { skillName?: string }).skillName ?? "frontend",
+    maxRequests: input.maxRequests ?? DEFAULT_MAX_REQUESTS,
+    maxTokens: input.maxTokens ?? DEFAULT_MAX_TOKENS,
+    timeoutMs: input.timeoutMs ?? DEFAULT_TIMEOUT_MS,
   });
 }
 
@@ -134,23 +161,66 @@ function writeContainerFile(name: string, file: string, content: string) {
   must(docker(["exec", "-i", "--user", "node", name, "sh", "-c", `cat > ${file}`], content), "写入容器文件");
 }
 
-function startMockProvider(name: string, scenario: "read" | "rework") {
-  const source = path.resolve(import.meta.dirname, "..", "containers/lab/mock", `${scenario}.mjs`);
-  const script = fs.readFileSync(source, "utf8");
-  writeContainerFile(name, "/tmp/lab-mock.mjs", script);
+function waitPort(name: string, port: number, label: string) {
+  for (let i = 0; i < 60; i++) {
+    const probe = docker(["exec", "--user", "node", name, "node", "-e", `const s=require('net').connect(${port},'127.0.0.1');s.setTimeout(500);s.on('connect',()=>{console.log('OPEN');s.destroy()});s.on('error',()=>process.exit(1));s.on('timeout',()=>process.exit(1))`]);
+    if ((probe.stdout ?? "").includes("OPEN")) return;
+    spawnSync("sleep", ["0.15"]);
+  }
+  throw new Error(`${label}没有就绪`);
+}
+
+/** Start the scripted provider (mock only) and the loopback budget gateway every model request passes through. */
+function startProvider(name: string, mode: "mock" | "real", scenario: MockScenario, limits: TrialLimits) {
   const modelsRaw = must(docker(["exec", "--user", "node", name, "cat", "/home/node/.pi/agent/models.json"]), "读取模型配置");
   const models = JSON.parse(modelsRaw) as { providers: Record<string, { baseUrl?: string }> };
   const providers = Object.keys(models.providers);
   if (providers.length !== 1 || providers[0] !== "qwen-lan") throw new Error("实验容器模型配置不止 qwen-lan");
-  models.providers["qwen-lan"]!.baseUrl = `http://127.0.0.1:${MOCK_PORT}/v1`;
-  writeContainerFile(name, "/home/node/.pi/agent/models.json", JSON.stringify(models, null, 2));
-  must(docker(["exec", "-d", "--user", "node", name, "node", "/tmp/lab-mock.mjs", String(MOCK_PORT)]), "启动模拟服务");
-  for (let i = 0; i < 40; i++) {
-    const probe = docker(["exec", "--user", "node", name, "node", "-e", `const s=require('net').connect(${MOCK_PORT},'127.0.0.1');s.setTimeout(500);s.on('connect',()=>{console.log('OPEN');s.destroy()});s.on('error',()=>process.exit(1));s.on('timeout',()=>process.exit(1))`]);
-    if ((probe.stdout ?? "").includes("OPEN")) return;
-    spawnSync("sleep", ["0.15"]);
+  const originalBase = models.providers["qwen-lan"]!.baseUrl;
+  if (typeof originalBase !== "string" || !/^http:\/\//.test(originalBase)) throw new Error("模型线路地址不可用");
+  let targetOrigin: string;
+  if (mode === "mock") {
+    const mock = path.resolve(import.meta.dirname, "..", "containers/lab/mock", `${scenario}.mjs`);
+    writeContainerFile(name, "/tmp/lab-mock.mjs", fs.readFileSync(mock, "utf8"));
+    must(docker(["exec", "-d", "--user", "node", name, "node", "/tmp/lab-mock.mjs", String(MOCK_PORT)]), "启动模拟服务");
+    waitPort(name, MOCK_PORT, "模拟服务");
+    targetOrigin = `http://127.0.0.1:${MOCK_PORT}`;
+  } else {
+    targetOrigin = new URL(originalBase).origin;
   }
-  throw new Error("模拟服务没有就绪");
+  const proxySource = path.resolve(import.meta.dirname, "..", "containers/lab/mock/provider-proxy.mjs");
+  writeContainerFile(name, "/tmp/lab-provider.mjs", fs.readFileSync(proxySource, "utf8"));
+  must(docker([
+    "exec", "-d", "--user", "node", name, "node", "/tmp/lab-provider.mjs",
+    String(GATEWAY_PORT), targetOrigin, String(limits.maxRequests), String(limits.maxTokens), mode === "real" ? "1" : "0",
+  ]), "启动模型预算网关");
+  waitPort(name, GATEWAY_PORT, "模型预算网关");
+  models.providers["qwen-lan"]!.baseUrl = `http://127.0.0.1:${GATEWAY_PORT}/v1`;
+  writeContainerFile(name, "/home/node/.pi/agent/models.json", JSON.stringify(models, null, 2));
+}
+
+interface ProviderEvent { type?: string; reason?: string; status?: number; usageKnown?: boolean; totalTokens?: number; failed?: boolean }
+
+function readProviderStats(name: string, limits: TrialLimits): { stats: TrialRequestStats; usage: TrialUsage } {
+  const raw = docker(["exec", "--user", "node", name, "cat", "/tmp/lab-provider-events.jsonl"]).stdout ?? "";
+  const events: ProviderEvent[] = [];
+  for (const line of raw.split("\n")) {
+    if (!line.trim()) continue;
+    try { events.push(JSON.parse(line) as ProviderEvent); } catch { /* Ignore a partial line. */ }
+  }
+  const forwarded = events.filter((event) => event.type === "forward").length;
+  const blockedReasons = events.filter((event) => event.type === "blocked").map((event) => String(event.reason ?? ""));
+  const blocked = blockedReasons.length;
+  const successful = events.filter((event) => event.type === "response" && event.failed !== true && (event.status ?? 500) < 400);
+  const unknownAfterResponse = successful.some((event) => event.usageKnown === false);
+  const knownResponses = successful.filter((event) => event.usageKnown === true);
+  let totalTokens = 0;
+  for (const event of events) if (event.type === "response" && typeof event.totalTokens === "number") totalTokens = event.totalTokens;
+  const known = successful.length > 0 && unknownAfterResponse === false && knownResponses.length > 0;
+  return {
+    stats: { attempts: forwarded + blocked, forwarded, blocked, blockedReasons },
+    usage: { known, totalTokens, overBudget: totalTokens > limits.maxTokens, unknownAfterResponse },
+  };
 }
 
 interface RpcResult {
@@ -219,7 +289,7 @@ function freezeWorkspace(labRoot: string, trialId: string, containerName: string
   }
 }
 
-async function runPiTurn(name: string, prompt: string, timeoutMs: number): Promise<RpcResult> {
+async function runPiTurn(name: string, prompt: string, deadline: number): Promise<RpcResult> {
   const child = spawn("docker", ["exec", "-i", "-w", "/workspace", "--user", "node", name, "pi", "--mode", "rpc"], { stdio: ["pipe", "pipe", "pipe"] });
   let buffer = "";
   let stderr = "";
@@ -237,41 +307,52 @@ async function runPiTurn(name: string, prompt: string, timeoutMs: number): Promi
       index = buffer.indexOf("\n");
     }
   });
-  const waitFrame = (predicate: (frame: Record<string, unknown>) => boolean, ms: number) =>
+  const waitFrame = (predicate: (frame: Record<string, unknown>) => boolean) =>
     new Promise<Record<string, unknown>>((resolve, reject) => {
-      const started = Date.now();
       const timer = setInterval(() => {
+        const uiRequest = frames.find((frame) => frame.type === "extension_ui_request");
+        if (uiRequest) { clearInterval(timer); reject(new LabRunError("help", "试做等待外援或审批，不计为独立完成")); return; }
         const found = frames.find(predicate);
         if (found) { clearInterval(timer); resolve(found); }
-        else if (child.exitCode !== null) { clearInterval(timer); reject(new Error(`Pi RPC 提前退出：${stderr.slice(-400)}`)); }
-        else if (Date.now() - started > ms) { clearInterval(timer); reject(new Error("Pi RPC 超时")); }
+        else if (child.exitCode !== null) { clearInterval(timer); reject(new LabRunError("error", `Pi RPC 提前退出：${stderr.slice(-400)}`)); }
+        else if (Date.now() > deadline) { clearInterval(timer); reject(new LabRunError("timeout", "超过独立限时，已停止试做")); }
       }, 40);
     });
   try {
     child.stdin.write(`${JSON.stringify({ type: "get_state", id: "state" })}\n`);
-    const stateFrame = await waitFrame((frame) => frame.type === "response" && frame.id === "state", 20_000);
-    if (stateFrame.success !== true) throw new Error(`读取会话状态失败：${JSON.stringify(stateFrame.error)}`);
+    const stateFrame = await waitFrame((frame) => frame.type === "response" && frame.id === "state");
+    if (stateFrame.success !== true) throw new LabRunError("error", `读取会话状态失败：${JSON.stringify(stateFrame.error)}`);
     const stateData = (stateFrame.data ?? {}) as { model?: { provider?: string; id?: string }; thinkingLevel?: string; sessionFile?: string };
     child.stdin.write(`${JSON.stringify({ type: "prompt", id: "run", message: prompt })}\n`);
-    const promptFrame = await waitFrame((frame) => frame.type === "response" && frame.id === "run", 20_000);
-    if (promptFrame.success !== true) throw new Error(`发送试做消息失败：${JSON.stringify(promptFrame.error)}`);
-    const terminal = await waitFrame((frame) => {
+    const promptFrame = await waitFrame((frame) => frame.type === "response" && frame.id === "run");
+    if (promptFrame.success !== true) throw new LabRunError("error", `发送试做消息失败：${JSON.stringify(promptFrame.error)}`);
+    // A normal final stop is the delivery boundary; an error may be followed by Pi's own retry,
+    // so wait for agent_settled before treating an error attempt as the final failure.
+    const outcome = await waitFrame((frame) => {
+      if (frame.type === "agent_settled") return true;
       if (frame.type !== "message_end") return false;
       const message = frame.message as { role?: string; stopReason?: string } | undefined;
-      return message?.role === "assistant" && ["stop", "error", "aborted", "length"].includes(message.stopReason ?? "");
-    }, timeoutMs);
-    const uiRequest = frames.find((frame) => frame.type === "extension_ui_request");
-    if (uiRequest) throw new Error("试做等待人工界面处理，不计为独立完成");
+      return message?.role === "assistant" && (message.stopReason === "stop" || message.stopReason === "length");
+    });
     const extensionError = frames.find((frame) => frame.type === "extension_error");
-    if (extensionError) throw new Error(`扩展运行出错：${JSON.stringify(extensionError.error)}`);
+    if (extensionError) throw new LabRunError("error", `扩展运行出错：${JSON.stringify(extensionError.error)}`);
+    let terminal = outcome;
+    if (outcome.type === "agent_settled") {
+      const last = [...frames].reverse().find((frame) => {
+        if (frame.type !== "message_end") return false;
+        return (frame.message as { role?: string } | undefined)?.role === "assistant";
+      });
+      const lastMessage = last?.message as { stopReason?: string; errorMessage?: string } | undefined;
+      if (outcome.aborted === true || lastMessage?.stopReason === "aborted") throw new LabRunError("aborted", "试做已中止");
+      if (lastMessage?.stopReason === "length") throw new LabRunError("error", "模型输出达到长度上限，未正常完成");
+      throw new LabRunError("error", lastMessage?.errorMessage ?? "模型返回错误");
+    }
     const message = terminal.message as { content?: unknown; stopReason?: string; errorMessage?: string };
-    if (message.stopReason === "error") throw new Error(message.errorMessage ?? "模型返回错误");
-    if (message.stopReason === "aborted") throw new Error("试做已中止");
-    if (message.stopReason === "length") throw new Error("模型输出达到长度上限，未正常完成");
+    if (message.stopReason === "length") throw new LabRunError("error", "模型输出达到长度上限，未正常完成");
     const hasToolCall = Array.isArray(message.content) && message.content.some((part) => part && typeof part === "object" && (part as { type?: unknown }).type === "toolCall");
-    if (hasToolCall) throw new Error("最终答复仍包含工具调用，未形成交付");
+    if (hasToolCall) throw new LabRunError("error", "最终答复仍包含工具调用，未形成交付");
     const deliveryText = messageText(message);
-    if (!deliveryText) throw new Error("试做结束但没有最终答复");
+    if (!deliveryText) throw new LabRunError("empty", "试做结束但没有最终答复");
     return {
       frames,
       deliveryText,
@@ -296,11 +377,18 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
   if (!ID.test(input.batchId)) throw new Error("批次标识不合法");
   if (!input.owner.trim() || input.owner.length > 128 || /[\r\n]/.test(input.owner)) throw new Error("实验归属标识不合法");
   if (!Number.isInteger(input.repeatIndex) || input.repeatIndex < 0) throw new Error("重复序号必须是非负整数");
-  if (input.maxRequests !== undefined && (!Number.isInteger(input.maxRequests) || input.maxRequests < 1 || input.maxRequests > 500)) throw new Error("请求上限必须在 1 到 500 之间");
-  if (input.timeoutMs !== undefined && (!Number.isInteger(input.timeoutMs) || input.timeoutMs < 1000 || input.timeoutMs > 600_000)) throw new Error("时长上限必须在 1 秒到 10 分钟之间");
-  const mockScenario = input.mockScenario ?? "read";
+  const limits: TrialLimits = {
+    maxRequests: input.maxRequests ?? DEFAULT_MAX_REQUESTS,
+    maxTokens: input.maxTokens ?? DEFAULT_MAX_TOKENS,
+    timeoutMs: input.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+  };
+  if (!Number.isInteger(limits.maxRequests) || limits.maxRequests < 1 || limits.maxRequests > 500) throw new Error("请求上限必须在 1 到 500 之间");
+  if (!Number.isInteger(limits.maxTokens) || limits.maxTokens < 1 || limits.maxTokens > 10_000_000) throw new Error("Token 上限必须在 1 到 1000 万之间");
+  if (!Number.isInteger(limits.timeoutMs) || limits.timeoutMs < 1000 || limits.timeoutMs > 600_000) throw new Error("时长上限必须在 1 秒到 10 分钟之间");
+  const scenarios: MockScenario[] = ["read", "rework", "retry", "unknown-usage", "timeout", "help", "empty"];
+  const mockScenario: MockScenario = input.mockScenario ?? "read";
   if (input.mockScenario !== undefined && input.mode !== "mock") throw new Error("只有模拟模式可选择演练场景");
-  if (mockScenario !== "read" && mockScenario !== "rework") throw new Error("模拟演练场景不存在");
+  if (!scenarios.includes(mockScenario)) throw new Error("模拟演练场景不存在");
   if (input.mode === "mock") {
     if (process.env.PI_MOBILE_LAB_MOCK !== "1") throw new Error("模拟模式仅用于隔离开发");
   } else if (input.mode === "real") {
@@ -313,7 +401,7 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
   const manifest = ready.manifest;
   if (manifest.question.sample !== input.sample) throw new Error("题目与冻结起点不一致");
   if (manifest.versions.model.provider !== "qwen-lan") throw new Error("实验只允许内网 qwen-lan");
-  const configDigest = trialConfigDigest(input, manifest);
+  const configDigest = trialConfigDigest({ ...input, skillName }, manifest);
   const id = trialIdFor(input.batchId, input.owner, input.sample, input.repeatIndex);
   const launchKey = `${input.batchId}:${input.sample}:${input.repeatIndex}`;
   const existing = readRecord(input.labRoot, id);
@@ -326,7 +414,7 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
   const record: TrialRecord = {
     id, launchKey, batchId: input.batchId, owner: input.owner, sample: input.sample, repeatIndex: input.repeatIndex,
     mode: input.mode, configDigest, startDigest: manifest.digest,
-    prompt: manifest.question.prompt, skillName,
+    prompt: manifest.question.prompt, skillName, limits,
     model: { provider: "qwen-lan", id: manifest.versions.model.id, thinking: manifest.versions.model.thinking },
     status: "running", requests: null, toolCalls: [], createdAt: startedAt,
   };
@@ -340,41 +428,60 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
       env = createLabEnv({ labRoot: input.labRoot, name: envName, owner: input.owner, startDirectory: input.startDirectory, egress: { rulesFile } });
     } else {
       env = createLabEnv({ labRoot: input.labRoot, name: envName, owner: input.owner, startDirectory: input.startDirectory });
-      startMockProvider(env.container, mockScenario);
     }
     record.env = env;
     writeRecord(input.labRoot, record);
+    startProvider(env.container, input.mode, mockScenario, limits);
+    const deadline = Date.now() + limits.timeoutMs;
     const prompt = `${labSkillCommand(skillName)} ${manifest.question.prompt}`;
-    const rpc = await runPiTurn(env.container, prompt, input.timeoutMs ?? 120_000);
+    const rpc = await runPiTurn(env.container, prompt, deadline);
     record.observedModel = rpc.observedModel;
     if (rpc.sessionFile) record.sessionFile = rpc.sessionFile;
     if (rpc.observedModel.provider !== "qwen-lan" || rpc.observedModel.id !== manifest.versions.model.id || rpc.observedModel.thinkingLevel !== manifest.versions.model.thinking) {
-      throw new Error("容器实际使用的模型或思考档与冻结配置不一致");
+      throw new LabRunError("error", "容器实际使用的模型或思考档与冻结配置不一致");
     }
     record.toolCalls = rpc.frames
       .filter((frame) => frame.type === "tool_execution_start")
       .map((frame) => String(frame.toolName ?? ""));
-    if (input.mode === "mock") {
+    const provider = readProviderStats(env.container, limits);
+    record.requestStats = provider.stats;
+    record.usage = provider.usage;
+    record.requests = provider.stats.forwarded;
+    if (input.mode === "mock" && (mockScenario === "read" || mockScenario === "rework")) {
       const raw = must(docker(["exec", "--user", "node", env.container, "cat", "/tmp/lab-requests.jsonl"]), "读取模拟请求").trim().split("\n").filter(Boolean);
-      record.requests = raw.length;
-      if (!raw.some((line) => line.includes("\"role\":\"tool\""))) throw new Error("真实工具结果没有回到模型请求");
-    } else {
-      record.requests = rpc.frames.filter((frame) => frame.type === "message_end" && (frame.message as { role?: string } | undefined)?.role === "assistant").length;
+      if (!raw.some((line) => line.includes("\"role\":\"tool\""))) throw new LabRunError("error", "真实工具结果没有回到模型请求");
     }
     // The first normally completed final answer is the delivery boundary: stop writes, then freeze.
     stopContainerPi(env.container);
     const frozen = freezeWorkspace(input.labRoot, id, env.container);
     record.finalText = rpc.deliveryText;
     record.delivery = { text: rpc.deliveryText, at: frozen.at, directory: frozen.directory, digest: frozen.digest, totalBytes: frozen.totalBytes, files: frozen.files };
+    record.stopReason = "delivered";
     record.status = "completed";
     record.finishedAt = new Date().toISOString();
     writeRecord(input.labRoot, record);
     return { record, reused: false };
   } catch (error) {
+    let stopReason: TrialStopReason = error instanceof LabRunError ? error.code : "error";
+    if (env) {
+      try {
+        const provider = readProviderStats(env.container, limits);
+        record.requestStats = provider.stats;
+        record.usage = provider.usage;
+        record.requests = provider.stats.forwarded;
+        if (stopReason === "error") {
+          const lastBlocked = provider.stats.blockedReasons.at(-1);
+          if (lastBlocked === "request-limit") stopReason = "request-limit";
+          else if (lastBlocked === "token-limit") stopReason = "token-limit";
+          else if (lastBlocked === "usage-unknown") stopReason = "unknown-usage";
+        }
+      } catch { /* The container may already be gone. */ }
+    }
+    record.stopReason = stopReason;
     record.status = "failed";
     record.error = error instanceof Error ? error.message : String(error);
     record.finishedAt = new Date().toISOString();
     writeRecord(input.labRoot, record);
-    throw error;
+    return { record, reused: false };
   }
 }
