@@ -103,10 +103,9 @@ function acceptHello(message:Hello,target:Target){
   const navigating=op?.kind==="new";
   // 开发容器会话不是本机项目：不进最近项目列表
   finishOp();desired=target;readDraft(target.sessionFile);rememberTarget(localStorage,target);if(!isContainerCwd(target.cwd))recent(target.cwd);
-  if(navigating){
-    useNavigationStore.setState(s=>({listRevision:s.listRevision+1}));
-    writeUrl({screen:"chat",target});
-  }else showViewing();
+  // 每次打开/新建会话都让「最近会话」重取：会话续聊后 mtime 变了，名单顺序也该跟着变。
+  useNavigationStore.setState(s=>({listRevision:s.listRevision+1}));
+  if(navigating)writeUrl({screen:"chat",target});else showViewing();
   resumeIdeas(target.cwd,target.sessionFile,send);
   if(!isContainerCwd(target.cwd))void restoreDelivery(target.sessionFile,send);
   ws.send({type:"terminals"});
@@ -126,6 +125,8 @@ function syncHello(message:Hello){
     if(route.screen==="chat")selectTarget(route.target,true);else writeUrl(route.screen==="token"?{screen:"home"}:route,true);
     return;
   }
+  // 重连后也刷新一次最近会话：后台期间别的端可能新建或续聊过会话。
+  useNavigationStore.setState(s=>({listRevision:s.listRevision+1}));
   const expected=op;
   if(!expected||!snapshot||expected.kind==="close")return;
   if(message.requestId ? message.requestId!==expected.id : expected.kind==="new")return;
