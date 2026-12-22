@@ -224,6 +224,8 @@ if docker info >/dev/null 2>&1; then
   CONTAINERS=$?
   node --experimental-strip-types test/container-sidecar-test.mts
   SIDECAR=$?
+  node --experimental-strip-types test/lab-env-test.mts
+  LABENV=$?
   node --experimental-strip-types test/container-fetch-test.mts
   CFETCH=$?
   node --experimental-strip-types test/delivery-container-test.mts
@@ -247,6 +249,7 @@ if docker info >/dev/null 2>&1; then
 else
   CONTAINERS=0
   SIDECAR=0
+  LABENV=0
   CFETCH=0
   DCONT=0
   REENTRY=0
@@ -487,6 +490,7 @@ SUITE_STAGES=(
 	"net-rules ${RULES:-0}"
 	"net-gateway ${GATEWAY:-0}"
 	"sidecar ${SIDECAR:-0}"
+	"lab-env ${LABENV:-0}"
 	"c-fetch ${CFETCH:-0}"
 	"d-container ${DCONT:-0}"
 	"reentry ${REENTRY:-0}"

@@ -42,6 +42,14 @@ export interface CreateSpec {
 	image?: string;
 	/** When set, the container joins an internal network and leaves only through this proxy. */
 	egress?: Egress;
+	/** Attach to an existing docker network at creation instead of the default bridge. */
+	network?: string;
+	/** Extra container labels; managed experiments use their own owner tags instead of the dev-container list. */
+	labels?: Record<string, string>;
+	/** Omit pi-mobile.managed so lab trial containers do not show up as user dev containers. */
+	managed?: boolean;
+	/** Hard cgroup limits for a disposable lab container. */
+	resources?: { cpus?: number; memoryMb?: number; pids?: number };
 }
 
 export interface ContainerInfo {
@@ -146,10 +154,32 @@ export function create(spec: CreateSpec): ContainerInfo {
 			name,
 			"--hostname",
 			"pi-dev",
-			"--label",
-			`${MANAGED_LABEL}=1`,
-			"--label",
-			`pi-mobile.workspace=${workspace.type}`,
+			...(spec.managed === false ? [] : ["--label", `${MANAGED_LABEL}=1`, "--label", `pi-mobile.workspace=${workspace.type}`]),
+			...(spec.network ? (() => {
+				if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$/.test(spec.network)) throw new Error(`网络名不合法：${spec.network}`);
+				return ["--network", spec.network];
+			})() : []),
+			...Object.entries(spec.labels ?? {}).flatMap(([key, value]) => {
+				if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$/.test(key) || !value.trim() || /[\r\n]/.test(value) || value.length > 128) throw new Error(`容器标签不合法：${key}`);
+				return ["--label", `${key}=${value}`];
+			}),
+			...(spec.resources ? (() => {
+				const flags: string[] = [];
+				const { cpus, memoryMb, pids } = spec.resources;
+				if (cpus !== undefined) {
+					if (!Number.isFinite(cpus) || cpus <= 0 || cpus > 16) throw new Error("CPU 限制必须在 0 到 16 之间");
+					flags.push("--cpus", String(cpus));
+				}
+				if (memoryMb !== undefined) {
+					if (!Number.isInteger(memoryMb) || memoryMb < 64 || memoryMb > 65536) throw new Error("内存限制必须在 64 到 65536 MB 之间");
+					flags.push("--memory", `${memoryMb}m`);
+				}
+				if (pids !== undefined) {
+					if (!Number.isInteger(pids) || pids < 16 || pids > 4096) throw new Error("进程数限制必须在 16 到 4096 之间");
+					flags.push("--pids-limit", String(pids));
+				}
+				return flags;
+			})() : []),
 			"--mount",
 			workspaceMount,
 			"--mount",
