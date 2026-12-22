@@ -1,5 +1,6 @@
 import {aiUsageSchema,ideaFileSchema,networkSchema,promptCatalogSchema,qwenUsageSchema,loginResult,skillCatalogSchema,skillBodySchema,toolFeedbackSchema,type LoginRequest,type CockpitChange,appsSchema,cockpitSchema,sessionToolsSchema,sessionRequestsSchema,sessionTraceSchema} from "../domain/apps";
 export type SkillWritePayload={action:"read"|"edit"|"import"|"copy"|"move"|"enable"|"trash"|"restore"|"drop";scope?:"user"|"project";name?:string;fromScope?:"user"|"project";fromName?:string;toScope?:"user"|"project";toName?:string;description?:string;body?:string;hidden?:boolean;sourceDir?:string;enabled?:boolean;key?:string};
+import {labConfig,type LabConfig} from "../domain/labSamples";
 import { z } from "zod";
 import { browseSchema, historyItemSchema, historyPageSchema, modelSchema, packSchema, portsSchema, sessionsSchema, stateSchema } from "../domain/protocol";
 
@@ -28,6 +29,8 @@ export function createApi(getToken: () => string, request: typeof fetch = (...ar
     return result.data;
   }
   return {
+    labRead:(signal:AbortSignal)=>json("/api/apps/lab",labConfig,{signal}),
+    labWrite:(action:"save"|"check",body:LabConfig)=>json(action==="save"?"/api/apps/lab":"/api/apps/lab/check",labConfig,{body}),
     apps: (signal?:AbortSignal)=>json("/api/apps",appsSchema,{signal}),
     cockpitLogin:(body:LoginRequest)=>json("/api/apps/cockpit/login",loginResult,{body}),
     changeAccount:(body:CockpitChange)=>json("/api/apps/cockpit/change",z.object({ok:z.literal(true)}),{body}),

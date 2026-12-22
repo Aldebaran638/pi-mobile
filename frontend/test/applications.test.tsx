@@ -1,6 +1,7 @@
 import {act,cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {afterEach,expect,test,vi} from "vitest";
 import {AppLinks,AppPage,useApplications} from "../src/screens/Applications";
+import {initialConfig} from "../src/domain/labSamples";
 import {parseRoute} from "../src/domain/sessionRouter";
 import {readDraft,setDraft,useAuthStore,useChatStore,useNavigationStore} from "../src/store/stores";
 import {navigate} from "../src/store/runtime";
@@ -25,13 +26,23 @@ test("实验室从应用进入，可多选和查看三题，浏览不调用模�
   for(const summary of summaries.slice(1))fireEvent.click(summary);
   expect(document.querySelectorAll("details.lab-sample[open]")).toHaveLength(3);
   for(const pattern of [/恢复四条/,/林溪仍在/,/渡口排在花市前/])expect(screen.getByText(pattern)).toBeTruthy();
-  expect(urls).toEqual(["/api/apps"]);
+  fireEvent.change(screen.getByLabelText("每题次数"),{target:{value:"3"}});
+  expect(screen.getByText(/共 6 次/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("题面 书签筛选与空态"),{target:{value:"新题"}});
+  expect(screen.queryByText(/恢复四条/)).toBeNull();
+  fireEvent.click(screen.getByText("保存配置"));
+  expect(await screen.findByText(/修改题面后/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("switch",{name:/通用检查/}));
+  fireEvent.click(screen.getAllByText("复制题目")[0]!);
+  expect(screen.getByText(/共 9 次/)).toBeTruthy();
+  expect(urls).toEqual(["/api/apps","/api/apps/lab"]);
 });
 function setup(apps:string[]){
   const urls:string[]=[];
   vi.stubGlobal("fetch",async (url:string)=>{
     urls.push(url);
     if(url==="/api/apps")return Response.json({apps});
+    if(url==="/api/apps/lab")return Response.json(initialConfig());
     if(url==="/api/apps/cockpit")return Response.json(snapshot);
     if(url==="/api/apps/qwen")return Response.json({days:[],models:[],lastAt:null,scannedBytes:0,truncated:false});
     throw Error("unexpected request");

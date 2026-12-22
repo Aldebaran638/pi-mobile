@@ -37,7 +37,7 @@ worker.stderr.on("data", chunk => { log += chunk; });
 let browser;
 
 const SCREENS = [["home", "#/home"], ["prompts", "#/prompts"], ["tools", "#/prompts?tab=tools"], ["skills", "#/skills"],
-	["network", "#/network"], ["usage", "#/qwen"], ["requests", "#/requests"], ["feedback", "#/feedback"], ["settings", "#/settings"], ["browse", "#/browse"]];
+	["network", "#/network"], ["usage", "#/qwen"], ["requests", "#/requests"], ["feedback", "#/feedback"], ["lab", "#/lab"], ["settings", "#/settings"], ["browse", "#/browse"]];
 const WIDTHS = (process.env.AUDIT_WIDTHS ?? "390").split(",").map(Number);
 
 try {

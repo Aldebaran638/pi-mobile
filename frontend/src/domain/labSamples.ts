@@ -1,4 +1,6 @@
 // Public exercises shared by the editor and the server. Hidden checks live outside the workspace.
+import {z} from "zod";
+
 export const labSamples = [
   {
     id: "bookmarks", title: "书签筛选与空态", category: "列表筛选", level: 1,
@@ -25,3 +27,20 @@ export const labSamples = [
     review: "能否看清正在编辑哪一项？切换视图时草稿与已保存状态是否容易混淆？",
   },
 ] as const;
+
+export const limits={repeat:20,minutes:60,requests:100,tokens:1000000};
+export const labConfig=z.strictObject({
+  revision:z.string().min(1),provider:z.literal("qwen-lan"),
+  repeat:z.int().min(1).max(limits.repeat),minutes:z.int().min(1).max(limits.minutes),
+  requests:z.int().min(1).max(limits.requests),tokens:z.int().min(1).max(limits.tokens),
+  questions:z.array(z.strictObject({
+    sample:z.enum(labSamples.map(s=>s.id)),selected:z.boolean(),generic:z.boolean(),
+    prompt:z.string().max(4000).regex(/\S/,"题面不能为空"),
+  })).min(1).max(12),
+}).refine(c=>c.questions.some(q=>q.selected),"至少选择一道题")
+  .refine(c=>c.questions.every(q=>q.generic||q.prompt===labSamples.find(s=>s.id===q.sample)?.prompt),"修改题面后，请确认只做通用检查和人工判断");
+export type LabConfig=z.infer<typeof labConfig>;
+export function initialConfig():LabConfig{
+  return {revision:"initial",provider:"qwen-lan",repeat:1,minutes:10,requests:20,tokens:100000,
+    questions:labSamples.map((s,i)=>({sample:s.id,selected:i===0,generic:false,prompt:s.prompt}))};
+}

@@ -30,6 +30,7 @@ import { qwenUsage } from "./qwen-usage.mts";
 import { aiUsageQuery } from "./ai-usage-query.mts";
 import { sessionInspection } from "./request-wiring.mts";
 import type { Trace as importedTrace } from "./session-events.mts";
+import { labSettings } from "./lab-config.mts";
 import { unifiedTimeline } from "./lab-trace-view.mts";
 import { attachRealUsage, estimateOccupancy, realUsageFor, type Occupancy } from "./context-occupancy.mts";
 
@@ -58,6 +59,13 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 	const { origin, host } = req.headers;
 	if (!host || (origin !== undefined && origin !== `https://${host}` && origin !== `http://${host}`)
 		|| req.headers["sec-fetch-site"] === "cross-site") return { code: 403, body: { error: "来源不允许" } };
+	if (url.pathname === "/api/apps/lab" || url.pathname === "/api/apps/lab/check") {
+		if (mode !== "authenticated") return {code:401,body:{error:"需要鉴权"}};
+		const check = url.pathname.endsWith("/check");
+		if (!check && req.method === "GET") return labSettings({kind:"read"});
+		if (req.method !== "POST") return {code:405,body:{error:"请求不支持"}};
+		return labSettings({kind:check?"check":"save",body:await readJson(req, 320000)});
+	}
 	const login = req.method === "POST" && url.pathname === "/api/apps/cockpit/login";
 	const write = login || req.method === "POST" && url.pathname === "/api/apps/cockpit/change";
 	if ((!write && req.method !== "GET" && !(req.method === "POST" && (url.pathname === "/api/apps/aiusage/backfill" || url.pathname === "/api/apps/network" || url.pathname === "/api/apps/prompts" || url.pathname === "/api/apps/tools" || url.pathname === "/api/apps/skills" || url.pathname === "/api/apps/ideas/file" || url.pathname === "/api/apps/feedback" || url.pathname === "/api/apps/task-app/ticket" || url.pathname === "/api/apps/task-app/revert" || url.pathname === "/api/apps/chat-app/ticket"))) || (url.search && url.pathname !== "/api/apps/aiusage" && url.pathname !== "/api/apps/prompts" && url.pathname !== "/api/apps/network" && url.pathname !== "/api/apps/tools" && url.pathname !== "/api/apps/skills" && url.pathname !== "/api/apps/ideas/file" && url.pathname !== "/api/apps/feedback" && url.pathname !== "/api/apps/task-app" && url.pathname !== "/api/apps/task-app/versions" && url.pathname !== "/api/apps/chat-app")) return { code: 400, body: { error: "请求不支持" } };
