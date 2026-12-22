@@ -34,6 +34,7 @@ import { labSettings } from "./lab-config.mts";
 import { defaultLabRoot, labBatchAction, labBatchesState } from "./lab-batches-app.mts";
 import { readTrialTrace } from "./lab-trace-store.mts";
 import { issueLabPreviewTicket, PreviewError, resolveLabPreview } from "./lab-preview.mts";
+import { getPublicReview, issueReviewPreviewTicket, ReviewError, sealBatchReview } from "./lab-review.mts";
 import { unifiedTimeline } from "./lab-trace-view.mts";
 import { attachRealUsage, estimateOccupancy, realUsageFor, type Occupancy } from "./context-occupancy.mts";
 
@@ -80,6 +81,27 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 	const { origin, host } = req.headers;
 	if (!host || (origin !== undefined && origin !== `https://${host}` && origin !== `http://${host}`)
 		|| req.headers["sec-fetch-site"] === "cross-site") return { code: 403, body: { error: "来源不允许" } };
+	if (url.pathname === "/api/apps/lab/review" || url.pathname === "/api/apps/lab/review/preview-ticket") {
+		if (mode !== "authenticated") return {code:401,body:{error:"需要鉴权"}};
+		if (url.pathname === "/api/apps/lab/review/preview-ticket") {
+			if (req.method !== "POST") return {code:405,body:{error:"请求不支持"}};
+			const body = await readJson(req, 16000);
+			if (!body || typeof body.batchId !== "string" || typeof body.ticket !== "string") return {code:400,body:{error:"缺少批次或作品票据"}};
+			try { return {code:200,body:issueReviewPreviewTicket(defaultLabRoot(), body.batchId, body.ticket)}; }
+			catch (error) { return {code:error instanceof ReviewError ? error.status : 500,body:{error:error instanceof Error ? error.message : "无法预览"}}; }
+		}
+		if (req.method === "GET") {
+			const batchId = url.searchParams.get("batchId") ?? "";
+			if (!batchId) return {code:400,body:{error:"缺少批次号"}};
+			try { return {code:200,body:getPublicReview(defaultLabRoot(), batchId)}; }
+			catch (error) { return {code:error instanceof ReviewError ? error.status : 500,body:{error:error instanceof Error ? error.message : "读取失败"}}; }
+		}
+		if (req.method !== "POST") return {code:405,body:{error:"请求不支持"}};
+		const body = await readJson(req, 16000);
+		if (!body || typeof body.batchId !== "string") return {code:400,body:{error:"缺少批次号"}};
+		try { return {code:200,body:sealBatchReview(defaultLabRoot(), body.batchId)}; }
+		catch (error) { return {code:error instanceof ReviewError ? error.status : 400,body:{error:error instanceof Error ? error.message : "封批失败"}}; }
+	}
 	if (url.pathname === "/api/apps/lab/preview-ticket") {
 		if (mode !== "authenticated") return {code:401,body:{error:"需要鉴权"}};
 		if (req.method !== "POST") return {code:405,body:{error:"请求不支持"}};
