@@ -32,14 +32,18 @@ beforeEach(()=>{
 afterEach(cleanup);
 
 describe("会话行标记",()=>{
-  test("三种运行态各有文字与无障碍标签",()=>{
+  test("三种运行态只用色点表达（不重复文字标签），无障碍标签仍在",()=>{
     const {container}=render(<>
       <SessionMarks phase="running"/>
       <SessionMarks phase="ended"/>
       <SessionMarks phase="interrupted"/>
     </>);
-    expect([...container.querySelectorAll(".row-phase")].map(node=>node.textContent)).toEqual(["运行中","已结束","中断"]);
-    expect([...container.querySelectorAll(".row-phase")].map(node=>node.getAttribute("aria-label"))).toEqual(["正在运行","已结束","异常中断"]);
+    expect(container.querySelector(".row-phase")).toBeNull();
+    expect([...container.querySelectorAll(".ui-dot")].map(node=>node.getAttribute("aria-label"))).toEqual(["正在运行","已结束","异常中断"]);
+    const dots=[...container.querySelectorAll(".ui-dot")];
+    expect(dots[0]?.className).toContain("ui-tone-ok");
+    expect(dots[1]?.className).toContain("ui-tone-muted");
+    expect(dots[2]?.className).toContain("ui-tone-err");
   });
 
   test("待处理计数把问答、审批、排队、阻塞相加，超过 99 显示 99+",()=>{
@@ -50,10 +54,10 @@ describe("会话行标记",()=>{
     expect(many.container.querySelector(".row-pending")?.textContent).toBe("99+");
   });
 
-  test("没有待处理时不渲染徽标，行里仍保留状态文字",()=>{
+  test("没有待处理时不渲染徽标，行里仍保留状态色点",()=>{
     const {container}=render(<SessionMarks phase="ended"/>);
     expect(container.querySelector(".row-pending")).toBeNull();
-    expect(container.querySelector(".row-phase")?.textContent).toBe("已结束");
+    expect(container.querySelector(".ui-dot")?.getAttribute("aria-label")).toBe("已结束");
   });
 });
 
@@ -64,7 +68,7 @@ describe("实时状态只改这一行",()=>{
     const loads=calls.mock.calls.length;
     const row=container.querySelector('.session-row[data-path="/s/0.jsonl"]');
     receive({type:"session_status",sessionFile:"/s/0.jsonl",running:true,phase:"running",pending:{questions:1,dialogs:0,queue:0,blocked:0}});
-    await waitFor(()=>expect(row?.querySelector(".row-phase")?.textContent).toBe("运行中"));
+    await waitFor(()=>expect(row?.querySelector(".ui-dot")?.getAttribute("aria-label")).toBe("正在运行"));
     const badge=row?.parentElement?.querySelector('.pending-toggle');
     expect(badge?.textContent).toBe('1');
     fireEvent.click(badge!);
@@ -78,12 +82,12 @@ describe("实时状态只改这一行",()=>{
     expect(container.querySelector('.session-row[data-path="/s/0.jsonl"]')).toBe(row);
   });
 
-  test("状态回到已结束并清空待办时只更新文字，不留旧徽标",async()=>{
+  test("状态回到已结束并清空待办时只改色点，不留旧徽标",async()=>{
     const {container}=render(<RecentSessions/>);
     await waitFor(()=>expect(container.querySelectorAll(".session-row")).toHaveLength(3));
-    const phase=()=>container.querySelector('.session-row[data-path="/s/1.jsonl"] .row-phase')?.textContent;
+    const phase=()=>container.querySelector('.session-row[data-path="/s/1.jsonl"] .ui-dot')?.getAttribute("aria-label");
     receive({type:"session_status",sessionFile:"/s/1.jsonl",running:true,phase:"running",pending:{questions:2,dialogs:0,queue:0,blocked:0}});
-    await waitFor(()=>expect(phase()).toBe("运行中"));
+    await waitFor(()=>expect(phase()).toBe("正在运行"));
     receive({type:"session_status",sessionFile:"/s/1.jsonl",running:false,phase:"ended"});
     await waitFor(()=>expect(phase()).toBe("已结束"));
     expect(container.querySelector('.pending-toggle')).toBeNull();

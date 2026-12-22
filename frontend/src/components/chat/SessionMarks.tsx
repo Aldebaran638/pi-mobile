@@ -18,7 +18,6 @@ export function PendingDetails({pending}:{pending?:SessionPending}){
 }
 
 const PHASE_LABEL:Record<SessionPhase,string>={running:"正在运行",ended:"已结束",interrupted:"异常中断"};
-const PHASE_TEXT:Record<SessionPhase,string>={running:"运行中",ended:"已结束",interrupted:"中断"};
 const PHASE_TONE:Record<SessionPhase,StatusTone>={running:"ok",ended:"muted",interrupted:"err"};
 
 function waiting(pending?:SessionPending):number{
@@ -29,9 +28,9 @@ function waiting(pending?:SessionPending):number{
 /** Counts only say how many things wait on the user; the labels stay short so rows never grow. */
 export function SessionMarks({phase,pending,hideBadge=false}:{phase:SessionPhase;pending?:SessionPending;hideBadge?:boolean}){
   const count=waiting(pending);
+  // 运行态只用色点表达（颜色 + 呼吸）；不再并排再来一个「运行中/已结束」文字标签。
   return <span className="row-marks">
     <StatusDot tone={PHASE_TONE[phase]} pulse={phase==="running"} label={PHASE_LABEL[phase]}/>
     {!hideBadge&&count>0&&<StatusBadge tone="warn" className="row-pending" label={`待处理 ${count} 项`}>{count>99?"99+":count}</StatusBadge>}
-    <StatusBadge tone={PHASE_TONE[phase]} className={`row-phase ${phase}`} label={PHASE_LABEL[phase]} role="status">{PHASE_TEXT[phase]}</StatusBadge>
   </span>;
 }

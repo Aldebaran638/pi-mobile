@@ -39,8 +39,8 @@ describe("会话卡",()=>{
     ]});
     render(<SessionList cwd="/repo"/>);
     expect(await screen.findByText("修复登录")).toBeTruthy();
-    expect(screen.getByRole("status",{name:"正在运行"})).toBeTruthy();
-    expect(screen.getByRole("status",{name:"异常中断"})).toBeTruthy();
+    expect(screen.getByLabelText("正在运行")).toBeTruthy();
+    expect(screen.getByLabelText("异常中断")).toBeTruthy();
     expect(screen.getByText(/7 条消息/)).toBeTruthy();
   });
   test("没有 name 时用首条消息压成一行，空会话显示占位",async()=>{

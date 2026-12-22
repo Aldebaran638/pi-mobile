@@ -28,13 +28,12 @@
 /* 徽标叠在预留位置，按钮与会话导航各自响应触摸。 */
 .recent-item { display: grid; grid-template-columns: minmax(0,1fr); min-width: 0; }
 .recent-item .session-row { grid-area: 1 / 1; width: 100%; }
-.recent-item .row-marks { width: 5.5rem; justify-content: end; }
-.pending-toggle { grid-area: 1 / 1; justify-self: end; align-self: center; z-index: 1; margin-right: 3rem; width: 2.75rem; min-height: var(--touch-target); background: none; border: 0; padding: 0; }
+.recent-item .row-marks { justify-content: end; }
+.pending-toggle { grid-area: 1 / 1; justify-self: end; align-self: center; z-index: 1; margin-right: 0.5rem; width: 2.75rem; min-height: var(--touch-target); background: none; border: 0; padding: 0; }
 .pending-counts { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2); color: var(--muted); font-size: .82rem; }
 .pending-counts b { color: var(--text); }
 .row-marks { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); block-size: var(--sp-4); }
 .row-pending { min-inline-size: 1.25rem; justify-content: center; padding-inline: 5px; }
-.row-phase { min-width: 3em; justify-content: flex-end; }
 .session-group > summary { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 .session-group { margin-block: var(--sp-2); }
 .ports-list { padding: 0; }
