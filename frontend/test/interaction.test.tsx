@@ -89,11 +89,15 @@ test("plan approval submits the selected execution profile only when confirmed",
   useChatStore.setState({models:[{provider:"local",id:"normal",name:"Normal"},{provider:"local",id:"other",name:"Other"}]});
   useOverlayStore.setState({dialog:{type:"ui-select",sessionFile:"/a",id:"review",title:"执行计划",options:["Stay","Execute","Edit"],execution:{model:"local/normal",thinkingLevel:"low"}}});
   render(<PendingDialog/>);
-  const model=screen.getByRole<HTMLSelectElement>("combobox",{name:/执行模型/});
-  const level=screen.getByRole<HTMLSelectElement>("combobox",{name:/思考强度/});
-  expect(model.value).toBe("local/normal");expect(level.value).toBe("low");
-  fireEvent.change(model,{target:{value:"local/other"}});
-  fireEvent.change(level,{target:{value:"high"}});
+  // 模型与档位是自绘按钮：点开底座 ChoiceSheet 选，不依赖原生下拉。
+  const model=screen.getByRole("button",{name:"执行模型"});
+  const level=screen.getByRole("button",{name:"思考强度"});
+  expect(model.textContent).toContain("Normal");
+  expect(level.textContent).toContain("低");
+  fireEvent.click(model);
+  fireEvent.click(screen.getByRole("button",{name:/Other · local/}));
+  fireEvent.click(screen.getByRole("button",{name:"思考强度"}));
+  fireEvent.click(screen.getByRole("button",{name:"高"}));
   expect(send).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button",{name:"执行计划"}));
   expect(send).toHaveBeenCalledWith({type:"ui-select-answer",id:"review",sessionFile:"/a",value:{choice:"Execute",model:"local/other",thinkingLevel:"high"}});

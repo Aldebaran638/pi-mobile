@@ -160,7 +160,8 @@
 /* 结束终端：首次点击进入待确认态（红），3 秒后自动解除 */
 .term-kill.armed { color: var(--red); background: var(--red-bg); }
 /* 退场：遮罩淡出、面板缩回 */
-.overlay.closing { animation: scrim-out var(--dur-exit) var(--ease-std) forwards; }
+/* 退场期间遮罩不吃点击：刚选完选项马上点下一个按钮不该被淡出的幕布吞掉。 */
+.overlay.closing { animation: scrim-out var(--dur-exit) var(--ease-std) forwards; pointer-events: none; }
 .term-panel.closing { animation: panel-out var(--dur-exit) var(--ease-std) forwards; pointer-events: none; }
 @keyframes scrim-out { to { opacity: 0; } }
 @keyframes panel-out { to { opacity: 0; transform: translateY(var(--sp-2)) scale(.985); } }

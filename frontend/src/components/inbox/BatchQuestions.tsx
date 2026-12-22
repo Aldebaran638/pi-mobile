@@ -125,8 +125,8 @@ export function BatchQuestions({ dialog, sessionFile }: { dialog: Batch; session
 			{dialog.canDefer && <button type="button" className="ui-btn" disabled={conflict} onClick={defer}>稍后回答</button>}
 			{notice && <small role="alert" className="error">{notice}</small>}
 			<div className="page-actions">
-				<button className="ui-btn" type="button" disabled={index === 0} onClick={() => go(index - 1)}>上一题</button>
-				<button className="ui-btn" type="button" disabled={index === dialog.questions.length - 1} onClick={() => go(index + 1)}>下一题</button>
+				<IconButton type="button" className="batch-step" disabled={index === 0} aria-label="上一题" onClick={() => go(index - 1)}><Icon slot="ui.arrowLeft" size={16}/></IconButton>
+				<IconButton type="button" className="batch-step" disabled={index === dialog.questions.length - 1} aria-label="下一题" onClick={() => go(index + 1)}><Icon slot="ui.arrowRight" size={16}/></IconButton>
 				<button className="ui-btn" type="button" onClick={skip}>跳过这题</button>
 				<button className="ui-btn" type="button" disabled={conflict} onClick={() => submit(true)}>全部跳过</button>
 				<button className="ui-btn primary" disabled={!allAnswered}>提交全部</button>

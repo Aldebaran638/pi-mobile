@@ -18,7 +18,8 @@ test("a batch is answered together, with navigation and per-question draft kept"
   const submit=()=>screen.getByRole<HTMLButtonElement>("button",{name:"提交全部"});
   expect(submit().disabled).toBe(true);
   fireEvent.click(screen.getByRole("button",{name:"Narrow"}));
-  expect(screen.getByRole("button",{name:"上一题"} as never)).toBeTruthy();
+  // 前后翻页是纯图标锚点（标签仍可读），把底栏宽度留给三个文字动作，窄屏不折行。
+  expect(screen.getByRole("button",{name:"上一题"}).classList.contains("icon-btn")).toBe(true);
   fireEvent.click(screen.getByRole("button",{name:"下一题"}));
   expect(screen.getByText("(2/2) Notes?")).toBeTruthy();
   expect(submit().disabled).toBe(true);

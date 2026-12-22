@@ -8,6 +8,7 @@ import {MarkdownView} from "../chat/MarkdownView";
 import {Icon} from "../common/Icon";
 import {IconButton} from "../../components/common/IconButton";
 import {InlineBannerSheet} from "../overlays/InlineBannerSheet";
+import {ChoiceSheet} from "../overlays/ChoiceSheet";
 import {PlanGoals} from "../tasks/PlanGoals";
 import "../tasks/tasks.css";
 import "../tasks/planReview.css";
@@ -17,21 +18,34 @@ function PlanChoices({dialog,respond}:{dialog:Extract<Dialog,{type:"ui-select"}>
   const models=useChatStore(s=>s.models);
   const [key,setKey]=useState(dialog.execution?.model??"");
   const [level,setLevel]=useState(dialog.execution?.thinkingLevel??"medium");
+  // 模型与思考档位用自绘浮层（底座 ChoiceSheet），不用原生 <select>：手机 WebView 点了不展开。
+  const [sheet,setSheet]=useState<"model"|"level">();
   const model=models.find(m=>`${m.provider}/${m.id}`===key);
   const board=useChatStore(s=>s.board);
   const draftId=dialog.execution?.draftId;
   const plan=board?.plan;
   const thinkingLevel=clampLevel(level,model);
   if(draftId&&(!plan||plan.id!==draftId||plan.revision!==board?.revision))return <p role="alert">任务表已变化，请关闭后重新核对草稿。</p>;
+  const modelOptions=models.map(m=>({value:`${m.provider}/${m.id}`,label:`${m.name} · ${m.provider}`}));
+  const levelOptions=permittedLevels(model).map(value=>({value,label:thinkLabel(value)}));
   return <>
     {draftId&&plan&&board&&<div><PlanGoals key={draftId} plan={plan} rows={board.project} sessionFile={dialog.sessionFile??""}/></div>}
-    <label>执行模型 <select className="ui-input" value={key} onChange={e=>setKey(e.target.value)}>
-      {!model&&<option value={key} disabled>请选择可用模型</option>}
-      {models.map(m=>{const id=`${m.provider}/${m.id}`;return <option key={id} value={id}>{m.name} · {m.provider}</option>;})}
-    </select></label>
-    <label>思考强度 <select className="ui-input" value={thinkingLevel} onChange={e=>setLevel(e.target.value)}>
-      {permittedLevels(model).map(value=><option key={value} value={value}>{thinkLabel(value)}</option>)}
-    </select></label>
+    <div className="plan-picks">
+      <div className="plan-field">
+        <span className="plan-label">执行模型</span>
+        <button type="button" className="plan-pick" aria-haspopup="dialog" aria-label="执行模型" onClick={()=>setSheet("model")}>
+          <span>{model?`${model.name} · ${model.provider}`:key||"请选择可用模型"}</span><Icon slot="ui.arrowDown" size={14}/>
+        </button>
+      </div>
+      <div className="plan-field">
+        <span className="plan-label">思考强度</span>
+        <button type="button" className="plan-pick" aria-haspopup="dialog" aria-label="思考强度" onClick={()=>setSheet("level")}>
+          <span>{thinkLabel(thinkingLevel)}</span><Icon slot="ui.arrowDown" size={14}/>
+        </button>
+      </div>
+    </div>
+    {sheet==="model"&&<ChoiceSheet title="执行模型" value={key} options={modelOptions} onPick={setKey} onClose={()=>setSheet(undefined)}/>}
+    {sheet==="level"&&<ChoiceSheet title="思考强度" value={thinkingLevel} options={levelOptions} onPick={value=>setLevel(value)} onClose={()=>setSheet(undefined)}/>}
     {dialog.options.map((choice,i)=><button key={choice} className={`ui-btn dialog-opt${i===1||choice==="压缩上下文并执行"?" primary":""}`} disabled={(i===1||choice==="压缩上下文并执行")&&!model}
       onClick={()=>respond((i===1||choice==="压缩上下文并执行")?{type:"ui-select-answer",id:dialog.id,sessionFile:dialog.sessionFile,value:{choice,model:key,thinkingLevel}}:
         {type:"ui-select-answer",id:dialog.id,sessionFile:dialog.sessionFile,value:choice})}>{draftId||dialog.options.length===4?choice:["留在计划模式","执行计划","继续修改"][i]}</button>)}

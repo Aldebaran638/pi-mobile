@@ -35,7 +35,9 @@ test("execution dialog binds the reviewed version, diff and profile",()=>{
   expect(host.textContent).toContain("搜索");
   expect(host.textContent).toContain("旧效果 → 返回结果");
   expect(host.querySelector(".task-controls")).toBeNull();
-  expect(Array.from(host.querySelectorAll("select"),s=>s.value)).toEqual(["local/work","high"]);
+  expect(Array.from(host.querySelectorAll(".plan-pick"),node=>node.textContent)).toEqual(["Work · local","高"]);
+  // 执行模型与档位不再用原生下拉：手机 WebView 点不开。
+  expect(host.querySelectorAll("select")).toHaveLength(0);
   act(()=>{useChatStore.setState({board:{...board,revision:"new"}});});
   expect(host.querySelector('[role="alert"]')?.textContent).toContain("重新核对");
   expect(host.querySelector(".dialog-opt")).toBeNull();

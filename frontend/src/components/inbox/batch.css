@@ -8,8 +8,19 @@
 .dialog-card .modal-header small { white-space: nowrap; color: var(--muted); }
 .dialog-card .dialog-opt { white-space: normal; height: auto; text-align: start; }
 .dialog-card .dialog-opt[aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: var(--accent-bg); }
-.dialog-card .page-actions { margin: 0; }
-.dialog-card .page-actions button { flex: 1; padding-inline: var(--sp-1); }
+.dialog-card .page-actions { margin: 0; gap: var(--sp-1); flex-wrap: nowrap; align-items: center; }
+/* 底栏防折行：标签不换行、按钮按内容收缩；首尾那对前后翻页是纯图标锚点，把宽度留给三个文字动作。 */
+.dialog-card .page-actions button { flex: 1; min-width: 0; padding-inline: 2px; white-space: nowrap; font-size: .88rem; text-align: center; }
+/* 翻页锚点保住触控目标：上面那条把 button 的 min-width 压成 0，图标按钮要自己顶回来。 */
+.dialog-card .page-actions .icon-btn { flex: none; min-width: var(--touch-target); padding-inline: var(--sp-1); }
+/* 执行模型 / 思考强度：自绘触发按钮 + 底座 ChoiceSheet（手机 WebView 上原生 select 点了不展开）。 */
+.plan-picks { display: grid; gap: var(--sp-2); grid-template-columns: minmax(0,1fr); }
+.plan-field { display: grid; gap: 4px; min-width: 0; }
+.plan-label { font-size: .8rem; color: var(--muted); }
+.plan-pick { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; min-height: 42px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); color: var(--text); font: inherit; font-size: .92rem; text-align: left; }
+.plan-pick > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-pick > .ic { flex: none; color: var(--muted); }
+.plan-pick:active { border-color: var(--accent); }
 .dialog-card [role=alert] { color: var(--red-ink); background: var(--red-bg); padding: var(--sp-2); }
 .batch-dots { display: flex; gap: var(--sp-1); }
 .batch-dots button { flex: 1; min-width: 0; border: none; background: none; height: var(--touch-target); padding: 0; color: var(--muted); }
