@@ -94,7 +94,12 @@
 .menu-line:active { background: var(--accent-bg); }
 @media (hover:hover) { .menu-line:hover { background: var(--surface-3); } }
 .term-overlay { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
-.term-panel { display: flex; flex-direction: column; width: min(100%,780px); height: min(80dvh,680px); max-height: 100%; min-width: 0; overflow: hidden; }
+.term-panel {
+  display: flex; flex-direction: column; width: min(100%,780px); height: min(80dvh,680px); max-height: 100%; min-width: 0; overflow: hidden;
+  /* 滑到位留住合成层：动画结束若落回无变换，整块（连同遮罩）回主线程重栅格化，
+     手机上就是拉起来那一下背景闪一下（同 4ceb0b3 抽屉的处理）。底座统一写一次，业务面板不再重复。 */
+  transform: translate3d(0, 0, 0);
+}
 .term-panel .modal-header { gap: var(--sp-1); }
 .tm-summary { font-size: .9rem; color: var(--muted); }
 .tm-summary > div { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); font-variant-numeric: tabular-nums; }

@@ -24,10 +24,15 @@ test("抽屉位移只走 transform 与 visibility，且减少动效时关闭过�
   expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{[^}]*\.app-sidebar[^;]*transition: none/);
 });
 
-test("任务面板停在零位移的 3D 变换上，动画结束不落回 transform:none",()=>{
+test("浮层面板停在零位移的 3D 变换上：底座写一次，业务 CSS 不重复",()=>{
+  const overlays=readFileSync(path.resolve(process.cwd(),"src/components/overlays/overlays.css"),"utf8");
+  const base=/\.term-panel\s*\{([^}]*)\}/.exec(overlays)?.[1]??"";
+  expect(base).not.toBe("");
+  expect(base).toMatch(/transform:\s*translate3d\(0,\s*0,\s*0\)/);
+  expect(base).not.toMatch(/transform:\s*none/);
+  // 任务面板不再自己写 transform：合成层归底座，换别的面板也不用再补一遍。
   const tasks=readFileSync(path.resolve(process.cwd(),"src/components/tasks/tasks.css"),"utf8");
   const panel=/\.task-panel\s*\{([^}]*)\}/.exec(tasks)?.[1]??"";
   expect(panel).not.toBe("");
-  expect(panel).toMatch(/transform:\s*translate3d\(0,\s*0,\s*0\)/);
-  expect(panel).not.toMatch(/transform:\s*none/);
+  expect(panel).not.toMatch(/transform:/);
 });
