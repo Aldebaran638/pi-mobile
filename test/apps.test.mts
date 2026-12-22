@@ -80,7 +80,7 @@ test("shared host grant is rechecked for every device; snapshot is projected and
 	configured = path;
 	await get("A", 404);
 	mode = "authenticated";
-	assert.deepEqual(await get("A", 200, ""), { apps: ["cockpit", "container", "qwen", "prompts", "network", "tools", "requests", "skills"] });
+	assert.deepEqual(await get("A", 200, ""), { apps: ["cockpit", "container", "qwen", "prompts", "network", "tools", "requests", "skills", "feedback"] });
 	await get("A", 403, "/cockpit", "https://foreign.invalid");
 	await get("A", 400, "/cockpit?url=http://other.invalid");
 	await get("A", 404, "/cockpit/delete");
@@ -124,7 +124,7 @@ test("shared host grant is rechecked for every device; snapshot is projected and
 	// Revoking removes the entry too: the grant file is the only opt-in.
 	await rm(path);
 	await devices(404);
-	assert.deepEqual(await (await fetch(base, { headers: { Authorization: "Bearer A" } })).json(), { apps: ["container", "qwen", "prompts", "network", "tools", "requests", "skills"] });
+	assert.deepEqual(await (await fetch(base, { headers: { Authorization: "Bearer A" } })).json(), { apps: ["container", "qwen", "prompts", "network", "tools", "requests", "skills", "feedback"] });
 	assert.equal(calls, 7);
 	await writeFile(path, grant, { mode: 0o600 });
 	cockpit.close();

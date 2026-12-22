@@ -198,6 +198,10 @@ node --experimental-strip-types test/ideas-migrate-test.mts
 IDEASMIGRATE=$?
 node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/ideas-ws-test.mjs
 IDEASWS=$?
+node --experimental-strip-types test/tool-feedback-store-test.mts
+TOOLFBSTORE=$?
+node --experimental-strip-types test/tool-feedback-api-test.mts
+TOOLFBAPI=$?
 node --experimental-strip-types test/host-guard-test.mts
 GUARD=$?
 node --experimental-strip-types test/network-rules-test.mts
@@ -370,6 +374,8 @@ echo "task-app:   $([ ${TASKAPP:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $TA
 echo "ideas-store:$([ ${IDEASSTORE:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $IDEASSTORE)")
 echo "ideas-migrate:$([ ${IDEASMIGRATE:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $IDEASMIGRATE)")
 echo "ideas-ws:   $([ ${IDEASWS:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $IDEASWS)")"
+echo "tool-fb-store:$([ ${TOOLFBSTORE:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $TOOLFBSTORE)")
+echo "tool-fb-api:  $([ ${TOOLFBAPI:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $TOOLFBAPI)")
 echo "host-guard: $([ $GUARD -eq 0 ] && echo PASS || echo "FAIL (exit $GUARD)")"
 echo "net-rules:  $([ $RULES -eq 0 ] && echo PASS || echo "FAIL (exit $RULES)")"
 echo "net-gateway:$([ $GATEWAY -eq 0 ] && echo " PASS" || echo " FAIL (exit $GATEWAY)")"
@@ -455,6 +461,8 @@ SUITE_STAGES=(
 	"ideas-store ${IDEASSTORE:-0}"
 	"ideas-migrate ${IDEASMIGRATE:-0}"
 	"ideas-ws ${IDEASWS:-0}"
+	"tool-fb-store ${TOOLFBSTORE:-0}"
+	"tool-fb-api ${TOOLFBAPI:-0}"
 	"host-guard ${GUARD:-0}"
 	"net-rules ${RULES:-0}"
 	"net-gateway ${GATEWAY:-0}"

@@ -23,6 +23,7 @@ import { writeLayer } from "./prompt-layers.mts";
 import { allowForContainer, defaultNetworkPaths, readNetworkState, revokeForContainer } from "./network-api.mts";
 import { skillsStatus, writeSkillSetting } from "./skills-api.mts";
 import { saveIdeaFile } from "./ideas-store.mts";
+import { deleteToolFeedback, readToolFeedback, setToolFeedbackEnabled, setToolFeedbackStatus } from "./tool-feedback-store.mts";
 import { consumeAppTicket, issueAppTicket } from "./task-app-ticket.mts";
 import { listAppVersions, readAppMeta, revertTaskApp } from "./task-app.mts";
 import { qwenUsage } from "./qwen-usage.mts";
@@ -40,7 +41,7 @@ export const DEFAULT_GRANT = join(homedir(), ".cockpit-mobile", "mobile.grant");
 // Discovery stats the grant and never contacts Cockpit or opens its credential.
 export function enabledApps(mode: Mode, grantPath = process.env.PI_MOBILE_COCKPIT_GRANT ?? DEFAULT_GRANT) {
 	if (mode !== "authenticated") return [];
-	const apps = ["container", "qwen", "prompts", "network", "tools", "requests", "skills"]; // 开发容器、本地用量、提示词来源目录、网络规则、工具与 Hook、请求检查、Skill 管理
+	const apps = ["container", "qwen", "prompts", "network", "tools", "requests", "skills", "feedback"]; // 开发容器、本地用量、提示词来源目录、网络规则、工具与 Hook、请求检查、Skill 管理、工具反馈
 	return statSync(grantPath, { throwIfNoEntry: false })?.isFile() ? ["cockpit", ...apps] : apps;
 }
 
@@ -59,7 +60,7 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 		|| req.headers["sec-fetch-site"] === "cross-site") return { code: 403, body: { error: "来源不允许" } };
 	const login = req.method === "POST" && url.pathname === "/api/apps/cockpit/login";
 	const write = login || req.method === "POST" && url.pathname === "/api/apps/cockpit/change";
-	if ((!write && req.method !== "GET" && !(req.method === "POST" && (url.pathname === "/api/apps/aiusage/backfill" || url.pathname === "/api/apps/network" || url.pathname === "/api/apps/prompts" || url.pathname === "/api/apps/tools" || url.pathname === "/api/apps/skills" || url.pathname === "/api/apps/ideas/file" || url.pathname === "/api/apps/task-app/ticket" || url.pathname === "/api/apps/task-app/revert" || url.pathname === "/api/apps/chat-app/ticket"))) || (url.search && url.pathname !== "/api/apps/aiusage" && url.pathname !== "/api/apps/prompts" && url.pathname !== "/api/apps/network" && url.pathname !== "/api/apps/tools" && url.pathname !== "/api/apps/skills" && url.pathname !== "/api/apps/ideas/file" && url.pathname !== "/api/apps/task-app" && url.pathname !== "/api/apps/task-app/versions" && url.pathname !== "/api/apps/chat-app")) return { code: 400, body: { error: "请求不支持" } };
+	if ((!write && req.method !== "GET" && !(req.method === "POST" && (url.pathname === "/api/apps/aiusage/backfill" || url.pathname === "/api/apps/network" || url.pathname === "/api/apps/prompts" || url.pathname === "/api/apps/tools" || url.pathname === "/api/apps/skills" || url.pathname === "/api/apps/ideas/file" || url.pathname === "/api/apps/feedback" || url.pathname === "/api/apps/task-app/ticket" || url.pathname === "/api/apps/task-app/revert" || url.pathname === "/api/apps/chat-app/ticket"))) || (url.search && url.pathname !== "/api/apps/aiusage" && url.pathname !== "/api/apps/prompts" && url.pathname !== "/api/apps/network" && url.pathname !== "/api/apps/tools" && url.pathname !== "/api/apps/skills" && url.pathname !== "/api/apps/ideas/file" && url.pathname !== "/api/apps/feedback" && url.pathname !== "/api/apps/task-app" && url.pathname !== "/api/apps/task-app/versions" && url.pathname !== "/api/apps/chat-app")) return { code: 400, body: { error: "请求不支持" } };
 	const apps = enabledApps(mode, grantPath);
 	if (url.pathname === "/api/apps") return { code: 200, body: { apps } };
 	if (url.pathname === "/api/apps/network") {
@@ -284,6 +285,31 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 		if (typeof body.name !== "string" || typeof body.data !== "string") return { code: 400, body: { error: "缺附件内容" } };
 		try {
 			return { code: 200, body: saveIdeaFile(cwd, body.name, String(body.mime ?? ""), body.data) };
+		} catch (error) {
+			return { code: 400, body: { error: error instanceof Error ? error.message : String(error) } };
+		}
+	}
+	if (url.pathname === "/api/apps/feedback") {
+		// 全局工具反馈：读取与手机上的处理动作（采纳/忽略/重开/删除）加开关；模型写入走 tool_use，不在这里。
+		if (mode !== "authenticated") return { code: 401, body: { error: "需要鉴权" } };
+		if (!apps.includes("feedback")) return { code: 404, body: { error: "应用不可用" } };
+		if (req.method === "GET") {
+			try {
+				return { code: 200, body: readToolFeedback() };
+			} catch (error) {
+				return { code: 500, body: { error: error instanceof Error ? error.message : String(error) } };
+			}
+		}
+		const body = await readJson(req);
+		if (!body) return { code: 400, body: { error: "请求格式不对" } };
+		const revision = typeof body.revision === "string" ? body.revision : undefined;
+		try {
+			if (typeof body.enabled === "boolean") setToolFeedbackEnabled(body.enabled);
+			else if (body.action === "accept" || body.action === "ignore") setToolFeedbackStatus(String(body.id ?? ""), body.action === "accept" ? "accepted" : "ignored", revision);
+			else if (body.action === "reopen") setToolFeedbackStatus(String(body.id ?? ""), "open", revision);
+			else if (body.action === "delete") deleteToolFeedback(String(body.id ?? ""), revision);
+			else return { code: 400, body: { error: "不支持的反馈操作" } };
+			return { code: 200, body: readToolFeedback() };
 		} catch (error) {
 			return { code: 400, body: { error: error instanceof Error ? error.message : String(error) } };
 		}
