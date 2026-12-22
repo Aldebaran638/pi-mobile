@@ -107,7 +107,10 @@ export function aiUsageQuery(file: string, query: AiUsageQuery = {}, unattribute
 		// 否则前端 schema 要求字段存在，整页会判成"读取失败"。
 		records: {
 			total: filtered.length, page, pageSize,
-			items: filtered.slice(start, start + pageSize).map(record => ({ ...record, entry: record.entry ?? null, usage: record.usage ?? null })),
+			items: filtered.slice(start, start + pageSize).map(record => ({
+				...record, entry: record.entry ?? null,
+				usage: record.usage ? { ...record.usage, reasoning: record.usage.reasoning ?? null } : null,
+			})),
 		},
 		unattributed: summarizeUnattributed(unattributedFile ?? path.join(path.dirname(file), "records-unattributed.jsonl")),
 	};
