@@ -9,7 +9,7 @@ let loadError = "";
 const navigate = vi.fn();
 vi.mock("../src/store/runtime", () => ({
   navigate: (...args: unknown[]) => navigate(...args),
-  api: {labReview: vi.fn(), labReviewPreviewTicket: vi.fn(), labReviewEvaluate: vi.fn()},
+  api: {labReview: vi.fn(), labReviewPreviewTicket: vi.fn(), labReviewEvaluate: vi.fn(), labReviewReveal: vi.fn()},
 }));
 
 const {api} = await import("../src/store/runtime");
@@ -45,6 +45,7 @@ beforeEach(() => {
     previewCalls.push({batchId,ticket});
     return {url:`/api/apps/lab/preview/anon-${ticket}/index.html`,expiresAt:"2099-01-01T00:00:00.000Z"};
   });
+  vi.mocked(api.labReviewReveal).mockReset().mockImplementation(async () => makeView(items, evaluations, "r-revealed"));
   vi.mocked(api.labReviewEvaluate).mockReset().mockImplementation(async (payload: Record<string, unknown>) => {
     calls.push(payload);
     if (evaluateError) throw new Error(evaluateError);
@@ -141,4 +142,46 @@ test("读取失败显示重试并能重新加载", async () => {
   loadError = "";
   fireEvent.click(screen.getByRole("button",{name:"重试加载"}));
   await screen.findByTitle("书签筛选与空态 · 匿名作品");
+});
+
+
+test("整批评完需二次确认后揭晓，揭晓后锁定首轮评价并展示映射", async () => {
+  const allJudged = {t1:{choice:"usable" as const},t2:{choice:"needs-work" as const},t3:{choice:"needs-work" as const}};
+  evaluations = allJudged;revision = 4;
+  vi.mocked(api.labReview).mockResolvedValue({...makeView(initialItems(), allJudged, "r4"),progress:{evaluated:3,later:0,pending:0,remaining:0}});
+  const revealed: LabReviewState = {
+    ...makeView(initialItems(), allJudged, "r5"),
+    state:"revealed",
+    progress:{evaluated:3,later:0,pending:0,remaining:0},
+    revealed:{revealedAt:"2026-12-23T01:00:00.000Z",items:[
+      {ticket:"t1",order:2,attemptId:"trial-1",trialId:"trial-1",sample:"bookmarks",title:"书签筛选与空态",choice:"usable",evaluatedAt:"2026-12-23T00:10:00.000Z",traceAvailable:true,traceUrl:"/api/apps/lab/trace?trialId=trial-1"},
+      {ticket:"t2",order:1,attemptId:"trial-2",trialId:"trial-2",sample:"signup",title:"报名名额与撤销",choice:"needs-work",selfMarked:true,evaluatedAt:"2026-12-23T00:20:00.000Z",traceAvailable:false},
+    ]},
+  };
+  vi.mocked(api.labReviewReveal).mockResolvedValue(revealed);
+  render(<LabReview batchId="b1"/>);
+  await screen.findByTitle("书签筛选与空态 · 匿名作品");
+  fireEvent.click(screen.getByRole("button",{name:"整批揭晓"}));
+  expect(api.labReviewReveal).not.toHaveBeenCalled();
+  expect(screen.getByRole("button",{name:"确认揭晓"})).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"确认揭晓"}));
+  await waitFor(() => expect(api.labReviewReveal).toHaveBeenCalledWith({batchId:"b1",confirm:true,revision:"r4"}));
+  await screen.findByText(/已揭晓，首轮评价已锁定/);
+  for (const name of ["满意，可直接用","不满意，需要修改","稍后评"]) {
+    expect(screen.getByRole("button",{name}).hasAttribute("disabled")).toBe(true);
+  }
+  expect(screen.getByText(/第 2 次 · bookmarks/)).toBeTruthy();
+  expect(screen.getByText("trial-1")).toBeTruthy();
+});
+
+test("零可评也能确认揭晓并进入异常汇总", async () => {
+  const empty: LabReviewState = {state:"sealed",sealedAt:"2026-12-23T00:00:00.000Z",note:"单模型批次说明",revision:"r1",total:0,excludedCount:2,items:[],progress:{evaluated:0,later:0,pending:0,remaining:0}};
+  vi.mocked(api.labReview).mockResolvedValue(empty);
+  vi.mocked(api.labReviewReveal).mockResolvedValue({...empty,state:"revealed",revision:"r2",revealed:{revealedAt:"2026-12-23T01:00:00.000Z",items:[]}});
+  render(<LabReview batchId="empty"/>);
+  await screen.findByText(/本批没有可评作品/);
+  fireEvent.click(screen.getByRole("button",{name:"整批揭晓"}));
+  fireEvent.click(screen.getByRole("button",{name:"确认揭晓"}));
+  await waitFor(() => expect(api.labReviewReveal).toHaveBeenCalledWith({batchId:"empty",confirm:true,revision:"r1"}));
+  await screen.findByText(/已揭晓：本批没有可评作品，已归入异常汇总/);
 });

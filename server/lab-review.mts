@@ -24,6 +24,9 @@ export interface ReviewEvaluation { choice: ReviewChoice; note?: string; selfMar
 export interface ReviewItemInternal {
   ticket: string;
   attemptId: string;
+  sourceOrder?: number;
+  repeatIndex?: number;
+  sample?: string;
   title: string;
   prompt: string;
   reviewPoints: string;
@@ -47,6 +50,7 @@ export interface ReviewRecord {
   evaluations: Record<string, ReviewEvaluation>;
   excludedCount: number;
   revision: string;
+  firstRound?: Record<string, ReviewEvaluation>;
   revealedAt?: string;
 }
 
@@ -59,6 +63,13 @@ export interface PublicReviewView {
   excludedCount: number;
   items: PublicReviewItem[];
   progress: { evaluated: number; later: number; pending: number; remaining: number; nextTicket?: string };
+  revealed?: {
+    revealedAt: string;
+    items: {
+      ticket: string; order: number; attemptId: string; trialId: string; sample: string; title: string;
+      choice: ReviewChoice; note?: string; selfMarked?: boolean; evaluatedAt: string; traceAvailable: boolean; traceUrl?: string;
+    }[];
+  };
 }
 
 const NOTE = "本批次为单模型批次（所有作品使用同一模型线路）：逐件匿名评价只隐藏来源、执行顺序、检查结果与耗时，无法隐藏你已经知道的模型选型；作品自带的署名或模型标识允许保留并可在评价中标记。";
@@ -82,7 +93,7 @@ export function readReviewRecord(labRoot: string, batchId: string): ReviewRecord
   return JSON.parse(fs.readFileSync(file, "utf8")) as ReviewRecord;
 }
 
-function publicView(record: ReviewRecord): PublicReviewView {
+function publicView(record: ReviewRecord, labRootDir: string): PublicReviewView {
   const items: PublicReviewItem[] = record.items.map((item) => {
     const evaluation = record.evaluations[item.ticket];
     return {
@@ -96,11 +107,29 @@ function publicView(record: ReviewRecord): PublicReviewView {
   const nextUnseen = items.find((item) => !item.evaluation);
   const nextLater = items.find((item) => item.evaluation?.choice === "later");
   const nextTicket = nextUnseen?.ticket ?? nextLater?.ticket;
-  return {
+  const view: PublicReviewView = {
     state: record.state, sealedAt: record.sealedAt, note: record.note, revision: record.revision || "",
     total: items.length, excludedCount: record.excludedCount, items,
     progress: { evaluated, later, pending, remaining: pending + later, ...(nextTicket ? { nextTicket } : {}) },
   };
+  if (record.state === "revealed" && record.revealedAt) {
+    const mapping = record.items.flatMap((item, index) => {
+      const evaluation = record.evaluations[item.ticket];
+      if (!evaluation) return [];
+      const trialId = item.attemptId;
+      const traceAvailable = fs.existsSync(path.join(labRootDir, "library", "trials", trialId, "trace-index.json"));
+      return [{
+        ticket: item.ticket, order: item.sourceOrder ?? index + 1, attemptId: item.attemptId, trialId, sample: item.sample ?? "",
+        title: item.title, choice: evaluation.choice,
+        ...(evaluation.note ? { note: evaluation.note } : {}), ...(evaluation.selfMarked ? { selfMarked: true } : {}),
+        evaluatedAt: evaluation.updatedAt,
+        traceAvailable,
+        ...(traceAvailable ? { traceUrl: `/api/apps/lab/trace?trialId=${encodeURIComponent(trialId)}` } : {}),
+      }];
+    });
+    view.revealed = { revealedAt: record.revealedAt, items: mapping };
+  }
+  return view;
 }
 
 function artifactsIndex(labRoot: string, attempt: BatchAttempt): TrialArtifacts | undefined {
@@ -130,7 +159,7 @@ function shuffle<T>(items: T[], rng: (max: number) => number): T[] {
 /** Seal the batch: freeze the evaluable set, randomize its order and persist the anonymous tickets. */
 export function sealBatchReview(labRoot: string, batchId: string, options: { randomInt?: (max: number) => number } = {}): PublicReviewView {
   const existing = readReviewRecord(labRoot, batchId);
-  if (existing) return publicView(existing);
+  if (existing) return publicView(existing, labRoot);
   const batch = readBatch(labRoot, batchId);
   const unfinished = batch.attempts.filter((attempt) => ["preparing", "running", "freezing", "checking"].includes(attempt.phase));
   if (unfinished.length > 0 || batch.activeAttempt) throw new ReviewError(409, "还有试做未结束，不能封批");
@@ -148,6 +177,9 @@ export function sealBatchReview(labRoot: string, batchId: string, options: { ran
     eligible.push({
       ticket: `review-${randomBytes(18).toString("base64url")}`,
       attemptId: trialId,
+      sourceOrder: batch.attempts.indexOf(attempt) + 1,
+      repeatIndex: attempt.repeatIndex,
+      sample: attempt.sample,
       title: sample?.title ?? attempt.sample,
       prompt,
       reviewPoints: sample?.review ?? "",
@@ -160,14 +192,14 @@ export function sealBatchReview(labRoot: string, batchId: string, options: { ran
     revision: randomUUID(),
   };
   writeReview(labRoot, record);
-  return publicView(record);
+  return publicView(record, labRoot);
 }
 
 /** Public, pre-reveal projection: only tickets and question content; no source ids or results. */
 export function getPublicReview(labRoot: string, batchId: string): PublicReviewView {
   const record = readReviewRecord(labRoot, batchId);
   if (!record) throw new ReviewError(409, "还没有封批，先完成封批");
-  return publicView(record);
+  return publicView(record, labRoot);
 }
 
 export function resolveReviewItem(labRoot: string, batchId: string, ticket: string): ReviewItemInternal {
@@ -207,4 +239,35 @@ export function saveReviewEvaluation(labRoot: string, batchId: string, ticket: s
   record.revision = randomUUID();
   writeReview(labRoot, record);
   return record;
+}
+
+/** Reveal requires a sealed review, explicit confirmation and every evaluable item definitively judged. */
+export function revealBatchReview(labRoot: string, batchId: string, options: { confirm: boolean; revision?: string }): PublicReviewView {
+  const record = readReviewRecord(labRoot, batchId);
+  if (!record) throw new ReviewError(409, "还没有封批，不能揭晓");
+  if (options.confirm !== true) throw new ReviewError(400, "揭晓需要你确认");
+  if (record.state === "revealed") return publicView(record, labRoot);
+  if (options.revision !== undefined && options.revision !== record.revision) throw new ReviewError(409, "其他设备已更新，请刷新进度后重试");
+  if (options.revision === undefined) throw new ReviewError(400, "缺少修订号");
+  const judgements = record.items.map((item) => record.evaluations[item.ticket]?.choice);
+  const undecided = judgements.filter((choice) => choice === undefined || choice === "later").length;
+  if (undecided > 0) throw new ReviewError(409, `还有 ${undecided} 件未明确判断，不能揭晓`);
+  record.firstRound = Object.fromEntries(Object.entries(record.evaluations).map(([ticket, evaluation]) => [ticket, { ...evaluation }]));
+  record.state = "revealed";
+  record.revealedAt = new Date().toISOString();
+  record.revision = randomUUID();
+  writeReview(labRoot, record);
+  return publicView(record, labRoot);
+}
+
+/** A sealed-but-unrevealed review keeps its source mapping and traces private. */
+export function assertTraceReadable(labRoot: string, trialId: string) {
+  try {
+    const trial = JSON.parse(fs.readFileSync(path.join(labRoot, "library", "trials", `${trialId}.json`), "utf8")) as { batchId?: string };
+    if (!trial.batchId) return;
+    const review = readReviewRecord(labRoot, trial.batchId);
+    if (review && review.state !== "revealed") throw new ReviewError(409, "盲评揭晓后才能查看这件作品的轨迹");
+  } catch (error) {
+    if (error instanceof ReviewError) throw error;
+  }
 }

@@ -7,7 +7,7 @@ import path from "node:path";
 import { appResponse } from "../server/apps.mts";
 import { createBatch, readBatch } from "../server/lab-batch.mts";
 import { resolveLabPreview } from "../server/lab-preview.mts";
-import { getPublicReview, issueReviewPreviewTicket, readReviewRecord, resolveReviewItem, ReviewError, saveReviewEvaluation, sealBatchReview } from "../server/lab-review.mts";
+import { getPublicReview, issueReviewPreviewTicket, readReviewRecord, resolveReviewItem, revealBatchReview, ReviewError, saveReviewEvaluation, sealBatchReview } from "../server/lab-review.mts";
 import { prepareStart, verifyStart } from "../server/lab-start.mts";
 import { labSamples } from "../frontend/src/domain/labSamples.ts";
 
@@ -19,7 +19,7 @@ const suffix = Math.random().toString(36).slice(2, 8);
 const owner = `owner-${suffix}`;
 const sha = (data: Buffer) => createHash("sha256").update(data).digest("hex");
 
-function writeTrial(trialId: string, startDirectory: string, sample: string, withDist: boolean) {
+function writeTrial(trialId: string, startDirectory: string, sample: string, withDist: boolean, batch = "review-batch") {
   const trialDir = path.join(labRoot, "library", "trials", trialId);
   if (withDist) {
     const start = verifyStart(startDirectory);
@@ -40,7 +40,7 @@ function writeTrial(trialId: string, startDirectory: string, sample: string, wit
     fs.writeFileSync(path.join(trialDir, "frozen.json"), JSON.stringify({ format: 1, trialId, at: new Date().toISOString(), digest: sha(JSON.stringify(manifestFiles)), totalBytes: total, files: manifestFiles }));
   }
   fs.writeFileSync(path.join(labRoot, "library", "trials", `${trialId}.json`), JSON.stringify({
-    id: trialId, batchId: "review-batch", sample, prompt: labSamples.find((row) => row.id === sample)?.prompt ?? "",
+    id: trialId, batchId: batch, sample, prompt: labSamples.find((row) => row.id === sample)?.prompt ?? "",
     status: "completed", env: { startDirectory }, model: { provider: "qwen-lan", id: "Qwen3.8-27B" },
   }));
 }
@@ -87,9 +87,14 @@ try {
   const initial = readBatch(labRoot, batchId);
   const [a0, a1, a2, a3] = initial.attempts.map((attempt) => attempt.id);
   assert.ok(a0 && a1 && a2 && a3);
-  writeTrial(a0, start.directory, "bookmarks", true);
-  writeTrial(a1, start.directory, "bookmarks", true);
-  writeTrial(a2, start.directory, "bookmarks", false); // finished but no build/preview package
+  writeTrial(a0, start.directory, "bookmarks", true, batchId);
+  writeTrial(a1, start.directory, "bookmarks", true, batchId);
+  // A minimal archived trace for the first trial: trace visibility must stay hidden until reveal.
+  const traceDirA = path.join(labRoot, "library", "trials", a0, "trace");
+  fs.mkdirSync(traceDirA, { recursive: true });
+  fs.writeFileSync(path.join(traceDirA, "segment-000001.jsonl"), JSON.stringify({ seq: 1, at: 1_700_000_000_000, trialId: a0, batchId, startDigest: start.manifest.digest, source: "host", type: "sample" }) + "\n");
+  fs.writeFileSync(path.join(labRoot, "library", "trials", a0, "trace-index.json"), JSON.stringify({ format: 1, trialId: a0, batchId, owner, startDigest: start.manifest.digest, sample: "bookmarks", repeatIndex: 0, collectedAt: new Date().toISOString(), events: 1, firstSeq: 1, lastSeq: 1, gaps: [], duplicateSeqs: [], truncated: false, droppedEvents: 0, usageUnknownEvents: 0, segments: [{ file: "segment-000001.jsonl", events: 1, bytes: 1, firstSeq: 1, lastSeq: 1 }] }));
+  writeTrial(a2, start.directory, "bookmarks", false, batchId); // finished but no build/preview package
   markBatch(batchId, [
     { phase: "done", trialId: a0 },
     { phase: "failed", trialId: a1, error: "自查失败" },
@@ -125,6 +130,7 @@ try {
   const record = readReviewRecord(labRoot, batchId)!;
   assert.deepEqual(record.items.map((item) => item.attemptId), [a1, a0]);
   assert.equal(record.evaluations && Object.keys(record.evaluations).length, 0);
+  assert.equal("revealed" in sealed, false, "pre-reveal view has no mapping");
   // The public projection leaks no trial/attempt ids, paths, check results, timing or source order.
   const serialized = JSON.stringify(sealed);
   for (const hidden of [a0, a1, a2, start.directory, "trial-", "stopReason", "self-check", "自查失败", "requests", "duration", "observedModel", "check"]) {
@@ -139,6 +145,8 @@ try {
 
   // Evaluation progress: later moves to the end and is not scored; re-judging works; stale revision conflicts.
   const v0 = getPublicReview(labRoot, batchId);
+  assert.throws(() => revealBatchReview(labRoot, batchId, { confirm: true, revision: v0.revision }), (error: unknown) => error instanceof ReviewError && error.status === 409 && /2 件未明确判断/.test(error.message));
+  assert.throws(() => revealBatchReview(labRoot, batchId, { confirm: false, revision: v0.revision }), (error: unknown) => error instanceof ReviewError && error.status === 400);
   const [firstTicket, secondTicket] = [v0.items[0]!.ticket, v0.items[1]!.ticket];
   assert.equal(firstTicket, record.items[0]!.ticket);
   assert.equal(v0.progress.nextTicket, firstTicket);
@@ -186,6 +194,20 @@ try {
   assert.equal(empty.items.length, 0);
   assert.equal(empty.excludedCount, 1);
 
+  // An all-dissatisfied batch still finishes cleanly at reveal without fabricating any positive rating.
+  const badId = `review-${suffix}-allbad`;
+  createBatch({ labRoot, batchId: badId, owner, mode: "mock", questions: [{ sample: "bookmarks", repeats: 1, startDirectory: start.directory }] });
+  const badAttempt = readBatch(labRoot, badId).attempts[0]!.id;
+  writeTrial(badAttempt, start.directory, "bookmarks", true, badId);
+  markBatch(badId, [{ phase: "done", trialId: badAttempt }]);
+  const badSealed = sealBatchReview(labRoot, badId);
+  saveReviewEvaluation(labRoot, badId, badSealed.items[0]!.ticket, { choice: "needs-work", revision: badSealed.revision });
+  const badJudged = getPublicReview(labRoot, badId);
+  const badRevealed = revealBatchReview(labRoot, badId, { confirm: true, revision: badJudged.revision });
+  assert.equal(badRevealed.state, "revealed");
+  assert.equal(badRevealed.revealed?.items.length, 1);
+  assert.equal(badRevealed.revealed?.items[0]!.choice, "needs-work");
+
   // HTTP wiring: auth required, seal/get sanitized, preview ticket route returns opaque URL.
   let mode: "anonymous" | "authenticated" = "anonymous";
   const server = http.createServer(async (req, res) => {
@@ -204,8 +226,12 @@ try {
     assert.equal(get.status, 200);
     const bodyText = await get.text();
     assert.ok(!bodyText.includes(a0) && !bodyText.includes(a1) && !bodyText.includes("trial-"));
-    const parsed = JSON.parse(bodyText) as { total: number; revision: string; items: { ticket: string }[] };
+    const parsed = JSON.parse(bodyText) as { total: number; revision: string; items: { ticket: string }[]; revealed?: unknown };
     assert.equal(parsed.total, 2);
+    assert.equal(parsed.revealed, undefined, "pre-reveal HTTP projection carries no mapping");
+    const traceHidden = await fetch(`${origin}/api/apps/lab/trace?trialId=${a0}`);
+    assert.equal(traceHidden.status, 409);
+    assert.match(((await traceHidden.json()) as { error: string }).error, /揭晓后/);
     const evalOk = await fetch(`${origin}/api/apps/lab/review/evaluate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ batchId, ticket: parsed.items[1]!.ticket, choice: "usable", revision: parsed.revision }) });
     assert.equal(evalOk.status, 200);
     const evalBody = (await evalOk.json()) as { revision: string };
@@ -213,6 +239,30 @@ try {
     const evalConflict = await fetch(`${origin}/api/apps/lab/review/evaluate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ batchId, ticket: parsed.items[1]!.ticket, choice: "later", revision: parsed.revision }) });
     assert.equal(evalConflict.status, 409);
     assert.match(((await evalConflict.json()) as { error: string }).error, /刷新/);
+    const revealNoConfirm = await fetch(`${origin}/api/apps/lab/review/reveal`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ batchId, confirm: false, revision: evalBody.revision }) });
+    assert.equal(revealNoConfirm.status, 400);
+    const revealedRes = await fetch(`${origin}/api/apps/lab/review/reveal`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ batchId, confirm: true, revision: evalBody.revision }) });
+    assert.equal(revealedRes.status, 200);
+    const revealedView = (await revealedRes.json()) as { state: string; revision: string; revealed?: { items: { ticket: string; attemptId: string; trialId: string; sample: string; order: number; choice: string; traceAvailable: boolean; traceUrl?: string }[] } };
+    assert.equal(revealedView.state, "revealed");
+    assert.ok(revealedView.revealed);
+    assert.equal(revealedView.revealed.items.length, 2);
+    const mappedA0 = revealedView.revealed.items.find((row) => row.trialId === a0);
+    assert.ok(mappedA0);
+    assert.equal(mappedA0.sample, "bookmarks");
+    assert.equal(mappedA0.choice, "usable");
+    assert.equal(revealedView.revealed.items.find((row) => row.trialId === a1)?.choice, "needs-work");
+    assert.equal(revealedView.revealed.items.find((row) => row.trialId === a1)?.selfMarked, true);
+    assert.equal(mappedA0.traceAvailable, true);
+    assert.equal(mappedA0.traceUrl, `/api/apps/lab/trace?trialId=${a0}`);
+    assert.equal(revealedView.revealed.items.find((row) => row.trialId === a1)?.traceAvailable, false);
+    assert.notEqual(revealedView.revision, evalBody.revision);
+    const locked = await fetch(`${origin}/api/apps/lab/review/evaluate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ batchId, ticket: parsed.items[1]!.ticket, choice: "needs-work", revision: revealedView.revision }) });
+    assert.equal(locked.status, 409);
+    assert.match(((await locked.json()) as { error: string }).error, /揭晓/);
+    const traceOpen = await fetch(`${origin}/api/apps/lab/trace?trialId=${a0}`);
+    assert.equal(traceOpen.status, 200);
+    assert.equal(((await traceOpen.json()) as { events: unknown[] }).events.length, 1);
     const pt = await fetch(`${origin}/api/apps/lab/review/preview-ticket`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ batchId, ticket: parsed.items[0]!.ticket }) });
     assert.equal(pt.status, 200);
     const ptBody = (await pt.json()) as { url: string };
@@ -222,7 +272,14 @@ try {
     assert.equal(unknownPt.status, 404);
     const sealedViaHttp = await fetch(`${origin}/api/apps/lab/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ batchId: emptyId }) });
     assert.equal(sealedViaHttp.status, 200);
-    assert.equal(((await sealedViaHttp.json()) as { total: number }).total, 0);
+    const emptyView = (await sealedViaHttp.json()) as { total: number; revision: string; state: string };
+    assert.equal(emptyView.total, 0);
+    const emptyReveal = await fetch(`${origin}/api/apps/lab/review/reveal`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ batchId: emptyId, confirm: true, revision: emptyView.revision }) });
+    assert.equal(emptyReveal.status, 200);
+    const emptyRevealed = (await emptyReveal.json()) as { state: string; revealed?: { items: unknown[] }; items: unknown[] };
+    assert.equal(emptyRevealed.state, "revealed");
+    assert.deepEqual(emptyRevealed.revealed?.items, []);
+    assert.deepEqual(emptyRevealed.items, []);
     const unfinishedHttp = await fetch(`${origin}/api/apps/lab/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ batchId: openId }) });
     assert.equal(unfinishedHttp.status, 409);
   } finally {

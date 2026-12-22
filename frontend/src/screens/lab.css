@@ -39,3 +39,7 @@
 .lab-review-actions { flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
 .lab-review-actions .ui-btn { min-height: 48px; height: auto; padding: var(--sp-2); white-space: normal; line-height: 1.25; }
 .tabular { font-variant-numeric: tabular-nums; }
+.lab-review-complete { justify-content: space-between; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.lab-review-revealed { display: grid; gap: var(--sp-2); font-size: .85rem; min-inline-size: 0; }
+.lab-review-revealed ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); }
+.lab-review-revealed li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-inline-size: 0; overflow-wrap: anywhere; }

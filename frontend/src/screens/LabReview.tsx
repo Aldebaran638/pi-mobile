@@ -26,6 +26,7 @@ export default function LabReview({batchId}:{batchId:string}){
   const [previewError,setPreviewError]=useState("");
   const [previewReload,setPreviewReload]=useState(0);
   const [selfMarked,setSelfMarked]=useState(false);
+  const [confirmReveal,setConfirmReveal]=useState(false);
   const lastAttempt=useRef<AttemptPayload|undefined>(undefined);
   const frameKey=useRef(0);
 
@@ -44,6 +45,7 @@ export default function LabReview({batchId}:{batchId:string}){
   useEffect(()=>{
     setSelfMarked(item?.evaluation?.selfMarked===true);
     setActionError("");
+    setConfirmReveal(false);
   },[current,view?.revision]);
 
   useEffect(()=>{
@@ -70,6 +72,14 @@ export default function LabReview({batchId}:{batchId:string}){
     if(!view||!current||busy)return;
     void submit({batchId,ticket:current,choice,revision:view.revision,...(selfMarked?{selfMarked:true}:{})});
   };
+  const reveal=async()=>{
+    if(!view||busy)return;
+    if(!confirmReveal){setConfirmReveal(true);return;}
+    setBusy(true);setActionError("");
+    try{const next=await api.labReviewReveal({batchId,confirm:true,revision:view.revision});setView(next);setConfirmReveal(false);}
+    catch(cause){setActionError(cause instanceof Error?cause.message:"揭晓失败");}
+    finally{setBusy(false);}
+  };
   const resetPreview=()=>{frameKey.current+=1;setPreviewReload(value=>value+1);};
 
   const header=<header className="lab-review-head">
@@ -88,11 +98,19 @@ export default function LabReview({batchId}:{batchId:string}){
     </PageStage>;
   }
 
+  const errorBar=actionError&&<div className="lab-review-error" role="alert">
+    <span>{actionError}</span>
+    <Button onClick={()=>lastAttempt.current&&void submit(lastAttempt.current)}>重试保存</Button>
+    <Button onClick={()=>setReload(v=>v+1)}>刷新进度</Button>
+  </div>;
+
   if(view.total===0){
     return <PageStage id="lab-review" className="lab-review-page">
       {header}
-      <p role="status">本批没有可评作品，可回批次查看异常。</p>
+      <p role="status">{view.state==="revealed"?"已揭晓：本批没有可评作品，已归入异常汇总。":"本批没有可评作品，可回批次查看异常。"}</p>
       <p className="muted lab-review-note">{view.note}</p>
+      {view.state==="sealed"&&<div className="row"><Button disabled={busy} onClick={()=>void reveal()}>{confirmReveal?"确认揭晓":"整批揭晓"}</Button></div>}
+      {errorBar}
     </PageStage>;
   }
 
@@ -108,19 +126,17 @@ export default function LabReview({batchId}:{batchId:string}){
   </div>;
 
   const note=<p className="muted lab-review-note">{view.note}</p>;
-  const errorBar=actionError&&<div className="lab-review-error" role="alert">
-    <span>{actionError}</span>
-    <Button onClick={()=>lastAttempt.current&&void submit(lastAttempt.current)}>重试保存</Button>
-    <Button onClick={()=>setReload(v=>v+1)}>刷新进度</Button>
-  </div>;
-
   if(!item){
     return <PageStage id="lab-review" className="lab-review-page">{header}{list}{errorBar}<p role="status">没有更多作品</p></PageStage>;
   }
 
   return <PageStage id="lab-review" className="lab-review-page">
     {header}
-    {view.progress.remaining===0&&<p className="muted" role="status">本批已全部评完，可点上方作品返回改判。</p>}
+    {view.state==="revealed"
+      ? <p className="muted" role="status">已揭晓，首轮评价已锁定。</p>
+      : view.progress.remaining===0&&<div className="row lab-review-complete"><p className="muted" role="status">本批已全部评完，可点上方作品返回改判。</p>
+        <Button disabled={busy} onClick={()=>void reveal()}>{confirmReveal?"确认揭晓":"整批揭晓"}</Button>
+      </div>}
     {list}
     {note}
     <div className="lab-review-stage">
@@ -139,10 +155,21 @@ export default function LabReview({batchId}:{batchId:string}){
         <span className="muted">本作品有自署名或模型标识</span>
       </div>
     </div>
+    {view.state==="revealed"&&view.revealed&&<div className="lab-review-revealed" aria-label="揭晓结果">
+      <strong>揭晓映射</strong>
+      <ul>
+        {view.revealed.items.map(row=><li key={row.ticket}>
+          <span>{`第 ${row.order} 次 · ${row.sample} · ${row.title}`}</span>
+          <StatusDot tone={TONE[row.choice]} label={CHOICE_LABEL[row.choice]}/>
+          <span className="muted">{`${CHOICE_LABEL[row.choice]}${row.selfMarked?" · 自署名":""}`}</span>
+          {row.traceAvailable&&<code>{row.trialId}</code>}
+        </li>)}
+      </ul>
+    </div>}
     <div className="lab-review-actions" role="group" aria-label="评价作品">
-      <Button disabled={busy} variant="primary" onClick={()=>choose("usable")}>{CHOICE_LABEL.usable}</Button>
-      <Button disabled={busy} onClick={()=>choose("needs-work")}>{CHOICE_LABEL["needs-work"]}</Button>
-      <Button disabled={busy} onClick={()=>choose("later")}>{CHOICE_LABEL.later}</Button>
+      <Button disabled={busy||view.state==="revealed"} variant="primary" onClick={()=>choose("usable")}>{CHOICE_LABEL.usable}</Button>
+      <Button disabled={busy||view.state==="revealed"} onClick={()=>choose("needs-work")}>{CHOICE_LABEL["needs-work"]}</Button>
+      <Button disabled={busy||view.state==="revealed"} onClick={()=>choose("later")}>{CHOICE_LABEL.later}</Button>
     </div>
   </PageStage>;
 }

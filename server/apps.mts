@@ -34,7 +34,7 @@ import { labSettings } from "./lab-config.mts";
 import { defaultLabRoot, labBatchAction, labBatchesState } from "./lab-batches-app.mts";
 import { readTrialTrace } from "./lab-trace-store.mts";
 import { issueLabPreviewTicket, PreviewError, resolveLabPreview } from "./lab-preview.mts";
-import { getPublicReview, issueReviewPreviewTicket, ReviewError, saveReviewEvaluation, sealBatchReview } from "./lab-review.mts";
+import { assertTraceReadable, getPublicReview, issueReviewPreviewTicket, ReviewError, revealBatchReview, saveReviewEvaluation, sealBatchReview } from "./lab-review.mts";
 import { unifiedTimeline } from "./lab-trace-view.mts";
 import { attachRealUsage, estimateOccupancy, realUsageFor, type Occupancy } from "./context-occupancy.mts";
 
@@ -81,6 +81,19 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 	const { origin, host } = req.headers;
 	if (!host || (origin !== undefined && origin !== `https://${host}` && origin !== `http://${host}`)
 		|| req.headers["sec-fetch-site"] === "cross-site") return { code: 403, body: { error: "来源不允许" } };
+	if (url.pathname === "/api/apps/lab/review/reveal") {
+		if (mode !== "authenticated") return {code:401,body:{error:"需要鉴权"}};
+		if (req.method !== "POST") return {code:405,body:{error:"请求不支持"}};
+		const body = await readJson(req, 16000);
+		if (!body || typeof body.batchId !== "string") return {code:400,body:{error:"缺少批次号"}};
+		try {
+			revealBatchReview(defaultLabRoot(), body.batchId, { confirm: body.confirm === true, ...(typeof body.revision === "string" ? { revision: body.revision } : {}) });
+			return {code:200,body:getPublicReview(defaultLabRoot(), body.batchId)};
+		} catch (error) {
+			const status = error instanceof ReviewError ? error.status : 500;
+			return {code:status,body:{error:error instanceof Error ? error.message : "揭晓失败"}};
+		}
+	}
 	if (url.pathname === "/api/apps/lab/review/evaluate") {
 		if (mode !== "authenticated") return {code:401,body:{error:"需要鉴权"}};
 		if (req.method !== "POST") return {code:405,body:{error:"请求不支持"}};
@@ -135,6 +148,8 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 		if (!/^[A-Za-z0-9_-]{1,64}$/.test(trialId)) return {code:400,body:{error:"试做号不合法"}};
 		const afterSeq = Number(url.searchParams.get("afterSeq") ?? 0);
 		const limit = Number(url.searchParams.get("limit") ?? 100);
+		try { assertTraceReadable(defaultLabRoot(), trialId); }
+		catch (error) { return {code:error instanceof ReviewError ? error.status : 500,body:{error:error instanceof Error ? error.message : "轨迹暂不可读"}}; }
 		const page = readTrialTrace(defaultLabRoot(), trialId, { afterSeq: Number.isFinite(afterSeq) ? afterSeq : 0, limit: Number.isFinite(limit) ? limit : 100 });
 		if ("error" in page) return {code:404,body:{error:page.error}};
 		return {code:200,body:page};
