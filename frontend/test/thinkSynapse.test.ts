@@ -74,6 +74,8 @@ describe("TNO 突触星网思考强度盘", () => {
     expect(view.host.querySelectorAll(".tno-syn-node, .tno-syn-lit path, .tno-syn-net path")).toHaveLength(0);
     // 游丝 + 方角游标仍在，颜色由 --syn 驱动
     expect(view.host.querySelectorAll(".tno-syn-wire i")).toHaveLength(1);
+    // 游标对准档位条中心：(i+0.5)/n，不是 0..100% 线性
+    expect((view.host.querySelector(".tno-syn-wire i") as HTMLElement).style.left).toBe("calc(50% - 2.5px)");
     expect((box as HTMLElement).style.getPropertyValue("--syn")).not.toBe("");
     expect(view.host.querySelector(".tno-syn-stage")?.getAttribute("aria-valuenow")).toBe("3");
     expect(view.host.querySelector(".tno-syn-code")?.textContent).toBe("MED");
@@ -85,6 +87,7 @@ describe("TNO 突触星网思考强度盘", () => {
     const view = mount(["off", "minimal", "low", "medium", "high"], 4);
     expect(view.host.querySelectorAll(".tno-syn-bar")).toHaveLength(5);
     expect(view.host.querySelectorAll(".tno-syn-dots i")).toHaveLength(5);
+    expect((view.host.querySelector(".tno-syn-wire i") as HTMLElement).style.left).toBe("calc(90% - 2.5px)");
     expect(view.host.querySelector(".tno-syn-code")?.textContent).toBe("HIGH");
     expect(view.host.querySelector(".tno-syn")?.classList.contains("max")).toBe(true);
     view.cleanup();
