@@ -232,12 +232,15 @@ if docker info >/dev/null 2>&1; then
   LABRUN=$?
   node --experimental-strip-types test/lab-limits-test.mts
   LABLIMITS=$?
+  node --experimental-strip-types test/lab-batch-test.mts
+  LABBATCH=$?
   if docker image inspect pi-mobile-lab:1 >/dev/null 2>&1; then
     node --experimental-strip-types test/lab-delivery-test.mts
     LABDELIVERY=$?
   else
     LABDELIVERY=0
   LABLIMITS=0
+  LABBATCH=0
     echo "[run-test] lab-delivery skipped (pi-mobile-lab:1 missing; build containers/lab/Dockerfile)"
   fi
   node --experimental-strip-types test/container-fetch-test.mts
@@ -268,6 +271,7 @@ else
   LABRUN=0
   LABDELIVERY=0
   LABLIMITS=0
+  LABBATCH=0
   CFETCH=0
   DCONT=0
   REENTRY=0
@@ -513,6 +517,7 @@ SUITE_STAGES=(
 	"lab-run ${LABRUN:-0}"
 	"lab-delivery ${LABDELIVERY:-0}"
 	"lab-limits ${LABLIMITS:-0}"
+	"lab-batch ${LABBATCH:-0}"
 	"c-fetch ${CFETCH:-0}"
 	"d-container ${DCONT:-0}"
 	"reentry ${REENTRY:-0}"

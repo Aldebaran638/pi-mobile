@@ -19,6 +19,7 @@ const DEFAULT_MAX_TOKENS = 1_000_000;
 const DEFAULT_TIMEOUT_MS = 120_000;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
+export const TRIAL_DEFAULTS = { maxRequests: DEFAULT_MAX_REQUESTS, maxTokens: DEFAULT_MAX_TOKENS, timeoutMs: DEFAULT_TIMEOUT_MS };
 export type TrialStopReason = "delivered" | "timeout" | "request-limit" | "token-limit" | "unknown-usage" | "help" | "empty" | "aborted" | "error";
 export type MockScenario = "read" | "rework" | "retry" | "unknown-usage" | "timeout" | "help" | "empty";
 
@@ -37,6 +38,8 @@ export interface StartTrialInput {
   maxTokens?: number;
   timeoutMs?: number;
   egressRulesFile?: string;
+  /** Progress callback used by the batch runner; not part of the frozen config digest. */
+  onPhase?: (phase: "running" | "freezing" | "checking") => void;
 }
 
 export interface TrialLimits { maxRequests: number; maxTokens: number; timeoutMs: number }
@@ -432,6 +435,7 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
     record.env = env;
     writeRecord(input.labRoot, record);
     startProvider(env.container, input.mode, mockScenario, limits);
+    input.onPhase?.("running");
     const deadline = Date.now() + limits.timeoutMs;
     const prompt = `${labSkillCommand(skillName)} ${manifest.question.prompt}`;
     const rpc = await runPiTurn(env.container, prompt, deadline);
@@ -452,8 +456,10 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
       if (!raw.some((line) => line.includes("\"role\":\"tool\""))) throw new LabRunError("error", "真实工具结果没有回到模型请求");
     }
     // The first normally completed final answer is the delivery boundary: stop writes, then freeze.
+    input.onPhase?.("freezing");
     stopContainerPi(env.container);
     const frozen = freezeWorkspace(input.labRoot, id, env.container);
+    input.onPhase?.("checking");
     record.finalText = rpc.deliveryText;
     record.delivery = { text: rpc.deliveryText, at: frozen.at, directory: frozen.directory, digest: frozen.digest, totalBytes: frozen.totalBytes, files: frozen.files };
     record.stopReason = "delivered";
