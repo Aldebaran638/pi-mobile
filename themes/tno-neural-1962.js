@@ -184,7 +184,10 @@
 			const ratio = maxIdx ? smoothLevel / maxIdx : 0;
 			if (Math.abs(ratio - hudRatio) > 0.0015) {
 				hudRatio = ratio;
-				cursor.style.left = `calc(${(ratio * 100).toFixed(2)}% - 2.5px)`;
+				// 游标对准档位条的中心：刻度是 n 等分列，第 i 条中心在 (i+0.5)/n；
+				// 以前按 0%..100% 线性摆，两端会比最左/最右那条还靠外，看着不对应。
+				const frac = (smoothLevel + 0.5) / Math.max(1, levels.length);
+				cursor.style.left = `calc(${(frac * 100).toFixed(2)}% - 2.5px)`;
 			}
 		};
 
@@ -330,9 +333,11 @@
 		};
 
 		// ---- 指针 / 滚轮 / 键盘 ----
-		const ratioAt = (clientX) => {
+		// 指针 x 换算成"第几档"：按刻度条中心算，和游标、条的位置一致。
+		const levelAt = (clientX) => {
 			const rect = stage.getBoundingClientRect();
-			return clamp((clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+			const t = (clientX - rect.left) / Math.max(1, rect.width);
+			return clamp(t * levels.length - 0.5, 0, maxIdx);
 		};
 		const onDown = (event) => {
 			if (maxIdx <= 0) return;
@@ -351,7 +356,7 @@
 			if (!moved) return;
 			event.preventDefault();
 			// 拖动只跟指针走 + 报预览，绝不提交
-			targetLevel = clamp(startLevel + (dx / Math.max(1, stage.getBoundingClientRect().width)) * maxIdx, 0, maxIdx);
+			targetLevel = clamp(startLevel + (dx / Math.max(1, stage.getBoundingClientRect().width)) * levels.length, 0, maxIdx);
 			previewAt(targetLevel);
 		};
 		const onUp = (event) => {
@@ -360,7 +365,7 @@
 			try { stage.releasePointerCapture(event.pointerId); } catch { /* 同上 */ }
 			if (!moved) {
 				// 轻点：直接落到点到的档位
-				const idx = Math.round(ratioAt(event.clientX) * maxIdx);
+				const idx = Math.round(levelAt(event.clientX));
 				targetLevel = idx;
 				commit(idx);
 			} else {
