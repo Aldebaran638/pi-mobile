@@ -156,6 +156,8 @@ interface SessionEntry {
 	usagePending: boolean;
 	lastStatus?: ReturnType<typeof liveStatus>;
 	queue: MessageQueue;
+	// 更新交接带过来的排队消息：等"继续未完成工作"那一轮跑完再接续，不能在那一轮开头就插进去。
+	activateQueueAfterResume?: boolean;
 	// 交互协作(选择题/计划模式/后台shell/工具权限)编排器。attach 后把 pi 的
 	// setInteractiveHooks 接上, UI 调用经 MobileUIContext 桥到手机 WebSocket。
 	collab?: MobileCollaboration;
@@ -189,9 +191,30 @@ function endedByStop(entry: SessionEntry): boolean {
 	}
 }
 
+// 更新交接带过来的队列：续跑轮结束后才接续，顺序是"先做完上一条，再处理排队消息"。
+async function activateCarriedQueue(entry: SessionEntry) {
+	const { queue, session, collab } = entry;
+	if (!collab || queue.asking || !queue.autoResumable || !session.isIdle || handoff.owns(session)) return;
+	queue.asking = true;
+	try {
+		const count = queue.count;
+		await queue.activate("handoff");
+		await session.sendCustomMessage({
+			customType: "mobile-queue", display: true,
+			content: `已接续 ${count} 条未送达的排队消息。请处理接下来的用户消息，不要重复执行已经完成或结果未知的操作。`,
+		}, { triggerTurn: true });
+		collab.ui.notify(`已接续 ${count} 条排队消息。`, "info");
+	} catch (error) {
+		if (session.isIdle) queue.hold();
+		collab.ui.notify(`恢复队列失败：${String(error)}`, "error");
+	} finally { queue.asking = false; }
+}
+
 // A pending queue precludes automatic crash recovery. Reopening is not consent to send it.
 async function offerQueue(entry: SessionEntry) {
 	const { queue, session, collab } = entry;
+	// 更新交接带过来的队列由续跑轮结束后的 activateCarriedQueue 接续；这里不能再抢着问一次。
+	if (entry.activateQueueAfterResume) return;
 	if (!collab || !queue.held || queue.asking || !session.isIdle || handoff.owns(session)) return;
 	if (endedByStop(entry) || !queue.autoResumable) return;
 	queue.asking = true;
@@ -212,6 +235,14 @@ async function offerQueue(entry: SessionEntry) {
 // All live sessions, keyed by sessionFile path. Multiple can coexist; a
 // background session keeps its turn running even while it is not viewed.
 const sessions = new Map<string, SessionEntry>();
+// 重启请求发出时立刻把排队消息从 Pi 内存队列摘出，否则工具结束后当前 run 会把 followUp
+// 顺手拉进来先处理，更新被拖住、排队消息也插到了续跑前面。摘出后仍由 checkpoint 带走。
+handoff.onRestartRequest = (session) => {
+	const file = session.sessionFile;
+	const entry = file ? sessions.get(file) : undefined;
+	if (!entry || entry.session !== session) return;
+	if (entry.queue.suspendForHandoff()) entry.activateQueueAfterResume = true;
+};
 
 // ---- 开发容器会话：Pi 在容器内运行，这里只转发 RPC，工具与会话都不落到本机 ----
 // 支持多个容器：按容器名各自一个 RPC 进程与终端集合，会话 sessionFile 为 "container:<name>"。
@@ -791,7 +822,11 @@ async function openSession(targetCwd: string, sessionFile?: string, mode: "view"
 			handoff.settled(entry.session, event.aborted);
 			// A stop outside a handoff is the user's; remember it so the queue is not sent on its own.
 			if (event.aborted && !handoff.owns(entry.session) && key) recordStop(key);
-			if (queue.count && !handoff.owns(entry.session)) {
+			if (entry.activateQueueAfterResume && !handoff.owns(entry.session)) {
+				entry.activateQueueAfterResume = false;
+				if (!event.aborted) void activateCarriedQueue(entry);
+			}
+			if (queue.count && !handoff.owns(entry.session) && !queue.asking) {
 				queue.hold();
 				entry.collab?.ui.notify(`还有 ${queue.count} 条排队消息，已暂存。`);
 			}
@@ -2469,8 +2504,10 @@ handoff.listen({
 	queue(file) {
 		const entry = sessions.get(file);
 		// A queue that cannot move safely never holds up an update; it just stays out of the checkpoint.
-		if (!entry || !entry.queue.canTransfer || entry.queue.held || entry.queue.count !== entry.session.pendingMessageCount)
-			return undefined;
+		if (!entry || !entry.queue.canTransfer || entry.queue.held) return undefined;
+		// 交接挂起时 Pi 队列已清空（pendingMessageCount 0），但消息还在 pending 里，要带走。
+		if (entry.queue.detachedForHandoff) return entry.queue.count ? entry.queue.ids : undefined;
+		if (entry.queue.count !== entry.session.pendingMessageCount) return undefined;
 		return entry.queue.ids;
 	},
 	async restore(point) {
@@ -2483,7 +2520,9 @@ handoff.listen({
 		const ids = entry.queue.ids;
 		const carried = point.queue;
 		const matches = !!carried && carried.length === ids.length && ids.every((id, i) => id === carried[i]);
-		if (ids.length && matches) await entry.queue.activate("handoff");
+		// 先不往 Pi 队列里塞：续跑那一轮一开始就把 steering 抽出来，会插到"继续未完成工作"前面。
+		// 等那一轮结束（agent_settled）再 activateCarriedQueue 接续。
+		if (ids.length && matches) entry.activateQueueAfterResume = true;
 		return entry.session;
 	},
 });

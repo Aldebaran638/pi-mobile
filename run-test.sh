@@ -110,6 +110,8 @@ node test/rollback-crash-test.mjs
 ROLLBACK=$?
 node test/question-handoff-test.mjs
 QHANDOFF=$?
+node test/queue-after-restart-test.mjs
+QAFTER=$?
 PI_MOBILE_TEST_PORT="${TEST_PORT}" node test/file-access-test.mjs
 FILES=$?
 node test/session-status-test.mjs
@@ -315,6 +317,7 @@ echo "multi-state:$([ $STATES -eq 0 ] && echo " PASS" || echo " FAIL (exit $STAT
 echo "compact:    $([ $COMPACT -eq 0 ] && echo PASS || echo "FAIL (exit $COMPACT)")"
 echo "rollback:   $([ $ROLLBACK -eq 0 ] && echo PASS || echo "FAIL (exit $ROLLBACK)")"
 echo "q-handoff:  $([ $QHANDOFF -eq 0 ] && echo PASS || echo "FAIL (exit $QHANDOFF)")"
+echo "q-after:    $([ $QAFTER -eq 0 ] && echo PASS || echo "FAIL (exit $QAFTER)")"
 echo "file-access:$([ $FILES -eq 0 ] && echo " PASS" || echo " FAIL (exit $FILES)")"
 echo "session-st: $([ $STATUS -eq 0 ] && echo PASS || echo "FAIL (exit $STATUS)")"
 echo "plan-sync:  $([ $PLANSYNC -eq 0 ] && echo PASS || echo "FAIL (exit $PLANSYNC)")"
@@ -400,6 +403,7 @@ SUITE_STAGES=(
 	"compact ${COMPACT:-0}"
 	"rollback ${ROLLBACK:-0}"
 	"q-handoff ${QHANDOFF:-0}"
+	"q-after ${QAFTER:-0}"
 	"file-access ${FILES:-0}"
 	"session-st ${STATUS:-0}"
 	"plan-sync ${PLANSYNC:-0}"

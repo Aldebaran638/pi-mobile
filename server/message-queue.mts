@@ -61,6 +61,8 @@ export class MessageQueue {
 	held = false;
 	asking = false;
 	failed = false;
+	// 交接时挂起：消息已从 Pi 的内存队列摘出，但仍在 pending 里，由手交接力带走。
+	private detached = false;
 
 	private readonly delivered = new Set<string>();
 	private readonly sending = new Map<string, () => void>();
@@ -235,6 +237,18 @@ export class MessageQueue {
 		}
 	}
 
+	get detachedForHandoff() {
+		return this.detached;
+	}
+
+	/** 交接请求发出时把消息从 Pi 内存队列摘出：否则当前 run 结束后会顺手把 followUp 拉进来先处理。 */
+	suspendForHandoff() {
+		if (!this.count || this.busy) return false;
+		this.detached = true;
+		if (this.session.pendingMessageCount) this.session.clearQueue();
+		return true;
+	}
+
 	// Abort and failed runs can leave Pi's in-memory queue armed for the next unrelated prompt.
 	// Detach the remaining input; only an explicit decision may start it again.
 	hold() {
@@ -286,6 +300,7 @@ export class MessageQueue {
 				}
 			}
 			this.held = false;
+			this.detached = false;
 		} catch (error) {
 			this.session.clearQueue();
 			throw error;

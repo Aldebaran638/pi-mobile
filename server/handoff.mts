@@ -73,6 +73,8 @@ export class Handoff {
 	private interrupting = new Map<AgentSession, { point: Checkpoint; text: string }>();
 	private readonly startup = new AbortController();
 	readonly managed = !!process.env.PI_MOBILE_SOCKET && !!process.send;
+	/** 调用方用来在重启请求发出的同一刻挂起排队消息（不让当前 run 顺手把下一条拉进来）。 */
+	onRestartRequest?: (session: AgentSession) => void;
 
 	/** Cold boots and snapshot recovery don't receive activate. Only the active child gets a status reply. */
 	confirmColdStart(): Promise<boolean> {
@@ -149,6 +151,7 @@ export class Handoff {
 				if (this.pending || this.drain) throw new Error("An update is already in progress");
 				if (!session.sessionFile || !session.sessionManager.isPersisted()) throw new Error("Session is not persisted");
 				this.pending = { session, ticket: randomUUID() };
+				this.onRestartRequest?.(session);
 				return { status: "restart_requested", ticket: this.pending.ticket, message: "已申请更新，尚未切换。请等待结果，在本会话发送新消息会取消交接。" };
 			},
 		};
