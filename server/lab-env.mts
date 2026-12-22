@@ -201,6 +201,11 @@ export function createLabEnv(input: CreateLabEnvInput): LabEnv {
     for (const row of manifest.constraints) {
       must(docker(["cp", path.join(input.startDirectory, "meta", "constraints", row.name), `${containerName}:/home/node/.pi/lab/constraints/${row.name}`]), "复制项目约束");
     }
+    // Project rules are frozen separately; put them where Pi loads project instructions from.
+    const rules = manifest.constraints
+      .map((row) => `<!-- ${row.name} -->\n${fs.readFileSync(path.join(input.startDirectory, "meta", "constraints", row.name), "utf8").trim()}`)
+      .join("\n\n");
+    must(docker(["exec", "-i", "--user", "node", containerName, "sh", "-c", "cat > /workspace/AGENTS.md"], `${rules}\n`), "写入项目约束");
     must(docker(["exec", "--user", "root", containerName, "chown", "-R", "node:node", "/home/node/.pi/agent/skills", "/home/node/.pi/lab"]), "修正配置归属");
     // The container must only offer the intranet line, with the frozen model id and thinking level.
     const modelsRaw = must(docker(["exec", "--user", "node", containerName, "cat", "/home/node/.pi/agent/models.json"]), "读取模型配置");
