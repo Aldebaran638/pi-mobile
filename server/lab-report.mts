@@ -9,6 +9,7 @@ import { labSamples } from "../frontend/src/domain/labSamples.ts";
 import { readBatch, type BatchAttempt } from "./lab-batch.mts";
 import { readReviewRecord, type ReviewChoice } from "./lab-review.mts";
 import type { TrialRecord } from "./lab-run.mts";
+import { buildLabCost, type LabCostReport } from "./lab-cost.mts";
 
 export const LAB_REPORT_RULE_VERSION = "lab-report-v1";
 export const LAB_REPORT_CHECK_SCOPE = "通用检查（隔离构建、关键交互、320/390/768 可见性与横向溢出）与人工盲评；某题专属断言在题面修改后失效，只采用通用检查与人工判断。";
@@ -100,6 +101,7 @@ export interface LabReport {
   rates: { independentQualified: number | null; denominator: number; qualifiedQuestionRate: number | null };
   program: ProgramStats;
   human: HumanStats;
+  cost: LabCostReport;
   byQuestion: QuestionReport[];
   crossQuestion: {
     questionCount: number;
@@ -117,6 +119,7 @@ export interface LabReport {
     independentQualified: string;
     programPass: string;
     humanSatisfaction: string;
+    cost: string;
   };
   definition: string;
   note: string;
@@ -264,6 +267,7 @@ export function buildLabReport(labRoot: string, batchId: string): LabReport {
   const qualifiedQuestions = byQuestion.filter((row) => row.independentQualified > 0).length;
   const qualifiedQuestionRate = startedQuestions > 0 ? qualifiedQuestions / startedQuestions : null;
   const maxRepeats = Math.max(0, ...byQuestion.map((row) => row.planned));
+  const cost = buildLabCost(labRoot, rows.filter((row) => row.stage === "started").map((row) => row.attemptId), overall.qualified);
   const outcomes: ReportOutcome[] = rows.map(({ sample, repeatIndex, attemptId, stage, delivered, qualified, reason, reasonLabel }) => ({
     attemptId, sample, repeatIndex, stage, delivered, qualified,
     ...(reason ? { reason, reasonLabel } : {}),
@@ -278,7 +282,7 @@ export function buildLabReport(labRoot: string, batchId: string): LabReport {
       denominator: overall.started,
       qualifiedQuestionRate,
     },
-    program: overall.program, human: overall.human, byQuestion,
+    program: overall.program, human: overall.human, cost, byQuestion,
     crossQuestion: {
       questionCount: byQuestion.length, startedQuestions, qualifiedQuestions, qualifiedQuestionRate, maxRepeats,
       note: "单题多次重复只反映该题的稳定性；跨题合格率按有执行的题目数计算，不按重复次数放大，避免反复跑同一题抬高跨题表现。",
@@ -290,6 +294,7 @@ export function buildLabReport(labRoot: string, batchId: string): LabReport {
       independentQualified: "限额内自主交付 + 必检通过 + 人工满意；分母为全部开始执行的试做数",
       programPass: "程序通过 ÷ 已有明确程序结论（passed/failed）的试做数；unknown、missing 与覆盖另列",
       humanSatisfaction: "人工满意 ÷ 已有明确人工判定（满意/不满意）的试做数；稍后评、未评与覆盖另列",
+      cost: "按实际模型调用 requestId 去重累加已知 Token/耗时，失败与重试调用计入；总生产消耗 ÷ 独立合格数，零合格不做除零，缺失只报已知部分且不推断订阅额度",
     },
     definition,
     note: "独立合格率按实际交付保守计算：准备失败与未启动单独列出；已启动后出现故障、中止、求助、超限或结果未知都不计为成功，并单独列出原因——这些是运行环境或流程结果，不归咎于模型能力。",

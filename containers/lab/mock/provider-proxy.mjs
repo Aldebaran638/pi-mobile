@@ -128,6 +128,7 @@ const server = http.createServer(async (req, res) => {
     ? { host: "gw", port: 3128, path: targetOrigin + req.url, method: req.method, headers: { ...req.headers, host: target.host } }
     : { host: target.hostname, port: Number(target.port), path: req.url, method: req.method, headers: req.headers };
   let respondedUsage = 0;
+  let respondedUsageRaw;
   let sawUsage = false;
   let responseStatus = 502;
   const upstream = http.request(options, (upRes) => {
@@ -150,14 +151,23 @@ const server = http.createServer(async (req, res) => {
             const usage = body.usage;
             if (usage && typeof usage === "object") {
               const total = Number(usage.total_tokens ?? (Number(usage.prompt_tokens ?? 0) + Number(usage.completion_tokens ?? 0)));
-              if (Number.isFinite(total) && total >= 0) { respondedUsage = total; sawUsage = true; }
+              if (Number.isFinite(total) && total >= 0) { respondedUsage = total; respondedUsageRaw = usage; sawUsage = true; }
             }
           } catch { /* Non-JSON line. */ }
         }
         if (sawUsage) {
           totalTokens += respondedUsage;
+          const num = (value) => typeof value === "number" && Number.isFinite(value) ? value : undefined;
+          const usageRaw = respondedUsageRaw && typeof respondedUsageRaw === "object" ? respondedUsageRaw : {};
+          const details = usageRaw.prompt_tokens_details && typeof usageRaw.prompt_tokens_details === "object" ? usageRaw.prompt_tokens_details : {};
+          const completionDetails = usageRaw.completion_tokens_details && typeof usageRaw.completion_tokens_details === "object" ? usageRaw.completion_tokens_details : {};
+          const inputTokens = num(usageRaw.prompt_tokens ?? usageRaw.input_tokens);
+          const outputTokens = num(usageRaw.completion_tokens ?? usageRaw.output_tokens);
+          const cacheReadTokens = num(details.cached_tokens ?? usageRaw.cache_read_input_tokens ?? usageRaw.cache_read);
+          const cacheWriteTokens = num(usageRaw.cache_creation_input_tokens ?? usageRaw.cache_write);
+          const reasoningTokens = num(completionDetails.reasoning_tokens ?? usageRaw.reasoning_tokens);
           log({ type: "response", status: responseStatus, usageKnown: true, usage: respondedUsage, totalTokens });
-          appendTrace({ source: "provider", type: "provider_response", requestId, status: responseStatus, confirmed: true, usageKnown: true, usageSource: "provider-reported", usage: respondedUsage, totalTokens, durationMs: Date.now() - startedAt });
+          appendTrace({ source: "provider", type: "provider_response", requestId, status: responseStatus, confirmed: true, usageKnown: true, usageSource: "provider-reported", usage: respondedUsage, totalTokens, durationMs: Date.now() - startedAt, ...(inputTokens !== undefined ? { inputTokens } : {}), ...(outputTokens !== undefined ? { outputTokens } : {}), ...(cacheReadTokens !== undefined ? { cacheReadTokens } : {}), ...(cacheWriteTokens !== undefined ? { cacheWriteTokens } : {}), ...(reasoningTokens !== undefined ? { reasoningTokens } : {}) });
         } else {
           usageUnknown = true;
           log({ type: "response", status: responseStatus, usageKnown: false, totalTokens });

@@ -124,6 +124,7 @@ export default function LabBatches(){
           {batch.pauseReason&&<p className="muted">{batch.pauseReason}</p>}
           <div className="row">
             <Button disabled={busy} onClick={()=>void openReview(batch)}>逐件盲评</Button>
+            <Button disabled={busy} onClick={()=>navigate({screen:"lab-report",batchId:batch.batchId})}>成绩报告</Button>
             <Button disabled={busy} onClick={()=>copy(batch)}>复制再跑</Button>
             <Button disabled={busy} onClick={()=>cleanup(batch)}>{confirmCleanup===batch.batchId?"确认清理":"清理"}</Button>
           </div>

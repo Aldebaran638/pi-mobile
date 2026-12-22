@@ -1,5 +1,6 @@
 import {aiUsageSchema,ideaFileSchema,networkSchema,promptCatalogSchema,qwenUsageSchema,loginResult,skillCatalogSchema,skillBodySchema,toolFeedbackSchema,labBatchesSchema,labBatchActionSchema,labPreviewTicketSchema,type LoginRequest,type CockpitChange,appsSchema,cockpitSchema,sessionToolsSchema,sessionRequestsSchema,sessionTraceSchema} from "../domain/apps";
 import {labReviewSchema,labReviewPreviewSchema} from "../domain/labReview";
+import {labReportSchema} from "../domain/labReport";
 export type SkillWritePayload={action:"read"|"edit"|"import"|"copy"|"move"|"enable"|"trash"|"restore"|"drop";scope?:"user"|"project";name?:string;fromScope?:"user"|"project";fromName?:string;toScope?:"user"|"project";toName?:string;description?:string;body?:string;hidden?:boolean;sourceDir?:string;enabled?:boolean;key?:string};
 import {labConfig,type LabConfig} from "../domain/labSamples";
 import { z } from "zod";
@@ -74,6 +75,7 @@ export function createApi(getToken: () => string, request: typeof fetch = (...ar
     labReviewPreviewTicket: (batchId:string,ticket:string)=>json("/api/apps/lab/review/preview-ticket",labReviewPreviewSchema,{body:{batchId,ticket}}),
     labReviewEvaluate: (payload:{batchId:string;ticket:string;choice:"usable"|"needs-work"|"later";note?:string;selfMarked?:boolean;revision:string})=>json("/api/apps/lab/review/evaluate",labReviewSchema,{body:payload}),
     labReviewReveal: (payload:{batchId:string;confirm:true;revision:string})=>json("/api/apps/lab/review/reveal",labReviewSchema,{body:payload}),
+    labReport: (batchId:string,signal?:AbortSignal)=>json(query("/api/apps/lab/report",{batchId}),labReportSchema,{signal}),
     skillCatalog: (cwd:string|undefined,signal?:AbortSignal)=>json(cwd?query("/api/apps/skills",{cwd}):"/api/apps/skills",skillCatalogSchema,{signal}),
     skillWrite: (payload:SkillWritePayload,cwd:string|undefined)=>json(cwd?query("/api/apps/skills",{cwd}):"/api/apps/skills",skillCatalogSchema,{body:payload}),
     skillBody: (scope:"user"|"project",name:string,cwd:string|undefined)=>json(cwd?query("/api/apps/skills",{cwd}):"/api/apps/skills",skillBodySchema,{body:{action:"read",scope,name}}),
