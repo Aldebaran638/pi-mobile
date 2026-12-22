@@ -1,4 +1,4 @@
-import {aiUsageSchema,ideaFileSchema,networkSchema,promptCatalogSchema,qwenUsageSchema,loginResult,skillCatalogSchema,skillBodySchema,toolFeedbackSchema,type LoginRequest,type CockpitChange,appsSchema,cockpitSchema,sessionToolsSchema,sessionRequestsSchema,sessionTraceSchema} from "../domain/apps";
+import {aiUsageSchema,ideaFileSchema,networkSchema,promptCatalogSchema,qwenUsageSchema,loginResult,skillCatalogSchema,skillBodySchema,toolFeedbackSchema,labBatchesSchema,labBatchActionSchema,type LoginRequest,type CockpitChange,appsSchema,cockpitSchema,sessionToolsSchema,sessionRequestsSchema,sessionTraceSchema} from "../domain/apps";
 export type SkillWritePayload={action:"read"|"edit"|"import"|"copy"|"move"|"enable"|"trash"|"restore"|"drop";scope?:"user"|"project";name?:string;fromScope?:"user"|"project";fromName?:string;toScope?:"user"|"project";toName?:string;description?:string;body?:string;hidden?:boolean;sourceDir?:string;enabled?:boolean;key?:string};
 import {labConfig,type LabConfig} from "../domain/labSamples";
 import { z } from "zod";
@@ -65,6 +65,8 @@ export function createApi(getToken: () => string, request: typeof fetch = (...ar
     // 工具反馈：读列表、换开关、处理单条（采纳/忽略/重开/删除）。
     toolFeedback: (signal?:AbortSignal)=>json("/api/apps/feedback",toolFeedbackSchema,{signal}),
     toolFeedbackSet: (payload:{enabled?:boolean;action?:"accept"|"ignore"|"reopen"|"delete";id?:string;revision?:string})=>json("/api/apps/feedback",toolFeedbackSchema,{body:payload}),
+    labBatches: (signal?:AbortSignal)=>json("/api/apps/lab/batches",labBatchesSchema,{signal}),
+    labBatchAction: (payload:{action:"rate";batchId:string;attemptId:string;state:"rated"|"unrated";note?:string}|{action:"copy";batchId:string;newBatchId?:string}|{action:"cleanup";batchId:string;confirm:true})=>json("/api/apps/lab/batches",labBatchActionSchema,{body:payload}),
     skillCatalog: (cwd:string|undefined,signal?:AbortSignal)=>json(cwd?query("/api/apps/skills",{cwd}):"/api/apps/skills",skillCatalogSchema,{signal}),
     skillWrite: (payload:SkillWritePayload,cwd:string|undefined)=>json(cwd?query("/api/apps/skills",{cwd}):"/api/apps/skills",skillCatalogSchema,{body:payload}),
     skillBody: (scope:"user"|"project",name:string,cwd:string|undefined)=>json(cwd?query("/api/apps/skills",{cwd}):"/api/apps/skills",skillBodySchema,{body:{action:"read",scope,name}}),

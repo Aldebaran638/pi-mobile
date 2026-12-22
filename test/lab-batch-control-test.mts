@@ -169,6 +169,28 @@ try {
   assert.equal(resumedRecovery.attempts[1]!.phase, "done");
   assert.ok(fs.existsSync(trialPath(resumedRecovery.attempts[1]!.id)));
 
+  // 4. Crash while freezing/executing: recovery marks the unknown attempt failed without replaying it, then runs the rest.
+  const interrupted = `ctl-${suffix}-freeze`;
+  createBatch({ labRoot, batchId: interrupted, owner, mode: "mock", mockScenario: "read", limits, questions: [{ sample: "bookmarks", repeats: 2, startDirectory: startBookmarks }] });
+  const frozenCrash = claimNextAttempt(labRoot, interrupted);
+  assert.ok(frozenCrash);
+  // Reload the phase setter through the public helper, then simulate a crash after freeze started.
+  const { setAttemptPhase } = await import("../server/lab-batch.mts");
+  setAttemptPhase(labRoot, interrupted, frozenCrash.id, "freezing");
+  fs.writeFileSync(trialPath(frozenCrash.id), JSON.stringify({ id: frozenCrash.id, batchId: interrupted, status: "running", createdAt: new Date().toISOString() }));
+  const afterFreezeCrash = recoverBatch(labRoot, interrupted);
+  assert.equal(afterFreezeCrash.activeAttempt, undefined);
+  assert.equal(afterFreezeCrash.attempts[0]!.phase, "failed");
+  assert.match(afterFreezeCrash.attempts[0]!.error ?? "", /结果未知|不自动重放/);
+  const interruptedTrial = JSON.parse(fs.readFileSync(trialPath(frozenCrash.id), "utf8")) as { status: string };
+  assert.equal(interruptedTrial.status, "running", "recovery must not fabricate a delivered result");
+  const afterInterrupted = await runBatch(labRoot, interrupted);
+  assert.equal(afterInterrupted.status, "complete");
+  assert.equal(afterInterrupted.attempts.length, 2);
+  assert.equal(afterInterrupted.attempts[0]!.phase, "failed");
+  assert.equal(afterInterrupted.attempts[1]!.phase, "done");
+  assert.ok(fs.existsSync(trialPath(afterInterrupted.attempts[1]!.id)));
+
   console.log("PASS lab control: stop one then continue, stop batch withdraws pending, stop releases verified runtime, recovery never replays or pads attempts");
 } finally {
   delete process.env.PI_MOBILE_LAB_MOCK;

@@ -212,6 +212,8 @@ node --experimental-strip-types test/lab-config-test.mts
 LABCFG=$?
 node --experimental-strip-types test/lab-start-test.mts
 LABSTART=$?
+node --experimental-strip-types test/lab-storage-test.mts
+LABSTORE=$?
 node --experimental-strip-types test/host-guard-test.mts
 GUARD=$?
 node --experimental-strip-types test/network-rules-test.mts
@@ -512,6 +514,7 @@ SUITE_STAGES=(
 	"tool-fb-e2e ${TOOLFBE2E:-0}"
 	"lab-config ${LABCFG:-0}"
 	"lab-start ${LABSTART:-0}"
+	"lab-storage ${LABSTORE:-0}"
 	"host-guard ${GUARD:-0}"
 	"net-rules ${RULES:-0}"
 	"net-gateway ${GATEWAY:-0}"

@@ -55,15 +55,15 @@ try {
   const startBookmarks = makeStart("bookmarks", "start-bookmarks");
   const startSignup = makeStart("signup", "start-signup");
   const questions = [
-    { sample: "bookmarks", repeats: 2, startDirectory: startBookmarks },
-    { sample: "signup", repeats: 2, startDirectory: startSignup },
+    { sample: "bookmarks", repeats: 3, startDirectory: startBookmarks },
+    { sample: "signup", repeats: 3, startDirectory: startSignup },
   ];
 
   // Creation persists the whole plan in round-robin order and refuses bad/duplicate batches.
   const created = createBatch({ labRoot, batchId, owner, mode: "mock", mockScenario: "read", limits: { maxRequests: 10, timeoutMs: 20_000 }, questions });
-  const expectedOrder = ["bookmarks:0", "signup:0", "bookmarks:1", "signup:1"];
+  const expectedOrder = ["bookmarks:0", "signup:0", "bookmarks:1", "signup:1", "bookmarks:2", "signup:2"];
   assert.deepEqual(created.attempts.map((attempt) => `${attempt.sample}:${attempt.repeatIndex}`), expectedOrder);
-  assert.equal(new Set(created.attempts.map((attempt) => attempt.id)).size, 4);
+  assert.equal(new Set(created.attempts.map((attempt) => attempt.id)).size, 6);
   assert.ok(created.attempts.every((attempt) => attempt.phase === "preparing" && attempt.rating.state === "unrated"));
   const onDisk = JSON.parse(fs.readFileSync(path.join(labRoot, "library", "batches", `${batchId}.json`), "utf8"));
   assert.deepEqual(onDisk.attempts.map((attempt: { id: string }) => attempt.id), created.attempts.map((attempt) => attempt.id));
@@ -99,7 +99,7 @@ try {
   const finished = await runBatch(labRoot, batchId);
   assert.equal(finished.status, "complete");
   assert.equal(finished.activeAttempt, undefined);
-  assert.equal(finished.attempts.length, 4);
+  assert.equal(finished.attempts.length, 6);
   for (const attempt of finished.attempts) {
     assert.equal(attempt.phase, "done");
     assert.equal(attempt.rating.state, "unrated");
@@ -135,7 +135,7 @@ try {
   const trialsBefore = fs.readFileSync(path.join(labRoot, "library", "trials", `${firstAttempt.trialId}.json`), "utf8");
   const again = await runBatch(labRoot, batchId);
   assert.equal(again.status, "complete");
-  assert.equal(again.attempts.filter((attempt) => attempt.phase === "done").length, 4);
+  assert.equal(again.attempts.filter((attempt) => attempt.phase === "done").length, 6);
   assert.equal(fs.readFileSync(path.join(labRoot, "library", "trials", `${firstAttempt.trialId}.json`), "utf8"), trialsBefore);
   console.log("PASS lab batch: persisted round-robin attempts, claim before work, distinct phases, serial order and independent rating");
 } finally {

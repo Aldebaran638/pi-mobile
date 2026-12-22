@@ -5,3 +5,14 @@
 .lab-editor textarea.ui-input { height: auto; resize: vertical; }
 .lab-editor [role=status] { min-height: 1.5em; }
 .lab-sample summary { cursor: pointer; padding-block: var(--sp-3); }
+
+.lab-batches { display: grid; gap: var(--sp-3); margin-top: var(--sp-4); min-inline-size: 0; }
+.lab-batch-head { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.lab-batch-head h2 { margin: 0; }
+.lab-batch-head .muted { margin-inline-start: auto; }
+.lab-batch-list { display: grid; gap: var(--sp-3); max-height: 360px; overflow-y: auto; min-inline-size: 0; padding-inline-end: 4px; }
+.lab-batch-card { min-inline-size: 0; }
+.lab-attempt-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.lab-attempt { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; min-inline-size: 0; }
+.lab-attempt-name { flex: 0 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
+.lab-attempt-actions { margin-inline-start: auto; }

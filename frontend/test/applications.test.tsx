@@ -35,7 +35,7 @@ test("实验室从应用进入，可多选和查看三题，浏览不调用模�
   fireEvent.click(screen.getByRole("switch",{name:/通用检查/}));
   fireEvent.click(screen.getAllByText("复制题目")[0]!);
   expect(screen.getByText(/共 9 次/)).toBeTruthy();
-  expect(urls).toEqual(["/api/apps","/api/apps/lab"]);
+  expect(urls).toEqual(["/api/apps","/api/apps/lab","/api/apps/lab/batches"]);
 });
 function setup(apps:string[]){
   const urls:string[]=[];
@@ -43,6 +43,7 @@ function setup(apps:string[]){
     urls.push(url);
     if(url==="/api/apps")return Response.json({apps});
     if(url==="/api/apps/lab")return Response.json(initialConfig());
+    if(url==="/api/apps/lab/batches")return Response.json({batches:[],storage:{totalBytes:0,batches:{count:0,bytes:0},trials:{count:0,bytes:0,frozenBytes:0},otherBytes:0}});
     if(url==="/api/apps/cockpit")return Response.json(snapshot);
     if(url==="/api/apps/qwen")return Response.json({days:[],models:[],lastAt:null,scannedBytes:0,truncated:false});
     throw Error("unexpected request");

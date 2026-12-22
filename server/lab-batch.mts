@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { releaseTrialRuntime, startTrial, trialIdFor, TRIAL_DEFAULTS, type MockScenario, type TrialLimits, type TrialRecord, type TrialStopReason } from "./lab-run.mts";
+import { verifyStart } from "./lab-start.mts";
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 export type AttemptPhase = "preparing" | "running" | "freezing" | "checking" | "done" | "failed" | "cancelled";
@@ -29,6 +30,7 @@ export interface BatchAttempt {
   claimedAt?: string;
   finishedAt?: string;
   trialId?: string;
+  sourceAttemptId?: string;
   stopReason?: TrialStopReason;
   error?: string;
 }
@@ -52,6 +54,7 @@ export interface BatchRecord {
   status: "created" | "running" | "complete" | "stopped" | "paused";
   stopRequest?: StopRequest;
   pauseReason?: string;
+  sourceBatchId?: string;
   transitions: BatchTransition[];
   createdAt: string;
   updatedAt: string;
@@ -394,6 +397,38 @@ export async function runBatch(labRoot: string, batchId: string): Promise<BatchR
     controllers.delete(key);
     runningBatches.delete(key);
   }
+}
+
+/** Copy a finished or partial batch into a new batch that reruns the same questions, keeping provenance.
+ * The source history is untouched; any missing or tampered start blocks the copy with a clear reason. */
+export function copyBatch(labRoot: string, sourceBatchId: string, options: { newBatchId?: string; owner?: string } = {}): BatchRecord {
+  const source = readBatch(labRoot, sourceBatchId);
+  const questions = source.questions.map((question) => {
+    try {
+      const manifest = verifyStart(question.startDirectory);
+      if (manifest.question.sample !== question.sample) throw new Error("题目与起点不一致");
+    } catch (error) {
+      throw new Error(`起点不可用：${question.sample}（${error instanceof Error ? error.message : String(error)}）`);
+    }
+    return { ...question };
+  });
+  const newBatchId = options.newBatchId ?? `${sourceBatchId.slice(0, 18)}-copy-${randomUUID().slice(0, 6)}`;
+  if (fs.existsSync(batchFile(labRoot, newBatchId))) throw new Error(`批次已存在，拒绝覆盖：${newBatchId}`);
+  const created = createBatch({
+    labRoot, batchId: newBatchId, owner: options.owner ?? source.owner, mode: source.mode,
+    ...(source.mockScenario ? { mockScenario: source.mockScenario } : {}),
+    ...(source.userConfirmed !== undefined ? { userConfirmed: source.userConfirmed } : {}),
+    ...(source.egressRulesFile ? { egressRulesFile: source.egressRulesFile } : {}),
+    limits: source.limits, questions,
+  });
+  for (const attempt of created.attempts) {
+    const from = source.attempts.find((row) => row.questionIndex === attempt.questionIndex && row.repeatIndex === attempt.repeatIndex);
+    if (from) attempt.sourceAttemptId = from.id;
+  }
+  created.sourceBatchId = source.batchId;
+  touch(created);
+  writeBatchFile(labRoot, created);
+  return created;
 }
 
 export type BatchTrialRecord = TrialRecord;

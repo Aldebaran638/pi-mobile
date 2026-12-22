@@ -251,3 +251,39 @@ export const toolFeedbackItemSchema=z.object({
 export const toolFeedbackSchema=z.object({revision:z.string(), items:z.array(toolFeedbackItemSchema), enabled:z.boolean()});
 export type ToolFeedbackItem=z.infer<typeof toolFeedbackItemSchema>;
 export type ToolFeedbackPool=z.infer<typeof toolFeedbackSchema>;
+
+// 实验室批次：只读快照用于刷新/重连恢复，评价与阶段分开，复制与清理是单独动作。
+export const labAttemptSchema=z.object({
+  id:z.string(), questionIndex:z.number(), sample:z.string(), repeatIndex:z.number(), startDirectory:z.string(), skillName:z.string().optional(),
+  phase:z.enum(["preparing","running","freezing","checking","done","failed","cancelled"]),
+  rating:z.object({state:z.enum(["unrated","rated"]),note:z.string().optional(),updatedAt:z.string().optional()}),
+  claimedAt:z.string().optional(), finishedAt:z.string().optional(), trialId:z.string().optional(), sourceAttemptId:z.string().optional(),
+  stopReason:z.string().optional(), error:z.string().optional(),
+});
+export const labBatchSchema=z.object({
+  format:z.literal(1), labRoot:z.string(), batchId:z.string(), owner:z.string(), mode:z.enum(["mock","real"]),
+  mockScenario:z.string().optional(), userConfirmed:z.boolean().optional(), egressRulesFile:z.string().optional(),
+  limits:z.object({maxRequests:z.number(),maxTokens:z.number(),timeoutMs:z.number()}),
+  questions:z.array(z.object({sample:z.string(),repeats:z.number(),startDirectory:z.string(),skillName:z.string().optional()})),
+  attempts:z.array(labAttemptSchema), activeAttempt:z.string().optional(),
+  status:z.enum(["created","running","complete","stopped","paused"]),
+  stopRequest:z.object({kind:z.enum(["attempt","batch"]),attemptId:z.string().optional(),at:z.string()}).optional(),
+  pauseReason:z.string().optional(), sourceBatchId:z.string().optional(),
+  transitions:z.array(z.object({at:z.string(),attempt:z.string(),phase:z.string(),reason:z.string().optional()})),
+  createdAt:z.string(), updatedAt:z.string(),
+});
+export const labStorageSchema=z.object({
+  totalBytes:z.number(),
+  batches:z.object({count:z.number(),bytes:z.number()}),
+  trials:z.object({count:z.number(),bytes:z.number(),frozenBytes:z.number()}),
+  otherBytes:z.number(),
+});
+export const labBatchesSchema=z.object({batches:z.array(labBatchSchema),storage:labStorageSchema});
+export const labBatchActionSchema=labBatchesSchema.extend({
+  batch:labBatchSchema.optional(),
+  cleanup:z.object({removedBatch:z.string(),removedTrials:z.array(z.string()),keptShared:z.array(z.string()),freedBytes:z.number()}).optional(),
+});
+export type LabAttempt=z.infer<typeof labAttemptSchema>;
+export type LabBatch=z.infer<typeof labBatchSchema>;
+export type LabBatchesState=z.infer<typeof labBatchesSchema>;
+export type LabBatchActionState=z.infer<typeof labBatchActionSchema>;
