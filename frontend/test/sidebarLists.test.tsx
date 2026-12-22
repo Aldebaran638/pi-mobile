@@ -16,7 +16,7 @@ vi.mock("../src/store/runtime",()=>({
   send:(message:unknown)=>{sent.push(message);return true;},
 }));
 
-const {dirLabel,RecentDirs,RecentSessions,SidebarLists}=await import("../src/components/layout/SidebarLists");
+const {dirLabel,RecentDirs,RecentSessions,SidebarLists}=await import("../src/components/navigation/SidebarLists");
 const {applyRemoteAliases}=await import("../src/store/aliases");
 
 beforeEach(()=>{

@@ -2,22 +2,25 @@ import {lazy,Suspense,useCallback,useEffect,useRef,useState,type ComponentType,t
 import {api,navigate} from "../store/runtime";
 import {useAuthStore,useChatStore} from "../store/stores";
 import {targetOf} from "../domain/sessionRouter";
-import {SidebarSection} from "../components/layout/SidebarLists";
+import {SidebarSection} from "../components/navigation/SidebarLists";
 import {containerTarget} from "../domain/container";
 
 const modules=import.meta.glob<{default:ComponentType}>("./*.tsx");
+// 侧栏应用按三组分栏：工作台（每天要用的入口）/ 能力与观测（看状态与配置）/ 运维与系统（改环境）。
+type AppGroup="work"|"observe"|"ops";
+const GROUP_TITLES:Record<AppGroup,string>={work:"工作台",observe:"能力与观测",ops:"运维与系统"};
 type App=
-  | {screen:"cockpit"|"qwen"|"prompts"|"network"|"requests"|"skills";name:string;kind:"page";Page:LazyExoticComponent<ComponentType>}
-  | {screen:"container";name:string;kind:"target";target:{cwd:string;sessionFile:string}};
+  | {screen:"cockpit"|"qwen"|"prompts"|"network"|"requests"|"skills";name:string;kind:"page";Page:LazyExoticComponent<ComponentType>;group:AppGroup}
+  | {screen:"container";name:string;kind:"target";target:{cwd:string;sessionFile:string};group:AppGroup};
 const registry:App[]=[
-  {screen:"cockpit",name:"Cockpit",kind:"page",Page:lazy(modules["./Cockpit.tsx"]!)},
-  {screen:"qwen",name:"AI 用量",kind:"page",Page:lazy(modules["./AiUsage.tsx"]!)},
-  {screen:"prompts",name:"来源总览",kind:"page",Page:lazy(modules["./PromptSources.tsx"]!)},
-  {screen:"skills",name:"Skill 管理",kind:"page",Page:lazy(modules["./Skills.tsx"]!)},
-  {screen:"network",name:"网络规则",kind:"page",Page:lazy(modules["./NetworkRules.tsx"]!)},
-  {screen:"requests",name:"请求检查",kind:"page",Page:lazy(modules["./RequestInspect.tsx"]!)},
+  {screen:"cockpit",name:"Cockpit",kind:"page",Page:lazy(modules["./Cockpit.tsx"]!),group:"work"},
+  {screen:"qwen",name:"AI 用量",kind:"page",Page:lazy(modules["./AiUsage.tsx"]!),group:"observe"},
+  {screen:"prompts",name:"来源总览",kind:"page",Page:lazy(modules["./PromptSources.tsx"]!),group:"observe"},
+  {screen:"skills",name:"Skill 管理",kind:"page",Page:lazy(modules["./Skills.tsx"]!),group:"observe"},
+  {screen:"network",name:"网络规则",kind:"page",Page:lazy(modules["./NetworkRules.tsx"]!),group:"ops"},
+  {screen:"requests",name:"请求检查",kind:"page",Page:lazy(modules["./RequestInspect.tsx"]!),group:"observe"},
   // The dev container opens the normal chat screen on its own target; it never creates a host session.
-  {screen:"container",name:"开发容器",kind:"target",target:containerTarget},
+  {screen:"container",name:"开发容器",kind:"target",target:containerTarget,group:"work"},
 ];
 export interface ApplicationsState {
   apps: App[] | undefined;
@@ -74,7 +77,14 @@ export function AppLinks({apps}:Props){
       ? <button type="button" onClick={apps.retry}>{apps.failed?"加载失败 · 重试":"没有可用应用 · 重试"}</button>
       : null)
     : <>
-      {apps.apps.map(app=><button key={app.screen} onClick={()=>navigate(app.kind==="target"?{screen:"chat",target:app.target}:{screen:app.screen})}>{app.name}</button>)}
+      {(Object.keys(GROUP_TITLES) as AppGroup[]).map(group=>{
+        const list=apps.apps!.filter(app=>app.group===group);
+        if(!list.length)return null;
+        return <div className="sidebar-group" key={group}>
+          <span className="sidebar-group-title">{GROUP_TITLES[group]}</span>
+          {list.map(app=><button key={app.screen} onClick={()=>navigate(app.kind==="target"?{screen:"chat",target:app.target}:{screen:app.screen})}>{app.name}</button>)}
+        </div>;
+      })}
       {apps.failed&&<button type="button" className="sidebar-retry" onClick={apps.retry}>刷新失败 · 重试</button>}
     </>;
   if(!body)return null;

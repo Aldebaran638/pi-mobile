@@ -5,6 +5,7 @@ import type {SessionRow} from "../domain/protocol";
 import {useRequest} from "../hooks/useRequest";
 import {Icon} from "../components/common/Icon";
 import {SessionMarks} from "../components/common/SessionMarks";
+import {SessionList,Status} from "../components/navigation/SessionList";
 import "./screens.css";
 
 export function TokenScreen(){
@@ -29,9 +30,6 @@ export function HomeScreen(){
     <h2>最近使用</h2>{recents().length?<div className="row-list">{recents().map(cwd=><button key={cwd} className="nav-row" onClick={()=>navigate({screen:"sessions",cwd})}><Icon slot="ui.folder"/><span title={cwd}>{cwd}</span><Icon slot="ui.arrowRight" size={16}/></button>)}</div>:<p className="muted">还没有使用过目录。</p>}
   </main>;
 }
-function Status({loading,error}:{loading:boolean;error?:string}){
-  return loading?<p role="status"><span className="load-dot"/> 正在加载…</p>:error?<p className="error" role="alert">{error}</p>:null;
-}
 export function BrowseScreen({cwd}:{cwd?:string}){
   const loader=useCallback((signal:AbortSignal)=>api.browse(cwd??"~",signal),[cwd]);
   const {data,error,loading}=useRequest(loader);
@@ -44,35 +42,6 @@ export function BrowseScreen({cwd}:{cwd?:string}){
       {data.dirs.map(dir=><button className="nav-row" key={dir} onClick={()=>navigate({screen:"browse",cwd:`${data.path.replace(/\/$/,"")}/${dir}`})}><Icon slot="ui.folder"/><span>{dir}</span><Icon slot="ui.arrowRight" size={16}/></button>)}
     </div><div className="page-actions"><button className="ui-btn primary" onClick={()=>navigate({screen:"sessions",cwd:data.path})}>在此目录开始</button></div></>}
   </main>;
-}
-function SessionCard({row,fallback}:{row:SessionRow;fallback?:string}){
-  const live=useNavigationStore(s=>s.statuses[row.path]);
-  const active=useChatStore(s=>s.session?.sessionFile===row.path);
-  const cwd=row.cwd||fallback;
-  return <button type="button" className="nav-row session-row" data-path={row.path} aria-current={active?"page":undefined} disabled={!cwd} onClick={()=>cwd&&navigate({screen:"chat",target:{cwd,sessionFile:row.path}})}>
-    <Icon slot="ui.chat" size={16}/><span className="session-copy"><strong>{row.name||row.firstMessage.trim().replace(/\s+/g," ")||"新会话"}</strong><small>{row.messageCount} 条消息 · {new Date(row.modified).toLocaleDateString()}</small></span>
-    <SessionMarks phase={live?.phase??row.phase??(row.running?"running":row.interrupted?"interrupted":"ended")} pending={live?live.pending:row.pending}/>
-  </button>;
-}
-export function SessionList({cwd,compact=false}:{cwd?:string;compact?:boolean}){
-  const revision=useNavigationStore(s=>s.listRevision),active=useChatStore(s=>s.session);
-  const loader=useCallback((signal:AbortSignal)=>api.sessions(cwd,signal),[cwd]);
-  const {data,error,loading}=useRequest(loader,revision);
-  const rows=data?.sessions??[];
-  const live=active?.sessionFile && active.cwd && (!cwd||cwd===active.cwd) && !rows.some(row=>row.path===active.sessionFile) ? {
-    path:active.sessionFile,id:active.sessionFile,cwd:active.cwd,name:active.sessionTitle,created:new Date().toISOString(),modified:new Date().toISOString(),
-    messageCount:0,firstMessage:"",allMessagesText:"",open:true,running:active.streaming,interrupted:false,
-  }:undefined;
-  const display=live?[live,...rows]:rows;
-  const pending=useNavigationStore(s=>s.pending);
-  const connection=useAuthStore(s=>s.connection);
-  const groups=new Map<string,SessionRow[]>();
-  if(!cwd)for(const row of display){const dir=row.cwd||"未知目录";const group=groups.get(dir)??[];group.push(row);groups.set(dir,group);}
-  return <div className={compact?"sidebar-sessions":"sessions-body"}>
-    {cwd&&<div className="page-actions"><button className="ui-btn primary" disabled={pending||connection!=="online"} onClick={()=>newSession(cwd)}>新会话</button></div>}
-    <Status loading={loading} error={error}/>{data&&!display.length&&<p className="muted">这里还没有会话。</p>}
-    {cwd?<div className="row-list">{display.map(row=><SessionCard key={row.path} row={row} fallback={cwd}/>)}</div>:[...groups].map(([dir,rows])=><details className="session-group" key={dir} open={!compact}><summary>{dir} · {rows.length}</summary><div className="row-list">{rows.map(row=><SessionCard key={row.path} row={row}/>)}</div></details>)}
-  </div>;
 }
 export function SessionsScreen({cwd}:{cwd?:string}){
   return <main className="page read-width" id="screen-sessions"><h1>{cwd?"历史会话":"全部历史会话"}</h1>{cwd&&<p className="path-bar">{cwd}</p>}<SessionList cwd={cwd}/></main>;

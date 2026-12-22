@@ -18,7 +18,7 @@ vi.mock("../src/store/runtime",()=>({
 }));
 
 const {SessionMarks}=await import("../src/components/common/SessionMarks");
-const {RecentSessions}=await import("../src/components/layout/SidebarLists");
+const {RecentSessions}=await import("../src/components/navigation/SidebarLists");
 const {receive}=await import("../src/store/receive");
 const {useNavigationStore}=await import("../src/store/stores");
 

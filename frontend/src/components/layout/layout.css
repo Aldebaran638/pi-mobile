@@ -88,3 +88,11 @@
 @media (prefers-reduced-motion: reduce) { .app-shell, .app-sidebar, .drawer-scrim, .sidebar-section-body, .sidebar-caret { transition: none; } }
 
 .sidebar-recents > summary { padding: var(--sp-2) var(--sp-3); color: var(--muted); }
+/* 非聊天页阅读舞台：内容收在居中列里，宽屏不摊大饼。列宽用 --read-width 与顶栏保持一致。 */
+.page-stage { flex: 1; min-height: 0; overflow: auto; padding: var(--sp-4) var(--sp-3) calc(var(--sp-5) + var(--safe-b)); }
+.page-stage-inner { width: 100%; max-width: var(--read-width); margin-inline: auto; display: flex; flex-direction: column; gap: var(--sp-3); }
+
+/* 侧栏应用的三组分栏：组标题只做分区，不参与点击，也不抢选中态。 */
+.sidebar-group { display: flex; flex-direction: column; }
+.sidebar-group + .sidebar-group { margin-top: var(--sp-1); }
+.sidebar-group-title { padding: 6px 10px 2px; font-size: .68rem; letter-spacing: .08em; color: var(--muted); }

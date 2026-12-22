@@ -13,7 +13,7 @@ vi.mock("../src/store/runtime",()=>({
   authenticate:vi.fn(),
 }));
 
-const {SessionList}=await import("../src/screens/NavigationScreens");
+const {SessionList}=await import("../src/components/navigation/SessionList");
 
 afterEach(()=>{cleanup();vi.clearAllMocks();});
 

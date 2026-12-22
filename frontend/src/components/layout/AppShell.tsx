@@ -5,7 +5,7 @@ import {useVisualViewport} from "../../hooks/useVisualViewport";
 import {setMode,useTheme} from "../../theme/themeEngine";
 import {Icon} from "../common/Icon";
 import {IconButton} from "../../components/common/IconButton";
-import {SidebarLists} from "./SidebarLists";
+import {SidebarLists} from "../navigation/SidebarLists";
 import {PageBackdrop} from "./PageBackdrop";
 import "./layout.css";
 

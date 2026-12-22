@@ -4,9 +4,9 @@ import {setAlias,useAliasesStore} from "../../store/aliases";
 import {useChatStore,useNavigationStore} from "../../store/stores";
 import {useRequest} from "../../hooks/useRequest";
 import type {SessionRow} from "../../domain/protocol";
-import {SessionList} from "../../screens/NavigationScreens";
+import {SessionList} from "./SessionList";
 import {Icon} from "../common/Icon";
-import {IconButton} from "../../components/common/IconButton";
+import {IconButton} from "../common/IconButton";
 import {PendingDetails,SessionMarks} from "../common/SessionMarks";
 
 // 侧栏三段（自上而下）：最近会话（跨目录）、活跃目录（可起别名）、当前目录的会话。

@@ -19,7 +19,6 @@ const BASE_IMPORT_ALLOWLIST: Record<string, string[]> = {
 	"components/common/SessionMarks.tsx": ["store", "domain"],
 	"components/common/Icon.tsx": ["domain"],
 	"components/layout/AppShell.tsx": ["store", "theme", ...BUSINESS],
-	"components/layout/SidebarLists.tsx": ["store", "domain", "transport", "screens"],
 };
 
 type Rule =

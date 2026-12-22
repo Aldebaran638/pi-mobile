@@ -6,6 +6,7 @@ import {api,send} from "../../store/runtime";
 import {useChatStore,useOverlayStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
 import {ModalSheet} from "../overlays/ModalSheet";
+import {useAnimatedClose} from "../../hooks/useAnimatedClose";
 import {ScreenLayer} from "../overlays/ScreenLayer";
 import {IconButton} from "../../components/common/IconButton";
 import {TaskArchive} from "../tasks/TaskArchive";
@@ -120,11 +121,12 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
       setAppFrame({taskId,url:`/api/apps/task-app?ticket=${encodeURIComponent(ticket)}`});
     }catch(cause){setAppError(cause instanceof Error?cause.message:"打开应用失败");}
   };
+  const {closing,requestClose}=useAnimatedClose(close);
   const proposals=board.plan?board.plan.requirements:undefined;
   const title=sub==="archive"?"已归档":sub==="manage"?"清单管理":"任务清单";
   return <>
-    <ModalSheet open onClose={()=>{if(!draft)close();}} overlayClassName="task-overlay" className="task-panel" label={title} panelRef={root} tabIndex={-1}
-    onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();if(menu)setMenu(false);else if(draft)setDraft(undefined);else if(sub)setSub(undefined);else close();}}}>
+    <ModalSheet open closing={closing} onClose={()=>{if(!draft)requestClose();}} overlayClassName="task-overlay" className="task-panel" label={title} panelRef={root} tabIndex={-1}
+    onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();if(menu)setMenu(false);else if(draft)setDraft(undefined);else if(sub)setSub(undefined);else requestClose();}}}>
       <header className="task-head" ref={bar}>
         {sub&&<IconButton aria-label="返回清单" onClick={()=>setSub(undefined)}><Icon slot="ui.arrowLeft"/></IconButton>}
         <h2>{title}</h2>
