@@ -1,5 +1,5 @@
 // 工具与 Hook 页：列出真实注册的工具，启停走接口，无会话时给出提示而不是空白。
-import {cleanup,fireEvent,render,waitFor} from "@testing-library/react";
+import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
 import {afterEach,describe,expect,test,vi} from "vitest";
 
 const selectionCalls:unknown[]=[];
@@ -50,44 +50,48 @@ describe("tools screen",()=>{
 
   test("lists registered tools with their origin and activation",async()=>{
     useChatStore.setState({session:{sessionFile:"/tmp/s.jsonl",cwd:"/tmp"} as never});
-    const {findByText,getByText}=render(<Tools/>);
+    const {findByText,getByText,getByRole}=render(<Tools/>);
     expect(await findByText("bash")).toBeTruthy();
     expect(getByText("designer")).toBeTruthy();
     expect(getByText(/内置/)).toBeTruthy();
     expect(getByText(/扩展包/)).toBeTruthy();
-    expect(getByText("关闭")).toBeTruthy();
-    expect(getByText("开启")).toBeTruthy();
+    // 启停改成行内开关（原来一段文字按钮），用 switch 语义断言
+    expect(getByRole("switch",{name:"bash 启用"})).toBeTruthy();
+    expect(getByRole("switch",{name:"designer 启用"})).toBeTruthy();
   });
 
   test("an extension only shows the events it registered",async()=>{
     useChatStore.setState({session:{sessionFile:"/tmp/s.jsonl",cwd:"/tmp"} as never});
     const {findByText}=render(<Tools/>);
+    await findByText("bash");
+    fireEvent.click(screen.getByRole("button",{name:/Hook/}));
     expect(await findByText(/before_turn/)).toBeTruthy();
+    expect(await findByText("自动催促")).toBeTruthy();
   });
 
   test("mobile handlers are listed apart and carry their timing",async()=>{
     useChatStore.setState({session:{sessionFile:"/tmp/s.jsonl",cwd:"/tmp"} as never});
     const {findByText,getByText}=render(<Tools/>);
+    await findByText("bash");
+    fireEvent.click(screen.getByRole("button",{name:/Hook/}));
     expect(await findByText("自动催促")).toBeTruthy();
     expect(getByText(/会话空闲后/)).toBeTruthy();
   });
 
   test("turning a tool off calls the selection endpoint for this session",async()=>{
     useChatStore.setState({session:{sessionFile:"/tmp/s.jsonl",cwd:"/tmp"} as never});
-    const {findAllByText,findByText}=render(<Tools/>);
+    const {findByText}=render(<Tools/>);
     await findByText("bash");
-    const [firstToggle]=await findAllByText("关闭");
-    await waitFor(()=>fireEvent.click(firstToggle!));
+    fireEvent.click(screen.getByRole("switch",{name:"bash 启用"}));
     await waitFor(()=>expect(selectionCalls.length).toBe(1));
     expect(selectionCalls[0]).toMatchObject({sessionFile:"/tmp/s.jsonl",disable:["bash"]});
   });
 
   test("turning a tool on calls the selection endpoint with an enable list",async()=>{
     useChatStore.setState({session:{sessionFile:"/tmp/s.jsonl",cwd:"/tmp"} as never});
-    const {findAllByText,findByText}=render(<Tools/>);
+    const {findByText}=render(<Tools/>);
     await findByText("bash");
-    const [toggleOn]=await findAllByText("开启");
-    fireEvent.click(toggleOn!);
+    fireEvent.click(screen.getByRole("switch",{name:"designer 启用"}));
     await waitFor(()=>expect(selectionCalls.length).toBe(1));
     expect(selectionCalls[0]).toMatchObject({enable:["designer"]});
   });

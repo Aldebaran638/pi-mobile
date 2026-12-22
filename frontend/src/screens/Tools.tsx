@@ -4,6 +4,7 @@ import type {SessionToolsView} from "../domain/apps";
 import {api,navigate} from "../store/runtime";
 import {notify,useChatStore} from "../store/stores";
 import {useRequest} from "../hooks/useRequest";
+import {SegmentedControl,Switch} from "../components/common/Atoms";
 import "./screens.css";
 
 const EFFECT_LABEL:Record<string,string>={observe:"观察",rewrite:"改写",reject:"拒绝",error:"异常"};
@@ -17,6 +18,8 @@ export default function Tools({embedded=false}:{embedded?:boolean}={}){
   const load=useCallback((signal:AbortSignal)=>api.sessionTools(sessionFile,signal),[sessionFile]);
   const {data,error,loading}=useRequest<SessionToolsView>(load,revision);
   const [busy,setBusy]=useState(false);
+  // 工具、Hook、事件分三段看：一屏里五段铺开在手机上滑不到底。
+  const [tab,setTab]=useState<"tools"|"hooks"|"events">("tools");
   const toggle=async(name:string,active:boolean)=>{
     if(!sessionFile)return;
     setBusy(true);
@@ -63,21 +66,25 @@ export default function Tools({embedded=false}:{embedded?:boolean}={}){
           </p>)}
         </li>)}
       </ul>
-      <h2>工具</h2>
+      <SegmentedControl label="查看分类" value={tab} onChange={setTab} options={[
+        {value:"tools",text:"工具",count:data.tools.length},
+        {value:"hooks",text:"Hook",count:data.extensions.length+data.handlers.length},
+        {value:"events",text:"事件",count:data.events.length},
+      ]}/>
+      {tab==="tools"&&<><h2>工具</h2>
       <ul className="prompt-list">
         {data.tools.map(tool=><li key={tool.name}>
           <div className="prompt-row">
             <span className={`prompt-dot ${tool.active?"on":"off"}`} aria-hidden/>
             <span className="prompt-label">{tool.name}</span>
             <small className="muted">{tool.builtin?"内置":ORIGIN_LABEL[tool.origin]??tool.origin} · {SOURCE_LABEL[tool.scope]??tool.scope}</small>
-            <button type="button" className="ui-btn" disabled={busy} onClick={()=>void toggle(tool.name,tool.active)}>
-              {tool.active?"关闭":"开启"}
-            </button>
+            <Switch label={`${tool.name} 启用`} checked={tool.active} disabled={busy||tool.builtin&&tool.name==="mobile.restart"} onChange={()=>void toggle(tool.name,tool.active)}/>
           </div>
           <p className="muted prompt-path">{tool.sourcePath}</p>
         </li>)}
       </ul>
-      <h2>扩展</h2>
+      </>}
+      {tab==="hooks"&&<><h2>扩展</h2>
       <ul className="prompt-list">
         {data.extensions.length===0&&<li className="muted">这个会话没有加载扩展。</li>}
         {data.extensions.map(extension=><li key={extension.path}>
@@ -92,20 +99,6 @@ export default function Tools({embedded=false}:{embedded?:boolean}={}){
           </p>
         </li>)}
       </ul>
-      {data.errors.length>0&&<><h2>加载失败</h2>
-        <ul className="prompt-list">{data.errors.map(item=><li key={item.path}><p className="error">{item.path}：{item.error}</p></li>)}</ul></>}
-      <h2>最近事件</h2>
-      <p className="muted">会话实际记录的边界事件，最新的在前。没有可订阅来源的边界不会出现在这里。</p>
-      <ul className="prompt-list">
-        {data.events.length===0&&<li className="muted">还没有记录到事件。</li>}
-        {data.events.map((event,index)=><li key={`${event.at}-${index}`}>
-          <div className="prompt-row">
-            <span className="prompt-label">{BOUNDARY_LABEL[event.boundary]??event.boundary}</span>
-            <small className="muted">{EFFECT_LABEL[event.effect]??event.effect} · {event.actor}</small>
-          </div>
-          <p className="muted prompt-path">{new Date(event.at).toLocaleTimeString()} · {event.summary}</p>
-        </li>)}
-      </ul>
       <h2>Mobile 自己的处理</h2>
       <p className="muted">这些不是扩展，也不能在这里关掉；写着它们什么时候触发。</p>
       <ul className="prompt-list">
@@ -117,6 +110,21 @@ export default function Tools({embedded=false}:{embedded?:boolean}={}){
           <p className="muted prompt-path">{handler.source}</p>
         </li>)}
       </ul>
+      {data.errors.length>0&&<><h2>加载失败</h2>
+        <ul className="prompt-list">{data.errors.map(item=><li key={item.path}><p className="error">{item.path}：{item.error}</p></li>)}</ul></>}
+      </>}
+      {tab==="events"&&<><h2>最近事件</h2>
+      <p className="muted">会话实际记录的边界事件，最新的在前。没有可订阅来源的边界不会出现在这里。</p>
+      <ul className="prompt-list">
+        {data.events.length===0&&<li className="muted">还没有记录到事件。</li>}
+        {data.events.map((event,index)=><li key={`${event.at}-${index}`}>
+          <div className="prompt-row">
+            <span className="prompt-label">{BOUNDARY_LABEL[event.boundary]??event.boundary}</span>
+            <small className="muted">{EFFECT_LABEL[event.effect]??event.effect} · {event.actor}</small>
+          </div>
+          <p className="muted prompt-path">{new Date(event.at).toLocaleTimeString()} · {event.summary}</p>
+        </li>)}
+      </ul></>}
     </>}
   </>;
   if(embedded)return <div className="tools-body">{body}</div>;

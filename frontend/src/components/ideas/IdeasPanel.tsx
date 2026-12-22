@@ -7,6 +7,7 @@ import {deliver,useDelivery} from "../../store/delivery";
 import {api,send} from "../../store/runtime";
 import {notify} from "../../store/stores";
 import {Icon} from "../common/Icon";
+import {Disclosure} from "../common/Disclosure";
 import {IconButton} from "../../components/common/IconButton";
 
 export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:string;close:()=>void}){
@@ -165,8 +166,7 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
         </div></div>
       </div>;
     })}
-    {!!archived.length&&<details className="idea-archive">
-      <summary>归档 · {archived.length} 条</summary>
+    {!!archived.length&&<Disclosure className="idea-archive" summary={<span>归档 · {archived.length} 条</span>}>
       {archived.map(item=><div className="task-row is-archived" key={item.id}>
         <span className={`idea-dot ${item.archived==="accepted"?"on":"off"}`} aria-hidden/>
         <span className={`task-description${item.done?" is-done":""}`}>{item.archived==="accepted"?"已采纳":"已作废"} · {item.text}</span>
@@ -175,7 +175,7 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
           <button onClick={()=>save(items.filter(row=>row!==item))}>删除</button>
         </fieldset>
       </div>)}
-    </details>}
+    </Disclosure>}
     </div>
   </div>;
 }
