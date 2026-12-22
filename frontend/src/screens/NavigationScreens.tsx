@@ -7,6 +7,7 @@ import {Icon} from "../components/common/Icon";
 import {SessionMarks} from "../components/common/SessionMarks";
 import {SessionList,Status} from "../components/navigation/SessionList";
 import {PageStage} from "../components/layout/PageStage";
+import {KpiGrid} from "../components/common/Atoms";
 import "./screens.css";
 
 export function TokenScreen(){
@@ -22,13 +23,26 @@ export function TokenScreen(){
 }
 export function HomeScreen(){
   const session=useChatStore(s=>s.session),connection=useAuthStore(s=>s.connection);
+  // 概览卡只报真实数字：会话总数与运行中来自同一份列表，目录数来自本地最近记录。
+  const loader=useCallback((signal:AbortSignal)=>api.sessions(undefined,signal),[]);
+  const {data}=useRequest(loader);
+  const rows=data?.sessions??[];
+  const running=rows.filter(row=>row.running).length;
+  const dirs=recents();
   return <PageStage id="screen-home">
-    {/* 顶栏已经有品牌名；这里不再重复，只报连接状态（状态由色点表达）。 */}
-    <p className="home-status" role="status"><span className={`home-dot ${connection==="online"?"on":"off"}`} aria-hidden/>
-      {connection==="online"?"已连接":connection==="connecting"?"正在连接电脑…":"连接暂时中断，正在恢复…"}</p>
-    <div className="page-actions"><button className="ui-btn primary" onClick={()=>navigate({screen:"browse"})}>选择工作目录</button><button className="ui-btn" onClick={()=>navigate({screen:"sessions"})}>全部历史会话</button><button className="ui-btn" onClick={()=>navigate({screen:"ports"})}>端口转发</button></div>
-    {session?.cwd&&session.sessionFile&&<p><button className="ui-btn" onClick={()=>{if(session.cwd&&session.sessionFile)navigate({screen:"chat",target:{cwd:session.cwd,sessionFile:session.sessionFile}});}}>返回当前会话</button></p>}
-    <h2>最近使用</h2>{recents().length?<div className="row-list">{recents().map(cwd=><button key={cwd} className="nav-row" onClick={()=>navigate({screen:"sessions",cwd})}><Icon slot="ui.folder"/><span title={cwd}>{cwd}</span><Icon slot="ui.arrowRight" size={16}/></button>)}</div>:<p className="muted">还没有使用过目录。</p>}
+    <KpiGrid items={[
+      {label:"会话",value:data?rows.length:"—",hint:"全部历史会话"},
+      {label:"运行中",value:data?running:"—",hint:running?"正在出结果":"当前空闲"},
+      {label:"工作目录",value:dirs.length,hint:"最近用过"},
+      {label:"连接",value:connection==="online"?"在线":connection==="connecting"?"连接中":"断开",hint:connection==="online"?"本机服务可达":"正在恢复"},
+    ]}/>
+    <div className="page-actions">
+      <button className="ui-btn primary" onClick={()=>navigate({screen:"browse"})}>选择工作目录</button>
+      <button className="ui-btn" onClick={()=>navigate({screen:"sessions"})}>全部历史会话</button>
+      <button className="ui-btn" onClick={()=>navigate({screen:"ports"})}>端口转发</button>
+      {session?.cwd&&session.sessionFile&&<button className="ui-btn" onClick={()=>{if(session.cwd&&session.sessionFile)navigate({screen:"chat",target:{cwd:session.cwd,sessionFile:session.sessionFile}});}}>返回当前会话</button>}
+    </div>
+    <h2>最近使用</h2>{dirs.length?<div className="row-list">{dirs.map(cwd=><button key={cwd} className="nav-row" onClick={()=>navigate({screen:"sessions",cwd})}><Icon slot="ui.folder"/><span title={cwd}>{cwd}</span><Icon slot="ui.arrowRight" size={16}/></button>)}</div>:<p className="muted">还没有使用过目录。</p>}
   </PageStage>;
 }
 export function BrowseScreen({cwd}:{cwd?:string}){

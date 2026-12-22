@@ -1,12 +1,13 @@
 // 会话行渲染：侧栏与「历史会话」页共用同一套行与状态标记。
 // 放在 components/navigation/ 是为了让 layout/ 不再反向依赖 screens/。
-import {useCallback} from "react";
+import {useCallback,useState} from "react";
 import {api,navigate,newSession} from "../../store/runtime";
 import {useAuthStore,useChatStore,useNavigationStore} from "../../store/stores";
 import type {SessionRow} from "../../domain/protocol";
 import {useRequest} from "../../hooks/useRequest";
 import {Icon} from "../common/Icon";
 import {SessionMarks} from "../common/SessionMarks";
+import {SegmentedControl} from "../common/Atoms";
 
 export function Status({loading,error}:{loading:boolean;error?:string}){
   return loading?<p role="status"><span className="load-dot"/> 正在加载…</p>:error?<p className="error" role="alert">{error}</p>:null;
@@ -24,6 +25,7 @@ export function SessionCard({row,fallback}:{row:SessionRow;fallback?:string}){
 
 export function SessionList({cwd,compact=false}:{cwd?:string;compact?:boolean}){
   const revision=useNavigationStore(s=>s.listRevision),active=useChatStore(s=>s.session);
+  const [filter,setFilter]=useState<"all"|"running"|"idle">("all");
   const loader=useCallback((signal:AbortSignal)=>api.sessions(cwd,signal),[cwd]);
   const {data,error,loading}=useRequest(loader,revision);
   const rows=data?.sessions??[];
@@ -36,9 +38,16 @@ export function SessionList({cwd,compact=false}:{cwd?:string;compact?:boolean}){
   const connection=useAuthStore(s=>s.connection);
   const groups=new Map<string,SessionRow[]>();
   if(!cwd)for(const row of display){const dir=row.cwd||"未知目录";const group=groups.get(dir)??[];group.push(row);groups.set(dir,group);}
+  const shown=compact||filter==="all"?display:display.filter(row=>filter==="running"?row.running:!row.running);
+  const countOf=(kind:"all"|"running"|"idle")=>kind==="all"?display.length:display.filter(row=>kind==="running"?row.running:!row.running).length;
   return <div className={compact?"sidebar-sessions":"sessions-body"}>
     {cwd&&<div className="page-actions"><button className="ui-btn primary" disabled={pending||connection!=="online"} onClick={()=>newSession(cwd)}>新会话</button></div>}
-    <Status loading={loading} error={error}/>{data&&!display.length&&<p className="muted">这里还没有会话。</p>}
-    {cwd?<div className="row-list">{display.map(row=><SessionCard key={row.path} row={row} fallback={cwd}/>)}</div>:[...groups].map(([dir,rows])=><details className="session-group" key={dir} open={!compact}><summary>{dir} · {rows.length}</summary><div className="row-list">{rows.map(row=><SessionCard key={row.path} row={row}/>)}</div></details>)}
+    {!compact&&<SegmentedControl label="会话筛选" value={filter} onChange={setFilter} options={[
+      {value:"all",text:"全部",count:countOf("all")},
+      {value:"running",text:"运行中",count:countOf("running")},
+      {value:"idle",text:"空闲",count:countOf("idle")},
+    ]}/>}
+    <Status loading={loading} error={error}/>{data&&!display.length&&<p className="muted">这里还没有会话。</p>}{!compact&&display.length>0&&!shown.length&&<p className="muted">这一档暂时没有会话。</p>}
+    {cwd?<div className="row-list">{shown.map(row=><SessionCard key={row.path} row={row} fallback={cwd}/>)}</div>:[...groups].map(([dir,rows0])=>{const rows=rows0.filter(row=>shown.includes(row));return rows.length?<details className="session-group" key={dir} open={!compact}><summary>{dir} · {rows.length}</summary><div className="row-list">{rows.map(row=><SessionCard key={row.path} row={row}/>)}</div></details>:null;})}
   </div>;
 }
