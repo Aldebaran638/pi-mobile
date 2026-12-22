@@ -103,7 +103,7 @@ try {
   assert.equal(rawLines(help), 1, "no automatic answer or follow-up request may be sent");
   assert.ok(help.env);
   const extensions = (docker(["exec", "--user", "node", help.env.container, "ls", "/home/node/.pi/agent/extensions"]).stdout ?? "").trim();
-  assert.equal(extensions, "lab-tools.ts", "no phone approval/nudge extensions in the trial container");
+  assert.deepEqual(extensions.split("\n").sort(), ["lab-tools.ts", "lab-trace.ts"], "only lab tools and observation extension, no phone approval/nudge extensions");
   const models = JSON.parse((docker(["exec", "--user", "node", help.env.container, "cat", "/home/node/.pi/agent/models.json"]).stdout ?? "").trim());
   assert.deepEqual(Object.keys(models.providers), ["qwen-lan"]);
   assert.match(models.providers["qwen-lan"].baseUrl, /^http:\/\/127\.0\.0\.1:18992\/v1$/);

@@ -10,6 +10,7 @@ import path from "node:path";
 import { createLabEnv, type LabEnv } from "./lab-env.mts";
 import { assertLabSkillReady, labSkillCommand } from "./lab-skill.mts";
 import type { StartManifest } from "./lab-start.mts";
+import { collectTrialTrace, type TraceIndex } from "./lab-trace-store.mts";
 import { defaultRules, NetworkRules } from "./network-rules.mts";
 
 const GATEWAY_PORT = 18992;
@@ -74,6 +75,7 @@ export interface TrialRecord {
   observedModel?: { provider: string; id: string; thinkingLevel: string };
   sessionFile?: string;
   runtimeReleased?: boolean;
+  trace?: TraceIndex;
   env?: LabEnv;
   createdAt: string;
   finishedAt?: string;
@@ -196,9 +198,11 @@ function startProvider(name: string, mode: "mock" | "real", scenario: MockScenar
   }
   const proxySource = path.resolve(import.meta.dirname, "..", "containers/lab/mock/provider-proxy.mjs");
   writeContainerFile(name, "/tmp/lab-provider.mjs", fs.readFileSync(proxySource, "utf8"));
+  const rawSegment = Number(process.env.PI_LAB_TRACE_SEGMENT_BYTES ?? 65536);
+  const segmentBytes = Number.isFinite(rawSegment) && rawSegment >= 256 ? Math.floor(rawSegment) : 65536;
   must(docker([
     "exec", "-d", "--user", "node", name, "node", "/tmp/lab-provider.mjs",
-    String(GATEWAY_PORT), targetOrigin, String(limits.maxRequests), String(limits.maxTokens), mode === "real" ? "1" : "0",
+    String(GATEWAY_PORT), targetOrigin, String(limits.maxRequests), String(limits.maxTokens), mode === "real" ? "1" : "0", String(segmentBytes),
   ]), "启动模型预算网关");
   waitPort(name, GATEWAY_PORT, "模型预算网关");
   models.providers["qwen-lan"]!.baseUrl = `http://127.0.0.1:${GATEWAY_PORT}/v1`;
@@ -450,6 +454,10 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
     }
     record.env = env;
     writeRecord(input.labRoot, record);
+    writeContainerFile(env.container, "/tmp/lab-meta.json", JSON.stringify({
+      trialId: id, batchId: input.batchId, owner: input.owner, startDigest: manifest.digest,
+      sample: input.sample, repeatIndex: input.repeatIndex, limits,
+    }, null, 2));
     startProvider(env.container, input.mode, mockScenario, limits);
     if (input.signal?.aborted) throw new LabRunError("stopped", "用户停止了本次试做");
     input.onPhase?.("running");
@@ -472,6 +480,10 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
       const raw = must(docker(["exec", "--user", "node", env.container, "cat", "/tmp/lab-requests.jsonl"]), "读取模拟请求").trim().split("\n").filter(Boolean);
       if (!raw.some((line) => line.includes("\"role\":\"tool\""))) throw new LabRunError("error", "真实工具结果没有回到模型请求");
     }
+    const collected = collectTrialTrace(input.labRoot, id, env.container, {
+      batchId: input.batchId, owner: input.owner, startDigest: manifest.digest, sample: input.sample, repeatIndex: input.repeatIndex,
+    });
+    record.trace = collected.index;
     // The first normally completed final answer is the delivery boundary: stop writes, then freeze.
     input.onPhase?.("freezing");
     stopContainerPi(env.container);
@@ -499,6 +511,12 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
           else if (lastBlocked === "usage-unknown") stopReason = "unknown-usage";
         }
       } catch { /* The container may already be gone. */ }
+      try {
+        const collected = collectTrialTrace(input.labRoot, id, env.container, {
+          batchId: input.batchId, owner: input.owner, startDigest: manifest.digest, sample: input.sample, repeatIndex: input.repeatIndex,
+        });
+        record.trace = collected.index;
+      } catch { /* Observation failure must not hide the trial result. */ }
     }
     record.stopReason = stopReason;
     record.status = "failed";

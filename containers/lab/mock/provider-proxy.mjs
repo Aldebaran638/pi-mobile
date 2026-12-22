@@ -1,43 +1,108 @@
 // Loopback model gateway inside a trial container. Every provider HTTP request (including retries
-// and compaction summaries) passes through here: it enforces the request and token budgets, stops
-// new requests when usage is unknown, and records what it saw. Real runs forward through the
+// and compaction summaries) passes through here: it enforces request/token budgets, stops new
+// requests when usage is unknown, records budget events, and persists one container-side segmented
+// trace of provider and agent events with a single global sequence. Real runs forward through the
 // container's egress gateway; mock runs forward to the scripted provider on loopback.
 import http from "node:http";
 import fs from "node:fs";
+import path from "node:path";
+import { createHash } from "node:crypto";
 
 const port = Number(process.argv[2]);
 const targetOrigin = process.argv[3];
 const maxRequests = Number(process.argv[4]);
 const maxTokens = Number(process.argv[5]);
 const viaGateway = process.argv[6] === "1";
+const rawSegmentBytes = Number(process.argv[7]);
+const maxSegmentBytes = Number.isFinite(rawSegmentBytes) && rawSegmentBytes >= 256 ? Math.floor(rawSegmentBytes) : 65536;
 const eventsFile = "/tmp/lab-provider-events.jsonl";
 fs.writeFileSync(eventsFile, "");
+
+let meta = {};
+try { meta = JSON.parse(fs.readFileSync("/tmp/lab-meta.json", "utf8")); } catch { /* Metadata is optional for ad hoc probes. */ }
+
+const traceDir = "/tmp/lab-trace";
+fs.mkdirSync(traceDir, { recursive: true });
+for (const name of fs.readdirSync(traceDir)) if (/^segment-\d+\.jsonl$/.test(name)) fs.rmSync(path.join(traceDir, name), { force: true });
+let traceSeq = 0;
+let segment = 1;
+let segmentBytes = 0;
+
+function appendTrace(payload) {
+  const { seq: _seq, at: _at, ...rest } = payload;
+  const event = { seq: ++traceSeq, at: Date.now(), trialId: meta.trialId ?? null, batchId: meta.batchId ?? null, startDigest: meta.startDigest ?? null, ...rest };
+  const line = JSON.stringify(event) + "\n";
+  const bytes = Buffer.byteLength(line);
+  if (segmentBytes > 0 && segmentBytes + bytes > maxSegmentBytes) {
+    segment++;
+    segmentBytes = 0;
+  }
+  fs.appendFileSync(path.join(traceDir, `segment-${String(segment).padStart(6, "0")}.jsonl`), line);
+  segmentBytes += bytes;
+}
 
 let attempts = 0;
 let forwarded = 0;
 let blocked = 0;
 let totalTokens = 0;
 let usageUnknown = false;
+let previousHash;
+let previousRequestId;
 
 function log(event) {
   fs.appendFileSync(eventsFile, JSON.stringify({ at: Date.now(), ...event }) + "\n");
 }
 
-function reject(res, status, reason) {
+function reject(res, status, reason, requestId) {
   blocked++;
   log({ type: "blocked", reason });
+  appendTrace({ source: "provider", type: "budget_blocked", requestId, reason });
   res.writeHead(status, { "Content-Type": "application/json" });
   res.end(JSON.stringify({ error: { message: `lab_${reason.replace(/-/g, "_")}`, type: "lab_budget" } }));
 }
 
+appendTrace({ source: "proxy", type: "trace_ready", port, maxRequests, maxTokens, viaGateway, maxSegmentBytes });
+
 const server = http.createServer(async (req, res) => {
-  attempts++;
   let raw = "";
   for await (const chunk of req) raw += chunk;
-  if (attempts > maxRequests) return reject(res, 429, "request-limit");
-  if (usageUnknown) return reject(res, 429, "usage-unknown");
-  if (totalTokens >= maxTokens) return reject(res, 429, "token-limit");
+  if (req.method === "POST" && req.url === "/__lab_trace") {
+    try {
+      const payload = JSON.parse(raw);
+      if (payload && typeof payload === "object" && typeof payload.type === "string") appendTrace({ ...payload, source: "agent" });
+      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ ok: true }));
+    } catch {
+      res.writeHead(400, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "bad trace event" }));
+    }
+    return;
+  }
+  attempts++;
+  const requestId = `http-${attempts}`;
+  const bodyHash = createHash("sha256").update(raw).digest("hex");
+  const sameAsPrevious = previousHash !== undefined && previousHash === bodyHash;
+  let parsed = {};
+  try { parsed = JSON.parse(raw); } catch { /* Keep raw summary only. */ }
+  const toolNames = Array.isArray(parsed.tools) ? parsed.tools.map((tool) => tool?.function?.name ?? tool?.name).filter(Boolean) : [];
+  appendTrace({
+    source: "provider",
+    type: "provider_request",
+    requestId,
+    attempt: attempts,
+    bodyHash,
+    sameAsPrevious,
+    ...(sameAsPrevious && previousRequestId ? { linkedRequestId: previousRequestId } : {}),
+    model: typeof parsed.model === "string" ? parsed.model : "",
+    messageCount: Array.isArray(parsed.messages) ? parsed.messages.length : 0,
+    toolNames,
+    bytes: Buffer.byteLength(raw),
+  });
+  previousHash = bodyHash;
+  previousRequestId = requestId;
+  if (attempts > maxRequests) return reject(res, 429, "request-limit", requestId);
+  if (usageUnknown) return reject(res, 429, "usage-unknown", requestId);
+  if (totalTokens >= maxTokens) return reject(res, 429, "token-limit", requestId);
   forwarded++;
+  const startedAt = Date.now();
   const target = new URL(targetOrigin);
   const options = viaGateway
     ? { host: "gw", port: 3128, path: targetOrigin + req.url, method: req.method, headers: { ...req.headers, host: target.host } }
@@ -72,18 +137,22 @@ const server = http.createServer(async (req, res) => {
         if (sawUsage) {
           totalTokens += respondedUsage;
           log({ type: "response", status: responseStatus, usageKnown: true, usage: respondedUsage, totalTokens });
+          appendTrace({ source: "provider", type: "provider_response", requestId, status: responseStatus, usageKnown: true, usage: respondedUsage, totalTokens, durationMs: Date.now() - startedAt });
         } else {
           usageUnknown = true;
           log({ type: "response", status: responseStatus, usageKnown: false, totalTokens });
+          appendTrace({ source: "provider", type: "provider_response", requestId, status: responseStatus, usageKnown: false, totalTokens, durationMs: Date.now() - startedAt });
         }
       } else {
         log({ type: "response", status: responseStatus, usageKnown: false, failed: true, totalTokens });
+        appendTrace({ source: "provider", type: "provider_response", requestId, status: responseStatus, usageKnown: false, failed: true, totalTokens, durationMs: Date.now() - startedAt });
       }
     });
   });
   log({ type: "forward", attempt: attempts, forwarded });
   upstream.on("error", (error) => {
     log({ type: "error", message: error.message });
+    appendTrace({ source: "provider", type: "provider_error", requestId, message: error.message });
     if (!res.headersSent) res.writeHead(502, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ error: { message: `lab_upstream_error: ${error.message}` } }));
   });

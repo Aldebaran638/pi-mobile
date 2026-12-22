@@ -10,6 +10,7 @@ import { verifyStart } from "./lab-start.mts";
 const LAB_NAME = /^lab-[a-z0-9][a-z0-9-]{1,26}$/;
 const IMAGE = "pi-mobile-dev:1";
 const LAB_EXTENSION = path.resolve(import.meta.dirname, "..", "containers/lab/extensions/lab-tools.ts");
+const LAB_TRACE_EXTENSION = path.resolve(import.meta.dirname, "..", "containers/lab/extensions/lab-trace.ts");
 const GATEWAY_PORT = 3128;
 const OWNER_KEY = "pi-mobile.lab.owner";
 const ENV_KEY = "pi-mobile.lab.env";
@@ -142,6 +143,7 @@ export function configureLabAgent(containerName: string): void {
   must(docker(["exec", "--user", "node", containerName, "mkdir", "-p", "/home/node/.pi/agent/extensions"]), "准备扩展目录");
   must(docker(["exec", "--user", "node", containerName, "sh", "-c", "find /home/node/.pi/agent/extensions -maxdepth 1 -name 'mobile-*.ts' -delete"]), "清理手机协作扩展");
   must(docker(["cp", LAB_EXTENSION, `${containerName}:/home/node/.pi/agent/extensions/lab-tools.ts`]), "安装实验工具扩展");
+  must(docker(["cp", LAB_TRACE_EXTENSION, `${containerName}:/home/node/.pi/agent/extensions/lab-trace.ts`]), "安装实验观察扩展");
   must(docker(["exec", "--user", "root", containerName, "chown", "-R", "node:node", "/home/node/.pi/agent/extensions"]), "修正扩展归属");
 }
 
