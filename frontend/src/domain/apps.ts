@@ -113,7 +113,7 @@ export const aiUsageSchema=z.object({
   purposes:z.record(z.string(),usageTotals),
   unknown:z.object({requests:tokens,noUsage:tokens,interrupted:tokens}),
   totalKnown:usageTotals,
-  records:z.object({total:tokens,page:tokens,pageSize:tokens,items:z.array(z.object({t:tokens,file:z.string(),entry:z.string(),provider:z.string(),model:z.string(),purpose:z.string(),status:z.string(),usage:z.object({input:tokens,output:tokens,cacheRead:tokens,cacheWrite:tokens,reasoning:tokens.nullable()}).nullable()}))}),
+  records:z.object({total:tokens,page:tokens,pageSize:tokens,items:z.array(z.object({t:tokens,file:z.string(),entry:z.string().nullable(),provider:z.string(),model:z.string(),purpose:z.string(),status:z.string(),usage:z.object({input:tokens,output:tokens,cacheRead:tokens,cacheWrite:tokens,reasoning:tokens.nullable()}).nullable()}))}),
   unattributed:z.object({requests:tokens,providers:z.array(z.string()),firstAt:z.string().nullable(),lastAt:z.string().nullable()}),
 });
 export type AiUsage=z.infer<typeof aiUsageSchema>;

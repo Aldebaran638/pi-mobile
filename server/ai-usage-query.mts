@@ -103,7 +103,12 @@ export function aiUsageQuery(file: string, query: AiUsageQuery = {}, unattribute
 		purposes,
 		unknown,
 		totalKnown,
-		records: { total: filtered.length, page, pageSize, items: filtered.slice(start, start + pageSize) },
+		// 旧记录里可能没有 entry，usage 也可能缺失：这里统一补成 null，
+		// 否则前端 schema 要求字段存在，整页会判成"读取失败"。
+		records: {
+			total: filtered.length, page, pageSize,
+			items: filtered.slice(start, start + pageSize).map(record => ({ ...record, entry: record.entry ?? null, usage: record.usage ?? null })),
+		},
 		unattributed: summarizeUnattributed(unattributedFile ?? path.join(path.dirname(file), "records-unattributed.jsonl")),
 	};
 }

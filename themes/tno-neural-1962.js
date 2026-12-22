@@ -1823,6 +1823,98 @@
 					transition-duration: 0.01ms !important;
 				}
 			}
+
+			/* ---- 非聊天页机箱皮肤 ----
+			   只在页面舞台/侧栏/非聊天屏上生效：直角化与网格都是局部变量，聊天区与思考盘不受影响。 */
+			[data-theme-plugin="${ID}"] {
+				--tno-page-grid: rgba(46, 118, 122, 0.13);
+				--tno-steel: #327074;
+				--tno-bevel: inset 0 1px 0 rgba(94, 234, 212, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.55);
+			}
+			[data-theme-plugin="${ID}"][data-theme="light"] {
+				--tno-page-grid: rgba(122, 110, 86, 0.13);
+				--tno-steel: #877b62;
+				--tno-bevel: inset 0 1px 0 rgba(255, 252, 242, 0.72), inset 0 -1px 0 rgba(110, 98, 76, 0.18);
+			}
+			/* 非聊天页的形制与配色：直角机箱 + 1962 血统色板。
+			   只在页面舞台与侧栏这层子树里覆盖令牌，聊天区与思考盘仍用全局值。 */
+			[data-theme-plugin="${ID}"] .page-stage,
+			[data-theme-plugin="${ID}"] .screen,
+			[data-theme-plugin="${ID}"] .cockpit,
+			[data-theme-plugin="${ID}"] .app-sidebar {
+				--radius-sm: 0px;
+				--radius: 0px;
+				--radius-md: 0px;
+				--radius-lg: 0px;
+				--radius-pill: 0px;
+				--surface-0: #030a0c;
+				--surface-1: #09171b;
+				--surface-2: #0f2227;
+				--border: #327074;
+				--text: #d9ecea;
+				--muted: #88a9a8;
+				--accent: #5eead4;
+				--accent-soft: rgba(94, 234, 212, 0.12);
+				--green: #52f29b;
+				--yellow: #f5b971;
+				--red: #ff6b6b;
+			}
+			[data-theme-plugin="${ID}"][data-theme="light"] .page-stage,
+			[data-theme-plugin="${ID}"][data-theme="light"] .screen,
+			[data-theme-plugin="${ID}"][data-theme="light"] .cockpit,
+			[data-theme-plugin="${ID}"][data-theme="light"] .app-sidebar {
+				--surface-0: #e9e2d1;
+				--surface-1: #f1ebdd;
+				--surface-2: #e3dbc7;
+				--border: #877b62;
+				--text: #1c2422;
+				--muted: #4a5249;
+				--accent: #266150;
+				--accent-soft: rgba(38, 97, 80, 0.12);
+				--green: #1f6b47;
+				--yellow: #8c441e;
+				--red: #9f2a2a;
+			}
+			[data-theme-plugin="${ID}"] .page-stage {
+				background-image:
+					linear-gradient(to right, var(--tno-page-grid) 1px, transparent 1px),
+					linear-gradient(to bottom, var(--tno-page-grid) 1px, transparent 1px);
+				background-size: 28px 28px;
+				background-position: -1px -1px;
+			}
+			[data-theme-plugin="${ID}"] .page-stage .kpi-card,
+			[data-theme-plugin="${ID}"] .page-stage .surface,
+			[data-theme-plugin="${ID}"] .page-stage .list-row {
+				border-color: var(--tno-steel);
+			}
+			[data-theme-plugin="${ID}"] .page-stage .kpi-card {
+				border-top: 2px solid var(--accent);
+				box-shadow: var(--tno-bevel);
+			}
+			[data-theme-plugin="${ID}"] .page-stage .pill { border-color: var(--tno-steel); }
+			/* 进度条改 CRT 分段刻度：webkit 的 value 伪元素铺 5px 亮 / 2px 暗的竖纹，
+			   原生 accent-color 是整条实心，看不出"机箱刻度"的质感。 */
+			[data-theme-plugin="${ID}"] .page-stage progress,
+			[data-theme-plugin="${ID}"] .cockpit progress {
+				appearance: none;
+				-webkit-appearance: none;
+				height: 8px;
+				border: 1px solid var(--tno-steel);
+				border-radius: 0;
+				background: var(--surface-0);
+			}
+			[data-theme-plugin="${ID}"] .page-stage progress::-webkit-progress-bar,
+			[data-theme-plugin="${ID}"] .cockpit progress::-webkit-progress-bar { background: var(--surface-0); }
+			[data-theme-plugin="${ID}"] .page-stage progress::-webkit-progress-value,
+			[data-theme-plugin="${ID}"] .cockpit progress::-webkit-progress-value {
+				background-color: transparent;
+				background-image: repeating-linear-gradient(90deg, var(--accent) 0 5px, transparent 5px 7px);
+			}
+			[data-theme-plugin="${ID}"] .page-stage progress::-moz-progress-bar,
+			[data-theme-plugin="${ID}"] .cockpit progress::-moz-progress-bar {
+				background-image: repeating-linear-gradient(90deg, var(--accent) 0 5px, transparent 5px 7px);
+			}
+			[data-theme-plugin="${ID}"] .cp-heat-cell { border-radius: 0; }
 		`,
 		piMotion: {
 			// 保留：彻底锁定机身刚性，重型机械按键按压回弹
