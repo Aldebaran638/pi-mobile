@@ -235,8 +235,8 @@ export function buildLabReport(labRoot: string, batchId: string): LabReport {
     let reason: ReportReason | undefined;
     if (!delivered) {
       const stop = trial?.stopReason;
-      if (trial?.usage?.overBudget) reason = "over-limit";
-      else if (stop === "request-limit" || stop === "token-limit" || stop === "unknown-usage" || stop === "timeout" || stop === "help" || stop === "empty" || stop === "aborted" || stop === "stopped" || stop === "error") reason = stop;
+      if (stop === "request-limit" || stop === "token-limit" || stop === "unknown-usage" || stop === "timeout" || stop === "help" || stop === "empty" || stop === "aborted" || stop === "stopped" || stop === "error") reason = stop;
+      else if (trial?.usage?.overBudget) reason = "over-limit";
       else reason = "error";
     } else if (trial?.usage?.overBudget) {
       reason = "over-limit";

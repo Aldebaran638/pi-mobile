@@ -259,12 +259,15 @@ if docker info >/dev/null 2>&1; then
     LABARTIFACT=$?
     node --experimental-strip-types test/lab-check-test.mts
     LABCHECK=$?
+    node --experimental-strip-types test/lab-flow-e2e-test.mts
+    LABFLOW=$?
   else
     LABDELIVERY=0
   LABLIMITS=0
   LABTRACEREC=0
   LABARTIFACT=0
   LABCHECK=0
+  LABFLOW=0
   LABBATCH=0
   LABCONTROL=0
   LABOBSERVE=0
@@ -272,9 +275,13 @@ if docker info >/dev/null 2>&1; then
     LABTRACEREC=0
   LABARTIFACT=0
   LABCHECK=0
+  LABFLOW=0
     LABARTIFACT=0
   LABCHECK=0
+  LABFLOW=0
     LABCHECK=0
+  LABFLOW=0
+    LABFLOW=0
   fi
   node --experimental-strip-types test/container-fetch-test.mts
   CFETCH=$?
@@ -307,6 +314,7 @@ else
   LABTRACEREC=0
   LABARTIFACT=0
   LABCHECK=0
+  LABFLOW=0
   LABBATCH=0
   LABCONTROL=0
   LABOBSERVE=0
@@ -564,6 +572,7 @@ SUITE_STAGES=(
 	"lab-trace-rec ${LABTRACEREC:-0}"
 	"lab-artifact ${LABARTIFACT:-0}"
 	"lab-check ${LABCHECK:-0}"
+	"lab-flow ${LABFLOW:-0}"
 	"lab-batch ${LABBATCH:-0}"
 	"lab-control ${LABCONTROL:-0}"
 	"lab-observe ${LABOBSERVE:-0}"
