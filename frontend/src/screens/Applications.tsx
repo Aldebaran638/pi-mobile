@@ -12,9 +12,10 @@ const modules=import.meta.glob<{default:ComponentType}>("./*.tsx");
 type AppGroup="work"|"observe"|"ops";
 const GROUP_TITLES:Record<AppGroup,string>={work:"工作台",observe:"能力与观测",ops:"运维与系统"};
 type App=
-  | {screen:"cockpit"|"qwen"|"prompts"|"network"|"requests"|"skills"|"feedback";name:string;kind:"page";Page:LazyExoticComponent<ComponentType>;group:AppGroup}
+  | {screen:"cockpit"|"qwen"|"prompts"|"network"|"requests"|"skills"|"feedback"|"lab";name:string;kind:"page";Page:LazyExoticComponent<ComponentType>;group:AppGroup}
   | {screen:"container";name:string;kind:"target";target:{cwd:string;sessionFile:string};group:AppGroup};
 const registry:App[]=[
+  {screen:"lab",name:"AI 实验室",kind:"page",Page:lazy(modules["./Lab.tsx"]!),group:"work"},
   {screen:"cockpit",name:"Cockpit",kind:"page",Page:lazy(modules["./Cockpit.tsx"]!),group:"work"},
   {screen:"qwen",name:"AI 用量",kind:"page",Page:lazy(modules["./AiUsage.tsx"]!),group:"observe"},
   {screen:"prompts",name:"来源总览",kind:"page",Page:lazy(modules["./PromptSources.tsx"]!),group:"observe"},

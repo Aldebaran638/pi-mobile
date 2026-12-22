@@ -41,7 +41,7 @@ export const DEFAULT_GRANT = join(homedir(), ".cockpit-mobile", "mobile.grant");
 // Discovery stats the grant and never contacts Cockpit or opens its credential.
 export function enabledApps(mode: Mode, grantPath = process.env.PI_MOBILE_COCKPIT_GRANT ?? DEFAULT_GRANT) {
 	if (mode !== "authenticated") return [];
-	const apps = ["container", "qwen", "prompts", "network", "tools", "requests", "skills", "feedback"]; // 开发容器、本地用量、提示词来源目录、网络规则、工具与 Hook、请求检查、Skill 管理、工具反馈
+	const apps = ["container", "qwen", "prompts", "network", "tools", "requests", "skills", "feedback", "lab"];
 	return statSync(grantPath, { throwIfNoEntry: false })?.isFile() ? ["cockpit", ...apps] : apps;
 }
 

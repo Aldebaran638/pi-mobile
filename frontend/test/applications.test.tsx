@@ -9,8 +9,24 @@ const target={cwd:"/mock",sessionFile:"/mock/test.jsonl"};
 const snapshot={running:true,accounts:[{id:"sample",email:"demo@example.test",plan:"Team",membership:"active",requiresReauth:false,hourlyPercent:null,weeklyPercent:32,quotaFailed:false}]};
 function Fixture(){
   const apps=useApplications(),route=useNavigationStore(s=>s.route);
-  return <><AppLinks apps={apps}/>{["cockpit","qwen"].includes(route.screen)&&<AppPage apps={apps} screen={route.screen}/>}</>;
+  return <><AppLinks apps={apps}/>{["cockpit","qwen","lab"].includes(route.screen)&&<AppPage apps={apps} screen={route.screen}/>}</>;
 }
+test("实验室从应用进入，可多选和查看三题，浏览不调用模型",async()=>{
+  const urls=setup(["lab"]);
+  navigate({screen:"home"});render(<Fixture/>);
+  fireEvent.click(await screen.findByRole("button",{name:"AI 实验室"}));
+  await screen.findByText("书签筛选与空态");
+  expect(parseRoute(new URL(location.href))).toEqual({screen:"lab"});
+  const switches=screen.getAllByRole("switch");
+  expect(switches).toHaveLength(3);
+  fireEvent.click(switches[1]!);
+  expect(screen.getByText(/已选 2 题/)).toBeTruthy();
+  const summaries=screen.getAllByText("题面与验收");
+  for(const summary of summaries.slice(1))fireEvent.click(summary);
+  expect(document.querySelectorAll("details.lab-sample[open]")).toHaveLength(3);
+  for(const pattern of [/恢复四条/,/林溪仍在/,/渡口排在花市前/])expect(screen.getByText(pattern)).toBeTruthy();
+  expect(urls).toEqual(["/api/apps"]);
+});
 function setup(apps:string[]){
   const urls:string[]=[];
   vi.stubGlobal("fetch",async (url:string)=>{
