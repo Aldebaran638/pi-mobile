@@ -6,7 +6,7 @@ import {useAuthStore,useChatStore,useNavigationStore} from "../../store/stores";
 import type {SessionRow} from "../../domain/protocol";
 import {useRequest} from "../../hooks/useRequest";
 import {Icon} from "../common/Icon";
-import {SessionMarks} from "../common/SessionMarks";
+import {SessionMarks} from "../chat/SessionMarks";
 import {SegmentedControl} from "../common/Atoms";
 
 export function Status({loading,error}:{loading:boolean;error?:string}){

@@ -9,6 +9,8 @@ import {notify} from "../store/stores";
 import {useChatStore,useNavigationStore} from "../store/stores";
 import Tools from "./Tools";
 import "./screens.css";
+import {Button,Input} from "../components/common/Controls";
+import {StatusDot} from "../components/common/Status";
 
 const LAYER_LABEL:Record<Source["layer"],string>={"system":"系统正文",tools:"工具声明",messages:"额外消息"};
 const SCOPE_LABEL:Record<string,string>={"pi":"Pi","global":"全局","project":"项目","session":"会话","mode":"模式"};
@@ -54,23 +56,23 @@ export default function PromptSources(){
       <p>这里列出影响每次请求的内容，按真实顺序排列。只读，打开不会发起新请求。</p>
     </header>
     <div className="prompt-layers" role="tablist" aria-label="按来源切换">
-      {(["prompts","tools"] as const).map(item=><button key={item} type="button" role="tab" aria-selected={view===item}
-        className="ui-btn" onClick={()=>setView(item)}>{item==="prompts"?"提示词":"工具与 Hook"}</button>)}
+      {(["prompts","tools"] as const).map(item=><Button key={item} type="button" role="tab" aria-selected={view===item}
+         onClick={()=>setView(item)}>{item==="prompts"?"提示词":"工具与 Hook"}</Button>)}
     </div>
     {view==="tools"?<Tools embedded/>:<>
     <div className="prompt-tools">
-      <input className="ui-input" aria-label="检索来源" placeholder="按名称或路径检索" value={query} onChange={event=>setQuery(event.target.value)}/>
+      <Input aria-label="检索来源" placeholder="按名称或路径检索" value={query} onChange={event=>setQuery(event.target.value)}/>
       <div className="prompt-layers" role="tablist" aria-label="按层级筛选">
-        {(["all","system","tools","messages"] as const).map(item=><button key={item} type="button" role="tab" aria-selected={layer===item}
-          className="ui-btn" onClick={()=>setLayer(item)}>{item==="all"?"全部":LAYER_LABEL[item]}</button>)}
+        {(["all","system","tools","messages"] as const).map(item=><Button key={item} type="button" role="tab" aria-selected={layer===item}
+           onClick={()=>setLayer(item)}>{item==="all"?"全部":LAYER_LABEL[item]}</Button>)}
       </div>
     </div>
     {error&&<p role="alert" className="error">{error}</p>}
     {loading&&<p className="muted">正在读取…</p>}
     <ul className="prompt-list">
       {shown.map(item=><li key={`${item.id}:${item.location}`}>
-        <button type="button" className="prompt-row" aria-expanded={open===item.id+item.location} onClick={()=>setOpen(current=>current===item.id+item.location?undefined:item.id+item.location)}>
-          <span className={`prompt-dot ${item.present?"on":"off"}`} aria-hidden/>
+        <Button type="button" className="prompt-row" aria-expanded={open===item.id+item.location} onClick={()=>setOpen(current=>current===item.id+item.location?undefined:item.id+item.location)}>
+          <StatusDot tone={item.present?"ok":"muted"}/>
           <span className="prompt-label">{item.label}</span>
           {/* 层级已经由上面的筛选表达，这里只留作用域与状态，否则窄屏会把名称挤成两行。 */}
           <small className="muted">{SCOPE_LABEL[item.scope]??item.scope}</small>
@@ -78,25 +80,25 @@ export default function PromptSources(){
           {item.shadowedBy&&<small className="prompt-tag warn">被取代</small>}
           {item.conflict&&<small className="prompt-tag warn">冲突</small>}
           {!item.present&&<small className="prompt-tag">不存在</small>}
-        </button>
+        </Button>
         <CollapsePanel open={open===item.id+item.location}><div className="prompt-detail">
           <p className="muted">{item.location}</p>
           {item.shadowedBy&&<p role="note">已被 {item.shadowedBy} 取代，此项不生效。</p>}
           {item.conflict&&<p role="note">{item.conflict}</p>}
           {item.text?<pre className="prompt-text">{item.text}</pre>:<p className="muted">{item.present?"该来源由代码持有，这里只报告位置。":"文件当前不存在。"}</p>}
           {item.editable&&item.present&&<>
-            <textarea className="ui-input prompt-editor" aria-label={`编辑 ${item.label} 源文件`} rows={6}
+            <textarea className="prompt-editor" aria-label={`编辑 ${item.label} 源文件`} rows={6}
               value={draft?.id===item.id?draft.text:item.text??""}
               onChange={event=>setDraft({id:item.id,text:event.target.value})}/>
-            <button type="button" className="ui-btn primary" disabled={busy}
+            <Button type="button" variant="primary" disabled={busy}
               onClick={()=>void write({layer:"global",id:item.id,action:"edit-source",text:draft?.id===item.id?draft.text:item.text??""})}>
               保存源文件
-            </button>
+            </Button>
             <p className="muted">保存会改这个文件本身，不写入任何层；代码持有的说明不在这里改。</p>
             {data?.sourceHistory.filter(row=>row.id===item.id).slice(0,3).map(row=><div key={row.at}>
               <p className="muted">{new Date(row.at).toLocaleString()} · {row.actor==="restore"?"恢复":"你"} 改过</p>
-              <button type="button" className="ui-btn" disabled={busy}
-                onClick={()=>void write({layer:"global",id:item.id,action:"restore-source",at:row.at})}>恢复此版本</button>
+              <Button type="button"  disabled={busy}
+                onClick={()=>void write({layer:"global",id:item.id,action:"restore-source",at:row.at})}>恢复此版本</Button>
             </div>)}
           </>}
         </div></CollapsePanel>
@@ -113,26 +115,26 @@ export default function PromptSources(){
           const rows=data.history.filter(row=>row.id===item.id).slice(0,5);
           const layers=Object.keys(item.entries) as ("global"|"project")[];
           return <li key={item.id}>
-            <button type="button" className="prompt-row" aria-expanded={expanded}
+            <Button type="button" className="prompt-row" aria-expanded={expanded}
               onClick={()=>setOpenSetting(expanded?undefined:item.id)}>
-              <span className={`prompt-dot ${item.resolved.disabled?"off":"on"}`} aria-hidden/>
+              <StatusDot tone={item.resolved.disabled?"muted":"ok"}/>
               <span className="prompt-label">{item.label}</span>
               <small className="muted">{KIND_LABEL[item.kind]}</small>
               <small className="muted">{item.resolved.summary}</small>
-            </button>
+            </Button>
             <CollapsePanel open={expanded}><div className="prompt-detail">
               {item.text&&<pre className="prompt-text">{item.text}</pre>}
-              {layers.map(layer=><button key={layer} type="button" className="ui-btn" disabled={busy}
+              {layers.map(layer=><Button key={layer} type="button"  disabled={busy}
                 onClick={()=>void write({layer,id:item.id,mode:"revoke",expect:item.entries[layer]})}>
                 {layer==="global"?"撤销个人全局":"撤销项目"}（回到默认）
-              </button>)}
+              </Button>)}
               <p className="muted">最近改动</p>
               {rows.map(row=><div key={row.at}>
                 <p className="muted">{new Date(row.at).toLocaleString()} · {ACTOR[row.actor]??row.actor} · {row.after?row.after.mode:"撤销"}</p>
                 {row.diff.removed.slice(0,4).map((line,index)=><p key={`r${index}`} className="prompt-diff del">- {line}</p>)}
                 {row.diff.added.slice(0,4).map((line,index)=><p key={`a${index}`} className="prompt-diff add">+ {line}</p>)}
-                <button type="button" className="ui-btn" disabled={busy}
-                  onClick={()=>void write({layer:layerOf(row.file),id:item.id,action:"restore",at:row.at})}>恢复此版本</button>
+                <Button type="button"  disabled={busy}
+                  onClick={()=>void write({layer:layerOf(row.file),id:item.id,action:"restore",at:row.at})}>恢复此版本</Button>
               </div>)}
               {!rows.length&&<p className="muted">还没有改动记录。</p>}
             </div></CollapsePanel>

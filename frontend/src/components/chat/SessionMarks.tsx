@@ -2,6 +2,7 @@
 // Both slots are always rendered so a flip never changes the row's height or shifts its text.
 import {useState} from "react";
 import type {SessionPending,SessionPhase} from "../../domain/protocol";
+import {StatusBadge,StatusDot,type StatusTone} from "../common/Status";
 
 export function PendingDetails({pending}:{pending?:SessionPending}){
   const [open,setOpen]=useState(false);
@@ -18,6 +19,7 @@ export function PendingDetails({pending}:{pending?:SessionPending}){
 
 const PHASE_LABEL:Record<SessionPhase,string>={running:"正在运行",ended:"已结束",interrupted:"异常中断"};
 const PHASE_TEXT:Record<SessionPhase,string>={running:"运行中",ended:"已结束",interrupted:"中断"};
+const PHASE_TONE:Record<SessionPhase,StatusTone>={running:"ok",ended:"muted",interrupted:"err"};
 
 function waiting(pending?:SessionPending):number{
   if(!pending)return 0;
@@ -28,7 +30,8 @@ function waiting(pending?:SessionPending):number{
 export function SessionMarks({phase,pending,hideBadge=false}:{phase:SessionPhase;pending?:SessionPending;hideBadge?:boolean}){
   const count=waiting(pending);
   return <span className="row-marks">
-    {!hideBadge&&count>0&&<span className="row-pending" role="status" aria-label={`待处理 ${count} 项`}>{count>99?"99+":count}</span>}
-    <span className={`row-phase ${phase}`} role="status" aria-label={PHASE_LABEL[phase]}>{PHASE_TEXT[phase]}</span>
+    <StatusDot tone={PHASE_TONE[phase]} pulse={phase==="running"} label={PHASE_LABEL[phase]}/>
+    {!hideBadge&&count>0&&<StatusBadge tone="warn" className="row-pending" label={`待处理 ${count} 项`}>{count>99?"99+":count}</StatusBadge>}
+    <StatusBadge tone={PHASE_TONE[phase]} className={`row-phase ${phase}`} label={PHASE_LABEL[phase]} role="status">{PHASE_TEXT[phase]}</StatusBadge>
   </span>;
 }

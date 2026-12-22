@@ -1924,6 +1924,18 @@
 				background-image: repeating-linear-gradient(90deg, var(--accent) 0 5px, transparent 5px 7px);
 			}
 			[data-theme-plugin="${ID}"] .cp-heat-cell { border-radius: 0; }
+			/* 统一状态零件与导航条目的 1962 形制：方块色点、细框方章、侧栏当前项竖条 */
+			[data-theme-plugin="${ID}"] .ui-dot,
+			[data-theme-plugin="${ID}"] .ui-badge,
+			[data-theme-plugin="${ID}"] .nav-item,
+			[data-theme-plugin="${ID}"] .ui-custom-module { border-radius: 0; }
+			[data-theme-plugin="${ID}"] .ui-dot { width: 7px; height: 7px; }
+			[data-theme-plugin="${ID}"] .page-stage .ui-badge,
+			[data-theme-plugin="${ID}"] .page-stage .ui-custom-module { border-color: var(--tno-steel); }
+			[data-theme-plugin="${ID}"] .app-sidebar .nav-item.active {
+				box-shadow: inset 3px 0 0 var(--accent);
+				background: var(--surface-2);
+			}
 		`,
 		piMotion: {
 			// 保留：彻底锁定机身刚性，重型机械按键按压回弹

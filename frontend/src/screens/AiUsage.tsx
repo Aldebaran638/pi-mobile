@@ -3,6 +3,8 @@ import Heatmap,{buildYear,buildRecords} from "../components/usage/Heatmap";
 import {useRequest} from "../hooks/useRequest";
 import {api} from "../store/runtime";
 import "./cockpit.css";
+import {Button,Input} from "../components/common/Controls";
+import {CustomModule} from "../components/common/CustomModule";
 
 const compact=(value:number)=>{
   if(value>=1e9)return `${(value/1e9).toFixed(2)}B`;
@@ -80,17 +82,17 @@ export default function AiUsageScreen(){
     <div className="cp-box">
       {/* 这是写操作（补录历史），与下面的筛选（只查）分开放在一处并写清作用 */}
       <div className="cp-row"><strong>筛选</strong>
-        <button className="ui-btn" disabled={backfilling||loading} onClick={backfill} title="把能确认来源的历史调用补录进来">{backfilling?"补录中…":"补录历史"}</button>
+        <Button disabled={backfilling||loading} onClick={backfill} title="把能确认来源的历史调用补录进来">{backfilling?"补录中…":"补录历史"}</Button>
       </div>
-      <label className="cp-filter">从<input type="date" value={range.from} onChange={e=>setRange(r=>({...r,from:e.target.value}))}/></label>
-      <label className="cp-filter">到<input type="date" value={range.to} onChange={e=>setRange(r=>({...r,to:e.target.value}))}/></label>
+      <label className="cp-filter">从<Input type="date" value={range.from} onChange={e=>setRange(r=>({...r,from:e.target.value}))}/></label>
+      <label className="cp-filter">到<Input type="date" value={range.to} onChange={e=>setRange(r=>({...r,to:e.target.value}))}/></label>
       <label className="cp-filter">服务商<select value={provider} onChange={e=>{setProvider(e.target.value);setModel("");}}>
         <option value="">全部</option>{(data?.models.map(m=>m.provider)??[]).filter((p,i,a)=>a.indexOf(p)===i).map(p=><option key={p} value={p}>{p}</option>)}</select></label>
       <label className="cp-filter">模型<select value={model} onChange={e=>setModel(e.target.value)}>
         <option value="">全部</option>{(data?.models.filter(m=>!provider||m.provider===provider).map(m=>m.model)??[]).filter((p,i,a)=>a.indexOf(p)===i).map(p=><option key={p} value={p}>{p}</option>)}</select></label>
     </div>
     {loading&&!data&&<p role="status">正在统计…</p>}
-    {error!==undefined&&<div role="alert">无法读取用量。<button className="ui-btn" onClick={()=>trigger(n=>n+1)}>重试</button></div>}
+    {error!==undefined&&<div role="alert">无法读取用量。<Button onClick={()=>trigger(n=>n+1)}>重试</Button></div>}
     {data&&known&&<>
       <div className="cp-box cp-overview"><div className="cp-row"><strong>{range.from||range.to?"这一范围":"全部记录"}· 已知用量</strong>
         <span className="cp-muted">{data.coverage.lastAt?`最近一次 ${data.coverage.lastAt.slice(0,16).replace("T"," ")}`:"暂无记录"}</span></div>
@@ -110,16 +112,13 @@ export default function AiUsageScreen(){
       {chips.length>0&&<div className="cp-chips">
         {chips.map(item=>{const [label,w]=item;return <div key={label} className="cp-chip"><dt>{label}</dt><dd>{compact(w.total)}</dd><span className="cp-muted">{w.requests} 次调用</span></div>;})}
       </div>}
-      <div className="cp-box"><div className="cp-row"><strong>{year} 年打卡</strong>
-        <div className="cp-metric">
-          {years.map(y=><button key={y} type="button" aria-pressed={y===year} onClick={()=>setYear(y)}>{y}</button>)}
-        </div></div>
-        <div className="cp-metric">
-          <button type="button" aria-pressed={metric==="total"} onClick={()=>setMetric("total")}>Token</button>
-          <button type="button" aria-pressed={metric==="requests"} onClick={()=>setMetric("requests")}>请求</button>
-        </div>
+      <CustomModule registryId="usage-heatmap" title={`${year} 年打卡`} subtitle="点一天看当天详情，再点同一天收起" action={<div className="cp-metric">
+          {years.map(y=><Button key={y} aria-pressed={y===year} onClick={()=>setYear(y)}>{y}</Button>)}
+          <Button aria-pressed={metric==="total"} onClick={()=>setMetric("total")}>Token</Button>
+          <Button aria-pressed={metric==="requests"} onClick={()=>setMetric("requests")}>请求</Button>
+        </div>}>
         {yearData&&<Heatmap weeks={weeks} metric={metric} onPick={pick} selected={picked}/>}
-      </div>
+      </CustomModule>
       {records&&<div className="cp-box cp-records"><strong>个人纪录</strong>
         <dl className="cp-grid">
           <div><dt>当前连续</dt><dd>{records.currentStreak} 天</dd></div>
@@ -131,7 +130,7 @@ export default function AiUsageScreen(){
         {records.topModel&&<p className="cp-meta">最常用模型 {records.topModel.provider}/{records.topModel.model}（{compact(records.topModel.total)} Token）</p>}
       </div>}
       {picked&&dayData&&<div className="cp-box"><div className="cp-row"><strong>{picked} 详情</strong>
-        <button type="button" className="ui-btn" onClick={()=>setPicked(null)}>收起这一天</button></div>
+        <Button type="button"  onClick={()=>setPicked(null)}>收起这一天</Button></div>
         {dayData.hours.some(h=>h.requests>0)?dayData.hours.filter(h=>h.requests>0).map(h=>(
           <div key={h.hour} className="cp-usage"><span>{String(h.hour).padStart(2,"0")}:00</span>
             <progress aria-label={`${h.hour} 点请求 ${h.requests}`} max={Math.max(1,...dayData.hours.map(x=>x.requests))} value={h.requests}/>

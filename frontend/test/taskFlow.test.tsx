@@ -1,6 +1,6 @@
 // 流程图节点：状态画在节点上（与任务面板同一个点），不是靠文字说明。
 import {cleanup,fireEvent,render} from "@testing-library/react";
-import {afterEach,expect,test,vi} from "vitest";
+import {afterEach,expect,test} from "vitest";
 import {dependencyGraph} from "../src/domain/taskGraph";
 import {TaskFlow} from "../src/components/tasks/TaskFlow";
 import type {Task} from "../src/domain/taskBoard";

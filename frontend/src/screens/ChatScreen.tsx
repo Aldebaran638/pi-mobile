@@ -3,7 +3,7 @@ import {navigate,send} from "../store/runtime";
 import {useChatStore,useOverlayStore} from "../store/stores";
 import {QuestionBar,SessionInbox} from "../components/inbox/SessionInbox";
 import {TerminalPanel} from "../components/terminal/TerminalPanel";
-import {Appearance,NavToggle} from "../components/layout/AppShell";
+import {Appearance,NavToggle} from "../components/navigation/AppChrome";
 import {ChatFlow} from "../components/chat/ChatFlow";
 import {TaskModeBar} from "../components/chat/TaskModeBar";
 import {Composer} from "../components/composer/Composer";

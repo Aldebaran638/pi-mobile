@@ -6,6 +6,8 @@ import {notify,useChatStore} from "../store/stores";
 import {useRequest} from "../hooks/useRequest";
 import {SegmentedControl,Switch} from "../components/common/Atoms";
 import "./screens.css";
+import {Button} from "../components/common/Controls";
+import {StatusDot} from "../components/common/Status";
 
 const EFFECT_LABEL:Record<string,string>={observe:"观察",rewrite:"改写",reject:"拒绝",error:"异常"};
 const BOUNDARY_LABEL:Record<string,string>={input:"输入","session-start":"会话启动",context:"上下文",send:"发送",response:"响应",tool:"工具",end:"结束"};
@@ -34,7 +36,7 @@ export default function Tools({embedded=false}:{embedded?:boolean}={}){
 
   if(!sessionFile){
     const empty=<div className="empty-action"><p className="muted">先打开一个会话：这里列的是那个会话实际注册的工具。</p>
-      <button type="button" className="ui-btn" onClick={()=>navigate({screen:"sessions"})}>去最近会话</button></div>;
+      <Button type="button"  onClick={()=>navigate({screen:"sessions"})}>去最近会话</Button></div>;
     if(embedded)return <div className="tools-body">{empty}</div>;
     return <section className="screen tools"><header className="screen-head"><h1>工具与 Hook</h1></header>{empty}</section>;
   }
@@ -50,14 +52,14 @@ export default function Tools({embedded=false}:{embedded?:boolean}={}){
         {data.skills&&data.skills.skills.length===0&&<li className="muted">这个会话还没有发现 Skill。</li>}
         {data.skills?.skills.map(skill=><li key={`${skill.scope}-${skill.filePath}`}>
           <div className="prompt-row">
-            <span className={`prompt-dot ${skill.disabled?"off":"on"}`} aria-hidden/>
+            <StatusDot tone={skill.disabled?"muted":"ok"}/>
             <span className="prompt-label">{skill.name}</span>
             <small className="muted">
               {SOURCE_LABEL[skill.scope]??skill.scope}
               {skill.hidden?" · 模型不可自行调用":""}
               {skill.disabled?" · 本会话已停用":""}
               {skill.coveredBy?" · 被同名覆盖":""}
-              {!!skill.covers?.length?` · 覆盖 ${skill.covers.length} 个同名`:""}
+              {skill.covers?.length?` · 覆盖 ${skill.covers.length} 个同名`:""}
             </small>
           </div>
           <p className="muted prompt-path">{skill.description}</p>
@@ -75,7 +77,7 @@ export default function Tools({embedded=false}:{embedded?:boolean}={}){
       <ul className="prompt-list">
         {data.tools.map(tool=><li key={tool.name}>
           <div className="prompt-row">
-            <span className={`prompt-dot ${tool.active?"on":"off"}`} aria-hidden/>
+            <StatusDot tone={tool.active?"ok":"muted"}/>
             <span className="prompt-label">{tool.name}</span>
             <small className="muted">{tool.builtin?"内置":ORIGIN_LABEL[tool.origin]??tool.origin} · {SOURCE_LABEL[tool.scope]??tool.scope}</small>
             <Switch label={`${tool.name} 启用`} checked={tool.active} disabled={busy||tool.builtin&&tool.name==="mobile.restart"} onChange={()=>void toggle(tool.name,tool.active)}/>

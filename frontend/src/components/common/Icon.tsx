@@ -1,6 +1,5 @@
 import {createElement, type ReactNode, type CSSProperties} from "react";
 import {useTheme} from "../../theme/themeEngine";
-import {object} from "../../domain/chatModel";
 
 const tagNames=new Set(["svg","g","path","rect","circle","ellipse","line","polyline","polygon","defs","linearGradient","radialGradient","stop","mask","clipPath","span"]);
 const camel:Record<string,string>={class:"className","stroke-width":"strokeWidth","stroke-linecap":"strokeLinecap","stroke-linejoin":"strokeLinejoin","stroke-dasharray":"strokeDasharray","stroke-dashoffset":"strokeDashoffset","fill-rule":"fillRule","clip-rule":"clipRule","stroke-opacity":"strokeOpacity","fill-opacity":"fillOpacity","stop-color":"stopColor","stop-opacity":"stopOpacity","clip-path":"clipPath"};
@@ -36,8 +35,10 @@ export function Glyph({markup,size=20,view=24,className="ic",pi=false,stroke=1.8
     {pi?<><g>{parts}</g><circle className="pi-spark" cx="24" cy="7.5" r="0" opacity="0" fill="var(--pi-spark)" stroke="none"/></>:parts}
   </svg>;
 }
-export function Icon({slot,...props}:{slot:string;size?:number;view?:number;className?:string;pi?:boolean;stroke?:number}){
-  const icons=useTheme(s=>s.active.icons);
-  const value=slot.split(".").reduce<unknown>((value,key)=>object(value)?.[key],icons);
+// 图标表由调用方传入（默认取当前主题插件的图标表）；底座只负责按统一尺寸与描边绘制 SVG。
+export function Icon({slot,icons,...props}:{slot:string;icons?:Record<string,unknown>;size?:number;view?:number;className?:string;pi?:boolean;stroke?:number}){
+  const active=useTheme(s=>s.active.icons);
+  const source=icons??(active as Record<string,unknown>);
+  const value=slot.split(".").reduce<unknown>((node,key)=>node&&typeof node==="object"?(node as Record<string,unknown>)[key]:undefined,source);
   return typeof value==="string"?<Glyph markup={value} {...props}/>:null;
 }

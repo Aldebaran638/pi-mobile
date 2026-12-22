@@ -1,7 +1,7 @@
 // 任务面板：标题栏就是全部状态（进度数字、自动推进、更多），下面只有两段（需求/已完成）。
 // 归档与清单管理是二级视图，靠标题旁的返回箭头回去；灵感不在这里，它有自己的页。
 import {useEffect,useRef,useState} from "react";
-import type {Task,TaskBoard,TaskChange} from "../../domain/taskBoard";
+import type {TaskBoard,TaskChange} from "../../domain/taskBoard";
 import {api,send} from "../../store/runtime";
 import {useChatStore,useOverlayStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
@@ -104,7 +104,6 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
     save({kind:"start"});
   }
   const restore=(ids:string[])=>save({kind:"unarchive",ids});
-  const book=board.book;
   const openVersions=async(taskId:string)=>{
     setAppError(undefined);
     try{ setVersions({taskId,...await api.taskAppVersions(sessionFile,taskId)}); }

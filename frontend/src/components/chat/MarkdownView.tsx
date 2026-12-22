@@ -5,9 +5,9 @@ import {balanceFences,summaryMarkdown} from "../../domain/markdown";
 import {highlight,languageOf} from "../../domain/highlight";
 import {api} from "../../store/runtime";
 import {notify,useOverlayStore} from "../../store/stores";
-import {Icon} from "./Icon";
-import {IconButton} from "./IconButton";
-import './media.css';
+import {Icon} from "../common/Icon";
+import {IconButton} from "../common/IconButton";
+import '../common/media.css';
 
 const imagePattern=/\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i;
 function fileCategory(path:string){

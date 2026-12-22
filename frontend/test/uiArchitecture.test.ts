@@ -14,12 +14,11 @@ const BUSINESS = ["chat", "composer", "tasks", "ideas", "terminal", "menus", "in
 // overlays/ 只许依赖 react 与自己的样式
 const OVERLAYS_FORBIDDEN = ["store", "domain", "transport", "screens", ...BUSINESS];
 // 底座里允许保留的历史业务依赖（只减不增，新增文件不要往这里加）
-const BASE_IMPORT_ALLOWLIST: Record<string, string[]> = {
-	"components/common/MarkdownView.tsx": ["store", "domain", "transport", "chat", "composer"],
-	"components/common/SessionMarks.tsx": ["store", "domain"],
-	"components/common/Icon.tsx": ["domain"],
-	"components/layout/AppShell.tsx": ["store", "theme", ...BUSINESS],
-};
+// 底座三层（common / layout / overlays）已经清零业务依赖：这里保持空对象，新增例外就是倒退。
+const BASE_IMPORT_ALLOWLIST: Record<string, string[]> = {};
+
+// 受控逃生舱登记表：只有全 App 出现一次的特殊可视化允许使用 <CustomModule>，未登记直接拦下。
+const APPROVED_CUSTOM_MODULES = new Set<string>(["usage-heatmap", "task-dependency-flow"]);
 
 type Rule =
 	| "overlays-import"
@@ -30,7 +29,10 @@ type Rule =
 	| "backdrop-owned"
 	| "css-zindex"
 	| "css-fullscreen-overlay"
-	| "css-hardcoded-color";
+	| "css-hardcoded-color"
+	| "css-override-overlay-motion"
+	| "native-control-in-screen"
+	| "custom-module-registry";
 
 type Violation = {file: string; line: number; text: string; rule: Rule; hint: string};
 
@@ -49,6 +51,9 @@ const HINTS: Record<Rule, string> = {
 	"css-zindex": "改用 var(--z-*) 令牌",
 	"css-fullscreen-overlay": "全屏遮罩请用 overlays/ModalSheet 或 Lightbox，不要在业务 CSS 里私搭",
 	"css-hardcoded-color": "改用 var(--*) 颜色令牌",
+	"css-override-overlay-motion": "禁止在业务 CSS 里写 animation: none / transition: none 覆盖底座弹窗与浮层动效（reduced-motion 与聊天区除外）",
+	"native-control-in-screen": "非聊天业务页禁止直接裸写 <button> 或 <input>，请改用底座的 Button / Input",
+	"custom-module-registry": "未登记的 CustomModule：只有特殊可视化/定制部件才允许使用，请先加入 APPROVED_CUSTOM_MODULES",
 };
 
 const walk = (dir: string, out: string[] = []): string[] => {
@@ -98,6 +103,15 @@ function scanJsx(file: string, violations: Violation[]){
 	for (const match of text.matchAll(/(?<![A-Za-z])className\s*=\s*["'`][^"'`]*\b(pull-tray|menu-pop|pending-dialog|lightbox|overlay|toast)\b/g)){
 		push(match.index ?? 0, match[0], "native-overlay-shell");
 	}
+	// 非聊天页不许裸写原生控件：一律走 common/Controls 的 Button / Input（聊天区冻结不动）。
+	if (rel(file).startsWith("screens/") && rel(file) !== "screens/ChatScreen.tsx"){
+		for (const match of text.matchAll(/<(button|input)\b[^>]*>/g)) push(match.index ?? 0, match[0], "native-control-in-screen");
+	}
+	// 受控逃生舱必须登记，否则说明有人把整页或普通卡片塞进了 CustomModule。
+	for (const match of text.matchAll(/<CustomModule\b[^>]*>/g)){
+		const id = match[0].match(/registryId\s*=\s*["']([^"']+)["']/)?.[1];
+		if (!id || !APPROVED_CUSTOM_MODULES.has(id)) push(match.index ?? 0, match[0], "custom-module-registry");
+	}
 }
 
 function scanBackdrop(violations: Violation[]){
@@ -113,9 +127,32 @@ function scanBackdrop(violations: Violation[]){
 }
 
 // CSS 规则块：[^{}]+\{[^{}]*\} 会命中最内层块，@media 里的规则同样适用
+// 把 @media (prefers-reduced-motion…) 整块抹成空格（保留行号）：那里写 animation: none 是正确做法，不算违规。
+function blankReducedMotion(text: string){
+	let out = "";
+	let rest = text;
+	for (;;){
+		const at = rest.indexOf("@media");
+		if (at < 0){ out += rest; break; }
+		out += rest.slice(0, at);
+		rest = rest.slice(at);
+		const brace = rest.indexOf("{");
+		const head = brace < 0 ? rest : rest.slice(0, brace);
+		if (brace < 0 || !/prefers-reduced-motion/.test(head)){ out += "@"; rest = rest.slice(1); continue; }
+		let depth = 0, end = brace;
+		for (; end < rest.length; end++){
+			if (rest[end] === "{") depth++;
+			else if (rest[end] === "}"){ depth--; if (depth === 0){ end++; break; } }
+		}
+		out += rest.slice(0, end).replace(/[^\n]/g, " ");
+		rest = rest.slice(end);
+	}
+	return out;
+}
+
 function scanCss(file: string, violations: Violation[]){
 	const raw = readFileSync(file, "utf8");
-	const text = raw.replace(/\/\*[\s\S]*?\*\//g, match => match.replace(/[^\n]/g, " ")); // 注释留空行以便定位行号
+	const text = blankReducedMotion(raw.replace(/\/\*[\s\S]*?\*\//g, match => match.replace(/[^\n]/g, " "))); // 注释留空行以便定位行号
 	for (const match of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)){
 		const [whole, , body = ""] = match;
 		const index = match.index ?? 0;
@@ -125,6 +162,10 @@ function scanCss(file: string, violations: Violation[]){
 		}
 		if (/position\s*:\s*fixed/.test(body) && /inset\s*:\s*0/.test(body)) push("css-fullscreen-overlay", "position: fixed + inset: 0");
 		for (const colour of body.matchAll(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/g)) push("css-hardcoded-color", colour[0]);
+		// 业务 CSS 不许用 animation: none / transition: none 把底座弹窗与浮层动效杀掉。
+		// 聊天区与输入区是冻结红线（U742552 之前就在那里的规则），不在此规则范围内。
+		const motionOff = body.match(/\b(?:animation|transition)\s*:\s*none\b/);
+		if (motionOff && !inDir(file, "chat") && !inDir(file, "composer")) push("css-override-overlay-motion", motionOff[0]);
 	}
 }
 

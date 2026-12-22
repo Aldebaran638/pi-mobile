@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import type {LoginResult} from "../domain/apps";
 import {api} from "../store/runtime";
+import {Button,Input} from "../components/common/Controls";
 
 type Started=Extract<LoginResult,{kind:"started"}>;
 type Props={target?:{id:string;email:string};close:(message:string)=>void};
@@ -77,12 +78,12 @@ export function CockpitLogin({target,close}:Props){
     <h1>{target?"重新授权":"添加账号"}</h1>
     <div>{target?`请用 ${target.email} 登录并选择原工作区。`:"新账号不会自动加入号池。"}</div>
     {session?<>
-      <a className="ui-btn" href={session.authUrl} target="_blank" rel="noopener noreferrer">打开 Codex 官方登录页</a>
+      <a  href={session.authUrl} target="_blank" rel="noopener noreferrer">打开 Codex 官方登录页</a>
       <div>登录后返回此页。若手机提示 localhost 无法访问，请复制浏览器地址栏中的完整地址，粘贴到下方。不要发到聊天中。</div>
-      <input type="password" ref={input} aria-label="回调地址" placeholder="回调地址（可选）" autoComplete="off" spellCheck={false} maxLength={8192} disabled={busy}/>
-      <button className="ui-btn" disabled={busy} onClick={()=>void finish(session)}>完成授权</button>
-    </>:<button className="ui-btn" disabled={busy} onClick={()=>void start()}>开始官方登录</button>}
+      <Input type="password" ref={input} aria-label="回调地址" placeholder="回调地址（可选）" autoComplete="off" spellCheck={false} maxLength={8192} disabled={busy}/>
+      <Button disabled={busy} onClick={()=>void finish(session)}>完成授权</Button>
+    </>:<Button disabled={busy} onClick={()=>void start()}>开始官方登录</Button>}
     {error&&<p role="alert">{error}</p>}
-    <button className="ui-btn" disabled={busy} onClick={()=>void leave()}>取消登录</button>
+    <Button disabled={busy} onClick={()=>void leave()}>取消登录</Button>
   </section>;
 }

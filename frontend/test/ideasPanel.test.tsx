@@ -107,7 +107,7 @@ describe("灵感池已完成状态", () => {
   });
 
   test("作废用另一种标记，与采纳分得开", () => {
-    const {getAllByLabelText,getAllByText,getByText,queryByText}=mount();
+    const {getAllByText,getByText,queryByText}=mount();
     fireEvent.click(document.querySelectorAll<HTMLButtonElement>(".task-detail")[0]!);
     fireEvent.click(getAllByText("作废")[0]!);
     expect(useIdeas.getState().data?.items[0]?.archived).toBe("discarded");

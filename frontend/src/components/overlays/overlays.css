@@ -1,12 +1,13 @@
-@keyframes scrim-in { from { opacity: 0; } }
-@keyframes panel-in { from { opacity: 0; transform: translateY(var(--sp-2)) scale(.985); } }
-@keyframes sheet-in { from { opacity: 0; transform: translateY(var(--sp-4)); } }
+/* 进场只做位移：首帧就 opacity: 1，遮罩不淡入——淡入会让背后聊天页漏一帧（U742552）。 */
+@keyframes panel-in { from { transform: translateY(14px); } }
+@keyframes sheet-in { from { transform: translateY(14px); } }
 /* A blocking question animates position only: a stalled fade must never leave the sheet invisible. */
 @keyframes dock-rise { from { transform: translateY(var(--sp-4)); } }
 @keyframes toast-in { from { opacity: 0; transform: translateX(-50%) translateY(var(--sp-2)); } }
 /* 无关闭语义的全屏覆盖层（拖拽提示、沙箱页面壳）：业务 CSS 只管内容，不再自己写 fixed+inset:0 */
 .screen-layer { position: fixed; inset: 0; z-index: var(--z-overlay); }
-.overlay { animation: scrim-in var(--dur-fast) var(--ease-out-soft) backwards; position: fixed; z-index: var(--z-overlay); inset: 0; display: grid; place-items: center; padding: var(--sp-2); background: var(--overlay-scrim); }
+/* 遮罩不做入场动画：第一帧就是完整的暗幕，打开瞬间不露出背后页面。 */
+.overlay { position: fixed; z-index: var(--z-overlay); inset: 0; display: grid; place-items: center; padding: var(--sp-2); background: var(--overlay-scrim); }
 /* 面板默认皮肤用 :where() 保持零特异性：自带皮肤的业务面板（.task-panel / .session-inbox /
    .dialog-card）与 TerminalPanel 的第二段 .term-panel 规则都要能盖住它，不受打包顺序影响。 */
 :where(.term-panel) { animation: panel-in var(--dur-enter) var(--ease-out-soft) backwards; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); width: min(100%,560px); max-height: min(86dvh,740px); overflow: auto; padding: var(--sp-3); }
@@ -135,7 +136,7 @@
 .tm-input-bar { display: flex; gap: var(--sp-2); align-items: center; padding-top: var(--sp-2); }
 .tm-input-bar input { flex: 1; }
 .tm-jump { position: absolute; bottom: var(--sp-2); right: var(--sp-2); }
-.lightbox { animation: scrim-in var(--dur-fast) var(--ease-out-soft) backwards; position: fixed; inset: 0; z-index: var(--z-lightbox); display: grid; place-items: center; background: var(--lightbox-scrim); overflow: hidden; touch-action: none; }
+.lightbox { position: fixed; inset: 0; z-index: var(--z-lightbox); display: grid; place-items: center; background: var(--lightbox-scrim); overflow: hidden; touch-action: none; }
 .lightbox img { max-height: 100%; max-width: 100%; object-fit: contain; user-select: none; }
 .lightbox .icon-btn { color: var(--on-dark); }
 .lightbox-actions { position: absolute; top: calc(var(--safe-t) + var(--sp-2)); right: var(--sp-2); display: flex; gap: var(--sp-2); }

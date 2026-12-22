@@ -1,5 +1,6 @@
 // 任务行：状态点、名称、计数图标与展开后的详情。拆出来是为了让 TaskPanel 保持在 300 行以内。
 import {Icon} from "../common/Icon";
+import {CollapsePanel} from "../common/Collapse";
 import {IconButton} from "../../components/common/IconButton";
 import {api} from "../../store/runtime";
 import type {Task,TaskBoard,TaskChange} from "../../domain/taskBoard";
@@ -36,10 +37,9 @@ export function TaskRow({sessionFile,item,children,rows,history,expanded,toggle,
       </span>
       <IconButton type="button"  aria-label={`展开 ${id}`} aria-expanded={expanded} onClick={toggle}><Icon slot="ui.arrowDown" size={16}/></IconButton>
     </div>
-    {/* 展开用 0fr/1fr 过渡，不用条件渲染硬切；内容常驻，收起时高度为 0。 */}
-    {/* 收起时不挂详情：一屏上百行、每行详情都常驻就是 20 万字符，手机上滚动会发润。
+    {/* 详情走统一 CollapsePanel（0fr/1fr）；lazy 让收起行不挂内容，一屏上百行不会堆出 20 万字符。
         首次展开后才挂上，之后常驻，所以收起动画照旧。 */}
-    <div className={`task-collapse${expanded?" open":""}`} aria-hidden={!expanded}><div className="task-collapse-inner">{expanded&&<div className="task-controls">
+    <CollapsePanel open={expanded} lazy><div className="task-controls">
       {item.outcome&&<p className="task-outcome">{item.outcome}</p>}
       {item.app&&<div className="task-app-entry">
         <button type="button" className="ui-btn" onClick={()=>openApp(id)}><Icon slot="ui.doc" size={14}/>打开应用</button>
@@ -73,6 +73,6 @@ export function TaskRow({sessionFile,item,children,rows,history,expanded,toggle,
           </div>
           <details><summary>依赖</summary>{rows.filter(row=>row.id!==id).map(row=><label key={row.id} className="task-line"><input type="checkbox" checked={item.depends?.includes(row.id)??false} onChange={event=>change({kind:"dependencies",id,depends:event.target.checked?[...item.depends??[],row.id]:(item.depends??[]).filter(dep=>dep!==row.id)})}/><span className="task-description">{row.text}</span></label>)}</details>
         </>}
-      </details></div>}</div></div>
+      </details></div></CollapsePanel>
   </div>;
 }

@@ -4,6 +4,8 @@ import {useAuthStore,useChatStore} from "../store/stores";
 import {targetOf} from "../domain/sessionRouter";
 import {SidebarSection} from "../components/navigation/SidebarLists";
 import {containerTarget} from "../domain/container";
+import {Button} from "../components/common/Controls";
+import {PageStage} from "../components/layout/PageStage";
 
 const modules=import.meta.glob<{default:ComponentType}>("./*.tsx");
 // 侧栏应用按三组分栏：工作台（每天要用的入口）/ 能力与观测（看状态与配置）/ 运维与系统（改环境）。
@@ -74,7 +76,7 @@ export function AppLinks({apps}:Props){
   // 应用收进与最近会话、活跃目录同一套折叠里，默认收起，不再白占七行把目录挤下去。
   const body=!apps.apps?.length
     ? (apps.loaded
-      ? <button type="button" onClick={apps.retry}>{apps.failed?"加载失败 · 重试":"没有可用应用 · 重试"}</button>
+      ? <Button type="button" onClick={apps.retry}>{apps.failed?"加载失败 · 重试":"没有可用应用 · 重试"}</Button>
       : null)
     : <>
       {(Object.keys(GROUP_TITLES) as AppGroup[]).map(group=>{
@@ -82,10 +84,10 @@ export function AppLinks({apps}:Props){
         if(!list.length)return null;
         return <div className="sidebar-group" key={group}>
           <span className="sidebar-group-title">{GROUP_TITLES[group]}</span>
-          {list.map(app=><button key={app.screen} onClick={()=>navigate(app.kind==="target"?{screen:"chat",target:app.target}:{screen:app.screen})}>{app.name}</button>)}
+          {list.map(app=><Button key={app.screen} onClick={()=>navigate(app.kind==="target"?{screen:"chat",target:app.target}:{screen:app.screen})}>{app.name}</Button>)}
         </div>;
       })}
-      {apps.failed&&<button type="button" className="sidebar-retry" onClick={apps.retry}>刷新失败 · 重试</button>}
+      {apps.failed&&<Button type="button" className="sidebar-retry" onClick={apps.retry}>刷新失败 · 重试</Button>}
     </>;
   if(!body)return null;
   return <SidebarSection title="应用" name="apps"><nav className="sidebar-links" aria-label="应用">{body}</nav></SidebarSection>;
@@ -93,8 +95,8 @@ export function AppLinks({apps}:Props){
 export function AppPage({apps,screen}:Props&{screen:string}){
   const session=useChatStore(s=>s.session),target=session&&targetOf(session);
   const app=apps.apps?.find(row=>row.screen===screen);
-  return <main className="page read-width">
-    {target&&<button className="ui-btn" onClick={()=>navigate({screen:"chat",target})}>返回当前会话</button>}
+  return <PageStage id={`app-${screen}`} className="app-page">
+    {target&&<Button onClick={()=>navigate({screen:"chat",target})}>返回当前会话</Button>}
     {app?.kind==="page"?<Suspense fallback={<p role="status">正在加载应用…</p>}><app.Page/></Suspense>:<p role="status">{app?"应用请从侧栏打开":"应用未启用"}</p>}
-  </main>;
+  </PageStage>;
 }

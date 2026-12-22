@@ -53,3 +53,6 @@
 .cp-chip dt { font-size: 12px; color: var(--muted); }
 .cp-chip dd { font-size: 20px; font-weight: 600; margin: 0; }
 .cp-chip span { font-size: 12px; }
+
+/* 提供商账号卡片：够宽时两列并排，手机上仍单列滚动。 */
+.cp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; align-items: start; }

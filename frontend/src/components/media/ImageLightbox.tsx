@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type PointerEvent} from "react";
+import {useRef,useState,type PointerEvent} from "react";
 import {useOverlayStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
 import {IconButton} from "../../components/common/IconButton";

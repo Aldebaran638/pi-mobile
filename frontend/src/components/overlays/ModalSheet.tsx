@@ -18,9 +18,15 @@ export function ModalSheet({open, closing, onClose, className, overlayClassName,
 }){
   useEffect(() => {
     if(!open) return;
-    const onKey = (event: KeyboardEvent) => { if(event.key === "Escape" && !event.defaultPrevented) onClose(); };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    // 捕获阶段且立即停止传播：弹窗开着时 Esc 只关弹窗，不穿透到底层聊天页（会触发“停止生成”）。
+    const onKey = (event: KeyboardEvent) => {
+      if(event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      onClose();
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
   }, [open, onClose]);
   if(!open) return null;
   return <div id={id} style={style} className={`overlay${closing?" closing":""}${overlayClassName?` ${overlayClassName}`:""}`} onClick={event => { if(event.target === event.currentTarget) onClose(); }}>

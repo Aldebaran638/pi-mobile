@@ -4,6 +4,8 @@ import {useRequest} from "../hooks/useRequest";
 import {api} from "../store/runtime";
 import {CockpitLogin} from "./CockpitLogin";
 import "./cockpit.css";
+import {Button,Input} from "../components/common/Controls";
+import {StatusBadge} from "../components/common/Status";
 
 type Account=CockpitSnapshot["accounts"][number];
 const membership={active:"在池",paused:"已暂停",outside:"未入池"};
@@ -70,24 +72,26 @@ export default function Cockpit(){
   }}/>;
   return <section className="cockpit">
     <div className="cp-row"><h1>Cockpit</h1>
-      {data&&<button className="ui-btn" disabled={busy||loading} onClick={refresh}>刷新列表</button>}
+      {data&&<Button disabled={busy||loading} onClick={refresh}>刷新列表</Button>}
     </div>
     {loading&&<p role="status">正在读取账号…</p>}
     {busy&&<p role="status">正在提交…</p>}
     {syncing>0&&<p role="status">正在同步实时额度 —— 还有 {syncing} 个账号没读到…</p>}
     {!loading&&!error&&notice&&<p role="status">{notice}</p>}
-    {error!==undefined&&<div role="alert">{pending&&"操作结果未确认，请重试读取列表。"}Cockpit 暂不可用，请检查服务和主机授权。 <button className="ui-btn" onClick={refresh}>重试</button></div>}
+    {error!==undefined&&<div role="alert">{pending&&"操作结果未确认，请重试读取列表。"}Cockpit 暂不可用，请检查服务和主机授权。 <Button onClick={refresh}>重试</Button></div>}
     {data&&rows&&<>
       <Overview {...data}/>
-      <button className="ui-btn" disabled={busy||loading} onClick={()=>setLogin("new")}>添加账号</button>
+      <Button disabled={busy||loading} onClick={()=>setLogin("new")}>添加账号</Button>
       {data.accounts.length===0?<p>暂无 Codex 账号</p>:<>
-        <input type="search" aria-label="搜索邮箱" placeholder="搜索邮箱" value={query} onChange={e=>setQuery(e.target.value)}/>
+        <Input type="search" aria-label="搜索邮箱" placeholder="搜索邮箱" value={query} onChange={e=>setQuery(e.target.value)}/>
         <div className="cp-grid" role="group" aria-label="筛选账号">
-          {Object.keys(filters).map(name=><button key={name} aria-pressed={filter===name}
-            onClick={()=>setFilter(name as keyof typeof filters)}>{name}</button>)}
+          {Object.keys(filters).map(name=><Button key={name} aria-pressed={filter===name}
+            onClick={()=>setFilter(name as keyof typeof filters)}>{name}</Button>)}
         </div>
-        {rows.length===0&&<p>没有匹配的账号 <button className="ui-btn" onClick={()=>{setFilter("全部");setQuery("");}}>清除筛选</button></p>}
-        {rows.map(row=><AccountCard key={row.id} row={row} disabled={busy||loading} submit={submit} login={()=>setLogin(row)}/>)}
+        {rows.length===0&&<p>没有匹配的账号 <Button onClick={()=>{setFilter("全部");setQuery("");}}>清除筛选</Button></p>}
+        <div className="cp-cards">
+          {rows.map(row=><AccountCard key={row.id} row={row} disabled={busy||loading} submit={submit} login={()=>setLogin(row)}/>)}
+        </div>
       </>}
     </>}
   </section>;
@@ -97,7 +101,7 @@ function Overview({running,accounts}:CockpitSnapshot){
   const metrics={账号总数:accounts.length,号池成员:accounts.filter(filters.号池中).length,
     其中暂停:accounts.filter(row=>row.membership==="paused").length,需授权:accounts.filter(row=>row.requiresReauth).length};
   return <div className="cp-box cp-overview">
-    <div className="cp-row"><strong>Codex / GPT</strong><span className={running?"cp-ok":"cp-warning"}>网关{running?"运行中":"未运行"}</span></div>
+    <div className="cp-row"><strong>Codex / GPT</strong><StatusBadge tone={running?"ok":"warn"}>网关{running?"运行中":"未运行"}</StatusBadge></div>
     <dl className="cp-grid">{Object.entries(metrics).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
   </div>;
 }
@@ -106,7 +110,7 @@ function AccountCard({row,disabled,submit,login}: {login:()=>void;row:Account;di
   return <article className="cp-box">
     <strong>{row.email}</strong>
     <div className="cp-row cp-meta"><span>{row.plan||"套餐未知"} · {membership[row.membership]}</span>
-      {row.requiresReauth?<span className="cp-warning">需重新授权</span>:<span>授权正常</span>}
+      <StatusBadge tone={row.requiresReauth?"err":row.membership==="outside"?"muted":"ok"}>{row.requiresReauth?"需重新授权":"授权正常"}</StatusBadge>
     </div>
     {/* 授权失效已经在上面的红字里说了；配额读失败只是数据可能过期，用次要颜色，别两条红字挤在一起 */}
     {row.quotaFailed&&!row.requiresReauth&&<p className="cp-meta">配额读取失败，下面的百分比可能是旧的</p>}
@@ -114,13 +118,13 @@ function AccountCard({row,disabled,submit,login}: {login:()=>void;row:Account;di
     <Usage label="每周" remaining={row.weeklyPercent}/>
     <details><summary>账号详情</summary>
       <div>{row.membership==="outside"?"账号已保留，不参与号池服务。":row.membership==="paused"?"仍在号池中，已暂停服务。":"号池成员，未暂停。"}</div>
-      <div><button className="ui-btn" disabled={disabled} onClick={login}>重新授权</button></div>
+      <div><Button disabled={disabled} onClick={login}>重新授权</Button></div>
       <div>账号 ID：{row.id}</div>
       <div className="cp-row">
-        <button className="ui-btn" disabled={disabled} onClick={()=>void submit(row,"refresh")}>刷新配额</button>
+        <Button disabled={disabled} onClick={()=>void submit(row,"refresh")}>刷新配额</Button>
         {row.membership==="outside"?
-          <button className="ui-btn" disabled={disabled||row.requiresReauth} onClick={()=>void submit(row,"join")}>加入号池</button>:
-          <button className="ui-btn" disabled={disabled} onClick={()=>void submit(row,"remove")}>移出号池</button>}
+          <Button disabled={disabled||row.requiresReauth} onClick={()=>void submit(row,"join")}>加入号池</Button>:
+          <Button disabled={disabled} onClick={()=>void submit(row,"remove")}>移出号池</Button>}
       </div>
     </details>
   </article>;

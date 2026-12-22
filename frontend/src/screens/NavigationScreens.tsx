@@ -1,14 +1,13 @@
 import {useCallback,useState,type FormEvent} from "react";
-import {api,authenticate,navigate,newSession,recents} from "../store/runtime";
+import {api,authenticate,navigate,recents} from "../store/runtime";
 import {useAuthStore,useChatStore,useNavigationStore} from "../store/stores";
-import type {SessionRow} from "../domain/protocol";
 import {useRequest} from "../hooks/useRequest";
 import {Icon} from "../components/common/Icon";
-import {SessionMarks} from "../components/common/SessionMarks";
 import {SessionList,Status} from "../components/navigation/SessionList";
 import {PageStage} from "../components/layout/PageStage";
 import {KpiGrid} from "../components/common/Atoms";
 import "./screens.css";
+import {Button,Input} from "../components/common/Controls";
 
 export function TokenScreen(){
   const [token,setToken]=useState("");
@@ -16,8 +15,8 @@ export function TokenScreen(){
   const submit=(event:FormEvent)=>{event.preventDefault();authenticate(token);};
   return <main className="token-screen"><form onSubmit={submit} className="token-form">
     <div className="brand" aria-hidden="true"><Icon slot="pi" size={46} view={48} stroke={4.6}/></div><h1>π Mobile</h1><p className="muted">输入访问令牌以连接</p>
-    <label htmlFor="token-input">访问令牌</label><input id="token-input" type="password" className="ui-input" value={token} onChange={event=>setToken(event.target.value)} autoComplete="off"/>
-    <button type="submit" className="ui-btn primary" disabled={!token.trim()||connection==="connecting"}>连接</button>
+    <label htmlFor="token-input">访问令牌</label><Input id="token-input" type="password" value={token} onChange={event=>setToken(event.target.value)} autoComplete="off"/>
+    <Button type="submit" variant="primary" disabled={!token.trim()||connection==="connecting"}>连接</Button>
     {problem&&<p role="alert" className="error">{problem}</p>}
   </form></main>;
 }
@@ -41,25 +40,25 @@ export function HomeScreen(){
       {label:"连接",value:connection==="online"?"在线":connection==="connecting"?"连接中":"断开",hint:connection==="online"?"本机服务可达":"正在恢复"},
     ]}/>
     <div className="page-actions">
-      <button className="ui-btn primary" onClick={()=>navigate({screen:"browse"})}>选择工作目录</button>
-      <button className="ui-btn" onClick={()=>navigate({screen:"sessions"})}>全部历史会话</button>
-      <button className="ui-btn" onClick={()=>navigate({screen:"ports"})}>端口转发</button>
-      {session?.cwd&&session.sessionFile&&<button className="ui-btn" onClick={()=>{if(session.cwd&&session.sessionFile)navigate({screen:"chat",target:{cwd:session.cwd,sessionFile:session.sessionFile}});}}>返回当前会话</button>}
+      <Button variant="primary" onClick={()=>navigate({screen:"browse"})}>选择工作目录</Button>
+      <Button onClick={()=>navigate({screen:"sessions"})}>全部历史会话</Button>
+      <Button onClick={()=>navigate({screen:"ports"})}>端口转发</Button>
+      {session?.cwd&&session.sessionFile&&<Button onClick={()=>{if(session.cwd&&session.sessionFile)navigate({screen:"chat",target:{cwd:session.cwd,sessionFile:session.sessionFile}});}}>返回当前会话</Button>}
     </div>
-    <h2>最近使用</h2>{dirs.length?<div className="row-list">{dirs.map(cwd=><button key={cwd} className="nav-row" onClick={()=>navigate({screen:"sessions",cwd})}><Icon slot="ui.folder"/><span title={cwd}>{cwd}</span><Icon slot="ui.arrowRight" size={16}/></button>)}</div>:<p className="muted">还没有使用过目录。</p>}
+    <h2>最近使用</h2>{dirs.length?<div className="row-list">{dirs.map(cwd=><Button key={cwd} className="nav-row" onClick={()=>navigate({screen:"sessions",cwd})}><Icon slot="ui.folder"/><span title={cwd}>{cwd}</span><Icon slot="ui.arrowRight" size={16}/></Button>)}</div>:<p className="muted">还没有使用过目录。</p>}
   </PageStage>;
 }
 export function BrowseScreen({cwd}:{cwd?:string}){
   const loader=useCallback((signal:AbortSignal)=>api.browse(cwd??"~",signal),[cwd]);
   const {data,error,loading}=useRequest(loader);
   return <PageStage id="screen-browse"><h1>选择工作目录</h1><Status loading={loading} error={error}/>
-    <div className="page-actions"><button className="ui-btn root-chip" aria-haspopup="menu" onClick={()=>navigate({screen:"browse",cwd:"/mnt/c"})}>
+    <div className="page-actions"><Button className="ui-btn root-chip" aria-haspopup="menu" onClick={()=>navigate({screen:"browse",cwd:"/mnt/c"})}>
       Windows · /mnt/c<Icon slot="ui.arrowRight" size={14}/>
-    </button></div>
+    </Button></div>
     {data&&<><p className="path-bar">{data.path}</p><div className="row-list">
-      {data.parent&&<button className="nav-row" onClick={()=>navigate({screen:"browse",cwd:data.parent??"/"})}><Icon slot="ui.arrowLeft"/>上级目录</button>}
-      {data.dirs.map(dir=><button className="nav-row" key={dir} onClick={()=>navigate({screen:"browse",cwd:`${data.path.replace(/\/$/,"")}/${dir}`})}><Icon slot="ui.folder"/><span>{dir}</span><Icon slot="ui.arrowRight" size={16}/></button>)}
-    </div><div className="page-actions"><button className="ui-btn primary" onClick={()=>navigate({screen:"sessions",cwd:data.path})}>在此目录开始</button></div></>}
+      {data.parent&&<Button className="nav-row" onClick={()=>navigate({screen:"browse",cwd:data.parent??"/"})}><Icon slot="ui.arrowLeft"/>上级目录</Button>}
+      {data.dirs.map(dir=><Button className="nav-row" key={dir} onClick={()=>navigate({screen:"browse",cwd:`${data.path.replace(/\/$/,"")}/${dir}`})}><Icon slot="ui.folder"/><span>{dir}</span><Icon slot="ui.arrowRight" size={16}/></Button>)}
+    </div><div className="page-actions"><Button variant="primary" onClick={()=>navigate({screen:"sessions",cwd:data.path})}>在此目录开始</Button></div></>}
   </PageStage>;
 }
 export function SessionsScreen({cwd}:{cwd?:string}){

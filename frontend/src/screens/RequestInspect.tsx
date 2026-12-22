@@ -9,6 +9,8 @@ import {useRequest} from "../hooks/useRequest";
 import {Disclosure} from "../components/common/Disclosure";
 import "./screens.css";
 import "./requestTrace.css";
+import {Button} from "../components/common/Controls";
+import {StatusDot} from "../components/common/Status";
 
 const KIND_LABEL:Record<RequestSnapshot["kind"],string>={"preview":"预览","pre-send":"发送前","sent":"已发出"};
 // A part is either a whole payload slice (messages/tools/params) or a system-prompt source (system:<name>).
@@ -138,7 +140,7 @@ export default function RequestInspect(){
   if(!sessionFile)return <section className="screen tools"><header className="screen-head"><h1>请求检查</h1></header>
     <div className="empty-action">
       <p className="muted">先打开一个会话：这里列的是那个会话真正发出的请求。</p>
-      <button type="button" className="ui-btn" onClick={()=>navigate({screen:"sessions"})}>去最近会话</button>
+      <Button type="button"  onClick={()=>navigate({screen:"sessions"})}>去最近会话</Button>
     </div></section>;
   return <section className="screen tools">
     <header className="screen-head">
@@ -162,7 +164,7 @@ export default function RequestInspect(){
           const attempts=group.attempts;
           return <li key={group.requestId}>
             <Disclosure className="req-group" defaultOpen={index===groups.length-1} summary={<>
-              <span className={`prompt-dot on`}/>
+              <StatusDot tone="active"/>
               <span className="prompt-label">请求 {groups.length-index}</span>
               <small className="muted">{attempts.length>1?`${attempts.length} 次尝试`:"1 次尝试"} · {SOURCE_LABEL[attempts[0]?.parts[0]?.source ?? "chat"]} · {KIND_LABEL[attempts[0]?.kind ?? "pre-send"]}</small>
             </>}>
@@ -226,7 +228,7 @@ export default function RequestInspect(){
           </div>)}
         </div>
       </section>}
-      <button type="button" className="ui-btn" onClick={()=>setRevision(value=>value+1)}>刷新</button>
+      <Button type="button"  onClick={()=>setRevision(value=>value+1)}>刷新</Button>
     </>}
   </section>;
 }

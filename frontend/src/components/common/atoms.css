@@ -147,3 +147,65 @@
 .pill-on { color: var(--green); border-color: var(--green); background: var(--green-soft); }
 .pill-warn { color: var(--yellow); border-color: var(--yellow); background: var(--yellow-soft); }
 .pill-bad { color: var(--red); border-color: var(--red); background: var(--red-soft); }
+/* ---- 统一状态零件 ---- */
+.ui-dot {
+  flex: none;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--muted);
+}
+.ui-dot.is-pulse { animation: ui-dot-pulse 1.6s var(--ease-out) infinite; }
+@keyframes ui-dot-pulse { 50% { opacity: .35; } }
+.ui-dot.ui-tone-active { background: var(--accent); }
+.ui-dot.ui-tone-ok { background: var(--green); }
+.ui-dot.ui-tone-warn { background: var(--yellow); }
+.ui-dot.ui-tone-err { background: var(--red); }
+.ui-dot.ui-tone-muted { background: var(--muted); }
+
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  font-size: .72rem;
+  line-height: 1.5;
+  color: var(--muted);
+  background: var(--surface-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ui-badge.ui-tone-active { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.ui-badge.ui-tone-ok { color: var(--green); border-color: var(--green); background: var(--green-soft); }
+.ui-badge.ui-tone-warn { color: var(--yellow); border-color: var(--yellow); background: var(--yellow-soft); }
+.ui-badge.ui-tone-err { color: var(--red); border-color: var(--red); background: var(--red-soft); }
+
+/* ---- 导航分组与条目 ---- */
+.nav-group { display: grid; padding: var(--sp-2); }
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  border: 0;
+  background: none;
+  text-align: left;
+  border-radius: var(--radius-sm);
+  min-width: 0;
+  color: inherit;
+}
+.nav-item-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nav-item.active { color: var(--accent); background: var(--accent-soft); }
+@media (hover: hover) { .nav-item:hover { background: var(--surface-2); } }
+
+/* ---- 受控逃生舱外壳（CustomModule） ---- */
+.ui-custom-module { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); min-width: 0; overflow: hidden; }
+.ui-custom-head { display: flex; align-items: flex-start; gap: var(--sp-2); min-width: 0; }
+.ui-custom-titles { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.ui-custom-title { margin: 0; font-size: .9rem; font-weight: 650; }
+.ui-custom-sub { margin: 0; font-size: .76rem; color: var(--muted); }
+.ui-custom-action { flex: none; }
+.ui-custom-body { min-width: 0; overflow-x: auto; }

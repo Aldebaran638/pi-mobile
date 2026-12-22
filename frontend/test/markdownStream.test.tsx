@@ -2,7 +2,7 @@
 // 否则 react-markdown 会把代码块整棵重建（动画重播、滚动复位、闪烁）。
 import {cleanup,render} from "@testing-library/react";
 import {afterEach,expect,test} from "vitest";
-import {MarkdownView} from "../src/components/common/MarkdownView";
+import {MarkdownView} from "../src/components/chat/MarkdownView";
 
 afterEach(cleanup);
 

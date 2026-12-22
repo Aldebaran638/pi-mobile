@@ -4,7 +4,7 @@ import {readQuestionInput,saveQuestionInput,type QuestionInput} from "../../stor
 import {send} from "../../store/runtime";
 import {useChatStore,useOverlayStore} from "../../store/stores";
 import {clampLevel,permittedLevels,thinkLabel} from "../composer/ThinkPicker";
-import {MarkdownView} from "../common/MarkdownView";
+import {MarkdownView} from "../chat/MarkdownView";
 import {Icon} from "../common/Icon";
 import {IconButton} from "../../components/common/IconButton";
 import {InlineBannerSheet} from "../overlays/InlineBannerSheet";

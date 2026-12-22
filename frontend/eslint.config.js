@@ -20,6 +20,11 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
+    // 巡检器里的 page.evaluate 回调在浏览器里执行，会用到 document / window。
+    files: ["tools/check-ui-runtime.mjs"],
+    languageOptions: { globals: {...globals.node, ...globals.browser} },
+  },
+  {
     files: ["public/sw.js"],
     languageOptions: { globals: globals.serviceworker },
   },

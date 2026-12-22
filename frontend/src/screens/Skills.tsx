@@ -7,6 +7,8 @@ import {api} from "../store/runtime";
 import type {SkillWritePayload} from "../transport/apiClient";
 import {notify} from "../store/stores";
 import "./screens.css";
+import {Button,Input} from "../components/common/Controls";
+import {StatusBadge} from "../components/common/Status";
 
 const SCOPE_LABEL:Record<string,string>={user:"个人",project:"项目"};
 
@@ -51,30 +53,30 @@ export default function Skills(){
 		{loading&&<p className="muted">正在读取…</p>}
 		{state&&<>
 			<div className="skill-actions">
-				<button type="button" className="ui-btn" disabled={busy} onClick={()=>setDraft({name:"",description:"",body:"",hidden:false})}>新建 Skill</button>
-				<button type="button" className="ui-btn" disabled={busy} onClick={()=>setImportRow({name:"",sourceDir:""})}>导入</button>
+				<Button type="button"  disabled={busy} onClick={()=>setDraft({name:"",description:"",body:"",hidden:false})}>新建 Skill</Button>
+				<Button type="button"  disabled={busy} onClick={()=>setImportRow({name:"",sourceDir:""})}>导入</Button>
 			</div>
 
 			{draft&&<div className="skill-form">
 				<h2>新建 Skill</h2>
-				<label className="ui-field">名字<input className="ui-input" aria-label="Skill 名" value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label>
-				<label className="ui-field">说明<input className="ui-input" aria-label="说明" value={draft.description} onChange={e=>setDraft({...draft,description:e.target.value})}/></label>
-				<label className="ui-field">正文<textarea className="ui-input" rows={6} aria-label="正文" value={draft.body} onChange={e=>setDraft({...draft,body:e.target.value})}/></label>
-				<label className="skill-check"><input type="checkbox" aria-label="模型不可自行调用" checked={draft.hidden} onChange={e=>setDraft({...draft,hidden:e.target.checked})}/>模型不可自行调用</label>
+				<label className="ui-field">名字<Input aria-label="Skill 名" value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label>
+				<label className="ui-field">说明<Input aria-label="说明" value={draft.description} onChange={e=>setDraft({...draft,description:e.target.value})}/></label>
+				<label className="ui-field">正文<textarea rows={6} aria-label="正文" value={draft.body} onChange={e=>setDraft({...draft,body:e.target.value})}/></label>
+				<label className="skill-check"><Input type="checkbox" aria-label="模型不可自行调用" checked={draft.hidden} onChange={e=>setDraft({...draft,hidden:e.target.checked})}/>模型不可自行调用</label>
 				<div className="skill-actions">
-					<button type="button" className="ui-btn primary" disabled={busy} onClick={()=>{setDraft(null);void act({action:"edit",scope,name:draft.name,description:draft.description,body:draft.body,hidden:draft.hidden});}}>保存</button>
-					<button type="button" className="ui-btn" disabled={busy} onClick={()=>setDraft(null)}>取消</button>
+					<Button type="button" variant="primary" disabled={busy} onClick={()=>{setDraft(null);void act({action:"edit",scope,name:draft.name,description:draft.description,body:draft.body,hidden:draft.hidden});}}>保存</Button>
+					<Button type="button"  disabled={busy} onClick={()=>setDraft(null)}>取消</Button>
 				</div>
 			</div>}
 
 			{importRow&&<div className="skill-form">
 				<h2>导入 Skill</h2>
 				<p className="muted">从一个含 SKILL.md 的目录整体导入，资源和相对路径一并保留。同名会被拒。</p>
-				<label className="ui-field">导入成的名字<input className="ui-input" aria-label="导入名" value={importRow.name} onChange={e=>setImportRow({...importRow,name:e.target.value})}/></label>
-				<label className="ui-field">来源目录<input className="ui-input" aria-label="来源目录" placeholder="/path/to/skill" value={importRow.sourceDir} onChange={e=>setImportRow({...importRow,sourceDir:e.target.value})}/></label>
+				<label className="ui-field">导入成的名字<Input aria-label="导入名" value={importRow.name} onChange={e=>setImportRow({...importRow,name:e.target.value})}/></label>
+				<label className="ui-field">来源目录<Input aria-label="来源目录" placeholder="/path/to/skill" value={importRow.sourceDir} onChange={e=>setImportRow({...importRow,sourceDir:e.target.value})}/></label>
 				<div className="skill-actions">
-					<button type="button" className="ui-btn primary" disabled={busy} onClick={()=>{setImportRow(null);void act({action:"import",scope,name:importRow.name,sourceDir:importRow.sourceDir});}}>导入</button>
-					<button type="button" className="ui-btn" disabled={busy} onClick={()=>setImportRow(null)}>取消</button>
+					<Button type="button" variant="primary" disabled={busy} onClick={()=>{setImportRow(null);void act({action:"import",scope,name:importRow.name,sourceDir:importRow.sourceDir});}}>导入</Button>
+					<Button type="button"  disabled={busy} onClick={()=>setImportRow(null)}>取消</Button>
 				</div>
 			</div>}
 
@@ -85,15 +87,15 @@ export default function Skills(){
 					{state.skills.user.map(row=><li key={`user-${row.name}`}>
 						<div className="skill-line">
 							<strong>{row.name}</strong>
-							{row.hidden&&<span className="skill-badge">不自动调用</span>}
+							{row.hidden&&<StatusBadge tone="muted">不自动调用</StatusBadge>}
 							<span className="muted">{row.description}</span>
 							<Switch label={`${row.name} 启用`} checked disabled={busy} onChange={next=>void act({action:"enable",scope,name:row.name,enabled:next})}/>
 						</div>
 						<div className="skill-actions">
-							<button type="button" className="ui-btn" disabled={busy} onClick={()=>void openBody({scope,name:row.name})}>读正文</button>
-							<button type="button" className="ui-btn" disabled={busy} onClick={()=>void openEditor({name:row.name,description:row.description,hidden:row.hidden})}>编辑</button>
-							<button type="button" className="ui-btn" disabled={busy} onClick={()=>setCopyRow({fromScope:scope,fromName:row.name,toScope:scope,toName:`${row.name}-copy`})}>复制</button>
-							<button type="button" className="ui-btn" disabled={busy} onClick={()=>void act({action:"trash",scope,name:row.name})}>删除</button>
+							<Button type="button"  disabled={busy} onClick={()=>void openBody({scope,name:row.name})}>读正文</Button>
+							<Button type="button"  disabled={busy} onClick={()=>void openEditor({name:row.name,description:row.description,hidden:row.hidden})}>编辑</Button>
+							<Button type="button"  disabled={busy} onClick={()=>setCopyRow({fromScope:scope,fromName:row.name,toScope:scope,toName:`${row.name}-copy`})}>复制</Button>
+							<Button type="button"  disabled={busy} onClick={()=>void act({action:"trash",scope,name:row.name})}>删除</Button>
 						</div>
 					</li>)}
 				</ul>
@@ -117,8 +119,8 @@ export default function Skills(){
 					{state.trash.map(row=><li key={row.key}>
 						<div className="skill-line"><strong>{row.name}</strong><span className="muted">{SCOPE_LABEL[row.scope]} · {new Date(row.at).toLocaleString()}</span></div>
 						<div className="skill-actions">
-							<button type="button" className="ui-btn" disabled={busy} onClick={()=>void act({action:"restore",key:row.key})}>恢复</button>
-							<button type="button" className="ui-btn" disabled={busy} onClick={()=>void act({action:"drop",key:row.key})}>彻底删除</button>
+							<Button type="button"  disabled={busy} onClick={()=>void act({action:"restore",key:row.key})}>恢复</Button>
+							<Button type="button"  disabled={busy} onClick={()=>void act({action:"drop",key:row.key})}>彻底删除</Button>
 						</div>
 					</li>)}
 				</ul>
@@ -127,16 +129,16 @@ export default function Skills(){
 			{bodyView&&<div className="skill-form">
 				<h2>{bodyView.name} 的正文</h2>
 				{bodyView.text===undefined?<p className="muted">正在读取…</p>:<pre className="skill-body">{bodyView.text||"（空）"}</pre>}
-				<div className="skill-actions"><button type="button" className="ui-btn" onClick={()=>setBodyView(null)}>关闭</button></div>
+				<div className="skill-actions"><Button type="button"  onClick={()=>setBodyView(null)}>关闭</Button></div>
 			</div>}
 
 			{copyRow&&<div className="skill-form">
 				<h2>复制 Skill</h2>
 				<p className="muted">源保留，资源和相对路径一并带过去。</p>
-				<label className="ui-field">目标名字<input className="ui-input" aria-label="目标名字" value={copyRow.toName} onChange={e=>setCopyRow({...copyRow,toName:e.target.value})}/></label>
+				<label className="ui-field">目标名字<Input aria-label="目标名字" value={copyRow.toName} onChange={e=>setCopyRow({...copyRow,toName:e.target.value})}/></label>
 				<div className="skill-actions">
-					<button type="button" className="ui-btn primary" disabled={busy} onClick={()=>{setCopyRow(null);void act({action:"copy",fromScope:copyRow.fromScope,fromName:copyRow.fromName,toScope:copyRow.toScope,toName:copyRow.toName});}}>复制</button>
-					<button type="button" className="ui-btn" disabled={busy} onClick={()=>setCopyRow(null)}>取消</button>
+					<Button type="button" variant="primary" disabled={busy} onClick={()=>{setCopyRow(null);void act({action:"copy",fromScope:copyRow.fromScope,fromName:copyRow.fromName,toScope:copyRow.toScope,toName:copyRow.toName});}}>复制</Button>
+					<Button type="button"  disabled={busy} onClick={()=>setCopyRow(null)}>取消</Button>
 				</div>
 			</div>}
 

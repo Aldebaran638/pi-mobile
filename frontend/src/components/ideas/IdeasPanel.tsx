@@ -2,7 +2,7 @@
 // the key, so two sessions in one project share it, and the sessionFile only routes the reply back.
 import {useEffect,useRef,useState} from "react";
 import {openIdeas,storeIdeas,syncIdeas,useIdeas} from "../../store/ideas";
-import {useAuthStore,useChatStore} from "../../store/stores";
+import {useAuthStore} from "../../store/stores";
 import {deliver,useDelivery} from "../../store/delivery";
 import {api,send} from "../../store/runtime";
 import {notify} from "../../store/stores";

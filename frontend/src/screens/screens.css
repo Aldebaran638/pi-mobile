@@ -33,11 +33,8 @@
 .pending-counts { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2); color: var(--muted); font-size: .82rem; }
 .pending-counts b { color: var(--text); }
 .row-marks { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); block-size: var(--sp-4); }
-.row-pending { min-inline-size: 1.25rem; padding-inline: 5px; border-radius: var(--radius-pill); background: var(--yellow-soft); color: var(--yellow); font-size: .74rem; font-variant-numeric: tabular-nums; text-align: center; }
-.row-phase { min-width: 3em; text-align: end; font-size: .74rem; white-space: nowrap; color: var(--muted); }
-.row-phase.running { color: var(--green); }
-.row-phase.interrupted { color: var(--red); }
-.row-phase.ended { color: var(--muted); }
+.row-pending { min-inline-size: 1.25rem; justify-content: center; padding-inline: 5px; }
+.row-phase { min-width: 3em; justify-content: flex-end; }
 .session-group > summary { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 .session-group { margin-block: var(--sp-2); }
 .ports-list { padding: 0; }

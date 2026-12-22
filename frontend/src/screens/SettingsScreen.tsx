@@ -6,6 +6,7 @@ import {Icon} from "../components/common/Icon";
 import {IconButton} from "../components/common/IconButton";
 import {PageStage} from "../components/layout/PageStage";
 import "./settings.css";
+import {Button} from "../components/common/Controls";
 
 // 快捷键录制：按下组合键即回写 shortcuts.json；Esc 取消，单独按修饰键不算。
 // 和别的动作撞了就不收，提示是谁占着。
@@ -44,7 +45,7 @@ export function SettingsScreen(){
     <section className="settings-section">
       <header className="settings-head">
         <h2>快捷键</h2>
-        <button className="ui-btn" onClick={()=>{resetAllBindings();recorder.cancel();}}>恢复默认</button>
+        <Button onClick={()=>{resetAllBindings();recorder.cancel();}}>恢复默认</Button>
       </header>
       <p className="settings-note">点「录制」后按下想要的组合键。修饰键用 Ctrl / Alt / Shift，Esc 取消录制。Mac 上按 ⌘ 等同于 Ctrl。绑定写在项目的 <code>shortcuts.json</code> 里，多设备共用同一份。</p>
       {dupes.length>0&&<p className="settings-warn" role="status">{dupes.join("、")} 被多个动作占用，后触发的会盖住前一个。</p>}
@@ -61,7 +62,7 @@ export function SettingsScreen(){
               <small>{entry.hint}</small>
             </div>
             <kbd className="shortcut-key" aria-label={`${entry.name} 的当前快捷键`}>{active?"按下组合键…":value}</kbd>
-            <button className="ui-btn shortcut-record" onClick={()=>active?recorder.cancel():recorder.start(entry.id)}>{active?"取消":"录制"}</button>
+            <Button className="ui-btn shortcut-record" onClick={()=>active?recorder.cancel():recorder.start(entry.id)}>{active?"取消":"录制"}</Button>
             {/* 已经是默认值时按钮不可点，但要说清为什么 —— 一排灰按钮看着像坏了 */}
             <IconButton className="shortcut-reset" aria-label={custom?`恢复 ${entry.name} 的默认快捷键`:`${entry.name} 已经是默认快捷键`} title={custom?`恢复默认（${defaultBindings[entry.id]}）`:`已经是默认值（${defaultBindings[entry.id]}）`} disabled={!custom} onClick={()=>{
               setBinding(entry.id,defaultBindings[entry.id]);recorder.cancel();
@@ -74,7 +75,7 @@ export function SettingsScreen(){
     <section className="settings-section">
       <h2>外观</h2>
       <p className="settings-note">主题在聊天页右上角「⋯」里切换，主题插件可覆写颜色、图标、动效与滚动条。</p>
-      <button className="ui-btn" onClick={()=>navigate({screen:"home"})}>返回主页</button>
+      <Button onClick={()=>navigate({screen:"home"})}>返回主页</Button>
     </section>
   </PageStage>;
 }

@@ -6,6 +6,8 @@ import {SegmentedControl} from "../components/common/Atoms";
 import {api} from "../store/runtime";
 import {notify} from "../store/stores";
 import "./screens.css";
+import {Button,Input} from "../components/common/Controls";
+import {StatusBadge} from "../components/common/Status";
 
 const SOURCE_LABEL:Record<string,string>={
   "global-deny":"全局禁止","container-deny":"容器禁止","global-allow":"全局允许","container-allow":"容器允许","no-match":"未命中，默认拒绝",
@@ -48,7 +50,7 @@ export default function NetworkRules(){
       <p>全局层只能查看；这里只能改指定容器的放行项。被全局禁止覆盖时会被标出来。</p>
     </header>
     <label className="ui-field">容器
-      <input className="ui-input" aria-label="容器名" value={container} onChange={event=>setContainer(event.target.value)}/>
+      <Input aria-label="容器名" value={container} onChange={event=>setContainer(event.target.value)}/>
     </label>
     {error&&<p role="alert" className="error">{error}</p>}
     {loading&&<p className="muted">正在读取…</p>}
@@ -65,20 +67,20 @@ export default function NetworkRules(){
       <ul className="net-list">
         {own.length===0&&<li className="muted">还没有只属于这个容器的规则。</li>}
         {own.map(rule=><li key={ruleText(rule)}>
-          <span className={rule.allow?"net-allow":"net-deny"}>{rule.allow?"放行":"禁止"}</span>
+          <StatusBadge tone={rule.allow?"ok":"err"}>{rule.allow?"放行":"禁止"}</StatusBadge>
           <code>{ruleText(rule)}</code>
-          <button type="button" className="ui-btn" disabled={busy} onClick={()=>void change("revoke",ruleText(rule))}>撤销</button>
+          <Button type="button"  disabled={busy} onClick={()=>void change("revoke",ruleText(rule))}>撤销</Button>
         </li>)}
       </ul>
       <div className="net-add">
-        <input className="ui-input rule-input" aria-label="要放行的目标" placeholder="主机或 IP[:端口]" value={target} onChange={event=>setTarget(event.target.value)}/>
-        <button type="button" className="ui-btn primary" disabled={busy} onClick={()=>void change("allow",target)}>仅为这个容器放行</button>
+        <Input className="rule-input" aria-label="要放行的目标" placeholder="主机或 IP[:端口]" value={target} onChange={event=>setTarget(event.target.value)}/>
+        <Button type="button" variant="primary" disabled={busy} onClick={()=>void change("allow",target)}>仅为这个容器放行</Button>
       </div>
       </>}
       {tab==="global"&&<><h2>全局规则</h2>
       <ul className="net-list readonly">
         {state.rules.global.map(rule=><li key={`g-${ruleText(rule)}`}>
-          <span className={rule.allow?"net-allow":"net-deny"}>{rule.allow?"放行":"禁止"}</span>
+          <StatusBadge tone={rule.allow?"ok":"err"}>{rule.allow?"放行":"禁止"}</StatusBadge>
           <code>{ruleText(rule)}</code>
           <small className="muted">只读</small>
         </li>)}
@@ -91,7 +93,7 @@ export default function NetworkRules(){
           <code>{item.target}</code>
           <small className="muted">{new Date(item.at).toLocaleString()} · {SOURCE_LABEL[item.source]??item.source}</small>
           <small className="muted">{item.reason}</small>
-          <button type="button" className="ui-btn" disabled={busy} onClick={()=>void change("allow",item.target)}>仅为这个容器放行</button>
+          <Button type="button"  disabled={busy} onClick={()=>void change("allow",item.target)}>仅为这个容器放行</Button>
         </li>)}
       </ul></>}
     </>}

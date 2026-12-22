@@ -7,6 +7,8 @@ import {notify,useChatStore} from "../store/stores";
 import {useRequest} from "../hooks/useRequest";
 import {PageStage} from "../components/layout/PageStage";
 import "./screens.css";
+import {Button} from "../components/common/Controls";
+import {StatusBadge,StatusDot} from "../components/common/Status";
 
 const SCOPE_LABEL:Record<string,string>={user:"个人",project:"项目",package:"扩展包",path:"外部"};
 
@@ -59,31 +61,31 @@ export default function SessionSkills({sessionFile}:{sessionFile:string}){
 					// A covered row stays listed but steps back: it is real, it is simply not the one that loads.
 					return <li key={skill.filePath} className={skill.coveredBy?"is-covered":undefined}>
 						<div className="skill-line">
-							<span className={`prompt-dot ${disabled?"off":"on"}`} aria-hidden/>
+							<StatusDot tone={disabled?"muted":"ok"} label={disabled?"本会话已停用":"已启用"}/>
 							<strong>{skill.name}</strong>
 							<span className="skill-scope">{SCOPE_LABEL[skill.scope]??skill.scope}</span>
-							{skill.coveredBy&&<span className="skill-badge">被同名覆盖</span>}
-							{!!skill.covers?.length&&<span className="skill-badge">覆盖 {skill.covers.length} 个同名</span>}
-							{disabled&&<span className="skill-badge">本会话已停用</span>}
+							{skill.coveredBy&&<StatusBadge tone="warn">被同名覆盖</StatusBadge>}
+							{!!skill.covers?.length&&<StatusBadge tone="active">覆盖 {skill.covers.length} 个同名</StatusBadge>}
+							{disabled&&<StatusBadge tone="muted">本会话已停用</StatusBadge>}
 						</div>
 						<p className="muted skill-desc">{skill.description}</p>
 						{skill.coveredBy&&<p className="muted skill-path">生效的是同名的{skill.coveredBy.includes("/.pi/skills/")?"项目":"个人"} Skill</p>}
 						{skill.attachments.map(group=><p key={group.folder} className="muted skill-path">{group.folder}：{group.files.join("、")}</p>)}
 						<div className="skill-actions">
-							<button type="button" className="ui-btn" disabled={busy} onClick={()=>void openEditor(skill.name,skill.filePath)}>改正文</button>
-							<button type="button" className="ui-btn" disabled={busy} title="只影响当前会话"
-								onClick={()=>toggle(skill.name,!disabled,skills.disabled)}>{disabled?"本会话启用":"本会话停用"}</button>
-							{skill.scope==="project"&&<button type="button" className="ui-btn" disabled={busy} title="移出这个项目，该项目所有会话都不再声明"
-								onClick={()=>disableInProject(skill.name)}>在项目里停用</button>}
-							<button type="button" className="ui-btn" disabled={busy||skill.scope==="package"||skill.scope==="path"} onClick={()=>remove(skill.name,skill.filePath)}>删除</button>
+							<Button type="button"  disabled={busy} onClick={()=>void openEditor(skill.name,skill.filePath)}>改正文</Button>
+							<Button type="button"  disabled={busy} title="只影响当前会话"
+								onClick={()=>toggle(skill.name,!disabled,skills.disabled)}>{disabled?"本会话启用":"本会话停用"}</Button>
+							{skill.scope==="project"&&<Button type="button"  disabled={busy} title="移出这个项目，该项目所有会话都不再声明"
+								onClick={()=>disableInProject(skill.name)}>在项目里停用</Button>}
+							<Button type="button"  disabled={busy||skill.scope==="package"||skill.scope==="path"} onClick={()=>remove(skill.name,skill.filePath)}>删除</Button>
 						</div>
 						{editing?.file===skill.filePath&&<div className="skill-editor">
 							<p className="muted">所有会话共用这个文件；保存后其他会话也读到新正文。</p>
 							<textarea className="skill-editor-body" rows={10} aria-label="Skill 正文" value={editing.body}
 								onChange={event=>setEditing({...editing,body:event.target.value})}/>
 							<div className="skill-actions">
-								<button type="button" className="ui-btn primary" disabled={busy} onClick={save}>保存</button>
-								<button type="button" className="ui-btn" onClick={()=>setEditing(undefined)}>取消</button>
+								<Button type="button" variant="primary" disabled={busy} onClick={save}>保存</Button>
+								<Button type="button"  onClick={()=>setEditing(undefined)}>取消</Button>
 							</div>
 						</div>}
 					</li>;

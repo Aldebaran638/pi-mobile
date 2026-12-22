@@ -1,5 +1,5 @@
 // A referenced Skill renders as a chip with its name; the injected body never lands in the bubble.
-import {cleanup,fireEvent,render,screen} from "@testing-library/react";
+import {cleanup,fireEvent,render} from "@testing-library/react";
 import {afterEach,describe,expect,test,vi} from "vitest";
 import {historyToItems,parseSkills} from "../src/domain/chatModel";
 

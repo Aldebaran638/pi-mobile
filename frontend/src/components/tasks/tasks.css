@@ -1,13 +1,13 @@
 /* 任务面板：标题栏承载全部状态，下面只有两段（需求/已完成）；归档与清单管理是二级视图。 */
-/* 入场保持首帧不透明：淡入会让背后聊天页漏一帧（U742552 修掉的就是这个）。
+/* 进场沿用底座的 panel-in：首帧不透明、只做 14px 纯位移上滑（淡入会让背后聊天页漏一帧，U742552）。
    退场走统一的 scrim-out / panel-out，关闭时不再"闪灭"。 */
-.overlay.task-overlay { grid-template-columns: minmax(0,1fr); animation: none; }
+.overlay.task-overlay { grid-template-columns: minmax(0,1fr); }
 .overlay.task-overlay.closing { animation: scrim-out var(--dur-exit) var(--ease-std) forwards; }
 .task-panel {
   width: min(100%, 640px); height: min(85dvh, 760px); min-width: 0; position: relative;
   display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3);
   border-radius: var(--radius-lg); background: var(--panel); box-shadow: var(--shadow-lg);
-  overflow: hidden; animation: none;
+  overflow: hidden;
 }
 .task-panel.closing { animation: panel-out var(--dur-exit) var(--ease-std) forwards; pointer-events: none; }
 .task-panel:focus { outline: none; }
@@ -87,9 +87,6 @@
 .task-line .icon-btn[aria-expanded=true] .ic { transform: rotate(180deg); }
 
 /* 展开：0fr/1fr + opacity，不用条件渲染硬切；内容常驻，收起时高度为 0。 */
-.task-collapse { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--dur-base) var(--ease-std), opacity var(--dur-fast) ease; }
-.task-collapse.open { grid-template-rows: 1fr; opacity: 1; }
-.task-collapse-inner { overflow: hidden; min-height: 0; }
 .task-controls { display: grid; gap: var(--sp-2); padding: 0 var(--sp-2) var(--sp-3) calc(var(--sp-2) + 18px); }
 .task-controls p { margin: 0; font-size: .88rem; overflow-wrap: anywhere; }
 .task-controls div { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
@@ -247,6 +244,6 @@
   .task-chips { gap: 3px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .task-panel { animation: none; }
-  .task-track i, .task-collapse, .task-view > * { transition: none; }
+  /* 弹窗入场已由底座 overlays.css 在该媒体查询里关掉，这里只管面板内部的轨道与折叠。 */
+  .task-track i, .collapse-wrap, .collapse-inner, .task-view > * { transition: none; }
 }

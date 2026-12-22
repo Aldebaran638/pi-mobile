@@ -1,7 +1,7 @@
 import {useMemo} from "react";
 import {projectFlow,isProcess,type FlowNode} from "../../domain/projectFlow";
 import type {Chat} from "../../domain/chatModel";
-import {MarkdownView} from "../common/MarkdownView";
+import {MarkdownView} from "./MarkdownView";
 import {ProcessBox} from "./ProcessBox";
 import {BashCard,ToolCard} from "./ToolCard";
 import {CustomCard,DeferredCard,RetryCard,SummaryCard,ThinkingBlock,UserMessage} from "./ChatCards";
