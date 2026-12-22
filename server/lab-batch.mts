@@ -1,13 +1,13 @@
 // One batch of independent attempts: round-robin order across questions and repeat indices, persisted
 // before any claim, serial execution with distinct preparing/running/freezing/checking/terminal phases,
-// and a rating state kept separate from the run phase.
+// a rating state kept separate from the run phase, and persisted stop/recovery controls.
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { startTrial, trialIdFor, TRIAL_DEFAULTS, type MockScenario, type TrialLimits, type TrialRecord, type TrialStopReason } from "./lab-run.mts";
+import { releaseTrialRuntime, startTrial, trialIdFor, TRIAL_DEFAULTS, type MockScenario, type TrialLimits, type TrialRecord, type TrialStopReason } from "./lab-run.mts";
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
-export type AttemptPhase = "preparing" | "running" | "freezing" | "checking" | "done" | "failed";
+export type AttemptPhase = "preparing" | "running" | "freezing" | "checking" | "done" | "failed" | "cancelled";
 export type RatingState = "unrated" | "rated";
 
 export interface BatchQuestion {
@@ -34,6 +34,7 @@ export interface BatchAttempt {
 }
 
 export interface BatchTransition { at: string; attempt: string; phase: AttemptPhase; reason?: string }
+export interface StopRequest { kind: "attempt" | "batch"; attemptId?: string; at: string }
 
 export interface BatchRecord {
   format: 1;
@@ -48,7 +49,9 @@ export interface BatchRecord {
   questions: BatchQuestion[];
   attempts: BatchAttempt[];
   activeAttempt?: string;
-  status: "created" | "running" | "complete";
+  status: "created" | "running" | "complete" | "stopped" | "paused";
+  stopRequest?: StopRequest;
+  pauseReason?: string;
   transitions: BatchTransition[];
   createdAt: string;
   updatedAt: string;
@@ -68,6 +71,10 @@ export interface CreateBatchInput {
 
 function batchFile(labRoot: string, batchId: string) {
   return path.join(labRoot, "library", "batches", `${batchId}.json`);
+}
+
+function trialFile(labRoot: string, trialId: string) {
+  return path.join(labRoot, "library", "trials", `${trialId}.json`);
 }
 
 function writeBatchFile(labRoot: string, batch: BatchRecord) {
@@ -168,7 +175,7 @@ export function setAttemptPhase(labRoot: string, batchId: string, attemptId: str
   writeBatchFile(labRoot, batch);
 }
 
-export function finishAttempt(labRoot: string, batchId: string, attemptId: string, result: { status: "done" | "failed"; trialId?: string; stopReason?: TrialStopReason; error?: string }) {
+export function finishAttempt(labRoot: string, batchId: string, attemptId: string, result: { status: "done" | "failed" | "cancelled"; trialId?: string; stopReason?: TrialStopReason; error?: string }) {
   const batch = readBatch(labRoot, batchId);
   const attempt = batch.attempts.find((row) => row.id === attemptId);
   if (!attempt) throw new Error(`找不到尝试：${attemptId}`);
@@ -195,17 +202,142 @@ export function setAttemptRating(labRoot: string, batchId: string, attemptId: st
 }
 
 const runningBatches = new Set<string>();
+const controllers = new Map<string, { attemptId: string; controller: AbortController }>();
+
+function batchKey(labRoot: string, batchId: string) {
+  return `${labRoot}|${batchId}`;
+}
+
+/** Stop the currently active attempt; the rest of the batch still runs afterwards if release is verified. */
+export function requestStopAttempt(labRoot: string, batchId: string): { requested: boolean; attemptId?: string } {
+  const batch = readBatch(labRoot, batchId);
+  if (!batch.activeAttempt) return { requested: false };
+  const attemptId = batch.activeAttempt;
+  batch.stopRequest = { kind: "attempt", attemptId, at: new Date().toISOString() };
+  touch(batch);
+  writeBatchFile(labRoot, batch);
+  const active = controllers.get(batchKey(labRoot, batchId));
+  if (active && active.attemptId === attemptId) active.controller.abort();
+  return { requested: true, attemptId };
+}
+
+/** Stop the active attempt and withdraw every undispatched attempt immediately; no new calls may start. */
+export function requestStopBatch(labRoot: string, batchId: string): BatchRecord {
+  const batch = readBatch(labRoot, batchId);
+  const now = new Date().toISOString();
+  batch.stopRequest = { kind: "batch", ...(batch.activeAttempt ? { attemptId: batch.activeAttempt } : {}), at: now };
+  let cancelled = 0;
+  for (const attempt of batch.attempts) {
+    if (attempt.phase !== "preparing") continue;
+    attempt.phase = "cancelled";
+    attempt.finishedAt = now;
+    attempt.error = "整批已停止，未派发";
+    logPhase(batch, attempt.id, "cancelled", "batch-stopped");
+    cancelled++;
+  }
+  if (!batch.activeAttempt) batch.status = "stopped";
+  touch(batch);
+  writeBatchFile(labRoot, batch);
+  const active = controllers.get(batchKey(labRoot, batchId));
+  if (active) active.controller.abort();
+  void cancelled;
+  return batch;
+}
+
+/** Verify what actually happened to an attempt left active by a crash; never blindly replay it. */
+export function recoverBatch(labRoot: string, batchId: string): BatchRecord {
+  const batch = readBatch(labRoot, batchId);
+  if (batch.activeAttempt) {
+    const attempt = batch.attempts.find((row) => row.id === batch.activeAttempt);
+    if (attempt) {
+      const now = new Date().toISOString();
+      const file = trialFile(labRoot, attempt.id);
+      let trial: TrialRecord | undefined;
+      if (fs.existsSync(file)) {
+        try { trial = JSON.parse(fs.readFileSync(file, "utf8")) as TrialRecord; } catch { trial = undefined; }
+      }
+      const frozenManifest = path.join(labRoot, "library", "trials", attempt.id, "frozen.json");
+      if (trial?.status === "completed" && trial.delivery?.directory && fs.existsSync(trial.delivery.directory) && fs.existsSync(frozenManifest)) {
+        attempt.phase = "done";
+        attempt.trialId = trial.id;
+        attempt.stopReason = trial.stopReason ?? "delivered";
+        attempt.finishedAt = now;
+        logPhase(batch, attempt.id, "done", "recovered-adopted");
+      } else {
+        if (trial?.env && trial.status !== "completed") {
+          const released = releaseTrialRuntime(trial.env.container);
+          trial.runtimeReleased = released;
+          if (!released) {
+            batch.pauseReason = "恢复时无法核实上次容器已停止";
+            batch.status = "paused";
+          }
+        }
+        const cancelled = trial?.stopReason === "stopped" || batch.stopRequest?.kind === "batch";
+        attempt.phase = cancelled ? "cancelled" : "failed";
+        attempt.finishedAt = now;
+        if (trial) {
+          attempt.trialId = trial.id;
+          if (trial.stopReason) attempt.stopReason = trial.stopReason;
+          attempt.error = trial.error ?? "恢复时核对现场：上次执行结果未知，不自动重放";
+        } else {
+          attempt.error = "恢复时核对现场：上次已认领但无试做记录，结果未知，不自动重放";
+        }
+        logPhase(batch, attempt.id, attempt.phase, "recovered-without-replay");
+        if (batch.pauseReason) {
+          delete batch.activeAttempt;
+          touch(batch);
+          writeBatchFile(labRoot, batch);
+          return batch;
+        }
+      }
+      delete batch.activeAttempt;
+    } else {
+      delete batch.activeAttempt;
+    }
+    touch(batch);
+    writeBatchFile(labRoot, batch);
+  }
+  if (batch.stopRequest?.kind === "batch") {
+    const now = new Date().toISOString();
+    for (const attempt of batch.attempts) {
+      if (attempt.phase !== "preparing") continue;
+      attempt.phase = "cancelled";
+      attempt.finishedAt = now;
+      attempt.error = "整批已停止，未派发";
+      logPhase(batch, attempt.id, "cancelled", "batch-stopped");
+    }
+    batch.status = "stopped";
+    touch(batch);
+    writeBatchFile(labRoot, batch);
+  } else if (batch.stopRequest?.kind === "attempt" && batch.stopRequest.attemptId === batch.attempts.find((row) => row.id === batch.stopRequest?.attemptId)?.id) {
+    // A persisted stop request whose attempt was already recovered is consumed.
+    if (!batch.activeAttempt) delete batch.stopRequest;
+    touch(batch);
+    writeBatchFile(labRoot, batch);
+  }
+  return batch;
+}
 
 /** Run all remaining attempts serially in round-robin order, persisting every phase transition. */
 export async function runBatch(labRoot: string, batchId: string): Promise<BatchRecord> {
-  const key = `${labRoot}|${batchId}`;
+  const key = batchKey(labRoot, batchId);
   if (runningBatches.has(key)) throw new Error("这个批次已经在运行");
   runningBatches.add(key);
   try {
+    let recovered = recoverBatch(labRoot, batchId);
+    if (recovered.status === "paused") throw new Error(recovered.pauseReason ?? "批次已暂停，需要核实现场");
     for (;;) {
+      const batch = readBatch(labRoot, batchId);
+      if (batch.stopRequest?.kind === "batch" || batch.status === "stopped") {
+        batch.status = "stopped";
+        touch(batch);
+        writeBatchFile(labRoot, batch);
+        return batch;
+      }
       const attempt = claimNextAttempt(labRoot, batchId);
       if (!attempt) break;
-      const batch = readBatch(labRoot, batchId);
+      const controller = new AbortController();
+      controllers.set(key, { attemptId: attempt.id, controller });
       try {
         const { record } = await startTrial({
           labRoot, batchId, owner: batch.owner, sample: attempt.sample, repeatIndex: attempt.repeatIndex,
@@ -215,20 +347,51 @@ export async function runBatch(labRoot: string, batchId: string): Promise<BatchR
           ...(batch.egressRulesFile ? { egressRulesFile: batch.egressRulesFile } : {}),
           maxRequests: batch.limits.maxRequests, maxTokens: batch.limits.maxTokens, timeoutMs: batch.limits.timeoutMs,
           onPhase: (phase) => setAttemptPhase(labRoot, batchId, attempt.id, phase),
+          signal: controller.signal,
         });
-        finishAttempt(labRoot, batchId, attempt.id, record.status === "completed"
-          ? { status: "done", trialId: record.id, stopReason: record.stopReason }
-          : { status: "failed", trialId: record.id, ...(record.stopReason ? { stopReason: record.stopReason } : {}), ...(record.error ? { error: record.error } : {}) });
+        if (record.status === "completed") {
+          finishAttempt(labRoot, batchId, attempt.id, { status: "done", trialId: record.id, stopReason: record.stopReason });
+        } else if (record.stopReason === "stopped") {
+          finishAttempt(labRoot, batchId, attempt.id, { status: "cancelled", trialId: record.id, stopReason: "stopped", ...(record.error ? { error: record.error } : {}) });
+          if (record.runtimeReleased === false) {
+            const paused = readBatch(labRoot, batchId);
+            paused.status = "paused";
+            paused.pauseReason = "无法核实被停止的试做已释放资源，后续已暂停";
+            touch(paused);
+            writeBatchFile(labRoot, paused);
+            return paused;
+          }
+        } else {
+          finishAttempt(labRoot, batchId, attempt.id, { status: "failed", trialId: record.id, ...(record.stopReason ? { stopReason: record.stopReason } : {}), ...(record.error ? { error: record.error } : {}) });
+        }
       } catch (error) {
         finishAttempt(labRoot, batchId, attempt.id, { status: "failed", error: error instanceof Error ? error.message : String(error) });
+      } finally {
+        const active = controllers.get(key);
+        if (active?.attemptId === attempt.id) controllers.delete(key);
+      }
+      const after = readBatch(labRoot, batchId);
+      if (after.stopRequest?.kind === "batch") {
+        after.status = "stopped";
+        touch(after);
+        writeBatchFile(labRoot, after);
+        return after;
+      }
+      if (after.stopRequest?.kind === "attempt") {
+        delete after.stopRequest;
+        touch(after);
+        writeBatchFile(labRoot, after);
       }
     }
     const final = readBatch(labRoot, batchId);
-    final.status = "complete";
-    touch(final);
-    writeBatchFile(labRoot, final);
+    if (final.status !== "paused") {
+      final.status = final.stopRequest?.kind === "batch" ? "stopped" : "complete";
+      touch(final);
+      writeBatchFile(labRoot, final);
+    }
     return final;
   } finally {
+    controllers.delete(key);
     runningBatches.delete(key);
   }
 }

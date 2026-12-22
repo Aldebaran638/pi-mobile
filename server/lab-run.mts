@@ -20,8 +20,8 @@ const DEFAULT_TIMEOUT_MS = 120_000;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export const TRIAL_DEFAULTS = { maxRequests: DEFAULT_MAX_REQUESTS, maxTokens: DEFAULT_MAX_TOKENS, timeoutMs: DEFAULT_TIMEOUT_MS };
-export type TrialStopReason = "delivered" | "timeout" | "request-limit" | "token-limit" | "unknown-usage" | "help" | "empty" | "aborted" | "error";
-export type MockScenario = "read" | "rework" | "retry" | "unknown-usage" | "timeout" | "help" | "empty";
+export type TrialStopReason = "delivered" | "timeout" | "request-limit" | "token-limit" | "unknown-usage" | "help" | "empty" | "aborted" | "stopped" | "error";
+export type MockScenario = "read" | "rework" | "retry" | "unknown-usage" | "timeout" | "help" | "empty" | "slow";
 
 export interface StartTrialInput {
   labRoot: string;
@@ -40,6 +40,8 @@ export interface StartTrialInput {
   egressRulesFile?: string;
   /** Progress callback used by the batch runner; not part of the frozen config digest. */
   onPhase?: (phase: "running" | "freezing" | "checking") => void;
+  /** Stops the current trial without touching the batch record; also not part of the config digest. */
+  signal?: AbortSignal;
 }
 
 export interface TrialLimits { maxRequests: number; maxTokens: number; timeoutMs: number }
@@ -71,6 +73,7 @@ export interface TrialRecord {
   error?: string;
   observedModel?: { provider: string; id: string; thinkingLevel: string };
   sessionFile?: string;
+  runtimeReleased?: boolean;
   env?: LabEnv;
   createdAt: string;
   finishedAt?: string;
@@ -292,7 +295,7 @@ function freezeWorkspace(labRoot: string, trialId: string, containerName: string
   }
 }
 
-async function runPiTurn(name: string, prompt: string, deadline: number): Promise<RpcResult> {
+async function runPiTurn(name: string, prompt: string, deadline: number, signal?: AbortSignal): Promise<RpcResult> {
   const child = spawn("docker", ["exec", "-i", "-w", "/workspace", "--user", "node", name, "pi", "--mode", "rpc"], { stdio: ["pipe", "pipe", "pipe"] });
   let buffer = "";
   let stderr = "";
@@ -313,6 +316,7 @@ async function runPiTurn(name: string, prompt: string, deadline: number): Promis
   const waitFrame = (predicate: (frame: Record<string, unknown>) => boolean) =>
     new Promise<Record<string, unknown>>((resolve, reject) => {
       const timer = setInterval(() => {
+        if (signal?.aborted) { clearInterval(timer); reject(new LabRunError("stopped", "用户停止了本次试做")); return; }
         const uiRequest = frames.find((frame) => frame.type === "extension_ui_request");
         if (uiRequest) { clearInterval(timer); reject(new LabRunError("help", "试做等待外援或审批，不计为独立完成")); return; }
         const found = frames.find(predicate);
@@ -374,6 +378,17 @@ async function runPiTurn(name: string, prompt: string, deadline: number): Promis
   }
 }
 
+/** Stop the trial's container and verify it is no longer running; used when a trial is stopped. */
+export function releaseTrialRuntime(containerName: string): boolean {
+  docker(["stop", "-t", "1", containerName], undefined, 15_000);
+  let running = docker(["inspect", "--format", "{{.State.Running}}", containerName]).stdout?.trim();
+  if (running !== "false") {
+    docker(["kill", "-s", "KILL", containerName], undefined, 10_000);
+    running = docker(["inspect", "--format", "{{.State.Running}}", containerName]).stdout?.trim();
+  }
+  return running === "false";
+}
+
 /** Claim and run one trial. Duplicate launches with the same key/config return the stored record. */
 export async function startTrial(input: StartTrialInput): Promise<{ record: TrialRecord; reused: boolean }> {
   if (!path.isAbsolute(input.labRoot)) throw new Error("实验根目录必须是绝对路径");
@@ -388,7 +403,7 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
   if (!Number.isInteger(limits.maxRequests) || limits.maxRequests < 1 || limits.maxRequests > 500) throw new Error("请求上限必须在 1 到 500 之间");
   if (!Number.isInteger(limits.maxTokens) || limits.maxTokens < 1 || limits.maxTokens > 10_000_000) throw new Error("Token 上限必须在 1 到 1000 万之间");
   if (!Number.isInteger(limits.timeoutMs) || limits.timeoutMs < 1000 || limits.timeoutMs > 600_000) throw new Error("时长上限必须在 1 秒到 10 分钟之间");
-  const scenarios: MockScenario[] = ["read", "rework", "retry", "unknown-usage", "timeout", "help", "empty"];
+  const scenarios: MockScenario[] = ["read", "rework", "retry", "unknown-usage", "timeout", "help", "empty", "slow"];
   const mockScenario: MockScenario = input.mockScenario ?? "read";
   if (input.mockScenario !== undefined && input.mode !== "mock") throw new Error("只有模拟模式可选择演练场景");
   if (!scenarios.includes(mockScenario)) throw new Error("模拟演练场景不存在");
@@ -424,6 +439,7 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
   writeRecord(input.labRoot, record);
   let env: LabEnv | undefined;
   try {
+    if (input.signal?.aborted) throw new LabRunError("stopped", "用户停止了本次试做");
     if (input.mode === "real") {
       const wanted = input.egressRulesFile ?? path.join(process.env.HOME ?? process.env.USERPROFILE ?? "/tmp", ".pi-mobile", "network", "rules.json");
       const rulesFile = fs.existsSync(wanted) ? wanted : path.join(input.labRoot, "network-rules.json");
@@ -435,10 +451,11 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
     record.env = env;
     writeRecord(input.labRoot, record);
     startProvider(env.container, input.mode, mockScenario, limits);
+    if (input.signal?.aborted) throw new LabRunError("stopped", "用户停止了本次试做");
     input.onPhase?.("running");
     const deadline = Date.now() + limits.timeoutMs;
     const prompt = `${labSkillCommand(skillName)} ${manifest.question.prompt}`;
-    const rpc = await runPiTurn(env.container, prompt, deadline);
+    const rpc = await runPiTurn(env.container, prompt, deadline, input.signal);
     record.observedModel = rpc.observedModel;
     if (rpc.sessionFile) record.sessionFile = rpc.sessionFile;
     if (rpc.observedModel.provider !== "qwen-lan" || rpc.observedModel.id !== manifest.versions.model.id || rpc.observedModel.thinkingLevel !== manifest.versions.model.thinking) {
@@ -486,6 +503,10 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
     record.stopReason = stopReason;
     record.status = "failed";
     record.error = error instanceof Error ? error.message : String(error);
+    if (stopReason === "stopped" && env) {
+      record.runtimeReleased = releaseTrialRuntime(env.container);
+      if (!record.runtimeReleased) record.error += "；无法核实容器已停止，后续试做需暂停";
+    }
     record.finishedAt = new Date().toISOString();
     writeRecord(input.labRoot, record);
     return { record, reused: false };
