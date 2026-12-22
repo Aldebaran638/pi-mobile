@@ -200,9 +200,11 @@ function startProvider(name: string, mode: "mock" | "real", scenario: MockScenar
   writeContainerFile(name, "/tmp/lab-provider.mjs", fs.readFileSync(proxySource, "utf8"));
   const rawSegment = Number(process.env.PI_LAB_TRACE_SEGMENT_BYTES ?? 65536);
   const segmentBytes = Number.isFinite(rawSegment) && rawSegment >= 256 ? Math.floor(rawSegment) : 65536;
+  const rawMaxTrace = Number(process.env.PI_LAB_TRACE_MAX_BYTES ?? 2_000_000);
+  const maxTraceBytes = Number.isFinite(rawMaxTrace) && rawMaxTrace >= 512 ? Math.floor(rawMaxTrace) : 2_000_000;
   must(docker([
     "exec", "-d", "--user", "node", name, "node", "/tmp/lab-provider.mjs",
-    String(GATEWAY_PORT), targetOrigin, String(limits.maxRequests), String(limits.maxTokens), mode === "real" ? "1" : "0", String(segmentBytes),
+    String(GATEWAY_PORT), targetOrigin, String(limits.maxRequests), String(limits.maxTokens), mode === "real" ? "1" : "0", String(segmentBytes), String(maxTraceBytes),
   ]), "启动模型预算网关");
   waitPort(name, GATEWAY_PORT, "模型预算网关");
   models.providers["qwen-lan"]!.baseUrl = `http://127.0.0.1:${GATEWAY_PORT}/v1`;
@@ -393,6 +395,29 @@ export function releaseTrialRuntime(containerName: string): boolean {
   return running === "false";
 }
 
+function snapshotWorkspaceFiles(containerName: string): Map<string, string> | undefined {
+  const script = `const fs=require('fs'),crypto=require('crypto'),path=require('path');const root='/workspace';const out=[];const walk=(rel)=>{let entries;try{entries=fs.readdirSync(path.join(root,rel),{withFileTypes:true})}catch{return}for(const e of entries){if(e.name==='node_modules')continue;const next=rel?rel+'/'+e.name:e.name;const full=path.join(root,next);let info;try{info=fs.lstatSync(full)}catch{continue}if(info.isSymbolicLink())continue;if(info.isDirectory())walk(next);else if(info.isFile()){const h=crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');out.push({path:next,sha256:h})}}};walk('');process.stdout.write(JSON.stringify(out));`;
+  const result = docker(["exec", "--user", "node", containerName, "node", "-e", script]);
+  if (result.status !== 0) return undefined;
+  try {
+    const rows = JSON.parse(result.stdout || "[]") as { path: string; sha256: string }[];
+    return new Map(rows.map((row) => [row.path, row.sha256]));
+  } catch { return undefined; }
+}
+
+function diffWorkspace(before: Map<string, string> | undefined, after: Map<string, string> | undefined): { modified: string[]; added: string[]; deleted: string[]; unknown?: boolean } {
+  if (!before || !after) return { modified: [], added: [], deleted: [], unknown: true };
+  const modified: string[] = [];
+  const added: string[] = [];
+  const deleted: string[] = [];
+  for (const [file, sha] of after) {
+    if (!before.has(file)) added.push(file);
+    else if (before.get(file) !== sha) modified.push(file);
+  }
+  for (const file of before.keys()) if (!after.has(file)) deleted.push(file);
+  return { modified: modified.sort(), added: added.sort(), deleted: deleted.sort() };
+}
+
 /** Claim and run one trial. Duplicate launches with the same key/config return the stored record. */
 export async function startTrial(input: StartTrialInput): Promise<{ record: TrialRecord; reused: boolean }> {
   if (!path.isAbsolute(input.labRoot)) throw new Error("实验根目录必须是绝对路径");
@@ -442,6 +467,7 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
   };
   writeRecord(input.labRoot, record);
   let env: LabEnv | undefined;
+  let baselineFiles: Map<string, string> | undefined;
   try {
     if (input.signal?.aborted) throw new LabRunError("stopped", "用户停止了本次试做");
     if (input.mode === "real") {
@@ -460,6 +486,7 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
     }, null, 2));
     startProvider(env.container, input.mode, mockScenario, limits);
     if (input.signal?.aborted) throw new LabRunError("stopped", "用户停止了本次试做");
+    baselineFiles = snapshotWorkspaceFiles(env.container);
     input.onPhase?.("running");
     const deadline = Date.now() + limits.timeoutMs;
     const prompt = `${labSkillCommand(skillName)} ${manifest.question.prompt}`;
@@ -480,9 +507,13 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
       const raw = must(docker(["exec", "--user", "node", env.container, "cat", "/tmp/lab-requests.jsonl"]), "读取模拟请求").trim().split("\n").filter(Boolean);
       if (!raw.some((line) => line.includes("\"role\":\"tool\""))) throw new LabRunError("error", "真实工具结果没有回到模型请求");
     }
+    const fileChanges = diffWorkspace(baselineFiles, snapshotWorkspaceFiles(env.container));
     const collected = collectTrialTrace(input.labRoot, id, env.container, {
       batchId: input.batchId, owner: input.owner, startDigest: manifest.digest, sample: input.sample, repeatIndex: input.repeatIndex,
-    });
+    }, { extraEvents: [
+      { source: "host", type: "file_changes", ...fileChanges },
+      { source: "host", type: "termination", outcome: "delivered", delivered: true, finalTextHash: hash(rpc.deliveryText), usage: provider.usage, requests: provider.stats.forwarded, blocked: provider.stats.blocked },
+    ] });
     record.trace = collected.index;
     // The first normally completed final answer is the delivery boundary: stop writes, then freeze.
     input.onPhase?.("freezing");
@@ -512,9 +543,14 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
         }
       } catch { /* The container may already be gone. */ }
       try {
+        const fileChanges = diffWorkspace(baselineFiles, snapshotWorkspaceFiles(env.container));
+        const outcome = stopReason;
         const collected = collectTrialTrace(input.labRoot, id, env.container, {
           batchId: input.batchId, owner: input.owner, startDigest: manifest.digest, sample: input.sample, repeatIndex: input.repeatIndex,
-        });
+        }, { extraEvents: [
+          { source: "host", type: "file_changes", ...fileChanges },
+          { source: "host", type: "termination", outcome, delivered: false, error: (error instanceof Error ? error.message : String(error)).slice(0, 240), usage: record.usage, requests: record.requests, blocked: record.requestStats?.blocked ?? 0 },
+        ] });
         record.trace = collected.index;
       } catch { /* Observation failure must not hide the trial result. */ }
     }

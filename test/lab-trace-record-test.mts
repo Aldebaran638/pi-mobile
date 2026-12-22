@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { destroyLabEnv } from "../server/lab-env.mts";
+import { appResponse } from "../server/apps.mts";
+import { redactSummary } from "../containers/lab/extensions/lab-trace.ts";
 import { startTrial, type TrialRecord } from "../server/lab-run.mts";
 import { prepareStart } from "../server/lab-start.mts";
 import { readTrialTrace, type TraceEvent } from "../server/lab-trace-store.mts";
@@ -13,6 +16,7 @@ const repo = path.resolve(import.meta.dirname, "..");
 const docker = (args: string[], timeout = 40_000) => spawnSync("docker", args, { encoding: "utf8", timeout });
 const root = fs.mkdtempSync(path.join(tmpdir(), "lab-trace-record-"));
 const labRoot = path.join(root, "lab");
+process.env.PI_MOBILE_LAB_DIR = labRoot;
 const suffix = Math.random().toString(36).slice(2, 8);
 const owner = `owner-${suffix}`;
 const batchId = `trace-${suffix}`;
@@ -98,6 +102,17 @@ try {
   assert.ok(fs.existsSync(path.join(labRoot, "library", "trials", record.id, "trace-index.json")));
   assert.equal(fs.readdirSync(traceDir).filter((name) => name.endsWith(".jsonl")).length, trace.segments.length);
 
+  assert.equal(trace.usageUnknownEvents, 0);
+  assert.equal(trace.truncated, false);
+  assert.equal(trace.droppedEvents, 0);
+  // Redaction keeps secrets, raw payloads and base64 images out of summaries.
+  const redacted = redactSummary({ apiKey: "sk-live-SECRETSECRET123", content: "x".repeat(500), image: { type: "image", mimeType: "image/png", data: "A".repeat(1000) }, command: "curl -H 'Authorization: Bearer abcdefgh12345678'" });
+  assert.ok(!redacted.includes("SECRETSECRET"));
+  assert.ok(redacted.includes("[redacted]"));
+  assert.ok(!redacted.includes("A".repeat(50)));
+  assert.ok(redacted.length <= 440);
+  assert.ok(!redacted.includes("abcdefgh12345678"));
+
   // Pagination reads the archive without any model call and without changing the stored files.
   const filesBefore = trace.segments.map((segment) => fs.statSync(path.join(traceDir, segment.file)).mtimeMs);
   const requestsBefore = rawCount(record);
@@ -130,16 +145,36 @@ try {
   for (const response of providerResponses) {
     assert.equal(response.status, 200);
     assert.equal(response.usageKnown, true);
+    assert.equal(response.usageSource, "provider-reported");
+    assert.equal(response.confirmed, true);
   }
+  assert.ok(events.filter((event) => event.type === "pre_send").length >= 8, "pre-send observations are recorded separately from confirmed responses");
+  for (const preSend of events.filter((event) => event.type === "pre_send")) {
+    assert.match(String(preSend.payloadFingerprint), /^[0-9a-f]{64}$/);
+    assert.equal(preSend.boundary, "before-provider-send");
+    assert.ok(typeof preSend.payloadSummary === "string" && preSend.payloadSummary.length <= 260);
+  }
+  const fileChanges = events.find((event) => event.type === "file_changes");
+  assert.ok(fileChanges);
+  assert.ok(Array.isArray(fileChanges.added) && fileChanges.added.includes("dist/index.html") && fileChanges.added.includes(".lab/screenshots/draft.png"));
+  assert.equal(fileChanges.unknown, undefined);
+  const termination = events.find((event) => event.type === "termination");
+  assert.ok(termination);
+  assert.equal(termination.outcome, "delivered");
+  assert.equal(termination.delivered, true);
+  assert.ok(events.filter((event) => event.type === "task_progress").length >= 1);
+  assert.ok(!JSON.stringify(events).includes("iVBORw0KGgo"), "base64 screenshots are not stored in trace summaries");
   const toolCalls = events.filter((event) => event.type === "tool_call");
   const toolResults = events.filter((event) => event.type === "tool_result");
   assert.deepEqual(toolCalls.map((event) => event.toolName), ["write", "lab_check", "lab_build", "lab_screenshot", "lab_read_image", "write", "lab_check"]);
   assert.equal(toolResults.length, toolCalls.length);
   for (const call of toolCalls) {
     assert.match(String(call.argsFingerprint), /^[0-9a-f]{64}$/);
+    assert.ok(typeof call.argsSummary === "string" && call.argsSummary.length > 0 && call.argsSummary.length <= 370);
   }
   for (const result of toolResults) {
     assert.match(String(result.resultFingerprint), /^[0-9a-f]{64}$/);
+    assert.ok(typeof result.resultSummary === "string" && result.resultSummary.length > 0 && result.resultSummary.length <= 370);
   }
   const assistantMessages = events.filter((event) => event.type === "assistant_message");
   assert.equal(assistantMessages.filter((event) => event.stopReason === "stop").length, 1);
@@ -174,10 +209,72 @@ try {
   assert.equal(blocked.at(-1)?.reason, "request-limit");
   assert.ok(retryRequests.some((event) => event.requestId === blocked.at(-1)?.requestId));
 
-  console.log(`PASS lab trace record: ${trace.segments.length} container segments archived, ${trace.events} sequenced associated events, retry link and budget block recorded, reads call no model`);
+  // Authenticated paginated read over HTTP stays read-only.
+  let mode: "anonymous" | "authenticated" = "anonymous";
+  const server = http.createServer(async (req, res) => {
+    const result = await appResponse(req, new URL(req.url!, "http://localhost"), mode, path.join(root, "no-grant"));
+    res.writeHead(result.code).end(JSON.stringify(result.body));
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const traceUrl = `http://127.0.0.1:${address.port}/api/apps/lab/trace?trialId=${record.id}`;
+  try {
+    assert.equal((await fetch(`${traceUrl}&limit=5`)).status, 401);
+    mode = "authenticated";
+    const page1 = await fetch(`${traceUrl}&limit=5`);
+    assert.equal(page1.status, 200);
+    const body1 = (await page1.json()) as { events: TraceEvent[]; nextAfterSeq?: number; index: { trialId: string } };
+    assert.deepEqual(body1.events.map((event) => event.seq), [1, 2, 3, 4, 5]);
+    assert.equal(body1.nextAfterSeq, 5);
+    assert.equal(body1.index.trialId, record.id);
+    const page2 = (await (await fetch(`${traceUrl}&afterSeq=5&limit=5`)).json()) as { events: TraceEvent[] };
+    assert.deepEqual(page2.events.map((event) => event.seq), [6, 7, 8, 9, 10]);
+    assert.equal((await fetch(traceUrl, { method: "PUT" })).status, 405);
+    assert.ok([400, 404].includes((await fetch(`${traceUrl}/../../etc`)).status));
+    assert.equal((await fetch(`http://127.0.0.1:${address.port}/api/apps/lab/trace?trialId=../etc`)).status, 400);
+  } finally {
+    server.close();
+  }
+
+  // Asking for help records the waiting event and a non-delivery termination.
+  const helpBatch = `trace-${suffix}-help`;
+  const help = await startTrial({
+    labRoot, batchId: helpBatch, owner, sample: "bookmarks", repeatIndex: 0, startDirectory: start.directory,
+    mode: "mock", mockScenario: "help", maxRequests: 10, timeoutMs: 15_000,
+  });
+  assert.equal(help.record.status, "failed");
+  assert.equal(help.record.stopReason, "help");
+  const helpEvents = allEvents(help.record);
+  assert.ok(helpEvents.some((event) => event.type === "waiting" && event.reason === "ui-confirm"));
+  const helpTermination = helpEvents.find((event) => event.type === "termination");
+  assert.equal(helpTermination?.outcome, "help");
+  assert.equal(helpTermination?.delivered, false);
+  assert.equal(helpEvents.some((event) => event.type === "assistant_message" && event.stopReason === "stop"), false);
+
+  // A small trace limit truncates further events and marks it instead of silently growing.
+  process.env.PI_LAB_TRACE_SEGMENT_BYTES = "600";
+  process.env.PI_LAB_TRACE_MAX_BYTES = "1200";
+  const truncatedBatch = `trace-${suffix}-trunc`;
+  const truncated = await startTrial({
+    labRoot, batchId: truncatedBatch, owner, sample: "bookmarks", repeatIndex: 0, startDirectory: start.directory,
+    mode: "mock", mockScenario: "read", maxRequests: 10, timeoutMs: 20_000,
+  });
+  assert.equal(truncated.record.status, "completed");
+  const truncTrace = truncated.record.trace!;
+  assert.equal(truncTrace.truncated, true);
+  assert.ok(truncTrace.droppedEvents > 0);
+  assert.ok(truncTrace.events > 0);
+  const truncEvents = allEvents(truncated.record);
+  assert.equal(truncEvents.length, truncTrace.events);
+  assert.ok(truncEvents.every((event, index) => index === 0 || event.seq > truncEvents[index - 1]!.seq));
+
+  console.log(`PASS lab trace record: ${trace.segments.length} container segments archived, ${trace.events} sequenced associated events, retry link and budget block recorded, pre-send/file changes/redaction/HTTP paging/waiting/truncation verified`);
 } finally {
   delete process.env.PI_MOBILE_LAB_MOCK;
   delete process.env.PI_LAB_TRACE_SEGMENT_BYTES;
+  delete process.env.PI_LAB_TRACE_MAX_BYTES;
+  delete process.env.PI_MOBILE_LAB_DIR;
   cleanupTrials();
   fs.rmSync(root, { recursive: true, force: true });
 }

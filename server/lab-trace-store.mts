@@ -21,6 +21,8 @@ export interface TraceIndex {
   gaps: number[];
   duplicateSeqs: number[];
   truncated: boolean;
+  droppedEvents: number;
+  usageUnknownEvents: number;
   segments: TraceSegmentSummary[];
   error?: string;
 }
@@ -37,13 +39,14 @@ export function collectTrialTrace(
   trialId: string,
   containerName: string,
   association: { batchId: string; owner: string; startDigest: string; sample: string; repeatIndex: number },
+  options: { extraEvents?: Array<Record<string, unknown>> } = {},
 ): { index: TraceIndex; directory?: string } {
   const trialDir = path.join(labRoot, "library", "trials", trialId);
   const finalDir = traceDir(labRoot, trialId);
   const tempDir = path.join(trialDir, `trace.tmp-${randomUUID()}`);
   const now = new Date().toISOString();
   const emptyIndex = (error: string): TraceIndex => ({
-    format: 1, trialId, ...association, collectedAt: now, events: 0, gaps: [], duplicateSeqs: [], truncated: false, segments: [], error,
+    format: 1, trialId, ...association, collectedAt: now, events: 0, gaps: [], duplicateSeqs: [], truncated: false, droppedEvents: 0, usageUnknownEvents: 0, segments: [], error,
   });
   try {
     fs.mkdirSync(tempDir, { recursive: true, mode: 0o700 });
@@ -74,6 +77,27 @@ export function collectTrialTrace(
       }
       segments.push({ file, events: count, bytes: fs.statSync(full).size, ...(firstSeq !== undefined ? { firstSeq } : {}), ...(lastSeq !== undefined ? { lastSeq } : {}) });
     }
+    if (options.extraEvents && options.extraEvents.length > 0) {
+      const maxSeq = events.reduce((max, event) => Math.max(max, event.seq), 0);
+      const maxSegmentNumber = names.reduce((max, name) => Math.max(max, Number(name.match(/^segment-(\d+)\.jsonl$/)?.[1] ?? 0)), 0);
+      const extraFile = `segment-${String(maxSegmentNumber + 1).padStart(6, "0")}.jsonl`;
+      let seq = maxSeq;
+      const lines: string[] = [];
+      for (const payload of options.extraEvents) {
+        const { seq: _seq, at: _at, ...rest } = payload;
+        const event = { seq: ++seq, at: Date.now(), trialId, batchId: association.batchId, startDigest: association.startDigest, ...rest } as TraceEvent;
+        events.push(event);
+        lines.push(JSON.stringify(event));
+      }
+      const content = lines.join("\n") + "\n";
+      fs.writeFileSync(path.join(tempDir, extraFile), content);
+      segments.push({ file: extraFile, events: lines.length, bytes: Buffer.byteLength(content), firstSeq: maxSeq + 1, lastSeq: seq });
+    }
+    let truncatedMarker: { truncated?: boolean; droppedEvents?: number; limit?: number } | undefined;
+    try {
+      const markerFile = path.join(tempDir, "truncated.json");
+      if (fs.existsSync(markerFile)) truncatedMarker = JSON.parse(fs.readFileSync(markerFile, "utf8")) as typeof truncatedMarker;
+    } catch { /* Treat a broken marker as absent; gaps still show missing sequence. */ }
     const seqs = events.map((event) => event.seq).sort((a, b) => a - b);
     const duplicates = new Set<number>();
     for (let i = 1; i < seqs.length; i++) if (seqs[i] === seqs[i - 1]) duplicates.add(seqs[i]!);
@@ -87,11 +111,15 @@ export function collectTrialTrace(
         }
       }
     }
+    const usageUnknownEvents = events.filter((event) => event.type === "provider_response" && event.usageKnown === false && event.failed !== true).length;
     const index: TraceIndex = {
       format: 1, trialId, ...association, collectedAt: now,
       events: events.length,
       ...(unique.length ? { firstSeq: unique[0], lastSeq: unique.at(-1) } : {}),
-      gaps: missing, duplicateSeqs: [...duplicates].slice(0, 100), truncated: missing.length >= 100, segments,
+      gaps: missing, duplicateSeqs: [...duplicates].slice(0, 100),
+      truncated: truncatedMarker?.truncated === true || missing.length >= 100,
+      droppedEvents: typeof truncatedMarker?.droppedEvents === "number" ? truncatedMarker.droppedEvents : 0,
+      usageUnknownEvents, segments,
     };
     fs.mkdirSync(trialDir, { recursive: true, mode: 0o700 });
     if (fs.existsSync(finalDir)) fs.rmSync(finalDir, { recursive: true, force: true });

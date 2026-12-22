@@ -32,6 +32,7 @@ import { sessionInspection } from "./request-wiring.mts";
 import type { Trace as importedTrace } from "./session-events.mts";
 import { labSettings } from "./lab-config.mts";
 import { defaultLabRoot, labBatchAction, labBatchesState } from "./lab-batches-app.mts";
+import { readTrialTrace } from "./lab-trace-store.mts";
 import { unifiedTimeline } from "./lab-trace-view.mts";
 import { attachRealUsage, estimateOccupancy, realUsageFor, type Occupancy } from "./context-occupancy.mts";
 
@@ -60,6 +61,17 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 	const { origin, host } = req.headers;
 	if (!host || (origin !== undefined && origin !== `https://${host}` && origin !== `http://${host}`)
 		|| req.headers["sec-fetch-site"] === "cross-site") return { code: 403, body: { error: "来源不允许" } };
+	if (url.pathname === "/api/apps/lab/trace") {
+		if (mode !== "authenticated") return {code:401,body:{error:"需要鉴权"}};
+		if (req.method !== "GET") return {code:405,body:{error:"轨迹只支持读取"}};
+		const trialId = url.searchParams.get("trialId") ?? "";
+		if (!/^[A-Za-z0-9_-]{1,64}$/.test(trialId)) return {code:400,body:{error:"试做号不合法"}};
+		const afterSeq = Number(url.searchParams.get("afterSeq") ?? 0);
+		const limit = Number(url.searchParams.get("limit") ?? 100);
+		const page = readTrialTrace(defaultLabRoot(), trialId, { afterSeq: Number.isFinite(afterSeq) ? afterSeq : 0, limit: Number.isFinite(limit) ? limit : 100 });
+		if ("error" in page) return {code:404,body:{error:page.error}};
+		return {code:200,body:page};
+	}
 	if (url.pathname === "/api/apps/lab/batches") {
 		if (mode !== "authenticated") return {code:401,body:{error:"需要鉴权"}};
 		if (req.method === "GET") {

@@ -10,6 +10,21 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 const WORKSPACE = "/workspace";
 const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".txt": "text/plain" };
 
+function postTraceEvent(payload: Record<string, unknown>): Promise<void> {
+  return new Promise((resolve) => {
+    try {
+      const body = JSON.stringify(payload);
+      const request = http.request({ host: "127.0.0.1", port: 18992, path: "/__lab_trace", method: "POST", headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) }, timeout: 250 }, (response) => {
+        response.resume();
+        response.on("end", () => resolve());
+      });
+      request.on("timeout", () => { request.destroy(); resolve(); });
+      request.on("error", () => resolve());
+      request.end(body);
+    } catch { resolve(); }
+  });
+}
+
 function clip(text: string, max = 6000) {
   return text.length > max ? `${text.slice(0, max)}\n…（截断，全文 ${text.length} 字符）` : text;
 }
@@ -187,6 +202,7 @@ export default function (pi: ExtensionAPI) {
       required: ["question"],
     },
     execute: async (_id: string, params: { question?: string }, _signal: unknown, _onUpdate: unknown, ctx: ExtensionContext) => {
+      await postTraceEvent({ type: "waiting", reason: "ui-confirm", questionChars: String(params.question ?? "").length });
       const approved = await ctx.ui.confirm("实验求助", String(params.question ?? "需要人工协助"));
       return { content: [{ type: "text", text: approved ? "已获外援" : "未获外援" }], details: { helpRequested: true } };
     },
