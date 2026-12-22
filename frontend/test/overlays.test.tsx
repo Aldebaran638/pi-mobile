@@ -64,6 +64,17 @@ test("ModalSheet：点遮罩关闭、点面板内部不关、Esc 关闭",()=>{
   expect(container.querySelector(".term-panel")?.getAttribute("role")).toBe("dialog");
 });
 
+test("ModalSheet：Esc 只关弹窗，不穿透到底层监听的停止生成",()=>{
+  const onClose=vi.fn();
+  const underlying=vi.fn();
+  render(<ModalSheet open onClose={onClose} label="面板"><p>内容</p></ModalSheet>);
+  document.addEventListener("keydown",underlying);
+  fireEvent.keyDown(document,{key:"Escape"});
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(underlying).not.toHaveBeenCalled();
+  document.removeEventListener("keydown",underlying);
+});
+
 test("InlineBannerSheet：没有遮罩，退场只挂类",()=>{
   const {container}=render(<InlineBannerSheet closing label="交互问题"><p>问题</p></InlineBannerSheet>);
   expect(container.querySelector(".overlay")).toBeNull();
