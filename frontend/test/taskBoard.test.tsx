@@ -175,3 +175,18 @@ test("归档的任务不再出现在主列表，但记录仍在",()=>{
   const last=vi.mocked(send).mock.calls.at(-1)?.[0];
   expect(JSON.stringify(last)).toContain('"unarchive"');
 });
+
+// 分组名是「R · 恢复整个工作现场」这种格式：芯片上显示「·」后的名字，不再是看不懂的编号。
+test("group chips show the readable name instead of the bare prefix",()=>{
+  render(<TaskPanel {...props} board={{...board,project:[{...row,group:"R · 恢复整个工作现场"}]}}/>);
+  expect(screen.queryByRole("button",{name:"R"})).toBeNull();
+  expect(screen.getByRole("button",{name:"恢复整个工作现场"})).toBeTruthy();
+});
+
+// 收起的需求行不挂详情：一屏上百行、每行详情常驻就是 20 万字符。
+test("collapsed rows do not render their detail",()=>{
+  render(<TaskPanel {...props}/>);
+  expect(screen.queryByText("依赖")).toBeNull();
+  fireEvent.click(button("展开 T04"));
+  expect(screen.getByText("依赖")).toBeTruthy();
+});
