@@ -74,6 +74,7 @@ export interface TrialRecord {
   error?: string;
   observedModel?: { provider: string; id: string; thinkingLevel: string };
   sessionFile?: string;
+  startedAt?: string;
   runtimeReleased?: boolean;
   trace?: TraceIndex;
   env?: LabEnv;
@@ -487,6 +488,8 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
     startProvider(env.container, input.mode, mockScenario, limits);
     if (input.signal?.aborted) throw new LabRunError("stopped", "用户停止了本次试做");
     baselineFiles = snapshotWorkspaceFiles(env.container);
+    record.startedAt = new Date().toISOString();
+    writeRecord(input.labRoot, record);
     input.onPhase?.("running");
     const deadline = Date.now() + limits.timeoutMs;
     const prompt = `${labSkillCommand(skillName)} ${manifest.question.prompt}`;

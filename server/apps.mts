@@ -35,6 +35,7 @@ import { defaultLabRoot, labBatchAction, labBatchesState } from "./lab-batches-a
 import { readTrialTrace } from "./lab-trace-store.mts";
 import { issueLabPreviewTicket, PreviewError, resolveLabPreview } from "./lab-preview.mts";
 import { assertTraceReadable, getPublicReview, issueReviewPreviewTicket, ReviewError, revealBatchReview, saveReviewEvaluation, sealBatchReview } from "./lab-review.mts";
+import { buildLabReport, ReportError } from "./lab-report.mts";
 import { unifiedTimeline } from "./lab-trace-view.mts";
 import { attachRealUsage, estimateOccupancy, realUsageFor, type Occupancy } from "./context-occupancy.mts";
 
@@ -81,6 +82,17 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 	const { origin, host } = req.headers;
 	if (!host || (origin !== undefined && origin !== `https://${host}` && origin !== `http://${host}`)
 		|| req.headers["sec-fetch-site"] === "cross-site") return { code: 403, body: { error: "来源不允许" } };
+	if (url.pathname === "/api/apps/lab/report") {
+		if (mode !== "authenticated") return {code:401,body:{error:"需要鉴权"}};
+		if (req.method !== "GET") return {code:405,body:{error:"报告只支持读取"}};
+		const batchId = url.searchParams.get("batchId") ?? "";
+		if (!batchId) return {code:400,body:{error:"缺少批次号"}};
+		try { return {code:200,body:buildLabReport(defaultLabRoot(), batchId)}; }
+		catch (error) {
+			const status = error instanceof ReportError ? error.status : (error instanceof Error && /盲评揭晓/.test(error.message) ? 409 : 404);
+			return {code:status,body:{error:error instanceof Error ? error.message : "无法生成报告"}};
+		}
+	}
 	if (url.pathname === "/api/apps/lab/review/reveal") {
 		if (mode !== "authenticated") return {code:401,body:{error:"需要鉴权"}};
 		if (req.method !== "POST") return {code:405,body:{error:"请求不支持"}};

@@ -220,6 +220,8 @@ node --experimental-strip-types test/lab-review-test.mts
 LABREVIEW=$?
 node --experimental-strip-types test/lab-review-ui-test.mts
 LABREVIEWUI=$?
+node --experimental-strip-types test/lab-report-test.mts
+LABREPORT=$?
 node --experimental-strip-types test/host-guard-test.mts
 GUARD=$?
 node --experimental-strip-types test/network-rules-test.mts
@@ -546,6 +548,7 @@ SUITE_STAGES=(
 	"lab-preview ${LABPREVIEW:-0}"
 	"lab-review ${LABREVIEW:-0}"
 	"lab-review-ui ${LABREVIEWUI:-0}"
+	"lab-report ${LABREPORT:-0}"
 	"host-guard ${GUARD:-0}"
 	"net-rules ${RULES:-0}"
 	"net-gateway ${GATEWAY:-0}"
