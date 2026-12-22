@@ -4,6 +4,7 @@ import {navigate} from "../store/runtime";
 import {requestBindings,resetAllBindings,setBinding,useShortcutsStore} from "../store/shortcuts";
 import {Icon} from "../components/common/Icon";
 import {IconButton} from "../components/common/IconButton";
+import {PageStage} from "../components/layout/PageStage";
 import "./settings.css";
 
 // 快捷键录制：按下组合键即回写 shortcuts.json；Esc 取消，单独按修饰键不算。
@@ -39,7 +40,7 @@ export function SettingsScreen(){
   const dupes=conflicting(bindings);
   // 进来先问服务端要一次：直接打开 #/settings 时还没收过广播
   useEffect(()=>{requestBindings();},[]);
-  return <main className="page read-width settings-page">
+  return <PageStage className="settings-page">
     <section className="settings-section">
       <header className="settings-head">
         <h2>快捷键</h2>
@@ -73,5 +74,5 @@ export function SettingsScreen(){
       <p className="settings-note">主题在聊天页右上角「⋯」里切换，主题插件可覆写颜色、图标、动效与滚动条。</p>
       <button className="ui-btn" onClick={()=>navigate({screen:"home"})}>返回主页</button>
     </section>
-  </main>;
+  </PageStage>;
 }
