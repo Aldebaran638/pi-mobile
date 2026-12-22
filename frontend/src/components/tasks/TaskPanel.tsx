@@ -14,6 +14,7 @@ import {TaskFlow} from "../tasks/TaskFlow";
 import {TaskForm,type Draft} from "../tasks/TaskForm";
 import {TaskManage} from "../tasks/TaskManage";
 import {TaskRow} from "../tasks/TaskRow";
+import {DependencyPicker} from "../tasks/DependencyPicker";
 import {dependencyGraph} from "../../domain/taskGraph";
 import "./tasks.css";
 
@@ -46,6 +47,9 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
   // 开始是不可逆的花钱动作：同槽位第一下变成「确认」，四秒不动就退回，不额外占一行。
   const [arming,setArming]=useState(false);
   const [expanded,setExpanded]=useState<string>();
+  // 行的 ⋮ 菜单与依赖选择浮层由面板统一管：切 tab / 收起行 / Esc 时一起收口。
+  const [rowMenu,setRowMenu]=useState<string>();
+  const [depTask,setDepTask]=useState<string>();
   const [draft,setDraft]=useState<Draft>();
   const [pending,setPending]=useState<string>();
   const [error,setError]=useState<string>();
@@ -59,6 +63,7 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
   // 归档是标记：主列表与进度都不算上它们，单独一页列出来并可还原。
   const archived=board[list].filter(row=>row.archived);
   const rows=board[list].filter(row=>!row.archived);
+  const depItem=depTask?rows.find(row=>row.id===depTask):undefined;
   const done=rows.filter(row=>row.status==="done").length;
   const goals=rows.filter(row=>!row.parent);
   const groups=[...new Set(goals.map(row=>row.group))];
@@ -74,6 +79,8 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
   const revision=board.revision;
 
   useEffect(()=>{root.current?.focus({preventScroll:true});},[]);
+  // 收起行或切 tab 时行菜单跟着收：菜单不属于收起后的行。
+  useEffect(()=>{if(!expanded)setRowMenu(undefined);},[expanded]);
   useEffect(()=>{
     if(!menu)return;
     const away=(event:PointerEvent)=>{if(!bar.current?.contains(event.target as Node))setMenu(false);};
@@ -127,7 +134,7 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
   const proposals=board.plan?board.plan.requirements:undefined;
   const title=sub==="archive"?"已归档":sub==="manage"?"清单管理":"任务清单";
   return <>
-    <ModalSheet open closing={closing} onClose={()=>{if(!draft)requestClose();}} overlayClassName="task-overlay" className="task-panel" label={title} panelRef={root} tabIndex={-1}
+    <ModalSheet open closing={closing} onClose={()=>{if(rowMenu){setRowMenu(undefined);return;}if(menu){setMenu(false);return;}if(!draft)requestClose();}} overlayClassName="task-overlay" className="task-panel" label={title} panelRef={root} tabIndex={-1}
     onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();if(menu)setMenu(false);else if(draft)setDraft(undefined);else if(sub)setSub(undefined);else requestClose();}}}>
       <header className="task-head" ref={bar}>
         {sub&&<IconButton aria-label="返回清单" onClick={()=>setSub(undefined)}><Icon slot="ui.arrowLeft"/></IconButton>}
@@ -183,7 +190,8 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
                   {first&&!filter&&groups.length>1&&<h3>{item.group}</h3>}
                   <TaskRow sessionFile={sessionFile} openApp={openApp} openVersions={openVersions} item={item} children={children} rows={rows}
                     history={board.history?.filter(event=>event.id===item.id&&event.list===list).reverse()}
-                    expanded={expanded===item.id} toggle={()=>setExpanded(expanded===item.id?undefined:item.id)}
+                    expanded={expanded===item.id} toggle={()=>{setExpanded(expanded===item.id?undefined:item.id);setRowMenu(undefined);}}
+                    menuOpen={rowMenu===item.id} onMenu={open=>setRowMenu(open?item.id:undefined)} onDeps={()=>setDepTask(item.id)}
                     add={()=>setDraft({kind:"add",revision,text:"",parent:item.id})}
                     change={save} edit={(kind:"rename"|"delete"|"split")=>setDraft({kind,item,revision,text:kind==="split"?"":item.text})}/>
                 </div>;
@@ -200,6 +208,8 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
       </>}
       {draft&&!sub&&<TaskForm draft={draft} stale={!pending&&draft.revision!==revision} waiting={!!pending} save={save} cancel={()=>{setDraft(undefined);setError(undefined);}}/>}
     </ModalSheet>
+    {depItem&&<DependencyPicker task={depItem} rows={rows}
+      onSave={depends=>save({kind:"dependencies",id:depItem.id,depends})} onClose={()=>setDepTask(undefined)}/>}
     {appError&&<p role="alert" className="error task-app-error">{appError}</p>}
     {versions&&<ScreenLayer className="task-app-frame" role="dialog">
       <header className="task-app-head"><strong>历史版本 · {versions.taskId}</strong>

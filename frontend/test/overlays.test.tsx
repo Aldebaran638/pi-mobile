@@ -98,6 +98,15 @@ test("Toast：状态提示且默认不吃事件",()=>{
   expect(container.querySelector(".toast")?.getAttribute("role")).toBe("status");
 });
 
+test("ModalSheet：Esc 只关最上面那层，不连带关掉背后的面板",()=>{
+  const outer=vi.fn();
+  const inner=vi.fn();
+  render(<ModalSheet open onClose={outer} label="任务面板"><ModalSheet open onClose={inner} label="依赖选择"><p>内层</p></ModalSheet></ModalSheet>);
+  fireEvent.keyDown(document,{key:"Escape"});
+  expect(inner).toHaveBeenCalledTimes(1);
+  expect(outer).not.toHaveBeenCalled();
+});
+
 test("ChoiceSheet / DateSheet：选中后先挂退场类，到点才通知调用方卸载",()=>{
   vi.useFakeTimers();
   const picked=vi.fn();

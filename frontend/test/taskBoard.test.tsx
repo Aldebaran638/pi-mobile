@@ -1,4 +1,4 @@
-import {act,cleanup,fireEvent,render,screen} from "@testing-library/react";
+import {act,cleanup,fireEvent,render,screen,within} from "@testing-library/react";
 import {afterEach,expect,test,vi} from "vitest";
 import {TaskPanel} from "../src/components/tasks/TaskPanel";
 import {messageSchema} from "../src/domain/protocol";
@@ -13,13 +13,18 @@ const row={id:"T04",group:"T · 任务",text:"编辑步骤",status:"active"} as 
 const board:TaskBoard={revision:"v1",mode:"on",steps:[],project:[row,{...row,id:"T05",status:"done",text:"恢复"}]};
 const props={board,sessionFile,close:vi.fn()};
 const button=(name:string)=>screen.getByRole<HTMLButtonElement>("button",{name});
+// 低频操作都收在行的 ⋮ 菜单里：先点开再选。
+const openMenu=(id:string)=>fireEvent.click(button(`更多操作 ${id}`));
+const menuItem=(name:string)=>screen.getByRole<HTMLButtonElement>("menuitem",{name});
+const statusItem=(name:string)=>screen.getByRole<HTMLButtonElement>("menuitemradio",{name});
 afterEach(()=>{cleanup();vi.clearAllMocks();useChatStore.setState({taskResult:undefined,board:undefined,session:undefined});});
 
 test("split is a revision-checked single operation; preserve draft until the server confirms",()=>{
   render(<TaskPanel {...props}/>);
   fireEvent.click(button("展开 T04"));
-  expect(button("上移").disabled).toBe(true);
-  fireEvent.click(button("拆分"));
+  openMenu("T04");
+  expect(menuItem("上移").disabled).toBe(true);
+  fireEvent.click(menuItem("拆分"));
   const draft=screen.getByRole("textbox");
   fireEvent.change(draft,{target:{value:"一步"}});
   expect(button("保存").disabled).toBe(true);
@@ -36,7 +41,7 @@ test("split is a revision-checked single operation; preserve draft until the ser
 
 test("a newer board prevents stale writes without discarding text",()=>{
   const view=render(<TaskPanel {...props}/>);
-  fireEvent.click(button("展开 T04"));fireEvent.click(button("改名"));
+  fireEvent.click(button("展开 T04"));openMenu("T04");fireEvent.click(menuItem("改名"));
   fireEvent.change(screen.getByRole("textbox"),{target:{value:"我正在改"}});
   view.rerender(<TaskPanel {...props} board={{...board,revision:"v2"}}/>);
   expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("我正在改");
@@ -46,11 +51,12 @@ test("a newer board prevents stale writes without discarding text",()=>{
 
 test("destructive actions need confirmation, protected tasks only permit a status change",()=>{
   const view=render(<TaskPanel {...props}/>);
-  fireEvent.click(button("展开 T04"));fireEvent.click(button("删除"));
+  fireEvent.click(button("展开 T04"));openMenu("T04");fireEvent.click(menuItem("删除"));
   expect(send).not.toHaveBeenCalled();fireEvent.click(button("取消"));
   view.rerender(<TaskPanel {...props} board={{...board,project:[{...row,group:"L · 需用户明确授权"}]}}/>);
-  expect(screen.queryByText("删除")).toBeNull();
-  fireEvent.click(button("blocked"));
+  openMenu("T04");
+  expect(screen.queryByRole("menuitem",{name:"删除"})).toBeNull();
+  fireEvent.click(statusItem("阻塞"));
   expect(send).toHaveBeenCalledWith(expect.objectContaining({edit:{list:"project",change:{kind:"status",id:"T04",status:"blocked"}}}));
 });
 
@@ -86,7 +92,8 @@ test("one tree counts roots only and keeps import and audit out of the everyday 
   expect(screen.queryByText(/导入项目清单|迁移待复核/)).toBeNull();
   fireEvent.click(button("展开 T04"));
   expect(screen.getAllByText("子任务").length).toBeGreaterThan(0);
-  fireEvent.click(button("done"));
+  openMenu("T04");
+  fireEvent.click(statusItem("完成"));
   expect(send).toHaveBeenCalledWith(expect.objectContaining({edit:{list:"project",change:{kind:"status",id:"T04",status:"done"}}}));
   const message=vi.mocked(send).mock.calls[0]?.[0];
   if(message?.type!=="task-edit")throw new Error("missing edit");
@@ -177,6 +184,25 @@ test("归档的任务不再出现在主列表，但记录仍在",()=>{
 });
 
 // 分组名是「R · 恢复整个工作现场」这种格式：芯片上显示「·」后的名字，不再是看不懂的编号。
+test("依赖在带搜索的选择浮层里挑，不再把整张表的 checkbox 倒进展开区",()=>{
+  const withDeps={...board,project:[row,{...row,id:"T05",status:"done" as const,text:"恢复"},{...row,id:"T06",text:"写文档"}]};
+  render(<TaskPanel {...props} board={withDeps}/>);
+  fireEvent.click(button("展开 T04"));
+  expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+  openMenu("T04");
+  fireEvent.click(menuItem("依赖…"));
+  const picker=screen.getByRole("dialog",{name:"选择依赖"});
+  // 候选只列别的任务，输入关键字直接收窄
+  expect(picker.querySelectorAll(".choice-row")).toHaveLength(2);
+  fireEvent.change(within(picker).getByLabelText("搜索依赖"),{target:{value:"恢复"}});
+  const rows=picker.querySelectorAll<HTMLButtonElement>(".choice-row");
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.textContent).toContain("恢复");
+  fireEvent.click(rows[0]!);
+  fireEvent.click(within(picker).getByRole("button",{name:"保存依赖"}));
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({edit:{list:"project",change:{kind:"dependencies",id:"T04",depends:["T05"]}}}));
+});
+
 test("group chips show the readable name instead of the bare prefix",()=>{
   render(<TaskPanel {...props} board={{...board,project:[{...row,group:"R · 恢复整个工作现场"}]}}/>);
   expect(screen.queryByRole("button",{name:"R"})).toBeNull();
@@ -185,8 +211,9 @@ test("group chips show the readable name instead of the bare prefix",()=>{
 
 // 收起的需求行不挂详情：一屏上百行、每行详情常驻就是 20 万字符。
 test("collapsed rows do not render their detail",()=>{
-  render(<TaskPanel {...props}/>);
-  expect(screen.queryByText("依赖")).toBeNull();
+  const withDetail={...board,project:board.project.map(item=>item.id==="T04"?{...item,acceptance:["结果可见"]}:item)};
+  render(<TaskPanel {...props} board={withDetail}/>);
+  expect(screen.queryByText("结果可见")).toBeNull();
   fireEvent.click(button("展开 T04"));
-  expect(screen.getByText("依赖")).toBeTruthy();
+  expect(screen.getByText("结果可见")).toBeTruthy();
 });
