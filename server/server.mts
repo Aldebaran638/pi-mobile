@@ -1448,6 +1448,11 @@ function sessionCompleted(file: string): boolean {
 
 // 列表接口不需要全文：513 条会话的 allMessagesText 加起来 4.4M 字符、响应 8.65MB，
 // 浏览器解析要好几秒，会话页和首页 KPI 因此一直「正在加载…」。前端也没用到这个字段。
+// 会话列表扫描代价高（每个文件都要读一遍）：并发请求合并成一次，结果留 1.5 秒。
+const SESSION_LIST_TTL_MS = 1500;
+const sessionListCache = new Map<number, { at: number; sessions: unknown[] }>();
+const sessionListInflight = new Map<number, Promise<unknown[]>>();
+
 function trimSessionText<T extends { path: string; allMessagesText?: string }>(list: T[]): T[] {
 	return list.map(s => (s.allMessagesText ? { ...s, allMessagesText: "" } : s));
 }
@@ -1473,15 +1478,27 @@ function withStatus<T extends { path: string }>(list: T[]) {
 		}
 
 		if (req.method === "GET" && url.pathname === "/api/sessions-all") {
-			// limit 只截返回条数，不减少磁盘扫描；侧栏「最近会话」只要最近几条，
-			// 不带 limit 时仍然是全量（老客户端行为不变）。
+			// limit 现在真的少扫文件：先按 mtime 排序再只解析前 N 个（侧栏「最近会话」只要 10 条）。
 			const raw = Number(url.searchParams.get("limit"));
 			const limit = Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), 500) : 0;
-			// 只要元数据：跳过 allMessagesText 拼接（513 条会话拼全文要 8 秒以上）
-			const all = await SessionManager.listAll(undefined, undefined, undefined, { text: false });
-			if (!limit || all.length <= limit) return sendJson(res, 200, { sessions: trimSessionText(withStatus(all)) });
-			const recent = [...all].sort((a, b) => b.modified.getTime() - a.modified.getTime()).slice(0, limit);
-			return sendJson(res, 200, { sessions: trimSessionText(withStatus(recent)) });
+			// 并发去重 + 短缓存：会话页与侧栏会同时各请求一次，同一个全量扫描不该跑两遍。
+			// 513 个会话文件一次要 3 秒以上，跑两遍就是 13 秒。
+			const key = limit;
+			const now = Date.now();
+			const cached = sessionListCache.get(key);
+			if (cached && now - cached.at < SESSION_LIST_TTL_MS) return sendJson(res, 200, { sessions: cached.sessions });
+			let pending = sessionListInflight.get(key);
+			if (!pending) {
+				pending = (async () => {
+					// 只要元数据：跳过 allMessagesText 拼接（513 条会话拼全文要 8 秒以上）
+					const list = await SessionManager.listAll(undefined, undefined, undefined, { text: false, limit: limit || undefined });
+					const sessions = trimSessionText(withStatus(limit ? [...list].sort((a, b) => b.modified.getTime() - a.modified.getTime()).slice(0, limit) : list));
+					sessionListCache.set(key, { at: Date.now(), sessions });
+					return sessions;
+				})().finally(() => sessionListInflight.delete(key));
+				sessionListInflight.set(key, pending);
+			}
+			return sendJson(res, 200, { sessions: await pending });
 		}
 
 		if (req.method === "POST" && url.pathname === "/api/open") {
