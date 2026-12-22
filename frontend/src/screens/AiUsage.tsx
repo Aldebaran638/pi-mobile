@@ -94,15 +94,18 @@ export default function AiUsageScreen(){
     {data&&known&&<>
       <div className="cp-box cp-overview"><div className="cp-row"><strong>{range.from&&range.to&&range.from!==range.to?`${range.from} 至 ${range.to}`:range.from||range.to||"全部记录"}</strong>
         <span className="cp-muted">{data.coverage.lastAt?`最近一次 ${data.coverage.lastAt.slice(0,16).replace("T"," ")}`:"暂无记录"}</span></div>
-        <dl className="cp-grid"><div><dt>请求</dt><dd>{known.requests}</dd></div>
+        <dl className="cp-grid"><div><dt>请求 · 已知</dt><dd>{known.requests}</dd></div>
           <div><dt>输入</dt><dd>{compact(known.input)}</dd></div>
           <div><dt>输出</dt><dd>{compact(known.output)}</dd></div>
           <div><dt>缓存读</dt><dd>{compact(known.cacheRead)}</dd></div>
           <div><dt>缓存写</dt><dd>{compact(known.cacheWrite)}</dd></div>
           <div><dt>合计</dt><dd>{compact(known.total)}</dd></div></dl>
+        {/* 这一张只算有 Token 数据的调用；四窗口那几个数是全部调用次数。
+            不写清口径会出现「同一屏 10517 与 10523」的两个请求数。 */}
+        {data.unknown.requests>0&&<p className="cp-meta">另有 {data.unknown.requests} 次调用没有 Token 数据，不计入这里的合计（下面四个窗口按全部调用次数计）。</p>}
       </div>
       {chips.length>0&&<div className="cp-chips">
-        {chips.map(item=>{const [label,w]=item;return <div key={label} className="cp-chip"><dt>{label}</dt><dd>{compact(w.total)}</dd><span className="cp-muted">{w.requests} 次请求</span></div>;})}
+        {chips.map(item=>{const [label,w]=item;return <div key={label} className="cp-chip"><dt>{label}</dt><dd>{compact(w.total)}</dd><span className="cp-muted">{w.requests} 次调用</span></div>;})}
       </div>}
       <div className="cp-box"><div className="cp-row"><strong>{year} 年打卡</strong>
         <div className="cp-metric">
