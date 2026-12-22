@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { create, remove, start as startContainer } from "../server/containers.mts";
-import { createLabEnv, destroyLabEnv, type LabEnv } from "../server/lab-env.mts";
+import { configureLabAgent, createLabEnv, destroyLabEnv, type LabEnv } from "../server/lab-env.mts";
 import { assertLabSkillEvidence, assertLabSkillReady, compareLabCaptures, labSkillCommand, summarizeLabRequest } from "../server/lab-skill.mts";
 import { prepareStart } from "../server/lab-start.mts";
 import { labSamples } from "../frontend/src/domain/labSamples.ts";
@@ -168,6 +168,7 @@ try {
   must(docker(["cp", path.join(start.directory, "meta/constraints/frontend-rules.md"), `${plainName}:/home/node/.pi/lab/constraints/frontend-rules.md`]));
   writeFile(plainName, "/workspace/AGENTS.md", `<!-- frontend-rules.md -->\n${fs.readFileSync(rulesFile, "utf8").trim()}\n`);
   must(docker(["exec", "--user", "root", plainName, "chown", "-R", "node:node", "/home/node/.pi/agent/skills", "/home/node/.pi/lab"]));
+  configureLabAgent(plainName);
 
   for (const name of [labName, plainName]) {
     installMock(name);
@@ -192,7 +193,7 @@ try {
   for (const summary of [plainSummary, labSummary]) {
     assertLabSkillEvidence(summary, { skill: "frontend", bodyMarker, constraintMarker: ruleMarker });
     assert.equal(summary.declaredSkills.filter((row) => row.name === "frontend").length, 1);
-    assert.ok(summary.tools.includes("read") && summary.tools.includes("bash"), `tools missing: ${summary.tools.join(",")}`);
+    assert.ok(summary.tools.includes("read") && summary.tools.includes("bash") && summary.tools.includes("lab_build") && summary.tools.includes("lab_check") && summary.tools.includes("lab_screenshot") && summary.tools.includes("lab_read_image"), `tools missing: ${summary.tools.join(",")}`);
     const kwargs = summary.thinking.chat_template_kwargs as { enable_thinking?: boolean } | undefined;
     assert.equal(kwargs?.enable_thinking, true, `thinking flag missing: ${JSON.stringify(summary.thinking)}`);
     assert.deepEqual(summary.nudges, []);

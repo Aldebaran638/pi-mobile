@@ -9,13 +9,14 @@ import { verifyStart } from "./lab-start.mts";
 
 const LAB_NAME = /^lab-[a-z0-9][a-z0-9-]{1,26}$/;
 const IMAGE = "pi-mobile-dev:1";
+const LAB_EXTENSION = path.resolve(import.meta.dirname, "..", "containers/lab/extensions/lab-tools.ts");
 const GATEWAY_PORT = 3128;
 const OWNER_KEY = "pi-mobile.lab.owner";
 const ENV_KEY = "pi-mobile.lab.env";
 const START_KEY = "pi-mobile.lab.start";
 
 export interface LabLimits { cpus: number; memoryMb: number; pids: number }
-export const DEFAULT_LAB_LIMITS: LabLimits = { cpus: 0.5, memoryMb: 768, pids: 128 };
+export const DEFAULT_LAB_LIMITS: LabLimits = { cpus: 1, memoryMb: 1024, pids: 512 };
 
 export interface LabEgress { rulesFile: string; fixtureTarget?: boolean }
 
@@ -114,6 +115,36 @@ function removeQuiet(args: string[]) {
   docker(args);
 }
 
+function pickLabImage(): string {
+  const configured = process.env.PI_MOBILE_LAB_IMAGE;
+  for (const candidate of [configured, "pi-mobile-lab:1", IMAGE].filter((item): item is string => !!item)) {
+    if (docker(["image", "inspect", candidate]).status === 0) return candidate;
+  }
+  return IMAGE;
+}
+
+/** Keep only the lab tool extension in the container's agent config (no phone approval, nudge or plan bridge). */
+export function configureLabAgent(containerName: string): void {
+  // The entrypoint seeds Pi config on first start; wait for it before editing the agent dir.
+  for (let i = 0; i < 60; i++) {
+    const ready = docker(["exec", "--user", "node", containerName, "sh", "-c", "[ -f /home/node/.pi/agent/models.json ]"]);
+    if (ready.status === 0) break;
+    if (i === 59) throw new Error("实验容器 Pi 配置没有就绪");
+    spawnSync("sleep", ["0.15"]);
+  }
+  // The dev image may predate bundled extensions; Pi needs jiti to load a TypeScript extension.
+  if (docker(["exec", "--user", "node", containerName, "test", "-d", "/opt/pi/node_modules/jiti"]).status !== 0) {
+    const jiti = path.resolve(import.meta.dirname, "..", "containers/dev/pi-config/jiti");
+    must(docker(["exec", "--user", "root", containerName, "mkdir", "-p", "/opt/pi/node_modules"]), "准备 jiti 目录");
+    must(docker(["cp", jiti, `${containerName}:/opt/pi/node_modules/jiti`]), "复制 jiti");
+    must(docker(["exec", "--user", "root", containerName, "chown", "-R", "node:node", "/opt/pi/node_modules"]), "修正 jiti 归属");
+  }
+  must(docker(["exec", "--user", "node", containerName, "mkdir", "-p", "/home/node/.pi/agent/extensions"]), "准备扩展目录");
+  must(docker(["exec", "--user", "node", containerName, "sh", "-c", "find /home/node/.pi/agent/extensions -maxdepth 1 -name 'mobile-*.ts' -delete"]), "清理手机协作扩展");
+  must(docker(["cp", LAB_EXTENSION, `${containerName}:/home/node/.pi/agent/extensions/lab-tools.ts`]), "安装实验工具扩展");
+  must(docker(["exec", "--user", "root", containerName, "chown", "-R", "node:node", "/home/node/.pi/agent/extensions"]), "修正扩展归属");
+}
+
 /** Prepare one isolated trial container from a verified start point. Stops before touching docker on bad input. */
 export function createLabEnv(input: CreateLabEnvInput): LabEnv {
   if (!LAB_NAME.test(input.name)) throw new Error("实验环境名需为 lab- 加小写字母、数字或连字符");
@@ -180,7 +211,7 @@ export function createLabEnv(input: CreateLabEnvInput): LabEnv {
       created.push(`volume:${volume}`);
     }
     create({
-      name: containerName, image: IMAGE, workspace: { kind: "volume" }, managed: false,
+      name: containerName, image: pickLabImage(), workspace: { kind: "volume" }, managed: false,
       network: network ?? "none",
       labels: { "pi-mobile.lab": "1", [ENV_KEY]: containerName, [OWNER_KEY]: input.owner, [START_KEY]: manifest.digest },
       resources: limits,
@@ -207,6 +238,8 @@ export function createLabEnv(input: CreateLabEnvInput): LabEnv {
       .join("\n\n");
     must(docker(["exec", "-i", "--user", "node", containerName, "sh", "-c", "cat > /workspace/AGENTS.md"], `${rules}\n`), "写入项目约束");
     must(docker(["exec", "--user", "root", containerName, "chown", "-R", "node:node", "/home/node/.pi/agent/skills", "/home/node/.pi/lab"]), "修正配置归属");
+    configureLabAgent(containerName);
+    must(docker(["exec", "--user", "node", containerName, "sh", "-c", "[ -d /opt/lab-deps/node_modules ] && [ ! -e /workspace/node_modules ] && ln -s /opt/lab-deps/node_modules /workspace/node_modules || true"]), "接入离线依赖");
     // The container must only offer the intranet line, with the frozen model id and thinking level.
     const modelsRaw = must(docker(["exec", "--user", "node", containerName, "cat", "/home/node/.pi/agent/models.json"]), "读取模型配置");
     const models = JSON.parse(modelsRaw) as { providers?: Record<string, { models?: { id?: string }[] }> };

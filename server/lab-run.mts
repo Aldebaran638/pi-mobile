@@ -22,6 +22,7 @@ export interface StartTrialInput {
   startDirectory: string;
   skillName?: string;
   mode: "mock" | "real";
+  mockScenario?: "read" | "rework";
   userConfirmed?: boolean;
   maxRequests?: number;
   timeoutMs?: number;
@@ -45,12 +46,23 @@ export interface TrialRecord {
   requests: number | null;
   toolCalls: string[];
   finalText?: string;
+  delivery?: TrialDelivery;
   error?: string;
   observedModel?: { provider: string; id: string; thinkingLevel: string };
   sessionFile?: string;
   env?: LabEnv;
   createdAt: string;
   finishedAt?: string;
+}
+
+export interface FrozenFile { path: string; sha256: string; size: number }
+export interface TrialDelivery {
+  text: string;
+  at: string;
+  directory: string;
+  digest: string;
+  totalBytes: number;
+  files: FrozenFile[];
 }
 
 function docker(args: string[], input?: string, timeout = 40_000) {
@@ -92,6 +104,7 @@ export function trialConfigDigest(input: Pick<StartTrialInput, "sample" | "mode"
     pi: manifest.versions.pi,
     mobile: manifest.versions.mobile,
     mode: input.mode,
+    mockScenario: input.mode === "mock" ? (input.mockScenario ?? "read") : null,
     skillName: input.skillName ?? "frontend",
     maxRequests: input.maxRequests ?? 20,
     timeoutMs: input.timeoutMs ?? 120_000,
@@ -117,39 +130,14 @@ function readRecord(labRoot: string, id: string): TrialRecord | undefined {
   return JSON.parse(fs.readFileSync(file, "utf8")) as TrialRecord;
 }
 
-const mockServer = `
-import http from "node:http";
-import fs from "node:fs";
-const port = Number(process.argv[2]), out = "/tmp/lab-requests.jsonl";
-fs.writeFileSync(out, "");
-http.createServer(async (req, res) => {
-  let raw = "";
-  for await (const chunk of req) raw += chunk;
-  if (req.method === "POST") fs.appendFileSync(out, raw + "\\n");
-  let body = {};
-  try { body = JSON.parse(raw); } catch {}
-  const hasTool = Array.isArray(body.messages) && body.messages.some((m) => m && m.role === "tool");
-  res.writeHead(200, { "Content-Type": "text/event-stream" });
-  const base = { id: "mock", object: "chat.completion.chunk", created: 1, model: "Qwen3.8-27B" };
-  const send = (delta, finish = null) => res.write("data: " + JSON.stringify({ ...base, choices: [{ index: 0, delta, finish_reason: finish }] }) + "\\n\\n");
-  if (!hasTool) {
-    send({ role: "assistant", content: null, tool_calls: [{ index: 0, id: "call_read_1", type: "function", function: { name: "read", arguments: "" } }] });
-    send({ tool_calls: [{ index: 0, function: { arguments: JSON.stringify({ path: "/workspace/src/exercise/bookmarks/data.js" }) } }] });
-    send({}, "tool_calls");
-  } else {
-    send({ role: "assistant", content: "已读取初始数据，任务完成。" });
-    send({}, "stop");
-  }
-  res.end("data: [DONE]\\n\\n");
-}).listen(port, "127.0.0.1");
-`;
-
 function writeContainerFile(name: string, file: string, content: string) {
   must(docker(["exec", "-i", "--user", "node", name, "sh", "-c", `cat > ${file}`], content), "写入容器文件");
 }
 
-function startMockProvider(name: string) {
-  writeContainerFile(name, "/tmp/lab-mock.mjs", mockServer);
+function startMockProvider(name: string, scenario: "read" | "rework") {
+  const source = path.resolve(import.meta.dirname, "..", "containers/lab/mock", `${scenario}.mjs`);
+  const script = fs.readFileSync(source, "utf8");
+  writeContainerFile(name, "/tmp/lab-mock.mjs", script);
   const modelsRaw = must(docker(["exec", "--user", "node", name, "cat", "/home/node/.pi/agent/models.json"]), "读取模型配置");
   const models = JSON.parse(modelsRaw) as { providers: Record<string, { baseUrl?: string }> };
   const providers = Object.keys(models.providers);
@@ -169,6 +157,66 @@ interface RpcResult {
   frames: Record<string, unknown>[];
   observedModel: { provider: string; id: string; thinkingLevel: string };
   sessionFile?: string;
+  deliveryText: string;
+}
+
+function messageText(message: { content?: unknown }): string {
+  const content = Array.isArray(message.content) ? message.content : [];
+  return content
+    .filter((part): part is { type: string; text?: string } => !!part && typeof part === "object" && (part as { type?: unknown }).type === "text")
+    .map((part) => part.text ?? "")
+    .join("")
+    .trim();
+}
+
+function stopContainerPi(name: string) {
+  // Best-effort stop of any Pi RPC process left in the container before freezing files.
+  docker(["exec", "--user", "node", name, "node", "-e", `const fs=require('fs');for(const p of fs.readdirSync('/proc')){if(!/^[0-9]+$/.test(p))continue;try{const args=fs.readFileSync('/proc/'+p+'/cmdline','utf8').split('\\0');const i=args.indexOf('--mode');if(i>=0&&args[i+1]==='rpc')process.kill(Number(p),'SIGTERM')}catch{}}`]);
+}
+
+function freezeWorkspace(labRoot: string, trialId: string, containerName: string): { directory: string; digest: string; totalBytes: number; files: FrozenFile[]; at: string } {
+  const trialDir = path.join(labRoot, "library", "trials", trialId);
+  const destination = path.join(trialDir, "frozen");
+  if (fs.existsSync(destination)) throw new Error("这次试做已冻结成果，拒绝覆盖");
+  fs.mkdirSync(trialDir, { recursive: true, mode: 0o700 });
+  const temp = path.join(trialDir, `frozen.tmp-${randomUUID()}`);
+  const tarFile = `${temp}.tar`;
+  try {
+    const archive = spawnSync("docker", ["exec", "--user", "node", containerName, "tar", "-C", "/workspace", "--exclude=./node_modules", "-cf", "-", "."], { encoding: "buffer", maxBuffer: 128 * 1024 * 1024, timeout: 40_000 });
+    if (archive.error) throw new Error(`冻结文件失败：${archive.error.message}`);
+    if (archive.status !== 0) throw new Error(`冻结文件失败：${String(archive.stderr ?? "").trim()}`);
+    fs.writeFileSync(tarFile, archive.stdout as Buffer);
+    fs.mkdirSync(temp, { recursive: true, mode: 0o700 });
+    const extract = spawnSync("tar", ["-xf", tarFile, "-C", temp], { encoding: "utf8", timeout: 20_000 });
+    if (extract.status !== 0) throw new Error(`展开冻结文件失败：${extract.stderr.trim()}`);
+    const files: FrozenFile[] = [];
+    const walk = (rel = "") => {
+      for (const entry of fs.readdirSync(path.join(temp, rel), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+        const next = rel ? `${rel}/${entry.name}` : entry.name;
+        const full = path.join(temp, next);
+        const info = fs.lstatSync(full);
+        if (info.isSymbolicLink()) throw new Error(`冻结快照不允许符号链接：${next}`);
+        if (info.isDirectory()) { walk(next); continue; }
+        if (!info.isFile()) continue;
+        const data = fs.readFileSync(full);
+        files.push({ path: next, sha256: createHash("sha256").update(data).digest("hex"), size: data.length });
+      }
+    };
+    walk();
+    files.sort((a, b) => a.path.localeCompare(b.path));
+    const totalBytes = files.reduce((sum, row) => sum + row.size, 0);
+    const digest = hash(files);
+    const at = new Date().toISOString();
+    fs.renameSync(temp, destination);
+    fs.writeFileSync(path.join(trialDir, "frozen.json"), JSON.stringify({ format: 1, trialId, at, digest, totalBytes, files }, null, 2), { mode: 0o600 });
+    return { directory: destination, digest, totalBytes, files, at };
+  } catch (error) {
+    fs.rmSync(temp, { recursive: true, force: true });
+    fs.rmSync(tarFile, { force: true });
+    throw error;
+  } finally {
+    fs.rmSync(tarFile, { force: true });
+  }
 }
 
 async function runPiTurn(name: string, prompt: string, timeoutMs: number): Promise<RpcResult> {
@@ -207,13 +255,26 @@ async function runPiTurn(name: string, prompt: string, timeoutMs: number): Promi
     child.stdin.write(`${JSON.stringify({ type: "prompt", id: "run", message: prompt })}\n`);
     const promptFrame = await waitFrame((frame) => frame.type === "response" && frame.id === "run", 20_000);
     if (promptFrame.success !== true) throw new Error(`发送试做消息失败：${JSON.stringify(promptFrame.error)}`);
-    await waitFrame((frame) => frame.type === "agent_settled", timeoutMs);
+    const terminal = await waitFrame((frame) => {
+      if (frame.type !== "message_end") return false;
+      const message = frame.message as { role?: string; stopReason?: string } | undefined;
+      return message?.role === "assistant" && ["stop", "error", "aborted", "length"].includes(message.stopReason ?? "");
+    }, timeoutMs);
     const uiRequest = frames.find((frame) => frame.type === "extension_ui_request");
     if (uiRequest) throw new Error("试做等待人工界面处理，不计为独立完成");
     const extensionError = frames.find((frame) => frame.type === "extension_error");
     if (extensionError) throw new Error(`扩展运行出错：${JSON.stringify(extensionError.error)}`);
+    const message = terminal.message as { content?: unknown; stopReason?: string; errorMessage?: string };
+    if (message.stopReason === "error") throw new Error(message.errorMessage ?? "模型返回错误");
+    if (message.stopReason === "aborted") throw new Error("试做已中止");
+    if (message.stopReason === "length") throw new Error("模型输出达到长度上限，未正常完成");
+    const hasToolCall = Array.isArray(message.content) && message.content.some((part) => part && typeof part === "object" && (part as { type?: unknown }).type === "toolCall");
+    if (hasToolCall) throw new Error("最终答复仍包含工具调用，未形成交付");
+    const deliveryText = messageText(message);
+    if (!deliveryText) throw new Error("试做结束但没有最终答复");
     return {
       frames,
+      deliveryText,
       observedModel: {
         provider: String(stateData.model?.provider ?? ""),
         id: String(stateData.model?.id ?? ""),
@@ -229,28 +290,6 @@ async function runPiTurn(name: string, prompt: string, timeoutMs: number): Promi
   }
 }
 
-function assistantText(frames: Record<string, unknown>[]): { text: string; error?: string } {
-  let text = "";
-  let error: string | undefined;
-  for (const frame of frames) {
-    if (frame.type !== "message_end") continue;
-    const message = frame.message as { role?: string; content?: unknown; stopReason?: string; errorMessage?: string } | undefined;
-    if (!message || message.role !== "assistant") continue;
-    if (message.stopReason === "error") {
-      error = message.errorMessage ?? "模型返回错误";
-      continue;
-    }
-    const content = Array.isArray(message.content) ? message.content : [];
-    const next = content
-      .filter((part): part is { type: string; text?: string } => !!part && typeof part === "object" && (part as { type?: unknown }).type === "text")
-      .map((part) => part.text ?? "")
-      .join("")
-      .trim();
-    if (next) text = next;
-  }
-  return { text, ...(error ? { error } : {}) };
-}
-
 /** Claim and run one trial. Duplicate launches with the same key/config return the stored record. */
 export async function startTrial(input: StartTrialInput): Promise<{ record: TrialRecord; reused: boolean }> {
   if (!path.isAbsolute(input.labRoot)) throw new Error("实验根目录必须是绝对路径");
@@ -259,6 +298,9 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
   if (!Number.isInteger(input.repeatIndex) || input.repeatIndex < 0) throw new Error("重复序号必须是非负整数");
   if (input.maxRequests !== undefined && (!Number.isInteger(input.maxRequests) || input.maxRequests < 1 || input.maxRequests > 500)) throw new Error("请求上限必须在 1 到 500 之间");
   if (input.timeoutMs !== undefined && (!Number.isInteger(input.timeoutMs) || input.timeoutMs < 1000 || input.timeoutMs > 600_000)) throw new Error("时长上限必须在 1 秒到 10 分钟之间");
+  const mockScenario = input.mockScenario ?? "read";
+  if (input.mockScenario !== undefined && input.mode !== "mock") throw new Error("只有模拟模式可选择演练场景");
+  if (mockScenario !== "read" && mockScenario !== "rework") throw new Error("模拟演练场景不存在");
   if (input.mode === "mock") {
     if (process.env.PI_MOBILE_LAB_MOCK !== "1") throw new Error("模拟模式仅用于隔离开发");
   } else if (input.mode === "real") {
@@ -298,7 +340,7 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
       env = createLabEnv({ labRoot: input.labRoot, name: envName, owner: input.owner, startDirectory: input.startDirectory, egress: { rulesFile } });
     } else {
       env = createLabEnv({ labRoot: input.labRoot, name: envName, owner: input.owner, startDirectory: input.startDirectory });
-      startMockProvider(env.container);
+      startMockProvider(env.container, mockScenario);
     }
     record.env = env;
     writeRecord(input.labRoot, record);
@@ -315,14 +357,15 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
     if (input.mode === "mock") {
       const raw = must(docker(["exec", "--user", "node", env.container, "cat", "/tmp/lab-requests.jsonl"]), "读取模拟请求").trim().split("\n").filter(Boolean);
       record.requests = raw.length;
-      if (!raw.some((line) => line.includes("色彩手册"))) throw new Error("真实工具结果没有回到模型请求");
+      if (!raw.some((line) => line.includes("\"role\":\"tool\""))) throw new Error("真实工具结果没有回到模型请求");
     } else {
       record.requests = rpc.frames.filter((frame) => frame.type === "message_end" && (frame.message as { role?: string } | undefined)?.role === "assistant").length;
     }
-    const answer = assistantText(rpc.frames);
-    if (answer.error) throw new Error(answer.error);
-    if (!answer.text) throw new Error("试做结束但没有最终答复");
-    record.finalText = answer.text;
+    // The first normally completed final answer is the delivery boundary: stop writes, then freeze.
+    stopContainerPi(env.container);
+    const frozen = freezeWorkspace(input.labRoot, id, env.container);
+    record.finalText = rpc.deliveryText;
+    record.delivery = { text: rpc.deliveryText, at: frozen.at, directory: frozen.directory, digest: frozen.digest, totalBytes: frozen.totalBytes, files: frozen.files };
     record.status = "completed";
     record.finishedAt = new Date().toISOString();
     writeRecord(input.labRoot, record);

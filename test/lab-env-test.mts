@@ -67,9 +67,9 @@ try {
     assert.ok(mount.Destination === "/workspace" || mount.Destination === "/home/node/.pi");
   }
   assert.ok(!JSON.stringify(info[0]).includes("docker.sock"));
-  assert.equal(info[0].HostConfig.NanoCpus, 500_000_000);
-  assert.equal(info[0].HostConfig.Memory, 768 * 1024 * 1024);
-  assert.equal(info[0].HostConfig.PidsLimit, 128);
+  assert.equal(info[0].HostConfig.NanoCpus, 1_000_000_000);
+  assert.equal(info[0].HostConfig.Memory, 1024 * 1024 * 1024);
+  assert.equal(info[0].HostConfig.PidsLimit, 512);
   assert.equal(info[0].HostConfig.NetworkMode, env1.network);
 
   // Frozen workspaces, Skill and constraints arrive; the hidden check and old sessions do not.
