@@ -76,6 +76,8 @@
 .task-detail { flex: 1; min-width: 0; text-align: start; padding: var(--sp-3) 0; font-size: .94rem; border: 0; background: none; color: inherit; }
 .task-description { white-space: pre-wrap; overflow-wrap: anywhere; }
 .task-detail[aria-expanded=false] .task-description { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+/* 灵感正文不再用 button（整段正文会被当成按钮名），用 data-open 保持同样的截断 */
+.idea-text[data-open=false] .task-description { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .task-row[data-state=done] .task-description { color: var(--muted); }
 .task-row[data-state=blocked] .task-detail small, .task-form [role=alert] { color: var(--yellow); }
 .task-row[data-state=active] .task-detail small { color: var(--accent); }

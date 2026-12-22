@@ -145,9 +145,9 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
             <button type="button" className={`idea-dot ${item.done?"on":"off"}`} aria-pressed={item.done}
               aria-label={item.done?"标记未完成":"标记完成"} disabled={!!remote||!!request}
               onClick={()=>save(items.map(row=>row.id===item.id?{...row,done:!row.done}:row))}>{item.done&&<Icon slot="ui.toolOk" size={11}/>}</button>
-            <button type="button" className="task-detail" aria-expanded={isOpen} onClick={()=>toggleOpen(item.id)}>
+            <span className="task-detail idea-text" data-open={isOpen} onClick={()=>toggleOpen(item.id)}>
               <span className={`task-description${item.done?" is-done":""}`}>{item.text}</span>
-            </button>
+            </span>
             {!!item.files?.length&&<span className="muted idea-file-count">{item.files.length}</span>}
             <IconButton type="button"  aria-expanded={isOpen} aria-label={`展开 ${item.id.slice(0,6)}`} onClick={()=>toggleOpen(item.id)}><Icon slot="ui.arrowDown" size={16}/></IconButton>
           </div>
