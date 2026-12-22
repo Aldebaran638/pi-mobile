@@ -90,7 +90,7 @@ export default function AiUsageScreen(){
     {loading&&!data&&<p role="status">正在统计…</p>}
     {error!==undefined&&<div role="alert">无法读取用量。<button className="ui-btn" onClick={()=>trigger(n=>n+1)}>重试</button></div>}
     {data&&known&&<>
-      <div className="cp-box cp-overview"><div className="cp-row"><strong>{range.from&&range.to&&range.from!==range.to?`${range.from} 至 ${range.to}`:range.from||range.to||"全部记录"}</strong>
+      <div className="cp-box cp-overview"><div className="cp-row"><strong>{range.from||range.to?"这一范围":"全部记录"}· 已知用量</strong>
         <span className="cp-muted">{data.coverage.lastAt?`最近一次 ${data.coverage.lastAt.slice(0,16).replace("T"," ")}`:"暂无记录"}</span></div>
         <dl className="cp-grid"><div><dt>请求 · 已知</dt><dd>{known.requests}</dd></div>
           <div><dt>输入</dt><dd>{compact(known.input)}</dd></div>
@@ -102,6 +102,9 @@ export default function AiUsageScreen(){
             不写清口径会出现「同一屏 10517 与 10523」的两个请求数。 */}
         {data.unknown.requests>0&&<p className="cp-meta">另有 {data.unknown.requests} 次调用没有 Token 数据，不计入这里的合计（下面四个窗口按全部调用次数计）。</p>}
       </div>
+      {/* 记录天数不足 30 天时，「近 30 天」与「累计」必然相同；不说清会以为三张卡是同一个数 */}
+      {chips.length>0&&allData&&allData.days.length>0&&allData.days.length<30&&
+        <p className="cp-meta">记录从 {allData.days[0]?.date} 开始，共 {allData.days.length} 天 —— 不足 30 天时「近 30 天」与「累计」是同一个数。</p>}
       {chips.length>0&&<div className="cp-chips">
         {chips.map(item=>{const [label,w]=item;return <div key={label} className="cp-chip"><dt>{label}</dt><dd>{compact(w.total)}</dd><span className="cp-muted">{w.requests} 次调用</span></div>;})}
       </div>}
