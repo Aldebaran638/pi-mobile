@@ -9,8 +9,13 @@ import {Icon} from "../common/Icon";
 import {SessionMarks} from "../chat/SessionMarks";
 import {SegmentedControl} from "../common/Atoms";
 
+// 加载态不占位：只画一条 2px 细条（绝对定位），加载结束后下面的会话列表不会整体上弹。
+// 文字仍在 DOM 里供读屏（sr-only），不是“悄悄没了”。
 export function Status({loading,error}:{loading:boolean;error?:string}){
-  return loading?<p role="status"><span className="load-dot"/> 正在加载…</p>:error?<p className="error" role="alert">{error}</p>:null;
+  if(error)return <p className="error" role="alert">{error}</p>;
+  return <div className={`status-slot${loading?" is-busy":""}`} role="status">
+    <span className="sr-only">{loading?"正在加载…":""}</span>
+  </div>;
 }
 
 export function SessionCard({row,fallback}:{row:SessionRow;fallback?:string}){

@@ -21,6 +21,11 @@
 .session-copy > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-copy small { color: var(--muted); }
 .sidebar-sessions { padding: var(--sp-2); }
+/* 加载态细条：绝对定位、零占位。之前是条件渲染的一行文字，加载结束卸载那一刻会把下面列表整体往上顶。 */
+.status-slot { position: relative; height: 0; }
+.status-slot.is-busy::after { content: ""; position: absolute; inset-inline: 0; top: 0; height: 2px; border-radius: var(--radius-pill); background: var(--accent); animation: status-sweep 1s var(--ease-std) infinite; }
+@keyframes status-sweep { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .status-slot.is-busy::after { animation: none; } }
 .nav-row[aria-current="page"] { background: var(--accent-bg); color: var(--accent); }
 .row-dot { background: var(--accent); border-radius: var(--radius-pill); inline-size: 7px; block-size: 7px; flex: none; }
 .row-dot.idle { opacity: .4; }
