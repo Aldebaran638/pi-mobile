@@ -82,6 +82,8 @@ export class ContainerTerminal {
 			entry.state = "exited";
 			entry.exitCode = 1;
 			if (entry.command) { entry.command.state = "finished"; entry.command.exitCode = 1; }
+			// 退出即移除：跟关闭一样，列表里不再留已退出的壳。
+			this.entries.delete(id);
 		});
 		proc.on("exit", code => {
 			entry.state = "exited";
@@ -90,6 +92,8 @@ export class ContainerTerminal {
 				entry.command.state = "finished";
 				entry.command.exitCode = code ?? 0;
 			}
+			// 退出即移除：跟关闭一样，列表里不再留已退出的壳。
+			this.entries.delete(id);
 		});
 		proc.stdin?.write(`${command.trim()}\n`);
 		return { ok: true, id, state: "open" };
