@@ -72,11 +72,9 @@ export default function AiUsageScreen(){
     const timer=setTimeout(()=>trigger(n=>n+1),3000);
     return()=>clearTimeout(timer);
   },[backfilling]);
-  const pick=(date:string)=>{
-    setPicked(p=>(p===date?null:date));
-    setRange({from:date,to:date});
-    setProvider("");setModel("");
-  };
+  // 点热力图只选「看哪天的详情」：不动顶部筛选范围，也不清掉服务商/模型筛选。
+  // 之前这里顺手改了 range，点一下就把用户的范围换掉了，取消选中还不还原。
+  const pick=(date:string)=>setPicked(p=>(p===date?null:date));
   return <section className="cockpit">
     <div className="cp-row"><h1>AI 用量</h1>
       <button className="ui-btn" disabled={backfilling||loading} onClick={backfill}>{backfilling?"补录中…":"重新统计"}</button>
@@ -127,7 +125,8 @@ export default function AiUsageScreen(){
         {records.topHour&&<p className="cp-meta">最常使用 {String(records.topHour.hour).padStart(2,"0")}:00–{String((records.topHour.hour+1)%24).padStart(2,"0")}:00（{records.topHour.requests} 次）</p>}
         {records.topModel&&<p className="cp-meta">最常用模型 {records.topModel.provider}/{records.topModel.model}（{compact(records.topModel.total)} Token）</p>}
       </div>}
-      {picked&&dayData&&<div className="cp-box"><strong>{picked} 详情</strong>
+      {picked&&dayData&&<div className="cp-box"><div className="cp-row"><strong>{picked} 详情</strong>
+        <button type="button" className="ui-btn" onClick={()=>setPicked(null)}>收起这一天</button></div>
         {dayData.hours.some(h=>h.requests>0)?dayData.hours.filter(h=>h.requests>0).map(h=>(
           <div key={h.hour} className="cp-usage"><span>{String(h.hour).padStart(2,"0")}:00</span>
             <progress aria-label={`${h.hour} 点请求 ${h.requests}`} max={Math.max(1,...dayData.hours.map(x=>x.requests))} value={h.requests}/>
