@@ -1797,6 +1797,9 @@ wss.on("connection", (ws, req) => {
 					if (!session) return ws.send(JSON.stringify({ type: "error", message: "No session open" }));
 					const owner = session.sessionFile ? sessions.get(session.sessionFile) : undefined;
 					if (!owner || (vk && vk !== session.sessionFile)) throw new Error("请重新打开原会话");
+					// 用户发来新消息＝接管：取消还挂着的交接/暂停恢复。以前只有"停止"会清，
+					// 用户中途发言会让旧的更新请求永远占着，后面再发起更新都被拒（An update is already in progress）。
+					if (msg.type === "prompt" && handoff.owns(session)) handoff.cancelResume(session);
 					const messageId: unknown = msg.messageId;
 					const report = () => {
 						if (typeof messageId === "string" && ws.readyState === WebSocket.OPEN)
