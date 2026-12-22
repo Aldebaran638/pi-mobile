@@ -1,4 +1,4 @@
-import {cleanup,render,screen,within} from "@testing-library/react";
+import {cleanup,fireEvent,render,screen,waitFor,within} from "@testing-library/react";
 import {afterEach,expect,test,vi} from "vitest";
 import AiUsageScreen from "../src/screens/AiUsage";
 
@@ -42,17 +42,27 @@ test("没有记录时不显示假数据",async()=>{
   expect(screen.getByText("暂无记录")).toBeTruthy();
 });
 
-test("筛选控件不能被 label 包住，标签用 for 关联：包起来手机点一次会开又关",async()=>{
+test("筛选四控件是自绘按钮，点开浮层即可选择，不依赖原生控件",async()=>{
   vi.stubGlobal("fetch",async()=>Response.json(usage));
   const {container}=render(<AiUsageScreen/>);
   await screen.findByText("12-15");
-  for(const field of container.querySelectorAll(".usage-field")){
-    const label=field.querySelector("label")!;
-    const control=field.querySelector("input,select")!;
-    expect(control.closest("label")).toBeNull();
-    expect(label.getAttribute("for")).toBe(control.id);
-  }
-  const selects=[...container.querySelectorAll<HTMLSelectElement>(".usage-field select")];
-  expect(selects).toHaveLength(2);
-  expect(selects[0]?.tagName).toBe("SELECT");
+  const picks=[...container.querySelectorAll<HTMLButtonElement>(".usage-pick")];
+  expect(picks.map(button=>button.getAttribute("aria-label"))).toEqual(["开始日期","结束日期","服务商","模型"]);
+  expect(container.querySelectorAll(".usage-field input, .usage-field select")).toHaveLength(0);
+  // 服务商浮层：点开列选项，选一项后按钮文字更新。
+  fireEvent.click(picks[2]!);
+  const providerSheet=await screen.findByRole("dialog",{name:"服务商"});
+  fireEvent.click(within(providerSheet).getByText("qwen-lan"));
+  await waitFor(()=>expect(picks[2]!.textContent).toContain("qwen-lan"));
+  // 模型浮层按选中的服务商收窄。
+  fireEvent.click(picks[3]!);
+  const modelSheet=await screen.findByRole("dialog",{name:"模型"});
+  expect(modelSheet.querySelectorAll(".choice-row")).toHaveLength(2);
+  fireEvent.click(within(modelSheet).getByText("M1"));
+  await waitFor(()=>expect(picks[3]!.textContent).toContain("M1"));
+  // 日期浮层：月历按钮点一天回填。
+  fireEvent.click(picks[0]!);
+  const dateSheet=await screen.findByRole("dialog",{name:"开始日期"});
+  fireEvent.click(within(dateSheet).getByRole("button",{name:"2026-12-15"}));
+  await waitFor(()=>expect(picks[0]!.textContent).toContain("2026-12-15"));
 });

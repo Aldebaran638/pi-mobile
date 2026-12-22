@@ -8,7 +8,68 @@
 .usage-filter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
 @media (max-width: 340px) { .usage-filter-grid { grid-template-columns: minmax(0, 1fr); } }
 .usage-field { display: grid; gap: 4px; min-width: 0; }
-.usage-field label { font-size: .78rem; color: var(--muted); }
+.usage-label { font-size: .78rem; color: var(--muted); }
+/* 筛选触发按钮：和输入框同高同边框，右侧一个下拉箭头，点开自绘浮层。 */
+.usage-pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+}
+.usage-pick > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usage-pick > .ic { flex: none; color: var(--muted); }
+.usage-pick:active { border-color: var(--accent); }
+
+/* 日期选择与选项浮层（Dialog 壳复用 ModalSheet） */
+.date-sheet, .choice-sheet { display: grid; align-content: start; gap: 10px; width: min(100%, 420px); padding: var(--sp-3); }
+/* .term-panel 默认钉死 80dvh（终端面板要固定高）；日期与选项浮层按内容高就行。 */
+.term-panel.date-sheet, .term-panel.choice-sheet { height: auto; max-height: min(86dvh, 640px); }
+.date-head, .choice-head { gap: 6px; }
+.date-head strong { flex: 1; text-align: center; font-size: .95rem; }
+.date-week, .date-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.date-week { font-size: .72rem; color: var(--muted); }
+.date-cell {
+  min-height: 38px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: .88rem;
+}
+.date-cell[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); font-weight: 650; }
+.date-cell:active { background: var(--surface-2); }
+.date-foot { display: flex; justify-content: flex-end; gap: 8px; }
+.choice-list { display: grid; align-content: start; gap: 2px; margin: 0; padding: 0; list-style: none; max-height: min(52dvh, 420px); overflow-y: auto; }
+.choice-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: .92rem;
+  text-align: left;
+}
+.choice-row[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.choice-row > span { min-width: 0; overflow-wrap: anywhere; }
 .usage-field > input, .usage-field > select { width: 100%; min-width: 0; }
 /* 原生下拉之前没吃到 .cockpit input 的样式，只有 20px 高：手机上又丑又点不中。 */
 .cockpit select {

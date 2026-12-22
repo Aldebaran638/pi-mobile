@@ -3,8 +3,9 @@ import Heatmap,{buildYear,buildRecords} from "../components/usage/Heatmap";
 import {useRequest} from "../hooks/useRequest";
 import {api} from "../store/runtime";
 import "./cockpit.css";
-import {Button,Input} from "../components/common/Controls";
+import {Button} from "../components/common/Controls";
 import {CustomModule} from "../components/common/CustomModule";
+import {UsageFilters} from "../components/usage/UsageFilters";
 
 const compact=(value:number)=>{
   if(value>=1e9)return `${(value/1e9).toFixed(2)}B`;
@@ -77,40 +78,23 @@ export default function AiUsageScreen(){
   // 点热力图只选「看哪天的详情」：不动顶部筛选范围，也不清掉服务商/模型筛选。
   // 之前这里顺手改了 range，点一下就把用户的范围换掉了，取消选中还不还原。
   const pick=(date:string)=>setPicked(p=>(p===date?null:date));
+  const providers=[...new Set(data?.models.map(m=>m.provider)??[])];
+  const models=[...new Set((data?.models.filter(m=>!provider||m.provider===provider)??[]).map(m=>m.model))];
   return <section className="cockpit">
     <div className="cp-row"><h1>AI 用量</h1></div>
-    <div className="cp-box usage-filters">
-      {/* 写操作（补录历史）与只读筛选分开：按钮靠右，说明写在标题旁 */}
-      <div className="cp-row usage-filters-head">
-        <strong>筛选</strong>
-        <span className="cp-muted">按范围与模型筛选</span>
-        <Button disabled={backfilling||loading} onClick={backfill} title="把能确认来源的历史调用补录进来">{backfilling?"补录中…":"补录历史"}</Button>
-      </div>
-      {/* 标签用 htmlFor 而不是把控件包进 label：包起来会让手机浏览器把点击派发两次，
-          下拉和日期选择器一闪就被关掉，看起来就是点了没反应。 */}
-      <div className="usage-filter-grid">
-        <div className="usage-field">
-          <label htmlFor="usage-from">从</label>
-          <Input id="usage-from" type="date" value={range.from} onChange={e=>setRange(r=>({...r,from:e.target.value}))}/>
-        </div>
-        <div className="usage-field">
-          <label htmlFor="usage-to">到</label>
-          <Input id="usage-to" type="date" value={range.to} onChange={e=>setRange(r=>({...r,to:e.target.value}))}/>
-        </div>
-        <div className="usage-field">
-          <label htmlFor="usage-provider">服务商</label>
-          <select id="usage-provider" value={provider} onChange={e=>{setProvider(e.target.value);setModel("");}}>
-            <option value="">全部</option>{(data?.models.map(m=>m.provider)??[]).filter((p,i,a)=>a.indexOf(p)===i).map(p=><option key={p} value={p}>{p}</option>)}
-          </select>
-        </div>
-        <div className="usage-field">
-          <label htmlFor="usage-model">模型</label>
-          <select id="usage-model" value={model} onChange={e=>setModel(e.target.value)}>
-            <option value="">全部</option>{(data?.models.filter(m=>!provider||m.provider===provider).map(m=>m.model)??[]).filter((p,i,a)=>a.indexOf(p)===i).map(p=><option key={p} value={p}>{p}</option>)}
-          </select>
-        </div>
-      </div>
-    </div>
+    <UsageFilters
+      range={range}
+      provider={provider}
+      model={model}
+      providers={providers}
+      models={models}
+      backfilling={backfilling}
+      busy={loading}
+      onRange={setRange}
+      onProvider={setProvider}
+      onModel={setModel}
+      onBackfill={backfill}
+    />
     {loading&&!data&&<p role="status">正在统计…</p>}
     {error!==undefined&&<div role="alert">无法读取用量。<Button onClick={()=>trigger(n=>n+1)}>重试</Button></div>}
     {data&&known&&<>
