@@ -108,6 +108,9 @@ try {
 			await page.click('button[role="tab"]:has-text("工具声明")');
 			await page.waitForFunction(() => [...document.querySelectorAll(".prompt-list:not(.setting-list) .prompt-row")].every(row => !row.textContent?.includes("APPEND_SYSTEM")));
 			await page.screenshot({ path: path.join(shots, "prompts-390-tools.png") });
+			// 可编辑文案默认收起（三十来项，会把来源目录顶下去），先展开这块。
+			await page.click(".prompt-settings-fold summary");
+			await page.waitForTimeout(400);
 			// The settings block shows the layer that decided this setting, and the phone can undo it.
 			await page.fill('input[aria-label="检索来源"]', "");
 			const setting = page.locator(".setting-list li", { hasText: "进度汇报要求" }).first();
