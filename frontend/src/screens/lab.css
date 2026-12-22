@@ -61,3 +61,7 @@
 .lab-report-calls ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); font-size: .82rem; }
 .lab-report-calls li { display: flex; flex-wrap: wrap; gap: var(--sp-2); min-inline-size: 0; overflow-wrap: anywhere; }
 .lab-editor .segmented-item, .lab-report-page .segmented-item { min-height: var(--touch-target); }
+.lab-trial { display: grid; gap: var(--sp-2); margin-top: var(--sp-4); min-inline-size: 0; padding-top: var(--sp-3); border-top: 1px solid var(--border); }
+.lab-trial p { margin: 0; min-inline-size: 0; overflow-wrap: anywhere; }
+.lab-trial-confirm { display: grid; gap: var(--sp-3); width: min(94vw, 460px); }
+.lab-trial-confirm h2 { margin: 0; font-size: 1rem; }

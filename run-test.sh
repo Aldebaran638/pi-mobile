@@ -222,10 +222,14 @@ node --experimental-strip-types test/lab-review-ui-test.mts
 LABREVIEWUI=$?
 node --experimental-strip-types test/lab-ui-viewport-test.mts
 LABVIEWPORT=$?
+node --experimental-strip-types test/lab-trial-ui-test.mts
+LABTRIALUI=$?
 node --experimental-strip-types test/lab-report-test.mts
 LABREPORT=$?
 node --experimental-strip-types test/lab-cost-test.mts
 LABCOST=$?
+node --experimental-strip-types test/lab-trial-test.mts
+LABTRIAL=$?
 node --experimental-strip-types test/host-guard-test.mts
 GUARD=$?
 node --experimental-strip-types test/network-rules-test.mts
@@ -561,6 +565,8 @@ SUITE_STAGES=(
 	"lab-review ${LABREVIEW:-0}"
 	"lab-review-ui ${LABREVIEWUI:-0}"
 	"lab-viewport ${LABVIEWPORT:-0}"
+	"lab-trial ${LABTRIAL:-0}"
+	"lab-trial-ui ${LABTRIALUI:-0}"
 	"lab-report ${LABREPORT:-0}"
 	"lab-cost ${LABCOST:-0}"
 	"host-guard ${GUARD:-0}"

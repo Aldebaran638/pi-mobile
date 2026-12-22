@@ -7,6 +7,7 @@ import {api} from "../store/runtime";
 import "./screens.css";
 import "./lab.css";
 import LabBatches from "./LabBatches";
+import LabTrial from "./LabTrial";
 
 const fields={repeat:"每题次数",minutes:"分钟",requests:"请求数",tokens:"Token"};
 const keys=Object.keys(fields) as (keyof typeof fields)[];
@@ -70,6 +71,7 @@ export default function Lab(){
         </article>;
       })}
     </fieldset>
+    <LabTrial/>
     <LabBatches/>
   </section>;
 }

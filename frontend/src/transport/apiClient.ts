@@ -1,6 +1,7 @@
 import {aiUsageSchema,ideaFileSchema,networkSchema,promptCatalogSchema,qwenUsageSchema,loginResult,skillCatalogSchema,skillBodySchema,toolFeedbackSchema,labBatchesSchema,labBatchActionSchema,labPreviewTicketSchema,type LoginRequest,type CockpitChange,appsSchema,cockpitSchema,sessionToolsSchema,sessionRequestsSchema,sessionTraceSchema} from "../domain/apps";
 import {labReviewSchema,labReviewPreviewSchema} from "../domain/labReview";
 import {labReportSchema} from "../domain/labReport";
+import {labTrialSchema,labTrialStartSchema} from "../domain/labTrial";
 export type SkillWritePayload={action:"read"|"edit"|"import"|"copy"|"move"|"enable"|"trash"|"restore"|"drop";scope?:"user"|"project";name?:string;fromScope?:"user"|"project";fromName?:string;toScope?:"user"|"project";toName?:string;description?:string;body?:string;hidden?:boolean;sourceDir?:string;enabled?:boolean;key?:string};
 import {labConfig,type LabConfig} from "../domain/labSamples";
 import { z } from "zod";
@@ -69,6 +70,8 @@ export function createApi(getToken: () => string, request: typeof fetch = (...ar
     toolFeedbackSet: (payload:{enabled?:boolean;action?:"accept"|"ignore"|"reopen"|"delete";id?:string;revision?:string})=>json("/api/apps/feedback",toolFeedbackSchema,{body:payload}),
     labBatches: (signal?:AbortSignal)=>json("/api/apps/lab/batches",labBatchesSchema,{signal}),
     labBatchAction: (payload:{action:"rate";batchId:string;attemptId:string;state:"rated"|"unrated";note?:string}|{action:"copy";batchId:string;newBatchId?:string}|{action:"cleanup";batchId:string;confirm:true})=>json("/api/apps/lab/batches",labBatchActionSchema,{body:payload}),
+    labTrial: (signal?:AbortSignal)=>json("/api/apps/lab/trial",labTrialSchema,{signal}),
+    labTrialStart: ()=>json("/api/apps/lab/trial",labTrialStartSchema,{body:{confirm:true}}),
     labPreviewTicket: (trialId:string)=>json("/api/apps/lab/preview-ticket",labPreviewTicketSchema,{body:{trialId}}),
     labReview: (batchId:string,signal?:AbortSignal)=>json(query("/api/apps/lab/review",{batchId}),labReviewSchema,{signal}),
     labReviewSeal: (batchId:string)=>json("/api/apps/lab/review",labReviewSchema,{body:{batchId}}),
