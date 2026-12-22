@@ -28,12 +28,16 @@ export function HomeScreen(){
   const {data}=useRequest(loader);
   const rows=data?.sessions??[];
   const running=rows.filter(row=>row.running).length;
-  const dirs=recents();
+  // 本地最近选择可能为空（换设备/清缓存），而侧栏的活跃目录来自会话列表。
+  // 两处不同源会让首页写「工作目录 0」却能从侧栏看到目录 —— 这里回退到会话里的目录。
+  const local=recents();
+  const fromSessions=[...new Set(rows.map(row=>row.cwd).filter((cwd):cwd is string => !!cwd))].slice(0,5);
+  const dirs=local.length?local:fromSessions;
   return <PageStage id="screen-home">
     <KpiGrid items={[
       {label:"会话",value:data?rows.length:"—",hint:"全部历史会话"},
       {label:"运行中",value:data?running:"—",hint:running?"正在出结果":"当前空闲"},
-      {label:"工作目录",value:dirs.length,hint:"最近用过"},
+      {label:"工作目录",value:dirs.length,hint:local.length?"最近用过":"会话所在"},
       {label:"连接",value:connection==="online"?"在线":connection==="connecting"?"连接中":"断开",hint:connection==="online"?"本机服务可达":"正在恢复"},
     ]}/>
     <div className="page-actions">
