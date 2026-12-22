@@ -210,6 +210,8 @@ node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/
 TOOLFBE2E=$?
 node --experimental-strip-types test/lab-config-test.mts
 LABCFG=$?
+node --experimental-strip-types test/lab-start-test.mts
+LABSTART=$?
 node --experimental-strip-types test/host-guard-test.mts
 GUARD=$?
 node --experimental-strip-types test/network-rules-test.mts
@@ -388,6 +390,7 @@ echo "tool-fb-action:$([ ${TOOLFBACTION:-0} -eq 0 ] && echo " PASS" || echo " FA
 echo "tool-fb-prompt:$([ ${TOOLFBPROMPT:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $TOOLFBPROMPT)")"
 echo "tool-fb-e2e:  $([ ${TOOLFBE2E:-0} -eq 0 ] && echo " PASS" || echo " FAIL (exit $TOOLFBE2E)")"
 echo "lab-config:   $([ ${LABCFG:-0} -eq 0 ] && echo "PASS" || echo "FAIL (exit $LABCFG)")"
+echo "lab-start:    $([ ${LABSTART:-0} -eq 0 ] && echo "PASS" || echo "FAIL (exit $LABSTART)")"
 echo "host-guard: $([ $GUARD -eq 0 ] && echo PASS || echo "FAIL (exit $GUARD)")"
 echo "net-rules:  $([ $RULES -eq 0 ] && echo PASS || echo "FAIL (exit $RULES)")"
 echo "net-gateway:$([ $GATEWAY -eq 0 ] && echo " PASS" || echo " FAIL (exit $GATEWAY)")"
@@ -479,6 +482,7 @@ SUITE_STAGES=(
 	"tool-fb-prompt ${TOOLFBPROMPT:-0}"
 	"tool-fb-e2e ${TOOLFBE2E:-0}"
 	"lab-config ${LABCFG:-0}"
+	"lab-start ${LABSTART:-0}"
 	"host-guard ${GUARD:-0}"
 	"net-rules ${RULES:-0}"
 	"net-gateway ${GATEWAY:-0}"
