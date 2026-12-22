@@ -29,7 +29,13 @@ export interface ReviewItemInternal {
   reviewPoints: string;
 }
 
-export interface PublicReviewItem { ticket: string; title: string; prompt: string; reviewPoints: string }
+export interface PublicReviewItem {
+  ticket: string;
+  title: string;
+  prompt: string;
+  reviewPoints: string;
+  evaluation?: { choice: ReviewChoice; note?: string; selfMarked?: boolean; updatedAt: string };
+}
 
 export interface ReviewRecord {
   format: 1;
@@ -40,6 +46,7 @@ export interface ReviewRecord {
   items: ReviewItemInternal[];
   evaluations: Record<string, ReviewEvaluation>;
   excludedCount: number;
+  revision: string;
   revealedAt?: string;
 }
 
@@ -47,9 +54,11 @@ export interface PublicReviewView {
   state: "sealed" | "revealed";
   sealedAt: string;
   note: string;
+  revision: string;
   total: number;
   excludedCount: number;
   items: PublicReviewItem[];
+  progress: { evaluated: number; later: number; pending: number; remaining: number; nextTicket?: string };
 }
 
 const NOTE = "本批次为单模型批次（所有作品使用同一模型线路）：逐件匿名评价只隐藏来源、执行顺序、检查结果与耗时，无法隐藏你已经知道的模型选型；作品自带的署名或模型标识允许保留并可在评价中标记。";
@@ -74,13 +83,23 @@ export function readReviewRecord(labRoot: string, batchId: string): ReviewRecord
 }
 
 function publicView(record: ReviewRecord): PublicReviewView {
+  const items: PublicReviewItem[] = record.items.map((item) => {
+    const evaluation = record.evaluations[item.ticket];
+    return {
+      ticket: item.ticket, title: item.title, prompt: item.prompt, reviewPoints: item.reviewPoints,
+      ...(evaluation ? { evaluation: { choice: evaluation.choice, ...(evaluation.note ? { note: evaluation.note } : {}), ...(evaluation.selfMarked ? { selfMarked: true } : {}), updatedAt: evaluation.updatedAt } } : {}),
+    };
+  });
+  const evaluated = items.filter((item) => item.evaluation && item.evaluation.choice !== "later").length;
+  const later = items.filter((item) => item.evaluation?.choice === "later").length;
+  const pending = items.length - evaluated - later;
+  const nextUnseen = items.find((item) => !item.evaluation);
+  const nextLater = items.find((item) => item.evaluation?.choice === "later");
+  const nextTicket = nextUnseen?.ticket ?? nextLater?.ticket;
   return {
-    state: record.state,
-    sealedAt: record.sealedAt,
-    note: record.note,
-    total: record.items.length,
-    excludedCount: record.excludedCount,
-    items: record.items.map((item) => ({ ticket: item.ticket, title: item.title, prompt: item.prompt, reviewPoints: item.reviewPoints })),
+    state: record.state, sealedAt: record.sealedAt, note: record.note, revision: record.revision || "",
+    total: items.length, excludedCount: record.excludedCount, items,
+    progress: { evaluated, later, pending, remaining: pending + later, ...(nextTicket ? { nextTicket } : {}) },
   };
 }
 
@@ -138,6 +157,7 @@ export function sealBatchReview(labRoot: string, batchId: string, options: { ran
   const record: ReviewRecord = {
     format: 1, batchId, sealedAt: new Date().toISOString(), state: "sealed", note: NOTE,
     items: ordered, evaluations: {}, excludedCount: batch.attempts.length - ordered.length,
+    revision: randomUUID(),
   };
   writeReview(labRoot, record);
   return publicView(record);
@@ -169,10 +189,12 @@ export function issueReviewPreviewTicket(labRoot: string, batchId: string, ticke
   }
 }
 
-export function saveReviewEvaluation(labRoot: string, batchId: string, ticket: string, evaluation: { choice: ReviewChoice; note?: string; selfMarked?: boolean }): ReviewRecord {
+export function saveReviewEvaluation(labRoot: string, batchId: string, ticket: string, evaluation: { choice: ReviewChoice; note?: string; selfMarked?: boolean; revision: string }): ReviewRecord {
   const record = readReviewRecord(labRoot, batchId);
   if (!record) throw new ReviewError(409, "还没有封批");
   if (record.state === "revealed") throw new ReviewError(409, "已揭晓，首轮评价已锁定");
+  if (!evaluation.revision) throw new ReviewError(400, "缺少修订号");
+  if (evaluation.revision !== record.revision) throw new ReviewError(409, "其他设备已更新，请刷新进度后重试");
   const item = record.items.find((row) => row.ticket === ticket);
   if (!item) throw new ReviewError(404, "匿名作品票据无效");
   if (!["usable", "needs-work", "later"].includes(evaluation.choice)) throw new ReviewError(400, "评价选项不合法");
@@ -182,6 +204,7 @@ export function saveReviewEvaluation(labRoot: string, batchId: string, ticket: s
     ...(evaluation.selfMarked ? { selfMarked: true } : {}),
     updatedAt: new Date().toISOString(),
   };
+  record.revision = randomUUID();
   writeReview(labRoot, record);
   return record;
 }

@@ -21,3 +21,21 @@
 .lab-preview-head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; min-inline-size: 0; }
 .lab-preview-head strong { flex: 1 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
 .lab-preview-frame { flex: 1 1 auto; width: 100%; min-height: 0; border: 0; background: var(--surface); }
+.lab-review-page { overflow: auto; padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
+.lab-review-page .page-stage-inner { gap: var(--sp-2); }
+.lab-review-head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; min-inline-size: 0; }
+.lab-review-head strong { flex: 0 1 auto; min-inline-size: 0; }
+.lab-review-note { margin: 0; font-size: .78rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.lab-review-strip { display: flex; gap: var(--sp-2); overflow-x: auto; padding-block: 2px; min-inline-size: 0; }
+.lab-review-strip .ui-btn { flex: none; min-height: var(--touch-target); gap: 4px; }
+.lab-review-strip .ui-btn.on { border-color: var(--accent); color: var(--accent); }
+.lab-review-stage { flex: 1 1 auto; min-height: 200px; display: flex; align-items: center; justify-content: center; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.lab-review-frame { flex: 1 1 auto; width: 100%; height: 100%; min-height: 200px; border: 0; background: var(--surface); }
+.lab-review-wait { padding: var(--sp-4); }
+.lab-review-title { display: grid; gap: 2px; min-inline-size: 0; overflow-wrap: anywhere; }
+.lab-review-title p { margin: 0; font-size: .85rem; }
+.lab-review-self { gap: var(--sp-2); font-size: .8rem; }
+.lab-review-error { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; color: var(--red); font-size: .85rem; min-inline-size: 0; }
+.lab-review-actions { flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.lab-review-actions .ui-btn { min-height: 48px; height: auto; padding: var(--sp-2); white-space: normal; line-height: 1.25; }
+.tabular { font-variant-numeric: tabular-nums; }

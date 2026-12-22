@@ -34,7 +34,7 @@ import { labSettings } from "./lab-config.mts";
 import { defaultLabRoot, labBatchAction, labBatchesState } from "./lab-batches-app.mts";
 import { readTrialTrace } from "./lab-trace-store.mts";
 import { issueLabPreviewTicket, PreviewError, resolveLabPreview } from "./lab-preview.mts";
-import { getPublicReview, issueReviewPreviewTicket, ReviewError, sealBatchReview } from "./lab-review.mts";
+import { getPublicReview, issueReviewPreviewTicket, ReviewError, saveReviewEvaluation, sealBatchReview } from "./lab-review.mts";
 import { unifiedTimeline } from "./lab-trace-view.mts";
 import { attachRealUsage, estimateOccupancy, realUsageFor, type Occupancy } from "./context-occupancy.mts";
 
@@ -81,6 +81,21 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 	const { origin, host } = req.headers;
 	if (!host || (origin !== undefined && origin !== `https://${host}` && origin !== `http://${host}`)
 		|| req.headers["sec-fetch-site"] === "cross-site") return { code: 403, body: { error: "来源不允许" } };
+	if (url.pathname === "/api/apps/lab/review/evaluate") {
+		if (mode !== "authenticated") return {code:401,body:{error:"需要鉴权"}};
+		if (req.method !== "POST") return {code:405,body:{error:"请求不支持"}};
+		const body = await readJson(req, 16000);
+		if (!body || typeof body.batchId !== "string" || typeof body.ticket !== "string" || typeof body.revision !== "string") return {code:400,body:{error:"缺少批次、作品票据或修订号"}};
+		const choice = body.choice;
+		if (choice !== "usable" && choice !== "needs-work" && choice !== "later") return {code:400,body:{error:"评价选项不合法"}};
+		try {
+			saveReviewEvaluation(defaultLabRoot(), body.batchId, body.ticket, { choice, revision: body.revision, ...(typeof body.note === "string" ? { note: body.note } : {}), ...(body.selfMarked === true ? { selfMarked: true } : {}) });
+			return {code:200,body:getPublicReview(defaultLabRoot(), body.batchId)};
+		} catch (error) {
+			const status = error instanceof ReviewError ? error.status : 500;
+			return {code:status,body:{error:error instanceof Error ? error.message : "保存失败"}};
+		}
+	}
 	if (url.pathname === "/api/apps/lab/review" || url.pathname === "/api/apps/lab/review/preview-ticket") {
 		if (mode !== "authenticated") return {code:401,body:{error:"需要鉴权"}};
 		if (url.pathname === "/api/apps/lab/review/preview-ticket") {

@@ -4,7 +4,7 @@ import {Button} from "../components/common/Controls";
 import {StatusDot,type StatusTone} from "../components/common/Status";
 import {ModalSheet} from "../components/overlays/ModalSheet";
 import type {LabAttempt,LabBatch,LabBatchActionState,LabBatchesState} from "../domain/apps";
-import {api} from "../store/runtime";
+import {api,navigate} from "../store/runtime";
 import {useAuthStore} from "../store/stores";
 import "./screens.css";
 import "./lab.css";
@@ -66,6 +66,12 @@ export default function LabBatches(){
     void run({action:"rate",batchId:batch.batchId,attemptId:attempt.id,state:next},()=>next==="rated"?"已记为可评":"已取消评价");
   };
   const copy=(batch:LabBatch)=>void run({action:"copy",batchId:batch.batchId},result=>`已复制为 ${result.batch?.batchId??"新批次"}`);
+  const openReview=async(batch:LabBatch)=>{
+    setBusy(true);
+    try{await api.labReviewSeal(batch.batchId);setError("");navigate({screen:"lab-review",batchId:batch.batchId});}
+    catch(cause){setError(cause instanceof Error?cause.message:"封批失败");}
+    finally{setBusy(false);}
+  };
   const openPreview=async(attempt:LabAttempt)=>{
     if(!attempt.trialId)return;
     setBusy(true);
@@ -117,6 +123,7 @@ export default function LabBatches(){
           </ul>
           {batch.pauseReason&&<p className="muted">{batch.pauseReason}</p>}
           <div className="row">
+            <Button disabled={busy} onClick={()=>void openReview(batch)}>逐件盲评</Button>
             <Button disabled={busy} onClick={()=>copy(batch)}>复制再跑</Button>
             <Button disabled={busy} onClick={()=>cleanup(batch)}>{confirmCleanup===batch.batchId?"确认清理":"清理"}</Button>
           </div>

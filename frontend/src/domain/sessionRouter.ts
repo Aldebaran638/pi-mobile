@@ -1,6 +1,6 @@
 export type Target = {cwd:string;sessionFile:string};
 export type Route = {screen:"chat"; target:Target}
-  | {screen:"cockpit"} | {screen:"qwen"} | {screen:"prompts";tab?:"prompts"|"tools"} | {screen:"skills"} | {screen:"session-skills";sessionFile:string} | {screen:"ideas";sessionFile:string;cwd:string} | {screen:"network"} | {screen:"requests"} | {screen:"feedback"} | {screen:"lab"} | {screen:"home"|"token"|"ports"|"settings"} | {screen:"sessions"|"browse"; cwd?:string};
+  | {screen:"cockpit"} | {screen:"qwen"} | {screen:"prompts";tab?:"prompts"|"tools"} | {screen:"skills"} | {screen:"session-skills";sessionFile:string} | {screen:"ideas";sessionFile:string;cwd:string} | {screen:"network"} | {screen:"requests"} | {screen:"feedback"} | {screen:"lab"} | {screen:"lab-review";batchId:string} | {screen:"home"|"token"|"ports"|"settings"} | {screen:"sessions"|"browse"; cwd?:string};
 const lastKey="pi-mobile-last-session";
 export const TOKEN_KEY="pi-mobile-token";
 type StoragePort=Pick<Storage,"getItem"|"setItem"|"removeItem">;
@@ -22,6 +22,7 @@ export function parseRoute(url:URL):Route|undefined {
   if(room==="/tools")return {screen:"prompts",tab:"tools"};
   if(room==="/requests")return {screen:"requests"};
   if(room==="/lab")return {screen:"lab"};
+  if(room==="/lab-review")return query.get("batch")?{screen:"lab-review",batchId:query.get("batch")!}:undefined;
   if(room==="/feedback")return {screen:"feedback"};
   if(room==="/chat")return cwd&&file?{screen:"chat",target:{cwd,sessionFile:file}}:undefined;
   if(room==="/home"||room==="/token"||room==="/ports"||room==="/settings")return {screen:room.slice(1) as "home"|"token"|"ports"|"settings"};
@@ -33,6 +34,7 @@ export function routeHash(route:Route){
   if(route.screen==="chat"){query.set("cwd",route.target.cwd);query.set("session",route.target.sessionFile);}
   else if(route.screen==="session-skills")query.set("session",route.sessionFile);
   else if(route.screen==="ideas"){query.set("session",route.sessionFile);query.set("cwd",route.cwd);}
+  else if(route.screen==="lab-review")query.set("batch",route.batchId);
   else if(route.screen==="prompts"&&route.tab)query.set("tab",route.tab);
   else if((route.screen==="sessions"||route.screen==="browse")&&route.cwd)query.set("cwd",route.cwd);
   const suffix=query.toString();return `#/${route.screen}${suffix?`?${suffix}`:""}`;

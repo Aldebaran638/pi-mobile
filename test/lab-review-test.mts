@@ -7,7 +7,7 @@ import path from "node:path";
 import { appResponse } from "../server/apps.mts";
 import { createBatch, readBatch } from "../server/lab-batch.mts";
 import { resolveLabPreview } from "../server/lab-preview.mts";
-import { getPublicReview, issueReviewPreviewTicket, readReviewRecord, resolveReviewItem, ReviewError, sealBatchReview } from "../server/lab-review.mts";
+import { getPublicReview, issueReviewPreviewTicket, readReviewRecord, resolveReviewItem, ReviewError, saveReviewEvaluation, sealBatchReview } from "../server/lab-review.mts";
 import { prepareStart, verifyStart } from "../server/lab-start.mts";
 import { labSamples } from "../frontend/src/domain/labSamples.ts";
 
@@ -137,6 +137,38 @@ try {
   const ticketB = record.items[1]!.ticket;
   assert.throws(() => resolveReviewItem(labRoot, batchId, "review-unknown"), (error: unknown) => error instanceof ReviewError && error.status === 404);
 
+  // Evaluation progress: later moves to the end and is not scored; re-judging works; stale revision conflicts.
+  const v0 = getPublicReview(labRoot, batchId);
+  const [firstTicket, secondTicket] = [v0.items[0]!.ticket, v0.items[1]!.ticket];
+  assert.equal(firstTicket, record.items[0]!.ticket);
+  assert.equal(v0.progress.nextTicket, firstTicket);
+  saveReviewEvaluation(labRoot, batchId, firstTicket, { choice: "later", revision: v0.revision });
+  const v1 = getPublicReview(labRoot, batchId);
+  assert.equal(v1.progress.evaluated, 0, "later is not counted as judged");
+  assert.equal(v1.progress.later, 1);
+  assert.equal(v1.progress.pending, 1);
+  assert.equal(v1.progress.remaining, 2);
+  assert.equal(v1.progress.nextTicket, secondTicket, "the untouched item comes before the later item");
+  assert.equal(v1.items[0]!.evaluation?.choice, "later");
+  assert.notEqual(v1.revision, v0.revision);
+  assert.throws(() => saveReviewEvaluation(labRoot, batchId, secondTicket, { choice: "usable", revision: v0.revision }), (error: unknown) => error instanceof ReviewError && error.status === 409 && /刷新/.test(error.message));
+  assert.deepEqual(getPublicReview(labRoot, batchId), v1, "conflicting write must not change persisted progress");
+  saveReviewEvaluation(labRoot, batchId, secondTicket, { choice: "usable", revision: v1.revision });
+  const v2 = getPublicReview(labRoot, batchId);
+  assert.equal(v2.progress.evaluated, 1);
+  assert.equal(v2.progress.later, 1);
+  assert.equal(v2.progress.nextTicket, firstTicket, "only the skipped item remains and is now next");
+  saveReviewEvaluation(labRoot, batchId, firstTicket, { choice: "needs-work", selfMarked: true, revision: v2.revision });
+  const v3 = getPublicReview(labRoot, batchId);
+  assert.equal(v3.progress.evaluated, 2);
+  assert.equal(v3.progress.later, 0);
+  assert.equal(v3.progress.remaining, 0);
+  assert.equal(v3.progress.nextTicket, undefined);
+  assert.equal(v3.items[0]!.evaluation?.choice, "needs-work");
+  assert.equal(v3.items[0]!.evaluation?.selfMarked, true);
+  const persisted = readReviewRecord(labRoot, batchId)!;
+  assert.equal(persisted.revision, v3.revision);
+
   // Preview ticket for a review item is opaque and serves that item's artifact only.
   const previewTicket = issueReviewPreviewTicket(labRoot, batchId, ticketA);
   assert.ok(!previewTicket.url.includes(a0) && !previewTicket.url.includes(a1) && !previewTicket.url.includes("trial-"), "preview URL must not name the attempt or trial");
@@ -172,8 +204,15 @@ try {
     assert.equal(get.status, 200);
     const bodyText = await get.text();
     assert.ok(!bodyText.includes(a0) && !bodyText.includes(a1) && !bodyText.includes("trial-"));
-    const parsed = JSON.parse(bodyText) as { total: number; items: { ticket: string }[] };
+    const parsed = JSON.parse(bodyText) as { total: number; revision: string; items: { ticket: string }[] };
     assert.equal(parsed.total, 2);
+    const evalOk = await fetch(`${origin}/api/apps/lab/review/evaluate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ batchId, ticket: parsed.items[1]!.ticket, choice: "usable", revision: parsed.revision }) });
+    assert.equal(evalOk.status, 200);
+    const evalBody = (await evalOk.json()) as { revision: string };
+    assert.notEqual(evalBody.revision, parsed.revision);
+    const evalConflict = await fetch(`${origin}/api/apps/lab/review/evaluate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ batchId, ticket: parsed.items[1]!.ticket, choice: "later", revision: parsed.revision }) });
+    assert.equal(evalConflict.status, 409);
+    assert.match(((await evalConflict.json()) as { error: string }).error, /刷新/);
     const pt = await fetch(`${origin}/api/apps/lab/review/preview-ticket`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ batchId, ticket: parsed.items[0]!.ticket }) });
     assert.equal(pt.status, 200);
     const ptBody = (await pt.json()) as { url: string };
