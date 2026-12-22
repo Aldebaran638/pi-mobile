@@ -98,6 +98,7 @@ try {
 
   // Change the first trial's files and session, then run the same task again in a fresh environment.
   must(docker(["exec", "--user", "node", name1, "sh", "-c", "echo marker >> /workspace/src/exercise/bookmarks/App.jsx && mkdir -p /home/node/.pi/sessions && echo old > /home/node/.pi/sessions/old.jsonl"]));
+  must(docker(["exec", "-d", "--user", "node", name1, "sleep", "30"]));
   const env2 = createLabEnv({ labRoot: path.join(root, "lab"), name: name2, owner, startDirectory: start.directory });
   live.push(env2);
   assert.equal(env2.startDigest, env1.startDigest);
@@ -106,6 +107,8 @@ try {
   assert.equal(must(docker(["exec", "--user", "node", name2, "sh", "-c", "find /home/node/.pi -name '*.jsonl' -print"]), "").trim(), "");
   assert.ok(must(docker(["exec", "--user", "node", name1, "cat", "/workspace/src/exercise/bookmarks/App.jsx"])).includes("marker"));
   assert.ok(!fs.readFileSync(path.join(start.directory, "workspace/src/exercise/bookmarks/App.jsx"), "utf8").includes("marker"));
+  const processes2 = must(docker(["exec", "--user", "node", name2, "sh", "-c", "ps -eo args | grep -c '[s]leep 30' || true"])).trim();
+  assert.equal(processes2, "0", "first-round background process must not appear in the second container");
 
   // A stale container or leftover volume with the same name is refused, never adopted.
   assert.throws(() => createLabEnv({ labRoot: path.join(root, "lab"), name: name2, owner, startDirectory: start.directory }), /已存在或是残留/);
