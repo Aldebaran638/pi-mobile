@@ -22,12 +22,16 @@ export function CollapsibleOutput({children}:{children:ReactNode}){
   // 直接切 class 会让正文瞬间撑开/消失，过程块活跃与否都一样，很跳。
   const toggle=()=>{
     const el=ref.current;
-    setOpen(!open);
-    if(!el||motionTokens().reduced)return;
+    const next=!open;
+    if(!el||motionTokens().reduced){setOpen(next);return;}
     clearTimeout(timer.current);cancelAnimationFrame(frame.current);
+    // 先把当前高度钉成内联 max-height：setOpen 会摘掉 .long 类，max-height 变回 none 的话
+    // 内容会瞬间撑开（之前"有时瞬间展开"就是这个竞态）。内联值盖住类名，强制排版后再过渡到目标高。
     el.style.maxHeight=`${el.getBoundingClientRect().height||CLIP}px`;
+    void el.offsetHeight;
+    setOpen(next);
     frame.current=requestAnimationFrame(()=>{
-      el.style.maxHeight=`${open?CLIP:el.scrollHeight}px`;   // open 是切换前的状态
+      el.style.maxHeight=`${next?el.scrollHeight:CLIP}px`;
       timer.current=setTimeout(()=>{el.style.maxHeight="";},motionTokens().enter+40);
     });
   };
