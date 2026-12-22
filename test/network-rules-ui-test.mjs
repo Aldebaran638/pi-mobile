@@ -67,6 +67,9 @@ try {
 		await page.screenshot({ path: path.join(shots, `network-${label}.png`) });
 
 		if (label === "390") {
+			// 默认落在「全局」段（实际生效的那一层）；改容器规则要先切到「本容器」。
+			await page.click('.segmented button:has-text("本容器")');
+			await page.waitForSelector('input[aria-label="要放行的目标"]', { timeout: 10_000 });
 			// A real edit lands in the container layer only, then the revoke removes it again.
 			await page.fill('input[aria-label="容器名"]', "uitest");
 			await page.fill('input[aria-label="要放行的目标"]', "example.org:8443");
@@ -77,7 +80,9 @@ try {
 			await page.screenshot({ path: path.join(shots, "network-390-added.png") });
 			await page.click('.net-list li:has(code:text-is("example.org:8443")) button:has-text("撤销")');
 			await page.waitForFunction(() => !document.body.innerText.includes("example.org:8443"), undefined, { timeout: 10_000 });
-			// The global layer is untouched by the container edit.
+			// The global layer is untouched by the container edit:切回「全局」段再数。
+			await page.click('.segmented button:has-text("全局")');
+			await page.waitForSelector(".net-list.readonly li", { timeout: 10_000 });
 			const stillGlobal = await page.$$eval(".net-list.readonly li", items => items.length);
 			assert.ok(stillGlobal === globalRules, "the global layer is unchanged");
 		}
