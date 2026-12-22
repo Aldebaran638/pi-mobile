@@ -21,6 +21,9 @@ let serial=0;
 const list="project";
 // 分组名形如「R · 恢复整个工作现场」：筛选按前缀，芯片放不下全名。
 const groupKey=(name:string)=>name.split(/[\s·]+/)[0]||name;
+// 分组名形如「R · 恢复整个工作现场」：芯片上只放编号（R/C）看不出是什么，
+// 显示「·」后面的名字，编号仍用于筛选与新增。
+const groupLabel=(name:string)=>name.includes("·")?name.split("·").slice(1).join("·").trim():name;
 
 function ProposalRow({text}:{text:string}){
   return <div className="task-row" data-state="review">
@@ -157,7 +160,7 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
         <fieldset disabled={locked} className="task-filters">
           <div className="task-chips">
             <button className="task-chip" aria-pressed={!filter} onClick={()=>{setGroup("");setExpanded(undefined);}}>全部</button>
-            {keys.map(key=><button key={key} className="task-chip" aria-pressed={filter===key} onClick={()=>{setGroup(key);setExpanded(undefined);}}>{key}</button>)}
+            {keys.map(key=><button key={key} className="task-chip" aria-pressed={filter===key} onClick={()=>{setGroup(key);setExpanded(undefined);}}>{groupLabel(groups.find(name=>groupKey(name)===key)??key)}</button>)}
           </div>
           <IconButton type="button" className="task-view-toggle" aria-pressed={view==="flow"}
             aria-label={view==="flow"?"看列表":"看依赖流程"} title={view==="flow"?"看列表":"看依赖流程"}
