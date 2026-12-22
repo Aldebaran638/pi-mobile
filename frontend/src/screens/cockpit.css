@@ -4,12 +4,12 @@
 .cp-filter { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: var(--sp-2); }
 .cp-filter > input, .cp-filter > select { width: 100%; min-width: 0; }
 .cp-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
-.cp-box { padding: 14px 14px 0; background: var(--surface-1); border: 1px solid var(--border); border-radius: 16px; }
+.cp-box { padding: 14px 14px 0; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .cp-overview { background: linear-gradient(120deg,var(--accent-soft),var(--surface-1)); }
 .cp-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; text-align: center; }
 .cp-grid dt, .cp-meta, .cp-usage, .cp-box details { font-size: 13px; color: var(--muted); }
 .cp-grid dd { font-size: 22px; font-weight: 600; margin: 3px 0 0; }
-.cockpit input, .cp-grid button { min-width: 0; min-height: 42px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text); font: inherit; padding: 4px; }
+.cockpit input, .cp-grid button { min-width: 0; min-height: 42px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-1); color: var(--text); font: inherit; padding: 4px; }
 .cockpit input { padding-inline: 12px; font-size: 16px; }
 .cp-grid button[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 .cp-ok { color: var(--green); }
@@ -44,12 +44,12 @@
 /* 选中态要一眼能看出来：加亮到主题色，并在字重上也区分 */
 .cp-heat-cell.sel { outline: 2px solid var(--accent); outline-offset: 1px; background: var(--accent); }
 .cp-metric { display: flex; gap: 4px; flex-wrap: wrap; }
-.cp-metric button { min-height: 30px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-1); color: var(--muted); font: inherit; font-size: 13px; padding: 2px 10px; }
+.cp-metric button { min-height: 32px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-1); color: var(--muted); font: inherit; font-size: 13px; padding: 2px 10px; }
 .cp-metric button[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); font-weight: 600; }
 .cp-records dd { font-size: 18px; }
 .cp-usage-cp { margin: 10px 0; }
 .cp-chips { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-.cp-chip { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; display: grid; gap: 2px; }
+.cp-chip { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; display: grid; gap: 2px; }
 .cp-chip dt { font-size: 12px; color: var(--muted); }
 .cp-chip dd { font-size: 20px; font-weight: 600; margin: 0; }
 .cp-chip span { font-size: 12px; }

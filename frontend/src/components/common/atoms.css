@@ -62,6 +62,8 @@
 /* ---- 开关 ---- */
 .switch {
   position: relative;
+  /* 视觉 38×22，手指要 32px 以上：用伪元素把可点区域往下扩 */
+  margin-block: 5px;
   flex: none;
   width: 38px;
   height: 22px;
@@ -71,6 +73,7 @@
   background: var(--surface-0);
   transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
+.switch::after { content: ""; position: absolute; inset: -6px -2px; }
 .switch i {
   position: absolute;
   top: 2px;

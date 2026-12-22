@@ -22,7 +22,8 @@ export default function NetworkRules(){
   const [target,setTarget]=useState("");
   const [busy,setBusy]=useState(false);
   // 三段分开展示：容器自己的规则、只读的全局规则、最近被拒的记录。
-  const [tab,setTab]=useState<"own"|"global"|"denied">("own");
+  // 首屏先给「全局」：那是实际生效的那一层；本项目容器多半还没有规则，落在空列表上没信息量。
+  const [tab,setTab]=useState<"own"|"global"|"denied">("global");
   const state=useMemo(()=>data,[data]);
 
   const change=async(action:"allow"|"revoke",value:string)=>{

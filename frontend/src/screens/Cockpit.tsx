@@ -74,7 +74,7 @@ export default function Cockpit(){
     </div>
     {loading&&<p role="status">正在读取账号…</p>}
     {busy&&<p role="status">正在提交…</p>}
-    {syncing>0&&<p role="status">正在同步实时额度（{syncing}）…</p>}
+    {syncing>0&&<p role="status">正在同步实时额度 —— 还有 {syncing} 个账号没读到…</p>}
     {!loading&&!error&&notice&&<p role="status">{notice}</p>}
     {error!==undefined&&<div role="alert">{pending&&"操作结果未确认，请重试读取列表。"}Cockpit 暂不可用，请检查服务和主机授权。 <button className="ui-btn" onClick={refresh}>重试</button></div>}
     {data&&rows&&<>
@@ -108,7 +108,8 @@ function AccountCard({row,disabled,submit,login}: {login:()=>void;row:Account;di
     <div className="cp-row cp-meta"><span>{row.plan||"套餐未知"} · {membership[row.membership]}</span>
       {row.requiresReauth?<span className="cp-warning">需重新授权</span>:<span>授权正常</span>}
     </div>
-    {row.quotaFailed&&<p className="cp-warning">配额读取失败，已有数据可能过期</p>}
+    {/* 授权失效已经在上面的红字里说了；配额读失败只是数据可能过期，用次要颜色，别两条红字挤在一起 */}
+    {row.quotaFailed&&!row.requiresReauth&&<p className="cp-meta">配额读取失败，下面的百分比可能是旧的</p>}
     <Usage label="5 小时" remaining={row.hourlyPercent}/>
     <Usage label="每周" remaining={row.weeklyPercent}/>
     <details><summary>账号详情</summary>

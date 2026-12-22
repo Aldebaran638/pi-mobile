@@ -49,6 +49,7 @@ export function SettingsScreen(){
       <p className="settings-note">点「录制」后按下想要的组合键。修饰键用 Ctrl / Alt / Shift，Esc 取消录制。Mac 上按 ⌘ 等同于 Ctrl。绑定写在项目的 <code>shortcuts.json</code> 里，多设备共用同一份。</p>
       {dupes.length>0&&<p className="settings-warn" role="status">{dupes.join("、")} 被多个动作占用，后触发的会盖住前一个。</p>}
       {recorder.problem&&<p className="settings-warn" role="status">{recorder.problem}</p>}
+      <p className="settings-note">灰色的 ↻ 表示这一项已经是默认值；改过之后才能恢复。</p>
       <ul className="shortcut-list">
         {shortcutMeta.map(entry=>{
           const value=bindings[entry.id];
@@ -61,7 +62,8 @@ export function SettingsScreen(){
             </div>
             <kbd className="shortcut-key" aria-label={`${entry.name} 的当前快捷键`}>{active?"按下组合键…":value}</kbd>
             <button className="ui-btn shortcut-record" onClick={()=>active?recorder.cancel():recorder.start(entry.id)}>{active?"取消":"录制"}</button>
-            <IconButton className="shortcut-reset" aria-label={`恢复 ${entry.name} 的默认快捷键`} title={`恢复默认（${defaultBindings[entry.id]}）`} disabled={!custom} onClick={()=>{
+            {/* 已经是默认值时按钮不可点，但要说清为什么 —— 一排灰按钮看着像坏了 */}
+            <IconButton className="shortcut-reset" aria-label={custom?`恢复 ${entry.name} 的默认快捷键`:`${entry.name} 已经是默认快捷键`} title={custom?`恢复默认（${defaultBindings[entry.id]}）`:`已经是默认值（${defaultBindings[entry.id]}）`} disabled={!custom} onClick={()=>{
               setBinding(entry.id,defaultBindings[entry.id]);recorder.cancel();
             }}><Icon slot="refresh" size={16}/></IconButton>
           </li>;

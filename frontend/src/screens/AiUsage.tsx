@@ -76,10 +76,12 @@ export default function AiUsageScreen(){
   // 之前这里顺手改了 range，点一下就把用户的范围换掉了，取消选中还不还原。
   const pick=(date:string)=>setPicked(p=>(p===date?null:date));
   return <section className="cockpit">
-    <div className="cp-row"><h1>AI 用量</h1>
-      <button className="ui-btn" disabled={backfilling||loading} onClick={backfill}>{backfilling?"补录中…":"重新统计"}</button>
-    </div>
+    <div className="cp-row"><h1>AI 用量</h1></div>
     <div className="cp-box">
+      {/* 这是写操作（补录历史），与下面的筛选（只查）分开放在一处并写清作用 */}
+      <div className="cp-row"><strong>筛选</strong>
+        <button className="ui-btn" disabled={backfilling||loading} onClick={backfill} title="把能确认来源的历史调用补录进来">{backfilling?"补录中…":"补录历史"}</button>
+      </div>
       <label className="cp-filter">从<input type="date" value={range.from} onChange={e=>setRange(r=>({...r,from:e.target.value}))}/></label>
       <label className="cp-filter">到<input type="date" value={range.to} onChange={e=>setRange(r=>({...r,to:e.target.value}))}/></label>
       <label className="cp-filter">服务商<select value={provider} onChange={e=>{setProvider(e.target.value);setModel("");}}>
