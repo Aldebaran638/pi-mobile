@@ -161,7 +161,7 @@
 .term-kill.armed { color: var(--red); background: var(--red-bg); }
 /* 退场：遮罩淡出、面板缩回 */
 .overlay.closing { animation: scrim-out var(--dur-exit) var(--ease-std) forwards; }
-.term-panel.closing { animation: panel-out var(--dur-exit) var(--ease-std) forwards; }
+.term-panel.closing { animation: panel-out var(--dur-exit) var(--ease-std) forwards; pointer-events: none; }
 @keyframes scrim-out { to { opacity: 0; } }
 @keyframes panel-out { to { opacity: 0; transform: translateY(var(--sp-2)) scale(.985); } }
 .tm-list,.term-start,.tm-info { display: grid; gap: var(--sp-2); }

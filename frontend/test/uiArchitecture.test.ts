@@ -154,7 +154,7 @@ function scanCss(file: string, violations: Violation[]){
 	const raw = readFileSync(file, "utf8");
 	const text = blankReducedMotion(raw.replace(/\/\*[\s\S]*?\*\//g, match => match.replace(/[^\n]/g, " "))); // 注释留空行以便定位行号
 	for (const match of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)){
-		const [whole, , body = ""] = match;
+		const [whole, selector = "", body = ""] = match;
 		const index = match.index ?? 0;
 		const push = (rule: Rule, snippet: string) => violations.push({file: rel(file), line: lineAt(text, index + Math.max(0, whole.indexOf(body))), text: snippet.trim().slice(0, 80), rule, hint: HINTS[rule]});
 		for (const z of body.matchAll(/z-index\s*:\s*(-?\d+)/g)){
@@ -166,6 +166,9 @@ function scanCss(file: string, violations: Violation[]){
 		// 聊天区与输入区是冻结红线（U742552 之前就在那里的规则），不在此规则范围内。
 		const motionOff = body.match(/\b(?:animation|transition)\s*:\s*none\b/);
 		if (motionOff && !inDir(file, "chat") && !inDir(file, "composer")) push("css-override-overlay-motion", motionOff[0]);
+		// 退场也是浮层底座的事：业务 CSS 不许自己给 .closing 写 animation（会与底座的退场缓动打架）。
+		const closingMotion = body.match(/\banimation\s*:/);
+		if (closingMotion && /\.closing\b/.test(selector) && !inDir(file, "chat") && !inDir(file, "composer")) push("css-override-overlay-motion", `${selector.trim()} 自行写了退场动画`);
 	}
 }
 

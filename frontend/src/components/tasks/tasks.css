@@ -1,15 +1,13 @@
 /* 任务面板：标题栏承载全部状态，下面只有两段（需求/已完成）；归档与清单管理是二级视图。 */
 /* 进场沿用底座的 panel-in：首帧不透明、只做 14px 纯位移上滑（淡入会让背后聊天页漏一帧，U742552）。
-   退场走统一的 scrim-out / panel-out，关闭时不再"闪灭"。 */
+   进场与 .closing 退场统一由底座 overlays.css 负责（.overlay.closing / .term-panel.closing），业务 CSS 不再复写。 */
 .overlay.task-overlay { grid-template-columns: minmax(0,1fr); }
-.overlay.task-overlay.closing { animation: scrim-out var(--dur-exit) var(--ease-std) forwards; }
 .task-panel {
   width: min(100%, 640px); height: min(85dvh, 760px); min-width: 0; position: relative;
   display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3);
   border-radius: var(--radius-lg); background: var(--panel); box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
-.task-panel.closing { animation: panel-out var(--dur-exit) var(--ease-std) forwards; pointer-events: none; }
 .task-panel:focus { outline: none; }
 .task-panel fieldset { min-width: 0; margin: 0; padding: 0; border: none; }
 .task-panel small, .task-row code, .task-rows h3 { color: var(--muted); font-size: .8rem; }
