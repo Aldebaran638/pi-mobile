@@ -353,7 +353,7 @@ export class MobileCollaboration {
 				"terminal.open",
 				{
 					description:
-						"Open a persistent interactive PTY shell that preserves cwd and environment. Use terminal.execute for commands, terminal.read/write for interactive programs, and terminal.close when done. Lives until Pi exits.",
+						"Open a persistent interactive PTY shell that preserves cwd and environment. Use terminal.execute for commands, terminal.read/write for interactive programs, and terminal.close when done — closing removes it from the list.",
 					parameters: OPEN,
 					execute: (input, signal) => {
 						const params = input as Static<typeof OPEN>; // Validated by createToolUse.
@@ -417,7 +417,7 @@ export class MobileCollaboration {
 				"terminal.close",
 				{
 					description:
-						"Close a terminal and its child processes. Finishes a pending command with its termination status. Exited terminals retain their bounded output until Pi exits.",
+						"Close a terminal and its child processes. The terminal is removed from the list immediately (no archive, output discarded); other terminals stay. Close terminals you no longer need so they do not pile up; use terminal.list to see what remains.",
 					parameters: ID,
 					execute: (input) => {
 						const params = input as Static<typeof ID>;

@@ -51,8 +51,8 @@ ws.onmessage = (ev) => {
 		case "terminals": {
 			if (phase !== "final") return;
 			const mine = (p.terminals || []).find((t) => t.id === terminalId);
-			if (mine && mine.state === "exited") {
-				ok(`terminals 推送: 终端已退出 state=${mine.state} exitCode=${mine.exitCode}`);
+			if (!mine) {
+				ok("terminals 推送: 关闭的终端已从列表移除（不归档）");
 				clearTimeout(timer);
 				ws.close();
 				process.exit(0);
