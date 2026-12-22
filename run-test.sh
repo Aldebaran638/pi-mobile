@@ -247,18 +247,24 @@ if docker info >/dev/null 2>&1; then
     LABTRACEREC=$?
     node --experimental-strip-types test/lab-artifact-test.mts
     LABARTIFACT=$?
+    node --experimental-strip-types test/lab-check-test.mts
+    LABCHECK=$?
   else
     LABDELIVERY=0
   LABLIMITS=0
   LABTRACEREC=0
   LABARTIFACT=0
+  LABCHECK=0
   LABBATCH=0
   LABCONTROL=0
   LABOBSERVE=0
     echo "[run-test] lab-delivery skipped (pi-mobile-lab:1 missing; build containers/lab/Dockerfile)"
     LABTRACEREC=0
   LABARTIFACT=0
+  LABCHECK=0
     LABARTIFACT=0
+  LABCHECK=0
+    LABCHECK=0
   fi
   node --experimental-strip-types test/container-fetch-test.mts
   CFETCH=$?
@@ -290,6 +296,7 @@ else
   LABLIMITS=0
   LABTRACEREC=0
   LABARTIFACT=0
+  LABCHECK=0
   LABBATCH=0
   LABCONTROL=0
   LABOBSERVE=0
@@ -541,6 +548,7 @@ SUITE_STAGES=(
 	"lab-limits ${LABLIMITS:-0}"
 	"lab-trace-rec ${LABTRACEREC:-0}"
 	"lab-artifact ${LABARTIFACT:-0}"
+	"lab-check ${LABCHECK:-0}"
 	"lab-batch ${LABBATCH:-0}"
 	"lab-control ${LABCONTROL:-0}"
 	"lab-observe ${LABOBSERVE:-0}"
