@@ -26,7 +26,8 @@ try {
 	let hooks: Parameters<typeof install>[0];
 	session.setInteractiveHooks = value => { hooks = value; install(value); };
 	await mobile.attach(session, new Handoff());
-	mobile.setPermissionMode("allow");
+	// ask 模式：feedback.submit 在白名单里，不该弹审批框。
+	mobile.setPermissionMode("ask");
 
 	// 默认关闭：tool_use 描述里没有 feedback.submit，硬调就是未知动作。
 	assert.equal(readToolFeedback().enabled, false);
@@ -39,7 +40,7 @@ try {
 	setToolFeedbackEnabled(true);
 	mobile.syncFeedbackAction();
 	assert.match(hooks!.tool.description, /feedback\.submit/);
-	assert.equal(await hooks!.approve("tool_use", { action: "feedback.submit", input: { text: "grep 缺上下文行数参数", tool: "grep", kind: "missing-param" } }), undefined);
+	assert.equal(await hooks!.approve("tool_use", { action: "feedback.submit", input: { text: "grep 缺上下文行数参数", tool: "grep", kind: "missing-param" } }), undefined, "ask 模式不弹审批框");
 	const result = await hooks!.tool.execute("call-2", { action: "feedback.submit", input: { text: "grep 缺上下文行数参数", tool: "grep", kind: "missing-param" } }) as { details: { ok: boolean; duplicate: boolean } };
 	assert.equal(result.details.ok, true);
 	const saved = readToolFeedback();
