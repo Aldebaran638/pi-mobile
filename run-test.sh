@@ -228,6 +228,8 @@ if docker info >/dev/null 2>&1; then
   LABENV=$?
   node --experimental-strip-types test/lab-skill-parity-test.mts
   LABSKILL=$?
+  node --experimental-strip-types test/lab-run-test.mts
+  LABRUN=$?
   node --experimental-strip-types test/container-fetch-test.mts
   CFETCH=$?
   node --experimental-strip-types test/delivery-container-test.mts
@@ -253,6 +255,7 @@ else
   SIDECAR=0
   LABENV=0
   LABSKILL=0
+  LABRUN=0
   CFETCH=0
   DCONT=0
   REENTRY=0
@@ -495,6 +498,7 @@ SUITE_STAGES=(
 	"sidecar ${SIDECAR:-0}"
 	"lab-env ${LABENV:-0}"
 	"lab-skill ${LABSKILL:-0}"
+	"lab-run ${LABRUN:-0}"
 	"c-fetch ${CFETCH:-0}"
 	"d-container ${DCONT:-0}"
 	"reentry ${REENTRY:-0}"
