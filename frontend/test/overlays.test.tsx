@@ -1,5 +1,5 @@
 // 通用浮窗壳的行为契约：关闭规矩、退场标记与结构。这里只测壳，不带任何业务。
-import {cleanup, fireEvent, render, screen} from "@testing-library/react";
+import {cleanup, fireEvent, render, screen, act} from "@testing-library/react";
 import {afterEach, expect, test, vi} from "vitest";
 import {Popover} from "../src/components/overlays/Popover";
 import {PullUpTray} from "../src/components/overlays/PullUpTray";
@@ -7,6 +7,8 @@ import {ModalSheet} from "../src/components/overlays/ModalSheet";
 import {InlineBannerSheet} from "../src/components/overlays/InlineBannerSheet";
 import {Lightbox} from "../src/components/overlays/Lightbox";
 import {Toast} from "../src/components/overlays/Toast";
+import {ChoiceSheet} from "../src/components/overlays/ChoiceSheet";
+import {DateSheet} from "../src/components/overlays/DateSheet";
 
 afterEach(()=>cleanup());
 
@@ -94,4 +96,30 @@ test("Lightbox：操作区插槽与 Esc 关闭",()=>{
 test("Toast：状态提示且默认不吃事件",()=>{
   const {container}=render(<Toast>已复制</Toast>);
   expect(container.querySelector(".toast")?.getAttribute("role")).toBe("status");
+});
+
+test("ChoiceSheet / DateSheet：选中后先挂退场类，到点才通知调用方卸载",()=>{
+  vi.useFakeTimers();
+  const picked=vi.fn();
+  const closed=vi.fn();
+  const choice=render(<ChoiceSheet title="服务商" value="" options={[{value:"a",label:"A"}]} onPick={picked} onClose={closed}/>);
+  fireEvent.click(choice.getByText("A"));
+  expect(picked).toHaveBeenCalledWith("a");
+  // 退场交给底座：closing 先挂上，卸载留给调用方在动画结束后做。
+  expect(choice.container.querySelector(".overlay")?.classList.contains("closing")).toBe(true);
+  expect(choice.container.querySelector(".term-panel")?.classList.contains("closing")).toBe(true);
+  expect(closed).not.toHaveBeenCalled();
+  act(()=>{vi.advanceTimersByTime(260);});
+  expect(closed).toHaveBeenCalledTimes(1);
+  choice.unmount();
+  const pickedDay=vi.fn();
+  const closedDay=vi.fn();
+  const date=render(<DateSheet title="开始日期" value="2026-12-15" onPick={pickedDay} onClose={closedDay}/>);
+  fireEvent.click(date.getByRole("button",{name:"2026-12-15"}));
+  expect(pickedDay).toHaveBeenCalledWith("2026-12-15");
+  expect(date.container.querySelector(".overlay")?.classList.contains("closing")).toBe(true);
+  act(()=>{vi.advanceTimersByTime(260);});
+  expect(closedDay).toHaveBeenCalledTimes(1);
+  date.unmount();
+  vi.useRealTimers();
 });

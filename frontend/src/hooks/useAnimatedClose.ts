@@ -8,11 +8,10 @@ export function useAnimatedClose(onClosed: () => void, durationMs = 210){
   const closed = useRef(onClosed);
   closed.current = onClosed;
   const requestClose = useCallback(() => {
-    setClosing(current => {
-      if (current) return current;
-      timer.current = window.setTimeout(() => closed.current(), durationMs);
-      return true;
-    });
+    // 只排一次：StrictMode 会重复调用更新函数，重复排定时器会把 onClosed 触发两遍。
+    if (timer.current !== null) return;
+    timer.current = window.setTimeout(() => closed.current(), durationMs);
+    setClosing(true);
   }, [durationMs]);
   useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
   return {closing, requestClose};
