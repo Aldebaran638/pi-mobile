@@ -269,7 +269,30 @@ try {
   assert.equal(truncEvents.length, truncTrace.events);
   assert.ok(truncEvents.every((event, index) => index === 0 || event.seq > truncEvents[index - 1]!.seq));
 
-  console.log(`PASS lab trace record: ${trace.segments.length} container segments archived, ${trace.events} sequenced associated events, retry link and budget block recorded, pre-send/file changes/redaction/HTTP paging/waiting/truncation verified`);
+  // Archive capacity is not the old 200-event in-memory bound: first and last remain readable across segments.
+  const bigId = `big-${suffix}`;
+  const bigDir = path.join(labRoot, "library", "trials", bigId, "trace");
+  fs.mkdirSync(bigDir, { recursive: true });
+  const writeSegment = (file: string, from: number, to: number) => {
+    const lines = [];
+    for (let seq = from; seq <= to; seq++) lines.push(JSON.stringify({ seq, at: 1_700_000_000_000 + seq, trialId: bigId, batchId: bigId, startDigest: start.manifest.digest, source: "host", type: "sample" }));
+    fs.writeFileSync(path.join(bigDir, file), lines.join("\n") + "\n");
+  };
+  writeSegment("segment-000001.jsonl", 1, 150);
+  writeSegment("segment-000002.jsonl", 151, 250);
+  fs.writeFileSync(path.join(labRoot, "library", "trials", bigId, "trace-index.json"), JSON.stringify({
+    format: 1, trialId: bigId, batchId: bigId, owner, startDigest: start.manifest.digest, sample: "bookmarks", repeatIndex: 0,
+    collectedAt: new Date().toISOString(), events: 250, firstSeq: 1, lastSeq: 250, gaps: [], duplicateSeqs: [], truncated: false, droppedEvents: 0, usageUnknownEvents: 0,
+    segments: [{ file: "segment-000001.jsonl", events: 150, bytes: 1, firstSeq: 1, lastSeq: 150 }, { file: "segment-000002.jsonl", events: 100, bytes: 1, firstSeq: 151, lastSeq: 250 }],
+  }));
+  const big = readTrialTrace(labRoot, bigId, { limit: 500 });
+  assert.equal(big.events.length, 250);
+  assert.equal(big.events[0]!.seq, 1);
+  assert.equal(big.events.at(-1)!.seq, 250);
+  const bigTail = readTrialTrace(labRoot, bigId, { afterSeq: 245, limit: 10 });
+  assert.deepEqual(bigTail.events.map((event) => event.seq), [246, 247, 248, 249, 250]);
+
+  console.log(`PASS lab trace record: ${trace.segments.length} container segments archived, ${trace.events} sequenced associated events, retry link and budget block recorded, pre-send/file changes/redaction/HTTP paging/waiting/truncation and 250-event archive verified`);
 } finally {
   delete process.env.PI_MOBILE_LAB_MOCK;
   delete process.env.PI_LAB_TRACE_SEGMENT_BYTES;

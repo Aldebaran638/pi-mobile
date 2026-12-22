@@ -125,7 +125,7 @@ function pickLabImage(): string {
 }
 
 /** Keep only the lab tool extension in the container's agent config (no phone approval, nudge or plan bridge). */
-export function configureLabAgent(containerName: string): void {
+export function configureLabAgent(containerName: string, options: { trace?: boolean } = {}): void {
   // The entrypoint seeds Pi config on first start; wait for it before editing the agent dir.
   for (let i = 0; i < 60; i++) {
     const ready = docker(["exec", "--user", "node", containerName, "sh", "-c", "[ -f /home/node/.pi/agent/models.json ]"]);
@@ -143,7 +143,8 @@ export function configureLabAgent(containerName: string): void {
   must(docker(["exec", "--user", "node", containerName, "mkdir", "-p", "/home/node/.pi/agent/extensions"]), "准备扩展目录");
   must(docker(["exec", "--user", "node", containerName, "sh", "-c", "find /home/node/.pi/agent/extensions -maxdepth 1 -name 'mobile-*.ts' -delete"]), "清理手机协作扩展");
   must(docker(["cp", LAB_EXTENSION, `${containerName}:/home/node/.pi/agent/extensions/lab-tools.ts`]), "安装实验工具扩展");
-  must(docker(["cp", LAB_TRACE_EXTENSION, `${containerName}:/home/node/.pi/agent/extensions/lab-trace.ts`]), "安装实验观察扩展");
+  if (options.trace !== false) must(docker(["cp", LAB_TRACE_EXTENSION, `${containerName}:/home/node/.pi/agent/extensions/lab-trace.ts`]), "安装实验观察扩展");
+  else docker(["exec", "--user", "node", containerName, "rm", "-f", "/home/node/.pi/agent/extensions/lab-trace.ts"]);
   must(docker(["exec", "--user", "root", containerName, "chown", "-R", "node:node", "/home/node/.pi/agent/extensions"]), "修正扩展归属");
 }
 

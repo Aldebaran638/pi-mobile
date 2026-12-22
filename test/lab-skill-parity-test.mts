@@ -21,6 +21,7 @@ const suffix = Math.random().toString(36).slice(2, 8);
 const owner = `batch-${suffix}`;
 const labName = `lab-${suffix}-p`;
 const plainName = `plain-${suffix}`;
+const noTraceName = `plain-${suffix}-nt`;
 const mockPort = 18991;
 const bodyMarker = `FRONTEND-BODY-${suffix}`;
 const ruleMarker = `RULE-MARKER-${suffix}`;
@@ -28,6 +29,7 @@ const plainPrompt = "只回复收到。";
 const prompt = "/skill:frontend 请实现书签筛选。";
 let lab: LabEnv | undefined;
 let plainCreated = false;
+let noTraceCreated = false;
 
 const mockScript = `
 import http from "node:http";
@@ -170,7 +172,21 @@ try {
   must(docker(["exec", "--user", "root", plainName, "chown", "-R", "node:node", "/home/node/.pi/agent/skills", "/home/node/.pi/lab"]));
   configureLabAgent(plainName);
 
-  for (const name of [labName, plainName]) {
+  // Same temporary container but without the observation extension: its model payload must stay identical.
+  create({ name: noTraceName, workspace: { kind: "volume" }, managed: false, labels: { "pi-mobile.lab.test": owner } });
+  noTraceCreated = true;
+  must(docker(["cp", `${path.join(start.directory, "workspace")}/.`, `${noTraceName}:/workspace`]));
+  startContainer(noTraceName);
+  must(docker(["exec", "--user", "root", noTraceName, "chown", "-R", "node:node", "/workspace"]));
+  must(docker(["exec", "--user", "node", noTraceName, "mkdir", "-p", "/home/node/.pi/agent/skills/frontend", "/home/node/.pi/lab/constraints"]));
+  must(docker(["cp", `${path.join(start.directory, "meta/skills/frontend")}/.`, `${noTraceName}:/home/node/.pi/agent/skills/frontend`]));
+  must(docker(["cp", path.join(start.directory, "meta/constraints/frontend-rules.md"), `${noTraceName}:/home/node/.pi/lab/constraints/frontend-rules.md`]));
+  writeFile(noTraceName, "/workspace/AGENTS.md", `<!-- frontend-rules.md -->\n${fs.readFileSync(rulesFile, "utf8").trim()}\n`);
+  must(docker(["exec", "--user", "root", noTraceName, "chown", "-R", "node:node", "/home/node/.pi/agent/skills", "/home/node/.pi/lab"]));
+  configureLabAgent(noTraceName, { trace: false });
+  assert.notEqual(docker(["exec", "--user", "node", noTraceName, "test", "-e", "/home/node/.pi/agent/extensions/lab-trace.ts"]).status, 0);
+
+  for (const name of [labName, plainName, noTraceName]) {
     installMock(name);
     await waitMock(name);
   }
@@ -206,11 +222,24 @@ try {
   assert.deepEqual(parity.differences, [], `unexpected parity differences: ${JSON.stringify(parity.differences)}`);
   assert.equal(configDigest(labName), configDigest(plainName), "Pi config (permission/nudge extensions, settings) differs between containers");
   assert.equal(parity.rows.length, 5);
+  // Observation must not change the tool table, system prompt, user text or thinking parameters.
+  const noTracePlain = summarizeLabRequest(await runTurn(noTraceName, plainPrompt));
+  assert.deepEqual(noTracePlain.tools, plainPlain.tools);
+  assert.equal(noTracePlain.systemPromptHash, plainPlain.systemPromptHash);
+  assert.equal(noTracePlain.userTextHash, plainPlain.userTextHash);
+  assert.deepEqual(noTracePlain.thinking, plainPlain.thinking);
+  const noTraceSkill = summarizeLabRequest(await runTurn(noTraceName, prompt));
+  assert.deepEqual(noTraceSkill.tools, plainSummary.tools);
+  assert.equal(noTraceSkill.systemPromptHash, plainSummary.systemPromptHash);
+  assert.equal(noTraceSkill.userTextHash, plainSummary.userTextHash);
+  assert.deepEqual(noTraceSkill.thinking, plainSummary.thinking);
   console.log(`PASS lab skill parity: catalog declaration + on-demand read + explicit expansion, constraints in prompt, tools=${labSummary.tools.length}, thinking=${JSON.stringify(labSummary.thinking)}, differences=0`);
 } finally {
   if (lab) { try { destroyLabEnv(lab); } catch { /* fallback below */ } }
-  if (plainCreated) {
-    try { remove(plainName, { volumes: true }); } catch { docker(["rm", "-f", plainName]); docker(["volume", "rm", `${plainName}-workspace`, `${plainName}-home`]); }
+  for (const [name, createdFlag] of [[plainName, plainCreated], [noTraceName, noTraceCreated]] as const) {
+    if (createdFlag) {
+      try { remove(name, { volumes: true }); } catch { docker(["rm", "-f", name]); docker(["volume", "rm", `${name}-workspace`, `${name}-home`]); }
+    }
   }
   fs.rmSync(root, { recursive: true, force: true });
 }

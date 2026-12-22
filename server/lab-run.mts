@@ -22,7 +22,7 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export const TRIAL_DEFAULTS = { maxRequests: DEFAULT_MAX_REQUESTS, maxTokens: DEFAULT_MAX_TOKENS, timeoutMs: DEFAULT_TIMEOUT_MS };
 export type TrialStopReason = "delivered" | "timeout" | "request-limit" | "token-limit" | "unknown-usage" | "help" | "empty" | "aborted" | "stopped" | "error";
-export type MockScenario = "read" | "rework" | "retry" | "unknown-usage" | "timeout" | "help" | "empty" | "slow";
+export type MockScenario = "read" | "rework" | "retry" | "unknown-usage" | "timeout" | "help" | "empty" | "slow" | "observe";
 
 export interface StartTrialInput {
   labRoot: string;
@@ -432,7 +432,7 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
   if (!Number.isInteger(limits.maxRequests) || limits.maxRequests < 1 || limits.maxRequests > 500) throw new Error("请求上限必须在 1 到 500 之间");
   if (!Number.isInteger(limits.maxTokens) || limits.maxTokens < 1 || limits.maxTokens > 10_000_000) throw new Error("Token 上限必须在 1 到 1000 万之间");
   if (!Number.isInteger(limits.timeoutMs) || limits.timeoutMs < 1000 || limits.timeoutMs > 600_000) throw new Error("时长上限必须在 1 秒到 10 分钟之间");
-  const scenarios: MockScenario[] = ["read", "rework", "retry", "unknown-usage", "timeout", "help", "empty", "slow"];
+  const scenarios: MockScenario[] = ["read", "rework", "retry", "unknown-usage", "timeout", "help", "empty", "slow", "observe"];
   const mockScenario: MockScenario = input.mockScenario ?? "read";
   if (input.mockScenario !== undefined && input.mode !== "mock") throw new Error("只有模拟模式可选择演练场景");
   if (!scenarios.includes(mockScenario)) throw new Error("模拟演练场景不存在");
