@@ -161,7 +161,9 @@ export class TerminalLink {
 					clearTimeout(timer);
 					this.lost = false;
 				}
-				this.items = frame.list;
+				// 仍在跑旧代码的 PTY 宿主会把已退出的终端留在 list 里；工作进程一律过滤，
+				// 退出即从列表消失（没有协议版本的旧宿主没法 retire，只能在这里拦）。
+				this.items = frame.list.filter(item => item.state !== "exited");
 				this.results = frame.results.filter(item => !this.reported.has(item.id));
 				this.changed();
 				resolve();

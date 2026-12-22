@@ -68,6 +68,13 @@ ws.send(JSON.stringify({ type: "terminal-signal", id, signal: "SIGINT" }));
 const sig = await waitFor((m) => m.type === "terminal-data" && m.id === id && /Interrupt|\^C/.test(String(m.text || "")), "SIGINT 回显");
 check("terminal-signal(SIGINT) 生效", !!sig);
 
+// 自然退出：终端一退出就从列表移除，不再在前端占位（列表里不该出现已退出的壳）。
+ws.send(JSON.stringify({ type: "terminal-start", name: "exit-e2e", description: "自然退出", command: "echo READY" }));
+const secondStarted = await waitFor((m) => m.type === "terminal-start-result" && m.id && m.id !== id, "第二个终端", 20000);
+ws.send(JSON.stringify({ type: "terminal-input", id: secondStarted.id, data: "exit 3\n" }));
+const removed = await waitFor((m) => m.type === "terminals" && Array.isArray(m.terminals) && !m.terminals.some((item) => item.id === secondStarted.id), "terminals 移除", 20000);
+check("终端自然退出后从列表移除", !!removed);
+
 ws.send(JSON.stringify({ type: "terminal-unsubscribe", id }));
 await new Promise((r) => setTimeout(r, 400));
 const before = got.filter((m) => m.type === "terminal-data").length;
