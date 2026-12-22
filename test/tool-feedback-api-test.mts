@@ -13,8 +13,10 @@ const { appResponse } = await import("../server/apps.mts");
 const { submitToolFeedback } = await import("../server/tool-feedback-store.mts");
 
 let mode: "anonymous" | "authenticated" = "anonymous";
+const toggles: boolean[] = [];
 const server = http.createServer(async (req, res) => {
-	const result = await appResponse(req, new URL(req.url ?? "/", "http://localhost"), mode, path.join(root, "no-grant"));
+	const result = await appResponse(req, new URL(req.url ?? "/", "http://localhost"), mode, path.join(root, "no-grant"),
+		undefined, undefined, enabled => toggles.push(enabled));
 	res.writeHead(result.code, { "Content-Type": "application/json" }).end(JSON.stringify(result.body));
 });
 server.listen(0, "127.0.0.1");
@@ -76,6 +78,8 @@ try {
 	const afterOff = await (await fetch(base)).json();
 	assert.equal(afterOff.items.length, 1);
 	assert.equal(afterOff.enabled, false);
+	// 开关变了就通知宿主（server.mts 用它让已打开的会话重建 tool_use）；处理单条反馈不触发。
+	assert.deepEqual(toggles, [true, false]);
 	console.log("PASS tool-feedback-api");
 } finally {
 	server.close();

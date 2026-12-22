@@ -36,6 +36,7 @@ import { wireRequestInspection } from "./request-wiring.mts";
 import { Checklist } from "./checklist.mts";
 import { skillRoots, writeSkill } from "./skill-store.mts";
 import { writeChatApp, writeTaskApp } from "./task-app.mts";
+import { isToolFeedbackEnabled, submitToolFeedback, TOOL_FEEDBACK_KINDS } from "./tool-feedback-store.mts";
 import type { Handoff } from "./handoff.mts";
 
 const NOTIFICATION = "terminal-command-finished";
@@ -165,6 +166,31 @@ export function skillDraftAction(collaboration: { active: boolean }): ToolUseAct
 	};
 }
 
+/** 模型对工具本身的意见：写一条到全局池；工具反馈开关关闭时这个动作根本不注册。 */
+const FEEDBACK_SUBMIT = Type.Object({
+	text: Type.String({ minLength: 1, maxLength: 2000, description: "What is wrong with the tool and how it should work instead." }),
+	tool: Type.Optional(Type.String({ minLength: 1, maxLength: 64, description: "The tool this is about, e.g. bash, grep, edit." })),
+	kind: Type.Optional(Type.Union(TOOL_FEEDBACK_KINDS.map(value => Type.Literal(value)))),
+}, { additionalProperties: false });
+
+export function feedbackSubmitAction(session: Pick<AgentSession, "sessionManager">): ToolUseAction {
+	return {
+		description: "Record a suggestion or complaint about the tools themselves: a missing parameter, an unclear description, or a step that forced a workaround. The user reviews these on the phone's feedback page. Do not use it for progress reports, task status or feature requests.",
+		parameters: FEEDBACK_SUBMIT,
+		execute: (input) => {
+			const params = input as Static<typeof FEEDBACK_SUBMIT>;
+			const file = session.sessionManager.getSessionFile();
+			return submitToolFeedback({
+				text: params.text,
+				...(params.tool !== undefined ? { tool: params.tool } : {}),
+				...(params.kind !== undefined ? { kind: params.kind } : {}),
+				cwd: session.sessionManager.getCwd(),
+				...(file ? { sessionFile: file } : {}),
+			});
+		},
+	};
+}
+
 /** Terminal view item pushed to the phone (mirrors pi's TerminalInfo, cleaned). */
 export interface TerminalTaskInfo {
 	id: string;
@@ -285,6 +311,9 @@ export class MobileCollaboration {
 	private readonly sessionRules = new Map<string, PermissionRule[]>();
 	private readonly queued = new Set<string>();
 	private session?: AgentSession;
+	// 工具反馈开关变化时要重建 tool_use：留着当前会话的钩子与动作表。
+	private hooks?: Parameters<AgentSession["setInteractiveHooks"]>[0];
+	private actions?: Map<string, ToolUseAction>;
 	private mode: PermissionMode = "ask";
 	/** True once the mode came from the session file (native persistence), not the default. */
 	private modeFromSession = false;
@@ -461,7 +490,9 @@ export class MobileCollaboration {
 			actions.set("mobile.validate", handoff.infoAction("validate"));
 			actions.set("mobile.restart", handoff.action(session));
 		}
-		session.setInteractiveHooks({
+		// 工具反馈默认关闭：只有用户在手机上打开开关才注册这个动作（开关变化由 syncFeedbackAction 重建）。
+		if (isToolFeedbackEnabled()) actions.set("feedback.submit", feedbackSubmitAction(session));
+		const hooks = {
 			// The intro line comes from the prompt layers; an edit applies when the session is next opened.
 			tool: createToolUse(actions, promptText("tool-use-intro", promptTexts(projectRoot)) || undefined),
 			approve: (tool, input, signal) => {
@@ -479,7 +510,10 @@ export class MobileCollaboration {
 				const texts = promptTexts(projectRoot);
 				return this.collaboration.active ? planPromptWith(texts) : this.checklist.prompt(texts);
 			},
-		});
+		};
+		this.hooks = hooks;
+		this.actions = actions;
+		session.setInteractiveHooks(hooks);
 		await this.collaboration.attach(session);
 		// Trace every boundary the session actually emits; the module documents the two it cannot observe yet.
 		wireTrace(session, this.trace, "session");
@@ -539,6 +573,17 @@ export class MobileCollaboration {
 		this.attached = true;
 		this.pushTasks();
 		this.refresh();
+	}
+
+	/** 工具反馈开关变化：重建 tool_use 描述并刷新工具表，已打开的会话即时生效。 */
+	syncFeedbackAction(): void {
+		const session = this.session;
+		if (!session || !this.hooks || !this.actions) return;
+		if (isToolFeedbackEnabled()) this.actions.set("feedback.submit", feedbackSubmitAction(session));
+		else this.actions.delete("feedback.submit");
+		const projectRoot = getPermissionProjectRoot(session.sessionManager.getCwd());
+		this.hooks.tool = createToolUse(this.actions, promptText("tool-use-intro", promptTexts(projectRoot)) || undefined);
+		session.setInteractiveHooks(this.hooks);
 	}
 
 	/** Forward session events: user input marks the plan stale; settle re-evaluates; notices mark delivered.
@@ -1105,7 +1150,7 @@ export class MobileCollaboration {
 		// Mobile permits built-in bash under ordinary permissions. Only the isolated draft
 		// action can change planning data; never grant the full task editor in plan mode.
 		const mobilePlanTool = (outerTool === "bash" && session.isBuiltInTool("bash")) ||
-			(outerTool === "tool_use" && (tool === "tasks.draft" ||
+			(outerTool === "tool_use" && (tool === "tasks.draft" || tool === "feedback.submit" ||
 				(tool === "tasks.update" && input.read === true && Object.keys(input).length === 1)));
 		if (!mobilePlanTool) {
 			const planBlock = this.collaboration.checkPlanTool(session, outerTool, tool, input);

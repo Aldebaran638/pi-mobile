@@ -54,7 +54,7 @@ export type SessionLookup = (sessionFile: string) => {
 
 export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mode,
 	grantPath = process.env.PI_MOBILE_COCKPIT_GRANT ?? DEFAULT_GRANT, port = 18474,
-	lookup?: SessionLookup) {
+	lookup?: SessionLookup, onFeedbackToggle?: (enabled: boolean) => void) {
 	const { origin, host } = req.headers;
 	if (!host || (origin !== undefined && origin !== `https://${host}` && origin !== `http://${host}`)
 		|| req.headers["sec-fetch-site"] === "cross-site") return { code: 403, body: { error: "来源不允许" } };
@@ -304,7 +304,11 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 		if (!body) return { code: 400, body: { error: "请求格式不对" } };
 		const revision = typeof body.revision === "string" ? body.revision : undefined;
 		try {
-			if (typeof body.enabled === "boolean") setToolFeedbackEnabled(body.enabled);
+			if (typeof body.enabled === "boolean") {
+				const next = setToolFeedbackEnabled(body.enabled);
+				// 开关变了要让已打开的会话立即重建 tool_use（描述里出现或撤下 feedback.submit）。
+				onFeedbackToggle?.(next.enabled);
+			}
 			else if (body.action === "accept" || body.action === "ignore") setToolFeedbackStatus(String(body.id ?? ""), body.action === "accept" ? "accepted" : "ignored", revision);
 			else if (body.action === "reopen") setToolFeedbackStatus(String(body.id ?? ""), "open", revision);
 			else if (body.action === "delete") deleteToolFeedback(String(body.id ?? ""), revision);

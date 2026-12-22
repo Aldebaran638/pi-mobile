@@ -1269,7 +1269,9 @@ const server = http.createServer(async (req, res) => {
 				(file) => {
 			const entry = sessions.get(file);
 			return entry?.session ? { session: entry.session, trace: entry.collab?.trace } : undefined;
-		});
+		},
+				// 工具反馈开关一改，已打开的会话立刻重建 tool_use，不等重开。
+				() => { for (const entry of sessions.values()) entry.collab?.syncFeedbackAction(); });
 			// A page for the sandboxed frame is served as itself, with its own headers; everything else is JSON.
 			const page = result as { code: number; body: unknown; type?: string; headers?: Record<string, string> };
 			if (page.type) {
