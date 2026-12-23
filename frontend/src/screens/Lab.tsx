@@ -193,6 +193,7 @@ export default function Lab(){
   };
   const copyBatch = (batch: LabBatch) => void runBatchAction({action: "copy", batchId: batch.batchId},
     result => `已复制为 ${result.batch?.batchId ?? "新批次"}（未启动）`);
+  const stopBatch = (batch: LabBatch) => void runBatchAction({action: "stop", batchId: batch.batchId, confirm: true}, () => `已停止 ${batch.batchId}`);
   const cleanupBatch = (batch: LabBatch) => void runBatchAction({action: "cleanup", batchId: batch.batchId, confirm: true}, result => {
     const kept = result.cleanup?.keptShared.length ?? 0;
     return `已清理 ${batch.batchId}${kept ? ` · 保留共享成果 ${kept} 项` : ""}${result.cleanup ? ` · 释放 ${fmtBytes(result.cleanup.freedBytes)}` : ""}`;
@@ -251,7 +252,7 @@ export default function Lab(){
           <LabBatchesPanel batches={batchesState} error={batchError} notice={batchNotice} online={online} busy={busy}
             filter={batchFilter} onFilter={setBatchFilter} onRefresh={() => setBatchRefresh(value => value + 1)}
             outcomesByBatch={outcomes}
-            onRate={rate} onCopy={copyBatch} onCleanup={cleanupBatch}
+            onRate={rate} onCopy={copyBatch} onCleanup={cleanupBatch} onStop={stopBatch}
             onReview={batch => void sealAndOpen(batch.batchId, false)}
             onReport={batch => openReport(batch.batchId)}/>
         </div>}
@@ -265,7 +266,7 @@ export default function Lab(){
         </div>}
       </div>
     </div>
-    <LabBottomBar tone={status.tone} status={status.text} busy={busy} online={online}
+    <LabBottomBar mode={activeTab} tone={status.tone} status={status.text} busy={busy} online={online}
       canCheck={!!config && !validation} canSave={!!config && !validation} canTrial={!!trial?.ready}
       onCheck={() => void checkConfig()} onSave={() => void saveConfig()}
       onTrial={() => { if (trial?.ready && !busy) { setConfirmError(""); setConfirmOpen(true); } }}/>

@@ -174,6 +174,8 @@ test("配置视图：限额与换算、题目默认折叠、题面改写后需�
   expect(screen.getByRole("tab", {name: /配置/}).getAttribute("aria-selected")).toBe("true");
   expect(screen.getByText("就绪 · 1/3 题 · MAX 1×")).toBeTruthy();
   expect((screen.getByRole("button", {name: "检查"}) as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.getByRole("button", {name: "保存"})).toBeTruthy();
+  expect(screen.getByRole("button", {name: "试跑"})).toBeTruthy();
   expect((screen.getByLabelText("Token") as HTMLInputElement).value).toBe("100000");
   expect(screen.getByText("100K")).toBeTruthy();
   expect(screen.getByText("rev rev-1111")).toBeTruthy();
@@ -256,8 +258,14 @@ test("试跑确认：取消不发请求；底部试跑确认后只启动一次�
   expect(screen.getByText("1 题 × 2 · 串行 · qwen-lan")).toBeTruthy();
   fireEvent.click(start);
   const dialog = await screen.findByRole("dialog", {name: "确认真实试跑"});
-  expect(within(dialog).getByText(/将实际向内网 qwen-lan（Qwen3\.8-27B）发起请求：书签筛选与空态，串行 2 次。最坏 40 请求 \/ 20 分钟 \/ 200000 Token。/)).toBeTruthy();
-  expect(within(dialog).getByText(/人工评价不会自动代填/)).toBeTruthy();
+  expect(within(dialog).getByText("目标题目")).toBeTruthy();
+  expect(within(dialog).getByText("书签筛选与空态")).toBeTruthy();
+  expect(within(dialog).getByText("模型线路")).toBeTruthy();
+  expect(within(dialog).getByText("qwen-lan · Qwen3.8-27B · 思考 low")).toBeTruthy();
+  expect(within(dialog).getByText("预算上限")).toBeTruthy();
+  expect(within(dialog).getByText("MAX 2× · 40 请求 · 20 分 · 200K Token")).toBeTruthy();
+  expect(within(dialog).getByText("运行隔离")).toBeTruthy();
+  expect(dialog.textContent).not.toMatch(/人工评价不会自动代填|未确认不会发起任何模型请求/);
   expect(mocks.api.labTrialStart).not.toHaveBeenCalled();
   fireEvent.click(within(dialog).getByRole("button", {name: "取消"}));
   await waitFor(() => expect(screen.queryByRole("dialog", {name: "确认真实试跑"})).toBeNull());
@@ -336,6 +344,9 @@ test("报告视图：四格 KPI 可点、结果分类筛选、批次切换、调
   await screen.findByText("MAX 1× · 20 请求 · 10 分 · 100K Token");
   fireEvent.click(screen.getByRole("tab", {name: /报告/}));
   await screen.findAllByText("1/7");
+  expect(screen.queryByRole("button", {name: "检查"})).toBeNull();
+  expect(screen.queryByRole("button", {name: "保存"})).toBeNull();
+  expect(screen.queryByRole("button", {name: "试跑"})).toBeNull();
   const outcomesList = () => document.querySelector(".lab-outcomes") as HTMLElement;
   expect(within(outcomesList()).getByText("独立合格")).toBeTruthy();
   expect(within(outcomesList()).getByText("必检未过")).toBeTruthy();

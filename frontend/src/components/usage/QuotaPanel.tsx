@@ -90,7 +90,7 @@ export function QuotaPanel({quota, loading, error, busy, notice, onRefreshOpenCo
 				</div>
 				<div className="quota-actions">
 					<Button className="quota-btn" disabled={!canSync} title={syncTitle} onClick={onRefreshOpenCode}>
-						<Icon slot="ui.refresh" size={14}/><span>{busy ? "同步中…" : "同步额度"}</span>
+						<Icon slot="refresh" size={14}/><span>{busy ? "同步中…" : "同步额度"}</span>
 					</Button>
 					<Button className="quota-btn" onClick={onOpenCockpit}><span>管理 Cockpit</span></Button>
 				</div>

@@ -24,7 +24,7 @@ const outcome: LabOutcome = {attemptId: "t-check", sample: "bookmarks", repeatIn
 function fixture(): LabBatchesState {
   return {
     batches: [
-      batch("run-1", "running", [attempt({id: "r1", phase: "running", trialId: "trial-r1"})]),
+      batch("run-1", "running", [attempt({id: "r1", phase: "running", trialId: "trial-r1", claimedAt: new Date().toISOString()})], {transitions: [{at: new Date().toISOString(), attempt: "r1", phase: "running"}]}),
       batch("src-1", "complete", [
         attempt({id: "e1", phase: "done", trialId: "t-check"}),
         attempt({id: "e2", phase: "failed", sample: "signup", questionIndex: 1, repeatIndex: 1, stopReason: "timeout", trialId: "trial-e2"}),
@@ -42,7 +42,7 @@ function props(overrides: Partial<Parameters<typeof LabBatchesPanel>[0]> = {}): 
   return {
     batches: fixture(), error: "", notice: "", online: true, busy: false, filter: "all", onFilter: vi.fn(), onRefresh: vi.fn(),
     outcomesByBatch: {"src-1": {"t-check": outcome}},
-    onRate: vi.fn(), onCopy: vi.fn(), onCleanup: vi.fn(), onReview: vi.fn(), onReport: vi.fn(), ...overrides,
+    onRate: vi.fn(), onCopy: vi.fn(), onCleanup: vi.fn(), onReview: vi.fn(), onReport: vi.fn(), onStop: vi.fn(), ...overrides,
   };
 }
 
@@ -129,4 +129,18 @@ test("空状态与连接中断文案，加载中不误报为空", () => {
   cleanup();
   render(<LabBatchesPanel {...props({batches: {batches: [], storage: fixture().storage}})}/>);
   expect(screen.getByText("暂无匹配批次")).toBeTruthy();
+});
+
+test("运行中批次：行内已用时/上限，展开阶段轨迹；停止需二次确认", () => {
+  const onStop = vi.fn();
+  render(<LabBatchesPanel {...props({onStop})}/>);
+  const running = screen.getByText("run-1").closest("article") as HTMLElement;
+  expect(within(running).getByText(/已用 \d+s · 请求 ≤ 20 · Token ≤ 1\.0M/)).toBeTruthy();
+  fireEvent.click(within(running).getByRole("button", {name: "bookmarks #1"}));
+  expect(within(running).getByText(/阶段 运行/)).toBeTruthy();
+  fireEvent.click(within(running).getByRole("button", {name: "停止"}));
+  expect(onStop).not.toHaveBeenCalled();
+  expect(within(running).getByRole("button", {name: "确认停止"})).toBeTruthy();
+  fireEvent.click(within(running).getByRole("button", {name: "确认停止"}));
+  expect(onStop).toHaveBeenCalledWith(expect.objectContaining({batchId: "run-1"}));
 });

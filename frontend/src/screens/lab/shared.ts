@@ -63,7 +63,7 @@ const STOP_LABELS: Record<string, string> = {
   help: "求助",
   empty: "空答",
   aborted: "中止",
-  stopped: "停止",
+  stopped: "手动中止",
 };
 
 /** 未交付统一写成「失败 · 超时」这类短标签；未知代号回落到「失败」。 */

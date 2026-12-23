@@ -48,8 +48,12 @@ test("确认弹窗：写清目标、模型、最坏预算与不代填，取消�
   const onConfirm = vi.fn();
   render(<LabTrialConfirm open plan={fixture().plan ?? undefined} busy={false} error="" onClose={onClose} onConfirm={onConfirm}/>);
   const dialog = screen.getByRole("dialog", {name: "确认真实试跑"});
-  expect(within(dialog).getByText(/将实际向内网 qwen-lan（Qwen3\.8-27B）发起请求：书签筛选与空态，串行 2 次。最坏 40 请求 \/ 20 分钟 \/ 200000 Token。/)).toBeTruthy();
-  expect(within(dialog).getByText(/人工评价不会自动代填/)).toBeTruthy();
+  expect(within(dialog).getByText("目标题目")).toBeTruthy();
+  expect(within(dialog).getByText("书签筛选与空态")).toBeTruthy();
+  expect(within(dialog).getByText("qwen-lan · Qwen3.8-27B · 思考 low")).toBeTruthy();
+  expect(within(dialog).getByText("MAX 2× · 40 请求 · 20 分 · 200K Token")).toBeTruthy();
+  expect(within(dialog).getByText("每次独立沙盒，交付即冻结")).toBeTruthy();
+  expect(dialog.textContent).not.toMatch(/人工评价不会自动代填|未确认不会发起任何模型请求/);
   expect(onConfirm).not.toHaveBeenCalled();
   fireEvent.click(within(dialog).getByRole("button", {name: "取消"}));
   expect(onClose).toHaveBeenCalledTimes(1);

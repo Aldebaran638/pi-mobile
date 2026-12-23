@@ -80,10 +80,7 @@ export function LabTrialConfirm({open, plan, busy, error, onClose, onConfirm}:{
         <div className="lab-spec-box"><span className="lab-spec-label">预算上限</span><span className="lab-spec-value">{`MAX ${plan.total.attempts}× · ${plan.total.requests} 请求 · ${plan.total.minutes} 分 · ${fmtTokens(plan.total.tokens)} Token`}</span></div>
         <div className="lab-spec-box"><span className="lab-spec-label">运行隔离</span><span className="lab-spec-value">每次独立沙盒，交付即冻结</span></div>
       </div>
-      <p className="lab-confirm-copy">{`将实际向内网 ${plan.model.provider}（${plan.model.id}）发起请求：${plan.title}，串行 ${plan.total.attempts} 次。最坏 ${plan.total.requests} 请求 / ${plan.total.minutes} 分钟 / ${plan.total.tokens} Token。`}</p>
-      <p className="lab-muted">每次独立新环境，首次正式交付即冻结；离开页面也会继续；人工评价不会自动代填。</p>
     </>}
-    <p className="lab-muted">未确认不会发起任何模型请求；只使用内网 {plan?.model.provider ?? "qwen-lan"}。</p>
     <div className="lab-confirm-actions">
       <Button disabled={busy} onClick={onClose}>取消</Button>
       <Button disabled={busy || !plan} variant="primary" onClick={onConfirm}>确认开始真实试跑</Button>

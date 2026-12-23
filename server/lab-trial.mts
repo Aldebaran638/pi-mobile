@@ -8,7 +8,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { labSamples, type LabConfig } from "../frontend/src/domain/labSamples.ts";
 import { extractTrialArtifacts } from "./lab-artifact.mts";
-import { createBatch, readBatch, runBatch, type BatchRecord } from "./lab-batch.mts";
+import { createBatch, readBatch, requestStopBatch, runBatch, type BatchRecord } from "./lab-batch.mts";
 import { runTrustedCheck } from "./lab-check.mts";
 import { labSettings } from "./lab-config.mts";
 import { readReviewRecord } from "./lab-review.mts";
@@ -55,6 +55,16 @@ export interface LabTrialState {
 }
 
 let activeRun: string | undefined;
+
+/** Manually stop the running trial batch: abort the active attempt, withdraw undispatched attempts, and unblock new starts. */
+export function stopLabTrial(labRoot: string, batchId: string): BatchRecord {
+  const batch = readBatch(labRoot, batchId);
+  if (!batch.activeAttempt && !["created", "running", "paused"].includes(batch.status)) throw new Error("批次已结束，无需停止");
+  requestStopBatch(labRoot, batchId);
+  if (activeRun === batchId) activeRun = undefined;
+  return readBatch(labRoot, batchId);
+}
+
 
 function repoRoot() {
   return path.resolve(import.meta.dirname, "..");

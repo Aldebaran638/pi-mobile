@@ -82,10 +82,12 @@ try {
   const dialog = page.locator(".lab-trial-confirm");
   await dialog.waitFor({ timeout: 5000 });
   await page.getByRole("dialog", { name: "确认真实试跑" }).waitFor();
-  await dialog.getByText(/将实际向内网 qwen-lan（Qwen3.8-27B）发起请求：书签筛选与空态，串行 2 次/).waitFor();
+  await dialog.getByText("目标题目").waitFor();
+  await dialog.getByText("书签筛选与空态").waitFor();
   const dialogCopy = await dialog.textContent();
-  assert.match(dialogCopy ?? "", /最坏 40 请求 \/ 20 分钟 \/ 200000 Token/);
-  assert.match(dialogCopy ?? "", /人工评价不会自动代填/);
+  assert.match(dialogCopy ?? "", /目标题目/);
+  assert.match(dialogCopy ?? "", /MAX 2× · 40 请求 · 20 分 · 200K Token/);
+  assert.doesNotMatch(dialogCopy ?? "", /人工评价不会自动代填|未确认不会发起任何模型请求/);
   assert.equal(trialPosts.length, 0, "confirm dialog alone must not start a real trial");
   await page.screenshot({ path: path.join(uploads, "trial-confirm-390.png") });
   shots.push("trial-confirm-390.png");

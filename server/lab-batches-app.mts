@@ -4,6 +4,7 @@ import fs from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { copyBatch, readBatch, setAttemptRating, type BatchRecord } from "./lab-batch.mts";
+import { stopLabTrial } from "./lab-trial.mts";
 import { cleanupBatchStorage, labStorageUsage } from "./lab-storage.mts";
 
 export function defaultLabRoot(): string {
@@ -53,6 +54,11 @@ export function labBatchAction(labRoot: string, body: Record<string, unknown>): 
       if (body.confirm !== true) return { code: 400, body: { error: "需要确认清理" } };
       const cleanup = cleanupBatchStorage(labRoot, batchId, { confirm: true });
       return { code: 200, body: { ...labBatchesState(labRoot), cleanup } };
+    }
+    if (action === "stop") {
+      if (body.confirm !== true) return { code: 400, body: { error: "需要确认停止" } };
+      stopLabTrial(labRoot, batchId);
+      return { code: 200, body: { ...labBatchesState(labRoot), batch: readBatch(labRoot, batchId) } };
     }
     return { code: 400, body: { error: "不支持的批次操作" } };
   } catch (error) {

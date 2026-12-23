@@ -1,6 +1,5 @@
 // 实验室固定顶栏与底栏：顶栏放渠道浮层、三段分区、占用与主题；底栏放实时状态与检查/保存/试跑。
 import {useRef, useState} from "react";
-import {Appearance} from "../../components/navigation/AppChrome";
 import {Button} from "../../components/common/Controls";
 import {Icon} from "../../components/common/Icon";
 import {Popover} from "../../components/overlays/Popover";
@@ -51,7 +50,6 @@ export function LabTopBar({activeTab, onTab, selected, total, batchCount, storag
     </nav>
     <div className="lab-top-right">
       <span className="lab-storage" title="实验存储占用">{storageBytes === undefined ? "—" : fmtBytes(storageBytes)}</span>
-      <Appearance/>
     </div>
     <Popover open={providerOpen} onClose={() => setProviderOpen(false)} anchorRef={anchor} label="模型渠道" className="lab-popover">
       <Kv label="模型渠道">{`${provider} · 内网`}</Kv>
@@ -61,7 +59,8 @@ export function LabTopBar({activeTab, onTab, selected, total, batchCount, storag
   </header>;
 }
 
-export function LabBottomBar({tone, status, busy, online, canCheck, canSave, canTrial, onCheck, onSave, onTrial}:{
+export function LabBottomBar({mode, tone, status, busy, online, canCheck, canSave, canTrial, onCheck, onSave, onTrial}:{
+  mode: LabTab;
   tone: StatusTone;
   status: string;
   busy: boolean;
@@ -79,11 +78,13 @@ export function LabBottomBar({tone, status, busy, online, canCheck, canSave, can
       <span className="lab-bottom-text" title={status}>{status}</span>
     </div>
     <div className="lab-bottom-actions">
-      <Button className="lab-bottom-btn" disabled={!online || busy || !canCheck} onClick={onCheck}>检查</Button>
-      <Button className="lab-bottom-btn" variant="primary" disabled={!online || busy || !canSave} onClick={onSave}>保存</Button>
-      <Button className="lab-bottom-btn lab-bottom-trial" disabled={!online || busy || !canTrial} onClick={onTrial}>
+      {mode === "config" && <>
+        <Button className="lab-bottom-btn" disabled={!online || busy || !canCheck} onClick={onCheck}>检查</Button>
+        <Button className="lab-bottom-btn" variant="primary" disabled={!online || busy || !canSave} onClick={onSave}>保存</Button>
+      </>}
+      {mode !== "report" && <Button className="lab-bottom-btn lab-bottom-trial" disabled={!online || busy || !canTrial} onClick={onTrial}>
         <Icon slot="ui.play" size={13}/><span>试跑</span>
-      </Button>
+      </Button>}
     </div>
   </footer>;
 }

@@ -1,6 +1,7 @@
 // 批次列表：筛选、逐次状态与失败细分、预览/评价/盲评/报告/再跑/清理（清理二次确认）。
 import {useEffect, useRef, useState} from "react";
 import {SegmentedControl} from "../components/common/Atoms";
+import {CollapsePanel} from "../components/common/Collapse";
 import {Button} from "../components/common/Controls";
 import {Icon} from "../components/common/Icon";
 import {StatusBadge, StatusDot, type StatusTone} from "../components/common/Status";
@@ -8,7 +9,7 @@ import {ModalSheet} from "../components/overlays/ModalSheet";
 import type {LabAttempt, LabBatch, LabBatchesState} from "../domain/apps";
 import type {LabOutcome} from "../domain/labReport";
 import {api} from "../store/runtime";
-import {failureLabel, outcomeCategory, sampleTitle} from "./lab/shared";
+import {failureLabel, fmtTokens, outcomeCategory, sampleTitle} from "./lab/shared";
 
 export type BatchFilter = "all" | "active" | "ended";
 const ACTIVE_STATUS: LabBatch["status"][] = ["created", "running", "paused"];
@@ -24,7 +25,7 @@ function checkBadge(outcome?: LabOutcome){
   return category.label;
 }
 
-export function LabBatchesPanel({batches, error, notice, online, busy, filter, onFilter, onRefresh, outcomesByBatch, onRate, onCopy, onCleanup, onReview, onReport}:{
+export function LabBatchesPanel({batches, error, notice, online, busy, filter, onFilter, onRefresh, outcomesByBatch, onRate, onCopy, onCleanup, onReview, onReport, onStop}:{
   batches?: LabBatchesState;
   error: string;
   notice: string;
@@ -39,18 +40,32 @@ export function LabBatchesPanel({batches, error, notice, online, busy, filter, o
   onCleanup: (batch: LabBatch) => void;
   onReview: (batch: LabBatch) => void;
   onReport: (batch: LabBatch) => void;
+  onStop: (batch: LabBatch) => void;
 }){
   const [confirmCleanup, setConfirmCleanup] = useState<string>();
+  const [confirmStop, setConfirmStop] = useState<string>();
+  const [expandedAttempt, setExpandedAttempt] = useState<string>();
   const [preview, setPreview] = useState<{title: string; url: string; nonce: number}>();
   const [previewError, setPreviewError] = useState("");
   const [previewBusy, setPreviewBusy] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const listRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
     if (confirmCleanup && !batches?.batches.some(batch => batch.batchId === confirmCleanup)) setConfirmCleanup(undefined);
   }, [batches, confirmCleanup]);
+  useEffect(() => {
+    if (confirmStop && !batches?.batches.some(batch => batch.batchId === confirmStop && ACTIVE_STATUS.includes(batch.status))) setConfirmStop(undefined);
+  }, [batches, confirmStop]);
 
   const rows = batches?.batches ?? [];
+  const hasActive = rows.some(batch => batch.attempts.some(attempt => ["preparing", "running", "freezing", "checking"].includes(attempt.phase)));
+  useEffect(() => {
+    if (!hasActive) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [hasActive]);
   const activeCount = rows.filter(batch => ACTIVE_STATUS.includes(batch.status)).length;
   const shown = rows.filter(batch => filter === "all" || (filter === "active" ? ACTIVE_STATUS.includes(batch.status) : !ACTIVE_STATUS.includes(batch.status)));
 
@@ -88,7 +103,7 @@ export function LabBatchesPanel({batches, error, notice, online, busy, filter, o
         ]}/>
       </div>
       <Button className="lab-icon-btn" aria-label="刷新批次" disabled={busy || !online} onClick={onRefresh}>
-        <Icon slot="ui.refresh" size={15}/>
+        <Icon slot="refresh" size={15}/>
       </Button>
     </header>
     {(error || previewError) && <p className="lab-error lab-batches-msg" role="alert">{error || previewError}</p>}
@@ -100,6 +115,7 @@ export function LabBatchesPanel({batches, error, notice, online, busy, filter, o
         const ended = batch.attempts.filter(attempt => attempt.phase === "done" || attempt.phase === "failed");
         const rated = ended.filter(attempt => attempt.rating.state === "rated").length;
         const outcomes = outcomesByBatch?.[batch.batchId] ?? {};
+        const transitionsFor = (attemptId: string) => batch.transitions.filter(entry => entry.attempt === attemptId);
         return <li key={batch.batchId}>
           <article className="lab-batch" data-status={batch.status}>
             <div className="lab-batch-top">
@@ -114,12 +130,23 @@ export function LabBatchesPanel({batches, error, notice, online, busy, filter, o
             <ul className="lab-attempt-list">
               {batch.attempts.map(attempt => {
                 const outcome = outcomes[attempt.trialId ?? attempt.id];
-                const failedText = attempt.phase === "failed" ? failureLabel(attempt.stopReason) : PHASE_LABEL[attempt.phase];
+                const active = ["preparing", "running", "freezing", "checking"].includes(attempt.phase);
+                const manual = attempt.phase === "cancelled" && attempt.stopReason === "stopped";
+                const failedText = attempt.phase === "failed" ? failureLabel(attempt.stopReason) : manual ? "失败 · 手动中止" : PHASE_LABEL[attempt.phase];
+                const tone = manual ? "err" : PHASE_TONE[attempt.phase];
                 const check = attempt.phase === "done" ? checkBadge(outcome) : undefined;
+                const startedAt = Date.parse(attempt.claimedAt ?? batch.createdAt);
+                const elapsed = Number.isFinite(startedAt) ? Math.max(0, Math.floor((now - startedAt) / 1000)) : null;
+                const transitions = transitionsFor(attempt.id);
+                const expanded = expandedAttempt === attempt.id;
                 return <li key={attempt.id} className="lab-attempt" data-phase={attempt.phase}>
-                  <StatusDot tone={PHASE_TONE[attempt.phase]} pulse={attempt.phase === "running"}/>
-                  <span className="lab-attempt-name">{`${attempt.sample} #${attempt.repeatIndex + 1}`}</span>
-                  <StatusBadge tone={PHASE_TONE[attempt.phase]}>{failedText}</StatusBadge>
+                  <StatusDot tone={tone} pulse={attempt.phase === "running"}/>
+                  <Button className="lab-attempt-toggle" aria-expanded={expanded}
+                    onClick={() => setExpandedAttempt(current => current === attempt.id ? undefined : attempt.id)}>
+                    <span>{`${attempt.sample} #${attempt.repeatIndex + 1}`}</span>
+                  </Button>
+                  <StatusBadge tone={tone}>{failedText}</StatusBadge>
+                  {active && <span className="lab-meta lab-live-meta">{`已用 ${elapsed === null ? "—" : `${elapsed}s`} · 请求 ≤ ${batch.limits.maxRequests} · Token ≤ ${fmtTokens(batch.limits.maxTokens)}`}</span>}
                   {check && <StatusBadge tone={outcome?.reason === "check-failed" ? "err" : "warn"}>{check}</StatusBadge>}
                   {attempt.rating.state === "rated" && <StatusBadge tone="ok">已评</StatusBadge>}
                   <span className="lab-attempt-actions">
@@ -129,6 +156,14 @@ export function LabBatchesPanel({batches, error, notice, online, busy, filter, o
                         onClick={() => onRate(batch, attempt)}>{attempt.rating.state === "rated" ? "取消" : "标可评"}</Button>
                     </>}
                   </span>
+                  <CollapsePanel open={expanded}>
+                    <div className="lab-attempt-detail">
+                      <span className="lab-meta">{`阶段 ${failedText} · 已用 ${elapsed === null ? "—" : `${elapsed}s`}`}</span>
+                      {transitions.length === 0 && <span className="lab-meta">暂无阶段记录</span>}
+                      {transitions.slice(-6).map(entry => <span className="lab-meta" key={`${entry.at}-${entry.phase}`}>{`${new Date(entry.at).toLocaleTimeString()} ${PHASE_LABEL[entry.phase as LabAttempt["phase"]] ?? entry.phase}${entry.reason ? ` · ${entry.reason}` : ""}`}</span>)}
+                      {attempt.error && <span className="lab-error">{attempt.error}</span>}
+                    </div>
+                  </CollapsePanel>
                 </li>;
               })}
             </ul>
@@ -137,6 +172,12 @@ export function LabBatchesPanel({batches, error, notice, online, busy, filter, o
               <Button className="lab-mini-btn" disabled={busy || !online} onClick={() => onReview(batch)}>盲评</Button>
               <Button className="lab-mini-btn" disabled={busy} onClick={() => onReport(batch)}>报告</Button>
               <Button className="lab-mini-btn" disabled={busy || !online} onClick={() => onCopy(batch)}>再跑</Button>
+              {ACTIVE_STATUS.includes(batch.status) && <Button className={`lab-mini-btn${confirmStop === batch.batchId ? " lab-danger" : ""}`} disabled={busy || !online}
+                onClick={() => {
+                  if (confirmStop !== batch.batchId) { setConfirmStop(batch.batchId); return; }
+                  setConfirmStop(undefined);
+                  onStop(batch);
+                }}>{confirmStop === batch.batchId ? "确认停止" : "停止"}</Button>}
               <Button className={`lab-mini-btn${confirmCleanup === batch.batchId ? " lab-danger" : ""}`} disabled={busy || !online}
                 onClick={() => cleanup(batch)}>{confirmCleanup === batch.batchId ? "确认清理" : "清理"}</Button>
             </div>

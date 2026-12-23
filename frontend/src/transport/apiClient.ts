@@ -74,7 +74,7 @@ export function createApi(getToken: () => string, request: typeof fetch = (...ar
     toolFeedback: (signal?:AbortSignal)=>json("/api/apps/feedback",toolFeedbackSchema,{signal}),
     toolFeedbackSet: (payload:{enabled?:boolean;action?:"accept"|"ignore"|"reopen"|"delete";id?:string;revision?:string})=>json("/api/apps/feedback",toolFeedbackSchema,{body:payload}),
     labBatches: (signal?:AbortSignal)=>json("/api/apps/lab/batches",labBatchesSchema,{signal}),
-    labBatchAction: (payload:{action:"rate";batchId:string;attemptId:string;state:"rated"|"unrated";note?:string}|{action:"copy";batchId:string;newBatchId?:string}|{action:"cleanup";batchId:string;confirm:true})=>json("/api/apps/lab/batches",labBatchActionSchema,{body:payload}),
+    labBatchAction: (payload:{action:"rate";batchId:string;attemptId:string;state:"rated"|"unrated";note?:string}|{action:"copy";batchId:string;newBatchId?:string}|{action:"cleanup";batchId:string;confirm:true}|{action:"stop";batchId:string;confirm:true})=>json("/api/apps/lab/batches",labBatchActionSchema,{body:payload}),
     labTrial: (signal?:AbortSignal)=>json("/api/apps/lab/trial",labTrialSchema,{signal}),
     labTrialStart: ()=>json("/api/apps/lab/trial",labTrialStartSchema,{body:{confirm:true}}),
     labPreviewTicket: (trialId:string)=>json("/api/apps/lab/preview-ticket",labPreviewTicketSchema,{body:{trialId}}),
