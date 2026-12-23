@@ -17,10 +17,11 @@ function topLayer(){
   return top;
 }
 
-export function ModalSheet({open, closing, onClose, className, overlayClassName, label, id, style, panelRef, tabIndex, onKeyDown, children}:{
+export function ModalSheet({open, closing, onClose, onEscape, className, overlayClassName, label, id, style, panelRef, tabIndex, onKeyDown, children}:{
   open: boolean;
   closing?: boolean;
   onClose: () => void;
+  onEscape?: () => void;
   className?: string;
   overlayClassName?: string;
   label?: string;
@@ -33,7 +34,9 @@ export function ModalSheet({open, closing, onClose, className, overlayClassName,
 }){
   const close = useRef(onClose);
   close.current = onClose;
-  const layer = useRef<{panel: HTMLElement | null; close: () => void}>({panel: null, close: () => close.current()});
+  const escape = useRef(onEscape ?? onClose);
+  escape.current = onEscape ?? onClose;
+  const layer = useRef<{panel: HTMLElement | null; close: () => void}>({panel: null, close: () => escape.current()});
   const setPanel = (node: HTMLElement | null) => {
     layer.current.panel = node;
     if(typeof panelRef === "function") panelRef(node);

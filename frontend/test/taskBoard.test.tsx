@@ -240,3 +240,36 @@ test("任务行元信息与标题分行，展开按语义分区，变更记录�
   fireEvent.click(row.querySelector(".section-changes-toggle")!);
   expect(changeWrap.getAttribute("aria-hidden")).toBe("false");
 });
+
+test("行内 ⋮ 菜单由底座 Popover 承载：点外面或 Esc 只收菜单，点触发不重开",()=>{
+  vi.useFakeTimers();
+  try {
+    render(<TaskPanel {...props}/>);
+    openMenu("T04");
+    const pop=document.querySelector(".menu-pop.task-row-menu")!;
+    expect(pop.getAttribute("role")).toBe("menu");
+    expect(button("更多操作 T04").getAttribute("aria-expanded")).toBe("true");
+    fireEvent.pointerDown(document.body);
+    expect(pop.classList.contains("closing")).toBe(true);
+    expect(document.querySelector(".task-panel")).toBeTruthy();
+    act(()=>{vi.advanceTimersByTime(220);});
+    expect(document.querySelector(".menu-pop.task-row-menu")).toBeNull();
+
+    openMenu("T04");
+    fireEvent.keyDown(document.body,{key:"Escape"});
+    expect(document.querySelector(".menu-pop.task-row-menu")?.classList.contains("closing")).toBe(true);
+    expect(document.querySelector(".task-panel")).toBeTruthy();
+    act(()=>{vi.advanceTimersByTime(220);});
+    expect(document.querySelector(".menu-pop.task-row-menu")).toBeNull();
+
+    openMenu("T04");
+    const trigger=button("更多操作 T04");
+    fireEvent.pointerDown(trigger);
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(document.querySelector(".menu-pop.task-row-menu")?.classList.contains("closing")).toBe(true);
+    act(()=>{vi.advanceTimersByTime(220);});
+    expect(document.querySelector(".menu-pop.task-row-menu")).toBeNull();
+    expect(screen.getByRole("button",{name:"更多操作 T04"}).getAttribute("aria-expanded")).toBe("false");
+  } finally { vi.useRealTimers(); }
+});

@@ -1,9 +1,10 @@
 // 任务行：左侧状态条 + 满宽标题，展开后用语义分区看概述、步骤、验收、依赖、证据与变更记录。
-// 状态切换与低频操作仍收在 ⋮ 菜单里；行内 ⋮ 与菜单收进底座卡片的元信息行（Popover 收口在后续任务）。
-import {useEffect, useRef} from "react";
+// 状态切换与低频操作仍收在 ⋮ 菜单里；行内 ⋮ 与菜单由底座 Popover 承载（进退场与关闭规矩都在底座）。
+import {useRef} from "react";
 import {Icon} from "../common/Icon";
 import {ExpandableCardRow, type CardBadge, type CardTone} from "../common/ExpandableCardRow";
 import {SectionBox, SectionChangeLog} from "../common/SectionBox";
+import {Popover} from "../overlays/Popover";
 import {api} from "../../store/runtime";
 import {labels as statusLabels, type Task, type TaskBoard, type TaskChange} from "../../domain/taskBoard";
 
@@ -34,22 +35,11 @@ export function TaskRow({sessionFile,item,children,rows,history,expanded,toggle,
     {key:"acc",icon:<Icon slot="ui.toolOk" size={14}/>,count:item.acceptance?.length??0,label:"验收"},
     {key:"proof",icon:<Icon slot="ui.attach" size={14}/>,count:evidence.length,label:"证据"},
   ];
-  const menuRef=useRef<HTMLDivElement>(null);
-  // 菜单开着时点别处收起：跳过触发按钮（data-menu-anchor），由它自己 toggle。
-  useEffect(()=>{
-    if(!menuOpen) return;
-    const away=(event:PointerEvent)=>{
-      const target=event.target as Node;
-      if(menuRef.current?.contains(target)) return;
-      if(target instanceof Element && target.closest("[data-menu-anchor]")) return;
-      onMenu(false);
-    };
-    document.addEventListener("pointerdown",away);
-    return ()=>document.removeEventListener("pointerdown",away);
-  },[menuOpen,onMenu]);
+  const menuAnchor=useRef<HTMLButtonElement>(null);
   const overview=item.outcome||item.result||item.next;
   const doneSteps=children.filter(child=>child.status==="done").length;
-  const menu=menuOpen?<div className="task-row-menu" ref={menuRef} role="menu" aria-label={`${id} 操作`}>
+  const menuId=`${id}-menu`;
+  const menu=<Popover open={menuOpen} onClose={()=>onMenu(false)} className="task-row-menu" label={`${id} 操作`} role="menu" id={menuId} anchorRef={menuAnchor}>
     <p className="task-menu-label" aria-hidden="true">状态</p>
     {statuses.map(value=><button key={value} type="button" role="menuitemradio" aria-checked={status===value} onClick={()=>{mark(value);onMenu(false);}}>
       <span className="task-dot" data-state={value} aria-hidden="true"/>{statusLabels[value]}
@@ -64,10 +54,10 @@ export function TaskRow({sessionFile,item,children,rows,history,expanded,toggle,
       <button type="button" role="menuitem" onClick={()=>{onMenu(false);onDeps();}}>依赖…</button>
       <button type="button" role="menuitem" className="danger" onClick={()=>{onMenu(false);edit("delete");}}>删除</button>
     </>}
-  </div>:null;
+  </Popover>;
   return <ExpandableCardRow tone={toneOf(status)} id={id} title={text} badges={badges}
     statusAriaLabel={`${id} 状态：${statusLabels[status]}，点按切换`} onStatusClick={()=>mark(nextStatus(status) as Task["status"])}
-    expanded={expanded} onToggle={toggle} menu={menu} menuOpen={menuOpen} onMenuToggle={()=>onMenu(!menuOpen)}
+    expanded={expanded} onToggle={toggle} menu={menu} menuOpen={menuOpen} menuId={menuId} menuAnchorRef={menuAnchor} onMenuToggle={()=>onMenu(!menuOpen)}
     menuLabel="更多操作">
     {overview&&<SectionBox kind="overview">
       {item.outcome&&<p>{item.outcome}</p>}

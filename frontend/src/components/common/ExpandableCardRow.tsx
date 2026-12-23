@@ -1,6 +1,6 @@
 // 通用可展开卡片行：左侧 3px 状态色条，第一行只放元信息与操作，标题与正文另起满宽行。
 // 零业务依赖：任务清单与执行计划共用同一套；展开区固定走 CollapsePanel（0fr↔1fr）。
-import type {ReactNode} from "react";
+import type {ReactNode, Ref} from "react";
 import {CollapsePanel} from "./Collapse";
 import {Icon} from "./Icon";
 import {IconButton} from "./IconButton";
@@ -13,7 +13,7 @@ export type CardBadge = {key?: string; icon?: ReactNode; count: number; label: s
 export function ExpandableCardRow({
   tone, id, statusLabel, statusAriaLabel, onStatusClick, title, summary, badges = [],
   expanded, onToggle, toggleLabel,
-  menu, menuOpen, menuId, onMenuToggle, menuLabel = "更多操作",
+  menu, menuOpen, menuId, menuAnchorRef, onMenuToggle, menuLabel = "更多操作",
   lazy = true, className, children,
 }:{
   tone: CardTone;
@@ -33,6 +33,7 @@ export function ExpandableCardRow({
   menu?: ReactNode;
   menuOpen?: boolean;
   menuId?: string;
+  menuAnchorRef?: Ref<HTMLButtonElement>;
   onMenuToggle?: () => void;
   menuLabel?: string;
   lazy?: boolean;
@@ -59,7 +60,7 @@ export function ExpandableCardRow({
         </span>)}
       </span>}
       <span className="expand-card-actions">
-        {onMenuToggle && <IconButton type="button" data-menu-anchor="true"
+        {onMenuToggle && <IconButton ref={menuAnchorRef} type="button" data-menu-anchor="true"
           aria-label={`${menuLabel} ${typeof id === "string" || typeof id === "number" ? id : ""}`.trim()}
           aria-haspopup="menu" aria-expanded={!!menuOpen} aria-controls={menuOpen ? menuId : undefined}
           onClick={onMenuToggle}><Icon slot="ui.moreV" size={16}/></IconButton>}

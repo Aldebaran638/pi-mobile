@@ -44,6 +44,17 @@ test("Popover：open 为假时不渲染",()=>{
   expect(container.querySelector(".menu-pop")).toBeNull();
 });
 
+test("Popover：open 变 false 先挂 closing 退场，到点再卸载",()=>{
+  vi.useFakeTimers();
+  try {
+    const {container,rerender}=render(<Popover open onClose={()=>{}} label="菜单"><span>项目</span></Popover>);
+    rerender(<Popover open={false} onClose={()=>{}} label="菜单"><span>项目</span></Popover>);
+    expect(container.querySelector(".menu-pop")?.classList.contains("closing")).toBe(true);
+    act(()=>{vi.advanceTimersByTime(210);});
+    expect(container.querySelector(".menu-pop")).toBeNull();
+  } finally { vi.useRealTimers(); }
+});
+
 test("PullUpTray：托盘外壳承载滚动，closing 时挂退场类",()=>{
   const {container, rerender}=render(<PullUpTray label="模型目录"><div className="pop-body">一</div></PullUpTray>);
   const tray=container.querySelector(".pull-tray")!;
