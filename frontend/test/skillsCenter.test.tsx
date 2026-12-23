@@ -42,16 +42,34 @@ describe("skill center screen",()=>{
 		await waitFor(()=>expect(screen.getByText("review")).toBeTruthy());
 		within(screen.getByText("review").closest("li")!).getByText("读正文").click();
 		await waitFor(()=>expect(screen.getByText("正文内容")).toBeTruthy());
+		expect(document.querySelector(".skill-form .doc-viewer")).toBeTruthy();
+		expect(screen.getByRole("button",{name:"源码"})).toBeTruthy();
+		expect(screen.getByRole("button",{name:"全屏"})).toBeTruthy();
 	});
 	test("new skill saves with an edit action",async()=>{
 		render(<Skills/>);
 		await waitFor(()=>expect(screen.getByText("review")).toBeTruthy());
 		screen.getAllByText("新建 Skill")[0]!.click();
 		await waitFor(()=>expect(screen.getByLabelText("Skill 名")).toBeTruthy());
+		// 字段壳纵向满宽，长正文由底座 DocumentEditor 承载，不裸写 textarea。
+		expect(screen.getByLabelText("Skill 名").closest(".form-field")).toBeTruthy();
+		expect(screen.getByLabelText("说明").closest(".form-field")).toBeTruthy();
+		const body=screen.getByLabelText("Skill 正文") as HTMLTextAreaElement;
+		expect(body.classList.contains("text-area")).toBe(true);
+		expect(document.querySelector(".skill-form .doc-editor")).toBeTruthy();
 		fireEvent.change(screen.getByLabelText("Skill 名"),{target:{value:"brand-new"}});
 		fireEvent.change(screen.getByLabelText("说明"),{target:{value:"新说明"}});
+		fireEvent.change(body,{target:{value:"长正文"}});
 		screen.getByRole("button",{name:"保存"}).click();
-		await waitFor(()=>expect(writeCalls.some(c=>c.action==="edit"&&c.name==="brand-new")).toBeTruthy());
+		await waitFor(()=>expect(writeCalls.some(c=>c.action==="edit"&&c.name==="brand-new"&&c.body==="长正文")).toBeTruthy());
+	});
+	test("editing an existing skill loads its body into the base DocumentEditor",async()=>{
+		render(<Skills/>);
+		await waitFor(()=>expect(screen.getByText("review")).toBeTruthy());
+		within(screen.getByText("review").closest("li")!).getByText("编辑").click();
+		await waitFor(()=>expect((screen.getByLabelText("Skill 正文") as HTMLTextAreaElement).value).toBe("正文内容"));
+		expect(screen.getByText("编辑 Skill")).toBeTruthy();
+		expect(document.querySelector(".skill-form .doc-editor")).toBeTruthy();
 	});
 	test("delete moves to trash and restore brings it back",async()=>{
 		render(<Skills/>);

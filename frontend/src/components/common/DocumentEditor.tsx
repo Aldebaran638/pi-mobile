@@ -33,6 +33,7 @@ export function DocumentEditor({
   const [fullscreen, setFullscreen] = useState(false);
   const keyboardHeight = useVisualViewport();
   const label = ariaLabel ?? (typeof title === "string" ? title : "文档");
+  const areaLabel = ariaLabel ?? (typeof title === "string" ? `${title} 正文` : "文档正文");
   const lines = value ? value.split(/\r?\n/).length : 0;
   const surface = (inModal: boolean) => <>
     <header className="doc-toolbar">
@@ -47,7 +48,7 @@ export function DocumentEditor({
     </header>
     <div className="doc-body">
       {mode === "edit"
-        ? <TextArea className="doc-editor-input" aria-label={`${label} 正文`} rows={rows} value={value} placeholder={placeholder} disabled={saving} onChange={event => onChange(event.target.value)}/>
+        ? <TextArea className="doc-editor-input" aria-label={areaLabel} rows={rows} value={value} placeholder={placeholder} disabled={saving} onChange={event => onChange(event.target.value)}/>
         : value.trim()
           ? <div className="doc-editor-preview"><MarkdownView source={value} sessionFile={sessionFile ?? ""}/></div>
           : <p className="doc-empty">{emptyText}</p>}
