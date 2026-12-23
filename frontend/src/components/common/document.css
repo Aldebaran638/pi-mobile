@@ -1,0 +1,54 @@
+/* 底座文档查看/编辑器与全屏壳：预览走 MarkdownView，源码等宽换行不撑破；只用主题令牌。 */
+.doc-viewer, .doc-editor {
+  display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; min-width: 0;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1);
+}
+.doc-toolbar { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; min-width: 0; padding: var(--sp-2) var(--sp-2) 0; }
+.doc-title { flex: 0 1 auto; min-width: 0; color: var(--ink-primary); font-size: .86rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-spacer { flex: 1 1 auto; min-width: 0; }
+.doc-mode { display: inline-flex; flex: none; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-0); }
+.doc-mode button { min-height: var(--touch-target); padding: 0 var(--sp-2); border: 0; border-radius: calc(var(--radius-sm) - 2px); background: none; color: var(--ink-muted); font-size: .8rem; }
+.doc-mode button[aria-pressed=true] { background: var(--surface-2); color: var(--ink-primary); font-weight: 600; }
+.doc-tool { display: inline-flex; align-items: center; gap: var(--sp-1); flex: none; min-height: var(--touch-target); padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink-secondary); font-size: .8rem; }
+.doc-tool:disabled { opacity: .5; }
+.doc-body { min-width: 0; max-height: 46dvh; overflow-y: auto; overscroll-behavior: contain; padding: var(--sp-2); }
+.doc-viewer-content, .doc-editor-preview { min-width: 0; overflow-wrap: anywhere; }
+.doc-empty { margin: 0; color: var(--ink-muted); font-size: .86rem; }
+.doc-viewer-source {
+  margin: 0; padding: var(--sp-2); border-radius: var(--radius-sm); background: var(--code-bg);
+  color: var(--ink-primary); font-family: var(--mono); font-size: .82rem; line-height: 1.55;
+  white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;
+}
+.doc-editor-input { min-height: 160px; max-height: 46dvh; resize: none; }
+.doc-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; padding: 0 var(--sp-2) var(--sp-2); }
+.doc-actions .ui-btn { min-height: var(--touch-target); }
+.doc-count { color: var(--ink-muted); font-size: .76rem; font-variant-numeric: tabular-nums; }
+.doc-notice { color: var(--ink-muted); font-size: .76rem; }
+/* 全屏阅读/编辑：ModalSheet 底座，纵向撑满；编辑模式底部动作锚定，手机上按 visualViewport 高度避开软键盘。 */
+.term-panel.doc-modal, .term-panel.doc-editor-modal {
+  display: flex; flex-direction: column; gap: var(--sp-2); width: min(100%, 820px);
+  height: min(88dvh, 860px); max-height: none; overflow: hidden; padding: var(--sp-2);
+}
+.term-panel.doc-modal .doc-toolbar, .term-panel.doc-editor-modal .doc-toolbar { padding: 0; }
+.term-panel.doc-modal .doc-body, .term-panel.doc-editor-modal .doc-body { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; padding: var(--sp-1) 0; }
+.term-panel.doc-editor-modal .doc-body { display: flex; flex-direction: column; }
+.term-panel.doc-editor-modal .doc-editor-input { flex: 1 1 auto; height: 100%; min-height: 120px; max-height: none; }
+.term-panel.doc-modal .doc-actions, .term-panel.doc-editor-modal .doc-actions { padding: 0; }
+
+/* 文档内 Markdown 的基础排版（不依赖聊天页样式表也能读）；沿用全局 .md 主题令牌。 */
+.doc-viewer-content .md, .doc-editor-preview .md { min-width: 0; max-width: 100%; color: var(--ink-primary); font-size: .88rem; line-height: 1.6; overflow-wrap: anywhere; }
+.doc-viewer-content .md > :first-child, .doc-editor-preview .md > :first-child { margin-top: 0; }
+.doc-viewer-content .md > :last-child, .doc-editor-preview .md > :last-child { margin-bottom: 0; }
+.doc-viewer-content .md :is(p, ul, ol), .doc-editor-preview .md :is(p, ul, ol) { margin: var(--sp-2) 0; }
+.doc-viewer-content .md :is(ul, ol), .doc-editor-preview .md :is(ul, ol) { padding-inline-start: 1.3em; }
+.doc-viewer-content .md :is(h1, h2, h3, h4), .doc-editor-preview .md :is(h1, h2, h3, h4) { margin: var(--sp-3) 0 var(--sp-1); font-size: .98rem; line-height: 1.35; }
+.doc-viewer-content .md blockquote, .doc-editor-preview .md blockquote { margin: var(--sp-2) 0; padding-inline-start: var(--sp-3); border-inline-start: 2px solid var(--border); color: var(--ink-secondary); }
+.doc-viewer-content .md a, .doc-editor-preview .md a { color: var(--accent); }
+.doc-viewer-content .md table, .doc-editor-preview .md table { display: block; width: max-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.doc-viewer-content .md :is(td, th), .doc-editor-preview .md :is(td, th) { padding: var(--sp-1) var(--sp-2); border: 1px solid var(--border); }
+.doc-viewer-content .md code, .doc-editor-preview .md code { font-family: var(--mono); font-size: .82rem; overflow-wrap: anywhere; }
+.doc-viewer-content .md p code, .doc-editor-preview .md p code { padding-inline: var(--sp-1); border-radius: var(--radius-sm); background: var(--code-bg); }
+.doc-viewer-content .md .codeblock, .doc-editor-preview .md .codeblock { margin: var(--sp-2) 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--code-bg); overflow: hidden; }
+.doc-viewer-content .md .codeblock-head, .doc-editor-preview .md .codeblock-head { display: flex; align-items: center; justify-content: space-between; padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--border); color: var(--ink-muted); font-size: .74rem; }
+.doc-viewer-content .md .codeblock pre, .doc-editor-preview .md .codeblock pre { margin: 0; padding: var(--sp-2); overflow-x: auto; }
+.doc-viewer-content .md img, .doc-editor-preview .md img { max-width: 100%; height: auto; }

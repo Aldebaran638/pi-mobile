@@ -1,0 +1,17 @@
+/* 底座表单字段壳与多行短文本输入：标签在上、控件满宽，只用主题语义令牌。 */
+.form-field { display: grid; gap: var(--sp-1); min-width: 0; width: 100%; }
+.form-field-label { color: var(--ink-secondary); font-size: .82rem; line-height: 1.3; }
+.form-field > input, .form-field > textarea, .form-field > .ui-input, .form-field > .text-area,
+.form-field > select, .form-field > .doc-editor, .form-field > .doc-viewer { width: 100%; max-width: 100%; min-width: 0; }
+.form-field-hint { color: var(--ink-muted); font-size: .76rem; line-height: 1.35; overflow-wrap: anywhere; }
+.form-field-error { color: var(--red); font-size: .78rem; line-height: 1.35; overflow-wrap: anywhere; }
+
+.text-area {
+  display: block; width: 100%; max-width: 100%; min-width: 0; min-height: 72px;
+  padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface-1); color: var(--text); caret-color: var(--caret);
+  font: inherit; line-height: 1.5; resize: none; appearance: none; overflow-wrap: anywhere;
+}
+.text-area::placeholder { color: var(--ink-muted); }
+.text-area:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-color: var(--accent); }
+.text-area:disabled { opacity: .55; cursor: default; }
