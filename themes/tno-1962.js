@@ -334,6 +334,10 @@
 				[data-theme-plugin="tno-1962"] .composer-main textarea {
 					border: 1px solid var(--border);
 					background: var(--surface-0);
+					box-shadow: inset 0 0 12px var(--accent-soft);
+				}
+				/* 内阴影只给暗夜：纸色底上叠两层 45% 黑会把输入框压成深灰块。 */
+				[data-theme-plugin="tno-1962"]:not([data-theme="light"]) .composer-main textarea {
 					box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.45);
 				}
 				[data-theme-plugin="tno-1962"] .composer-main textarea:focus {

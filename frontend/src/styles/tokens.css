@@ -165,7 +165,8 @@
 
 /* 日间模式：柔白微灰（仅覆写令牌，所有组件自动换肤） */
 [data-theme="light"] {
-	color-scheme: light;
+	/* only light：我们自己画深色模式，不要手机浏览器再把浅色页面强制变暗（会把工具行、输入框涂成灰底）。 */
+	color-scheme: only light;
 	/* ① 功能语义色 */
 	--green:       #1e8e3e;
 	--red:         #d93025;
