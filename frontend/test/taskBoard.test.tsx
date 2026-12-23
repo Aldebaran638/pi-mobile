@@ -235,7 +235,8 @@ test("任务行元信息与标题分行，展开按语义分区，变更记录�
   expect(row.querySelector(".section-steps")!.textContent).toContain("子步骤");
   expect(row.querySelector(".section-acceptance")!.textContent).toContain("验收一");
   expect(row.querySelector(".section-acceptance")!.textContent).toContain("通过");
-  expect(document.body.textContent).not.toContain("改过标题");
+  const changeWrap=row.querySelector(".section-changes .collapse-wrap")!;
+  expect(changeWrap.getAttribute("aria-hidden")).toBe("true");
   fireEvent.click(row.querySelector(".section-changes-toggle")!);
-  expect(document.body.textContent).toContain("改过标题");
+  expect(changeWrap.getAttribute("aria-hidden")).toBe("false");
 });

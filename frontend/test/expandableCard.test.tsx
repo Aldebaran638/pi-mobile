@@ -70,14 +70,16 @@ describe("SectionBox", () => {
     expect(accept.querySelectorAll(".section-check-mark .ic")).toHaveLength(1);
   });
 
-  test("变更记录默认折叠为单行，点开才挂内容", () => {
-    render(<SectionChangeLog count={3}><p>改动一</p></SectionChangeLog>);
+  test("变更记录默认折叠为单行，点开才展开内容", () => {
+    const {container} = render(<SectionChangeLog count={3}><p>改动一</p></SectionChangeLog>);
     const toggle = screen.getByRole("button", {name: /变更记录/});
+    const wrap = container.querySelector(".collapse-wrap")!;
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByText("改动一")).toBeNull();
+    expect(wrap.getAttribute("aria-hidden")).toBe("true");
+    expect(wrap.classList.contains("open")).toBe(false);
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByText("改动一")).toBeTruthy();
+    expect(wrap.getAttribute("aria-hidden")).toBe("false");
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
   });

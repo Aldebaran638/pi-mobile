@@ -191,6 +191,8 @@
 .book-exec { display: grid; gap: var(--sp-2); grid-template-columns: minmax(0,1fr); }
 .book-exec label { display: grid; gap: var(--sp-1); min-width: 0; font-size: .86rem; color: var(--muted); }
 .book-exec select { width: 100%; max-width: 100%; }
+.task-diff { margin: 0 0 var(--sp-2); }
+.task-diff p { margin: 0; }
 .book-diff li { display: grid; gap: 2px; padding: 4px 0; border-top: 1px solid var(--border); }
 .book-diff b { font-size: .78rem; color: var(--muted); }
 .book-diff s { color: var(--red-ink); }

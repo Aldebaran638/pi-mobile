@@ -63,6 +63,6 @@ export function SectionChangeLog({count, label = "变更记录", defaultOpen = f
       <Icon slot="ui.arrowRight" size={13} className="section-changes-caret"/>
       <span>{label} · <b>{count}</b></span>
     </button>
-    <CollapsePanel open={open} lazy><div className="section-changes-body">{children}</div></CollapsePanel>
+    <CollapsePanel open={open}><div className="section-changes-body">{children}</div></CollapsePanel>
   </div>;
 }

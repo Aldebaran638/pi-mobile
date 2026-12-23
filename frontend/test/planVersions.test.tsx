@@ -66,8 +66,13 @@ test("a proposal dependency key resolves to the other proposed requirement",()=>
   const host=document.createElement("div");
   const root=createRoot(host);
   act(()=>root.render(<PlanGoals plan={board.plan!} rows={board.project} sessionFile="demo"/>));
-  const rows=host.querySelectorAll<HTMLButtonElement>(".task-detail");
+  expect(host.querySelectorAll("article.expand-card").length).toBe(2);
+  expect(host.querySelector("article.expand-card .expand-card-meta")?.textContent).toContain("first");
+  expect(host.querySelector(".task-diff .section-changes-toggle")?.getAttribute("aria-expanded")).toBe("false");
+  const rows=host.querySelectorAll<HTMLButtonElement>(".expand-card-toggle");
   act(()=>rows[1]!.click());
+  expect(host.querySelectorAll(".expand-card .section-steps .section-step-chip").length).toBeGreaterThan(0);
+  expect(host.querySelector(".section-acceptance")?.textContent).toContain("可见");
   expect(host.querySelector(".task-depends")?.textContent).toContain("准备环境");
   expect(host.querySelector(".task-depends")?.textContent).not.toContain("first");
   expect(host.querySelector(".task-diff")?.textContent).toContain("实现功能 · 依赖 1：无 → 准备环境");

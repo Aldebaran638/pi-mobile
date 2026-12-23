@@ -2,7 +2,8 @@ import {useState} from "react";
 import type {TaskBoard,Task} from "../../domain/taskBoard";
 import {api} from "../../store/runtime";
 import {Icon} from "../common/Icon";
-import {IconButton} from "../../components/common/IconButton";
+import {ExpandableCardRow, type CardBadge} from "../common/ExpandableCardRow";
+import {SectionBox, SectionChangeLog} from "../common/SectionBox";
 
 type Plan=NonNullable<TaskBoard["plan"]>;
 
@@ -42,40 +43,31 @@ export function PlanGoals({plan,rows,sessionFile}:{plan:NonNullable<TaskBoard["p
   const dependencyName=(id:string)=>byId.get(id)?.text??byKey.get(id)?.goal??id;
   const changes=plan.baseline?planChanges(plan,rows):[];
   return <>
-    {changes.length>0&&<details className="task-diff"><summary>与上一版相比 {changes.length} 处变化</summary>
+    {changes.length>0&&<div className="task-diff"><SectionChangeLog count={changes.length} label="与上一版相比">
       {changes.map((line,i)=><p key={i}>{line}</p>)}
-    </details>}
+    </SectionChangeLog></div>}
     {plan.requirements.map((goal,index)=>{
       const existing=goal.id?byId.get(goal.id):undefined;
       const dependencies=goal.depends??existing?.depends??[];
       const evidence=existing?[existing,...rows.filter(row=>row.parent===existing.id)].filter(row=>row.proof):[];
       const expanded=open===index;
-      return <div className="task-row" data-state="review" key={index}>
-        <div className="task-line">
-          <span className="task-dot" data-state="review"/>
-          <button type="button" className="task-detail" aria-expanded={expanded} onClick={()=>setOpen(expanded?undefined:index)}>
-            <span className="task-description">{goal.goal}</span>
-            {goal.outcome&&<div className="task-description"><small>{goal.outcome}</small></div>}
-          </button>
-          <span className="task-chips">
-            <span className="chip"><Icon slot="ui.checklist" size={14}/><b>{goal.steps.length}</b></span>
-            {dependencies.length>0&&<span className="chip"><Icon slot="ui.ports" size={14}/><b>{dependencies.length}</b></span>}
-            <span className="chip"><Icon slot="ui.toolOk" size={14}/><b>{goal.acceptance.length}</b></span>
-            {evidence.length>0&&<span className="chip"><Icon slot="ui.attach" size={14}/><b>{evidence.length}</b></span>}
-          </span>
-          <IconButton type="button"  aria-label="展开" aria-expanded={expanded} onClick={()=>setOpen(expanded?undefined:index)}><Icon slot="ui.arrowDown" size={16}/></IconButton>
-        </div>
-        {expanded&&<div className="task-controls">
-          <ol className="task-steps">{goal.steps.map((step,i)=><li key={i}>{step}</li>)}</ol>
-          <ul className="task-accept">{goal.acceptance.map((check,i)=><li key={i}><Icon slot="ui.toolOk" size={14}/><span>{check}</span></li>)}</ul>
-          {dependencies.length>0&&<p className="task-depends"><Icon slot="ui.ports" size={14}/>{" "}{dependencies.map(dependencyName).join("、")}</p>}
-          {evidence.map(row=>{
-            const proof=row.proof??"";
-            const href=/^https?:\/\//.test(proof)?proof:api.fileUrl(proof,sessionFile);
-            return <a key={row.id} className="task-proof" href={href} target="_blank" rel="noreferrer"><Icon slot="ui.attach" size={14}/>{" "}{proof.split("/").at(-1)}</a>;
-          })}
-        </div>}
-      </div>;
+      const badges:CardBadge[]=[
+        {key:"steps",icon:<Icon slot="ui.checklist" size={14}/>,count:goal.steps.length,label:"步骤"},
+        {key:"dep",icon:<Icon slot="ui.ports" size={14}/>,count:dependencies.length,label:"依赖"},
+        {key:"acc",icon:<Icon slot="ui.toolOk" size={14}/>,count:goal.acceptance.length,label:"验收"},
+        {key:"proof",icon:<Icon slot="ui.attach" size={14}/>,count:evidence.length,label:"证据"},
+      ];
+      return <ExpandableCardRow key={goal.id??goal.key??index} tone="warn" id={goal.id??goal.key??`#${index+1}`}
+        title={goal.goal} summary={goal.outcome||undefined} badges={badges} expanded={expanded} onToggle={()=>setOpen(expanded?undefined:index)}>
+        <SectionBox kind="steps" items={goal.steps.map((step,i)=>({key:`s-${i}`,text:step}))}/>
+        <SectionBox kind="acceptance" items={goal.acceptance.map((check,i)=>({key:`a-${i}`,text:check}))}/>
+        {dependencies.length>0&&<p className="task-depends"><Icon slot="ui.ports" size={14}/>{" "}{dependencies.map(dependencyName).join("、")}</p>}
+        {evidence.map(row=>{
+          const proof=row.proof??"";
+          const href=/^https?:\/\//.test(proof)?proof:api.fileUrl(proof,sessionFile);
+          return <a key={row.id} className="task-proof" href={href} target="_blank" rel="noreferrer"><Icon slot="ui.attach" size={14}/>{" "}{proof.split("/").at(-1)}</a>;
+        })}
+      </ExpandableCardRow>;
     })}
   </>;
 }
