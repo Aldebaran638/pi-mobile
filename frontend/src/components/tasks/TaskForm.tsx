@@ -1,6 +1,7 @@
 // 新增、改名、拆分、删除共用同一个表单：标题说明动作，正文只有一个输入框，取消与保存固定在底部。
 import {useState} from "react";
 import type {Task,TaskChange} from "../../domain/taskBoard";
+import {TextArea} from "../common/TextArea";
 
 export type Draft={revision:string;text:string} & (
   | {kind:"add";group?:string;parent?:string}
@@ -24,7 +25,7 @@ export function TaskForm({draft,stale,waiting,save,cancel}:{draft:Draft;stale:bo
     <strong>{heading} {draft.kind!=="add"&&draft.item.id}</strong>
     {draft.kind==="delete"?<div className="task-confirm">确认删除「{draft.item.text}」？</div>:<>
       {draft.kind==="split"&&<small>保留原任务。每行一个子任务，输入 2–12 行。</small>}
-      <textarea className="ui-input" autoFocus aria-label={heading} value={text} maxLength={draft.kind==="split"?6155:512}
+      <TextArea autoFocus aria-label={heading} value={text} maxLength={draft.kind==="split"?6155:512}
         rows={draft.kind==="split"?4:3} onChange={event=>setText(event.target.value)}/>
     </>}
     {stale&&<small role="alert">清单已变化，未覆盖新内容。请复制草稿，取消后重新编辑。</small>}

@@ -10,6 +10,7 @@ import {useChatStore,useNavigationStore} from "../store/stores";
 import Tools from "./Tools";
 import "./screens.css";
 import {Button,Input} from "../components/common/Controls";
+import {DocumentEditor} from "../components/common/DocumentEditor";
 import {StatusDot} from "../components/common/Status";
 
 const LAYER_LABEL:Record<Source["layer"],string>={"system":"系统正文",tools:"工具声明",messages:"额外消息"};
@@ -87,13 +88,10 @@ export default function PromptSources(){
           {item.conflict&&<p role="note">{item.conflict}</p>}
           {item.text?<pre className="prompt-text">{item.text}</pre>:<p className="muted">{item.present?"该来源由代码持有，这里只报告位置。":"文件当前不存在。"}</p>}
           {item.editable&&item.present&&<>
-            <textarea className="prompt-editor" aria-label={`编辑 ${item.label} 源文件`} rows={6}
-              value={draft?.id===item.id?draft.text:item.text??""}
-              onChange={event=>setDraft({id:item.id,text:event.target.value})}/>
-            <Button type="button" variant="primary" disabled={busy}
-              onClick={()=>void write({layer:"global",id:item.id,action:"edit-source",text:draft?.id===item.id?draft.text:item.text??""})}>
-              保存源文件
-            </Button>
+            <DocumentEditor value={draft?.id===item.id?draft.text:item.text??""} saving={busy}
+              ariaLabel={`编辑 ${item.label} 源文件`} rows={8} saveLabel="保存源文件" cancelLabel="取消"
+              onChange={text=>setDraft({id:item.id,text})} onCancel={()=>setDraft(undefined)}
+              onSave={()=>void write({layer:"global",id:item.id,action:"edit-source",text:draft?.id===item.id?draft.text:item.text??""})}/>
             <p className="muted">保存会改这个文件本身，不写入任何层；代码持有的说明不在这里改。</p>
             {data?.sourceHistory.filter(row=>row.id===item.id).slice(0,3).map(row=><div key={row.at}>
               <p className="muted">{new Date(row.at).toLocaleString()} · {row.actor==="restore"?"恢复":"你"} 改过</p>

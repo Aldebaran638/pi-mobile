@@ -6,6 +6,7 @@ import {useAuthStore} from "../../store/stores";
 import {deliver,useDelivery} from "../../store/delivery";
 import {api,send} from "../../store/runtime";
 import {notify} from "../../store/stores";
+import {TextArea} from "../common/TextArea";
 import {Icon} from "../common/Icon";
 import {Disclosure} from "../common/Disclosure";
 import {IconButton} from "../../components/common/IconButton";
@@ -98,7 +99,7 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
   const toggle=(id:string,on:boolean)=>setSelected(on?[...selected,id]:selected.filter(item=>item!==id));
   return <div className="idea-panel">
     <small>保存不发给 AI。只讨论你选中的内容，忙时排在当前工作之后。</small>
-    <textarea className="ui-input" aria-label="灵感内容" value={text} rows={3} maxLength={4096} placeholder="随手记下一个想法" onChange={event=>setText(event.target.value)}/>
+    <TextArea aria-label="灵感内容" value={text} rows={3} maxLength={4096} placeholder="随手记下一个想法" onChange={event=>setText(event.target.value)}/>
     <div className="task-filter">
       <label className="ui-btn" aria-disabled={uploading}>
         {uploading?"上传中…":"加图片或文件"}

@@ -1,6 +1,7 @@
 import {useEffect,useState} from "react";
 import {ListRow,Switch} from "../components/common/Atoms";
 import {Button,Input} from "../components/common/Controls";
+import {TextArea} from "../components/common/TextArea";
 import {Disclosure} from "../components/common/Disclosure";
 import {labSamples,labConfig,limits,type LabConfig} from "../domain/labSamples";
 import {api} from "../store/runtime";
@@ -62,7 +63,7 @@ export default function Lab(){
           <ListRow active={q.selected} title={title} subtitle={`${s.category} · 预估 L${s.level}`}
             right={<Switch label={`选择${title}`} checked={q.selected} onChange={selected=>update(i,{selected})}/>}/>
           <Disclosure className="lab-sample" defaultOpen={i===0||i>=labSamples.length} summary="题面与验收">
-            <textarea aria-label={`题面 ${title}`} className="ui-input" rows={4} value={q.prompt} maxLength={4000} onChange={e=>update(i,{prompt:e.target.value,generic:false})}/>
+            <TextArea aria-label={`题面 ${title}`} rows={4} value={q.prompt} maxLength={4000} onChange={e=>update(i,{prompt:e.target.value,generic:false})}/>
             <Button disabled={questions.length>=12} onClick={()=>change({questions:[...questions,{...q,selected:true}]})}>复制题目</Button>
             <Button onClick={()=>update(i,{prompt:s.prompt,generic:false})}>恢复题面</Button>
             <p>初始数据：{s.data}</p><p>仅改动：<code>{s.scope}</code></p>

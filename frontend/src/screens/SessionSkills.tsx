@@ -8,6 +8,7 @@ import {useRequest} from "../hooks/useRequest";
 import {PageStage} from "../components/layout/PageStage";
 import "./screens.css";
 import {Button} from "../components/common/Controls";
+import {DocumentEditor} from "../components/common/DocumentEditor";
 import {StatusBadge,StatusDot} from "../components/common/Status";
 
 const SCOPE_LABEL:Record<string,string>={user:"个人",project:"项目",package:"扩展包",path:"外部"};
@@ -81,12 +82,8 @@ export default function SessionSkills({sessionFile}:{sessionFile:string}){
 						</div>
 						{editing?.file===skill.filePath&&<div className="skill-editor">
 							<p className="muted">所有会话共用这个文件；保存后其他会话也读到新正文。</p>
-							<textarea className="skill-editor-body" rows={10} aria-label="Skill 正文" value={editing.body}
-								onChange={event=>setEditing({...editing,body:event.target.value})}/>
-							<div className="skill-actions">
-								<Button type="button" variant="primary" disabled={busy} onClick={save}>保存</Button>
-								<Button type="button"  onClick={()=>setEditing(undefined)}>取消</Button>
-							</div>
+							<DocumentEditor title="正文" ariaLabel="Skill 正文" value={editing.body} saving={busy} rows={10}
+								onChange={body=>setEditing({...editing,body})} onSave={save} onCancel={()=>setEditing(undefined)}/>
 						</div>}
 					</li>;
 				})}

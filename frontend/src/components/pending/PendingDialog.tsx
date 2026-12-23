@@ -6,6 +6,7 @@ import {useChatStore,useOverlayStore} from "../../store/stores";
 import {clampLevel,permittedLevels,thinkLabel} from "../composer/ThinkPicker";
 import {MarkdownView} from "../chat/MarkdownView";
 import {Icon} from "../common/Icon";
+import {TextArea} from "../common/TextArea";
 import {IconButton} from "../../components/common/IconButton";
 import {InlineBannerSheet} from "../overlays/InlineBannerSheet";
 import {ChoiceSheet} from "../overlays/ChoiceSheet";
@@ -116,7 +117,7 @@ function DialogContent({dialog}:{dialog:Dialog}){
           if(question.multiSelect)change({choice:choice.includes(i)?choice.filter(index=>index!==i):[...choice,i]});else questionAnswer("answered",[i]);
         }}><strong>{option.label}</strong>{option.description&&<small>{option.description}</small>}</button>)}
         {question&&!!question.options?.length&&!own&&<button className="ui-btn" type="button" onClick={()=>change({own:true})}>自定义回答</button>}
-        {dialog.type==="ui-editor"?<textarea rows={6} className="ui-input" aria-label="编辑内容" value={answer} onChange={event=>change({answer:event.target.value})}/>:(dialog.type==="ui-input"||question&&(!question.options?.length||own))&&<input className="ui-input" aria-label="回答" placeholder={dialog.type==="ui-input"?dialog.placeholder:undefined} value={answer} onChange={event=>change({answer:event.target.value})}/>}
+        {dialog.type==="ui-editor"?<TextArea rows={6} aria-label="编辑内容" value={answer} onChange={event=>change({answer:event.target.value})}/>:(dialog.type==="ui-input"||question&&(!question.options?.length||own))&&<input className="ui-input" aria-label="回答" placeholder={dialog.type==="ui-input"?dialog.placeholder:undefined} value={answer} onChange={event=>change({answer:event.target.value})}/>}
         <div className="page-actions">
           <button className="ui-btn primary" type="submit" disabled={!!question&&!choice.length&&!answer.trim()}>提交</button>
           {question?.canDefer&&<button className="ui-btn" type="button" onClick={()=>questionAnswer("deferred")}>稍后回答</button>}
