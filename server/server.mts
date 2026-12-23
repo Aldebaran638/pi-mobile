@@ -11,6 +11,7 @@ import { execFile } from "node:child_process";
 import { WebSocketServer, WebSocket } from "ws";
 import {
 	createAgentSession,
+	createAgentSessionServices,
 	ModelRuntime,
 	SessionManager,
 	getAgentDir,
@@ -375,6 +376,46 @@ function sendCompletion(sessionFile: string, entry: SessionEntry) {
 // when models.json changes. Serialize refreshes so requests never validate against a half-built catalog.
 let runtimeSync: Promise<Awaited<ReturnType<typeof ModelRuntime.create>>> | undefined;
 let modelsRevision: string | undefined;
+let extensionCatalogRevision: string | undefined;
+
+// Extensions registered through settings.json can add providers/models (for example OpenCode Console).
+// The session loader only registers them after a session is opened; the catalog must see them before that.
+function extensionCatalogSignature() {
+	const settingsPath = path.join(getAgentDir(), "settings.json");
+	const files = new Set<string>([settingsPath]);
+	try {
+		const settings = JSON.parse(fs.readFileSync(settingsPath, "utf8")) as { extensions?: unknown };
+		if (Array.isArray(settings.extensions)) {
+			for (const entry of settings.extensions) if (typeof entry === "string") files.add(entry);
+		}
+	} catch { /* missing or half-written settings: the directory stat still changes when it is replaced */ }
+	return [...files].map((file) => {
+		try {
+			const stat = fs.statSync(file);
+			return `${file}:${stat.mtimeMs}:${stat.size}`;
+		} catch {
+			return `${file}:missing`;
+		}
+	}).join("|");
+}
+
+async function loadCatalogExtensions(rt: Awaited<ReturnType<typeof ModelRuntime.create>>) {
+	const signature = extensionCatalogSignature();
+	if (signature === extensionCatalogRevision) return;
+	extensionCatalogRevision = signature;
+	try {
+		const services = await createAgentSessionServices({
+			cwd: getAgentDir(),
+			agentDir: getAgentDir(),
+			modelRuntime: rt,
+			resourceLoaderOptions: { noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true },
+		});
+		if (process.env.SRVLOG) for (const item of services.diagnostics) if (item.type !== "info") console.log("[srv] extension", item.type, item.message);
+	} catch (error) {
+		if (process.env.SRVLOG) console.log("[srv] extension catalog", error instanceof Error ? error.message : String(error));
+	}
+}
+
 async function getRuntime() {
 	if (runtimeSync) return runtimeSync;
 	runtimeSync = (async () => {
@@ -384,6 +425,7 @@ async function getRuntime() {
 		if (!modelRuntime) modelRuntime = await ModelRuntime.create();
 		else if (revision !== modelsRevision) await modelRuntime.refresh({ allowNetwork: false });
 		modelsRevision = revision;
+		await loadCatalogExtensions(modelRuntime);
 		return modelRuntime;
 	})();
 	try { return await runtimeSync; } finally { runtimeSync = undefined; }

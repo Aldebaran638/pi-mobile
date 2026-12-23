@@ -122,6 +122,8 @@ node test/delivery-e2e-test.mjs
 DELIVERYE2E=$?
 node test/prompt-catalog-api-test.mjs
 PROMPTAPI=$?
+node test/model-catalog-extension-test.mjs
+MODCAT=$?
 node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/question-dispatch-test.mts
 QDISPATCH=$?
 node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/plan-model-sync-test.mts
@@ -416,6 +418,7 @@ echo "session-st: $([ $STATUS -eq 0 ] && echo PASS || echo "FAIL (exit $STATUS)"
 echo "plan-sync:  $([ $PLANSYNC -eq 0 ] && echo PASS || echo "FAIL (exit $PLANSYNC)")"
 echo "deliv-e2e:  $([ $DELIVERYE2E -eq 0 ] && echo PASS || echo "FAIL (exit $DELIVERYE2E)")"
 echo "prompt-api: $([ $PROMPTAPI -eq 0 ] && echo PASS || echo "FAIL (exit $PROMPTAPI)")"
+echo "model-ext:  $([ $MODCAT -eq 0 ] && echo PASS || echo "FAIL (exit $MODCAT)")"
 echo "q-dispatch: $([ $QDISPATCH -eq 0 ] && echo PASS || echo "FAIL (exit $QDISPATCH)")"
 echo "plan-model: $([ $PLANMODEL -eq 0 ] && echo PASS || echo "FAIL (exit $PLANMODEL)")"
 echo "containers: $([ $CONTAINERS -eq 0 ] && echo PASS || echo "FAIL (exit $CONTAINERS)")"
@@ -509,6 +512,7 @@ SUITE_STAGES=(
 	"plan-sync ${PLANSYNC:-0}"
 	"deliv-e2e ${DELIVERYE2E:-0}"
 	"prompt-api ${PROMPTAPI:-0}"
+	"model-ext ${MODCAT:-0}"
 	"q-dispatch ${QDISPATCH:-0}"
 	"plan-model ${PLANMODEL:-0}"
 	"containers ${CONTAINERS:-0}"
