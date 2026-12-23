@@ -94,6 +94,17 @@ try {
   const trialFailed = `pv-${suffix}-failed`;
   makeTrial(trialFailed, start.directory, (files) => files.set("dist/index.html", Buffer.from("<!doctype html><p>failed program still previewable</p>")), { status: "failed", stopReason: "error" });
   extractTrialArtifacts(labRoot, trialFailed, { startDirectory: start.directory });
+  // Real Vite builds emit module scripts + crossorigin links; inside the opaque-origin sandbox they need CORS.
+  const moduleHtml = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" crossorigin href="./assets/main.css"></head><body><div id="app">loading</div><button id="go">go</button><script type="module" crossorigin src="./assets/main.js"></script></body></html>`;
+  const moduleCss = "#app{color:rgb(4, 5, 6)}";
+  const moduleJs = `document.getElementById('app').textContent='module-ran';document.getElementById('go').addEventListener('click',()=>{document.getElementById('app').textContent='module-clicked';});`;
+  const trialModule = `pv-${suffix}-module`;
+  makeTrial(trialModule, start.directory, (files) => {
+    files.set("dist/index.html", Buffer.from(moduleHtml));
+    files.set("dist/assets/main.css", Buffer.from(moduleCss));
+    files.set("dist/assets/main.js", Buffer.from(moduleJs));
+  });
+  extractTrialArtifacts(labRoot, trialModule, { startDirectory: start.directory });
 
   // Ticket issuance is opaque and available for a failed program with a safe build, but not without artifacts.
   const issued = issueLabPreviewTicket(labRoot, trialA);
@@ -102,6 +113,7 @@ try {
   assert.equal(issued.url, `/api/apps/lab/preview/${issued.ticket}/index.html`);
   const failedTicket = issueLabPreviewTicket(labRoot, trialFailed);
   assert.ok(failedTicket.ticket.length >= 24);
+  const moduleIssued = issueLabPreviewTicket(labRoot, trialModule);
   assert.throws(() => issueLabPreviewTicket(labRoot, trialNoDist), (error: unknown) => error instanceof PreviewError && error.status === 409 && /无法预览/.test(error.message));
   const expired = issueLabPreviewTicket(labRoot, trialA, { ttlMs: 1 });
   assert.throws(() => resolveLabPreview(labRoot, expired.ticket, "index.html", { now: Date.now() + 10_000 }), (error: unknown) => error instanceof PreviewError && error.status === 404);
@@ -112,6 +124,10 @@ try {
     serverHits.push(req.url ?? "");
     if (req.url === "/parent.html") {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<!doctype html><iframe id="pv" sandbox="allow-scripts" src="${issued.url}"></iframe>`);
+      return;
+    }
+    if (req.url === "/module.html") {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<!doctype html><iframe id="pv" sandbox="allow-scripts" src="${moduleIssued.url}"></iframe>`);
       return;
     }
     const result = await appResponse(req, new URL(req.url!, `http://${req.headers.host}`), mode, path.join(root, "no-grant"));
@@ -202,6 +218,19 @@ try {
     }
     const leaked = serverHits.filter((hit) => hit.startsWith("/api/apps") && !hit.startsWith("/api/apps/lab/preview/") && !hit.startsWith("/api/apps/lab/preview-ticket"));
     assert.deepEqual(leaked, [], "preview must not reach management APIs");
+    // Module scripts and crossorigin stylesheets of a real Vite build must load in the opaque sandbox.
+    const moduleScript = await fetch(`${origin}/api/apps/lab/preview/${moduleIssued.ticket}/assets/main.js`);
+    assert.equal(moduleScript.headers.get("access-control-allow-origin"), "*");
+    const modulePage = await browser.newPage();
+    await modulePage.goto(`${origin}/module.html`);
+    await modulePage.waitForTimeout(800);
+    const moduleFrame = modulePage.frames().find((candidate) => candidate.url().includes(`/api/apps/lab/preview/${moduleIssued.ticket}/`));
+    assert.ok(moduleFrame, "module preview iframe must load");
+    await moduleFrame.waitForFunction(() => document.getElementById("app")?.textContent === "module-ran", undefined, { timeout: 5000 });
+    assert.equal(await moduleFrame.evaluate(() => getComputedStyle(document.getElementById("app")!).color), "rgb(4, 5, 6)");
+    await moduleFrame.click("#go");
+    assert.equal(await moduleFrame.locator("#app").textContent(), "module-clicked");
+    await modulePage.close();
     await browser.close();
     browser = undefined;
 
