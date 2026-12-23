@@ -124,6 +124,8 @@ node test/prompt-catalog-api-test.mjs
 PROMPTAPI=$?
 node test/model-catalog-extension-test.mjs
 MODCAT=$?
+node test/opencode-go-test.mjs
+OPENCODEGO=$?
 node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/question-dispatch-test.mts
 QDISPATCH=$?
 node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/plan-model-sync-test.mts
@@ -419,6 +421,7 @@ echo "plan-sync:  $([ $PLANSYNC -eq 0 ] && echo PASS || echo "FAIL (exit $PLANSY
 echo "deliv-e2e:  $([ $DELIVERYE2E -eq 0 ] && echo PASS || echo "FAIL (exit $DELIVERYE2E)")"
 echo "prompt-api: $([ $PROMPTAPI -eq 0 ] && echo PASS || echo "FAIL (exit $PROMPTAPI)")"
 echo "model-ext:  $([ $MODCAT -eq 0 ] && echo PASS || echo "FAIL (exit $MODCAT)")"
+echo "opencode-go:$([ $OPENCODEGO -eq 0 ] && echo " PASS" || echo " FAIL (exit $OPENCODEGO)")"
 echo "q-dispatch: $([ $QDISPATCH -eq 0 ] && echo PASS || echo "FAIL (exit $QDISPATCH)")"
 echo "plan-model: $([ $PLANMODEL -eq 0 ] && echo PASS || echo "FAIL (exit $PLANMODEL)")"
 echo "containers: $([ $CONTAINERS -eq 0 ] && echo PASS || echo "FAIL (exit $CONTAINERS)")"
@@ -513,6 +516,7 @@ SUITE_STAGES=(
 	"deliv-e2e ${DELIVERYE2E:-0}"
 	"prompt-api ${PROMPTAPI:-0}"
 	"model-ext ${MODCAT:-0}"
+	"opencode-go ${OPENCODEGO:-0}"
 	"q-dispatch ${QDISPATCH:-0}"
 	"plan-model ${PLANMODEL:-0}"
 	"containers ${CONTAINERS:-0}"

@@ -27,6 +27,7 @@ import { deleteToolFeedback, readToolFeedback, setToolFeedbackEnabled, setToolFe
 import { consumeAppTicket, issueAppTicket } from "./task-app-ticket.mts";
 import { listAppVersions, readAppMeta, revertTaskApp } from "./task-app.mts";
 import { qwenUsage } from "./qwen-usage.mts";
+import { OpenCodeGoError, opencodeGoSnapshot } from "./opencode-go.mts";
 import { aiUsageQuery } from "./ai-usage-query.mts";
 import { sessionInspection } from "./request-wiring.mts";
 import type { Trace as importedTrace } from "./session-events.mts";
@@ -48,7 +49,7 @@ export const DEFAULT_GRANT = join(homedir(), ".cockpit-mobile", "mobile.grant");
 // Discovery stats the grant and never contacts Cockpit or opens its credential.
 export function enabledApps(mode: Mode, grantPath = process.env.PI_MOBILE_COCKPIT_GRANT ?? DEFAULT_GRANT) {
 	if (mode !== "authenticated") return [];
-	const apps = ["container", "qwen", "prompts", "network", "tools", "requests", "skills", "feedback", "lab"];
+	const apps = ["container", "qwen", "opencode-go", "prompts", "network", "tools", "requests", "skills", "feedback", "lab"];
 	return statSync(grantPath, { throwIfNoEntry: false })?.isFile() ? ["cockpit", ...apps] : apps;
 }
 
@@ -468,6 +469,15 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 		if (!apps.includes("qwen")) return { code: 404, body: { error: "应用不可用" } };
 		const root = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent");
 		return { code: 200, body: qwenUsage(root) };
+	}
+	if (url.pathname === "/api/apps/opencode-go") {
+		if (mode !== "authenticated") return { code: 401, body: { error: "需要鉴权" } };
+		if (!apps.includes("opencode-go")) return { code: 404, body: { error: "应用不可用" } };
+		try {
+			return { code: 200, body: await opencodeGoSnapshot() };
+		} catch (error) {
+			return { code: error instanceof OpenCodeGoError ? error.status : 502, body: { error: error instanceof Error ? error.message : "无法读取 OpenCode 额度" } };
+		}
 	}
 	if (url.pathname === "/api/apps/aiusage/backfill") {
 		if (!apps.includes("qwen")) return { code: 404, body: { error: "应用不可用" } };

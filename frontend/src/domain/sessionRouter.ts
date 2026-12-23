@@ -1,6 +1,6 @@
 export type Target = {cwd:string;sessionFile:string};
 export type Route = {screen:"chat"; target:Target}
-  | {screen:"cockpit"} | {screen:"qwen"} | {screen:"prompts";tab?:"prompts"|"tools"} | {screen:"skills"} | {screen:"session-skills";sessionFile:string} | {screen:"ideas";sessionFile:string;cwd:string} | {screen:"network"} | {screen:"requests"} | {screen:"feedback"} | {screen:"lab"} | {screen:"lab-review";batchId:string} | {screen:"lab-report";batchId:string} | {screen:"home"|"token"|"ports"|"settings"} | {screen:"sessions"|"browse"; cwd?:string};
+  | {screen:"cockpit"} | {screen:"qwen"} | {screen:"opencode-go"} | {screen:"prompts";tab?:"prompts"|"tools"} | {screen:"skills"} | {screen:"session-skills";sessionFile:string} | {screen:"ideas";sessionFile:string;cwd:string} | {screen:"network"} | {screen:"requests"} | {screen:"feedback"} | {screen:"lab"} | {screen:"lab-review";batchId:string} | {screen:"lab-report";batchId:string} | {screen:"home"|"token"|"ports"|"settings"} | {screen:"sessions"|"browse"; cwd?:string};
 const lastKey="pi-mobile-last-session";
 export const TOKEN_KEY="pi-mobile-token";
 type StoragePort=Pick<Storage,"getItem"|"setItem"|"removeItem">;
@@ -12,6 +12,7 @@ export function parseRoute(url:URL):Route|undefined {
   const file=query.get("session");
   if(room==="/cockpit")return {screen:"cockpit"};
   if(room==="/qwen")return {screen:"qwen"};
+  if(room==="/opencode-go")return {screen:"opencode-go"};
   if(room==="/prompts")return {screen:"prompts",...(query.get("tab")==="tools"?{tab:"tools" as const}:{})};
   if(room==="/skills")return {screen:"skills"};
   if(room==="/session-skills")return file?{screen:"session-skills",sessionFile:file}:undefined;
