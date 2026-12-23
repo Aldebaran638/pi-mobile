@@ -1513,6 +1513,12 @@
 				border-color: rgba(84, 220, 211, 0.10);
 				border-left: 2px solid rgba(84, 220, 211, 0.24);
 			}
+			/* 亮色档案纸：玻璃底叠在纸色上会变灰块，只留一层青墨底纹 + 更淡的青边 */
+			[data-theme-plugin="${ID}"][data-theme="light"] details.tool-exec.ok {
+				background: rgba(12, 109, 104, 0.06);
+				border-color: rgba(12, 109, 104, 0.22);
+				border-left: 2px solid rgba(12, 109, 104, 0.38);
+			}
 			/* 顶栏与输入区：毛玻璃 + 极细青边 */
 			[data-theme-plugin="${ID}"] .topbar.chat-top {
 				background: rgba(6, 15, 18, 0.76);
@@ -1549,6 +1555,16 @@
 			[data-theme-plugin="${ID}"] .composer-main textarea:focus {
 				border-color: rgba(84, 220, 211, 0.65);
 				box-shadow: 0 0 0 2px rgba(84, 220, 211, 0.14);
+			}
+			/* 亮色档案纸：输入框跟纸面同色，只留一道青墨细边与极浅的内阴影 */
+			[data-theme-plugin="${ID}"][data-theme="light"] .composer-main textarea {
+				border-color: rgba(12, 109, 104, 0.22);
+				background: var(--surface-0);
+				box-shadow: inset 0 1px 3px rgba(24, 24, 21, 0.10);
+			}
+			[data-theme-plugin="${ID}"][data-theme="light"] .composer-main textarea:focus {
+				border-color: var(--accent);
+				box-shadow: 0 0 0 2px rgba(12, 109, 104, 0.16);
 			}
 			[data-theme-plugin="${ID}"][data-theme="light"] .topbar.chat-top,
 			[data-theme-plugin="${ID}"][data-theme="light"] .composer {

@@ -111,3 +111,36 @@ describe("聊天背景槽位", () => {
     expect(css).not.toMatch(/\.theme-backdrop[^{]*\{[^}]*z-index/);
   });
 });
+
+describe("亮色档不留深色玻璃底", () => {
+  // 深色档的半透明玻璃底（rgba 三通道都很低）落进亮色档案纸就会被压成灰块：
+  // 工具行与输入框曾经就是这样。规则：每个深色半透明底都要有一条亮色对顶规则。
+  const paint=/background[^;]*rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)/g;
+  function missingLightOverrides(id:string){
+    const plugin=load(id) as {css?:string;animations?:Record<string,string>};
+    const text=[plugin.css,...Object.values(plugin.animations??{})].filter(Boolean).join("\n");
+    const missing:string[]=[];
+    for(const block of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)){
+      const selector=block[1].replace(/\/\*[\s\S]*?\*\//g,"").trim();
+      if(selector.includes(':not([data-theme="light"])'))continue;
+      for(const match of block[2].matchAll(paint)){
+        const rgb=[+match[1],+match[2],+match[3]],alpha=+match[4];
+        if(Math.max(...rgb)>=30||alpha<=0.2)continue;
+        for(const one of selector.split(",").map(part=>part.trim())){
+          const tail=one.replace(/^\[data-theme-plugin="[^"]+"\]\s*/,"");
+          if(!text.includes(`[data-theme="light"] ${tail}`))missing.push(`${id} ${one}`);
+        }
+      }
+    }
+    return missing;
+  }
+  test("TNO 两套主题的深色半透明底都有亮色对顶", () => {
+    expect(missingLightOverrides("tno-1962")).toEqual([]);
+    expect(missingLightOverrides("tno-neural-1962")).toEqual([]);
+  });
+  test("工具行与输入框在亮色里不是深色底", () => {
+    const css=(load("tno-neural-1962") as {css?:string}).css??"";
+    expect(css).toMatch(/\[data-theme="light"\] details\.tool-exec\.ok\s*\{[^}]*background:\s*rgba\(12, 109, 104/);
+    expect(css).toMatch(/\[data-theme="light"\] \.composer-main textarea\s*\{[^}]*background:\s*var\(--surface-0\)/);
+  });
+});
