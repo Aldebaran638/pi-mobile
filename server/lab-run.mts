@@ -481,6 +481,8 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
     }
     record.env = env;
     writeRecord(input.labRoot, record);
+    const progressKey = liveKey(input.batchId, input.sample, input.repeatIndex);
+    writeLiveDescriptor(input.labRoot, progressKey, { container: env.container, startedAt: startedAt });
     writeContainerFile(env.container, "/tmp/lab-meta.json", JSON.stringify({
       trialId: id, batchId: input.batchId, owner: input.owner, startDigest: manifest.digest,
       sample: input.sample, repeatIndex: input.repeatIndex, limits,
@@ -529,6 +531,7 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
     record.status = "completed";
     record.finishedAt = new Date().toISOString();
     writeRecord(input.labRoot, record);
+    clearLiveDescriptor(input.labRoot, liveKey(input.batchId, input.sample, input.repeatIndex));
     return { record, reused: false };
   } catch (error) {
     let stopReason: TrialStopReason = error instanceof LabRunError ? error.code : "error";
@@ -566,6 +569,7 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
     }
     record.finishedAt = new Date().toISOString();
     writeRecord(input.labRoot, record);
+    clearLiveDescriptor(input.labRoot, liveKey(input.batchId, input.sample, input.repeatIndex));
     return { record, reused: false };
   }
 }

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { copyBatch, readBatch, setAttemptRating, type BatchRecord } from "./lab-batch.mts";
+import { liveKey, readLiveProgress } from "./lab-live.mts";
 import { stopLabTrial } from "./lab-trial.mts";
 import { cleanupBatchStorage, labStorageUsage } from "./lab-storage.mts";
 
@@ -24,6 +25,13 @@ export function labBatchesState(labRoot: string): { batches: BatchRecord[]; stor
     }
   }
   batches.sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+  for (const batch of batches) {
+    for (const attempt of batch.attempts) {
+      if (!["preparing", "running", "freezing", "checking"].includes(attempt.phase)) continue;
+      const live = readLiveProgress(labRoot, liveKey(batch.batchId, attempt.sample, attempt.repeatIndex));
+      if (live) (attempt as BatchRecord["attempts"][number] & { live?: typeof live }).live = live;
+    }
+  }
   return { batches, storage: labStorageUsage(labRoot) };
 }
 

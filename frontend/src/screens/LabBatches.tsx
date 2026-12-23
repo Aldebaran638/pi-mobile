@@ -138,6 +138,7 @@ export function LabBatchesPanel({batches, error, notice, online, busy, filter, o
                 const startedAt = Date.parse(attempt.claimedAt ?? batch.createdAt);
                 const elapsed = Number.isFinite(startedAt) ? Math.max(0, Math.floor((now - startedAt) / 1000)) : null;
                 const transitions = transitionsFor(attempt.id);
+                const live = attempt.live;
                 const expanded = expandedAttempt === attempt.id;
                 return <li key={attempt.id} className="lab-attempt" data-phase={attempt.phase}>
                   <StatusDot tone={tone} pulse={attempt.phase === "running"}/>
@@ -146,7 +147,9 @@ export function LabBatchesPanel({batches, error, notice, online, busy, filter, o
                     <span>{`${attempt.sample} #${attempt.repeatIndex + 1}`}</span>
                   </Button>
                   <StatusBadge tone={tone}>{failedText}</StatusBadge>
-                  {active && <span className="lab-meta lab-live-meta">{`已用 ${elapsed === null ? "—" : `${elapsed}s`} · 请求 ≤ ${batch.limits.maxRequests} · Token ≤ ${fmtTokens(batch.limits.maxTokens)}`}</span>}
+                  {active && <span className="lab-meta lab-live-meta">{live
+                    ? `已用 ${elapsed === null ? "—" : `${elapsed}s`} · 请求 ${live.requests}/${batch.limits.maxRequests} · Token ${live.tokens}/${fmtTokens(batch.limits.maxTokens)} · ${live.stage}`
+                    : `已用 ${elapsed === null ? "—" : `${elapsed}s`} · 请求 ≤ ${batch.limits.maxRequests} · Token ≤ ${fmtTokens(batch.limits.maxTokens)}`}</span>}
                   {check && <StatusBadge tone={outcome?.reason === "check-failed" ? "err" : "warn"}>{check}</StatusBadge>}
                   {attempt.rating.state === "rated" && <StatusBadge tone="ok">已评</StatusBadge>}
                   <span className="lab-attempt-actions">
@@ -159,8 +162,9 @@ export function LabBatchesPanel({batches, error, notice, online, busy, filter, o
                   <CollapsePanel open={expanded}>
                     <div className="lab-attempt-detail">
                       <span className="lab-meta">{`阶段 ${failedText} · 已用 ${elapsed === null ? "—" : `${elapsed}s`}`}</span>
-                      {transitions.length === 0 && <span className="lab-meta">暂无阶段记录</span>}
-                      {transitions.slice(-6).map(entry => <span className="lab-meta" key={`${entry.at}-${entry.phase}`}>{`${new Date(entry.at).toLocaleTimeString()} ${PHASE_LABEL[entry.phase as LabAttempt["phase"]] ?? entry.phase}${entry.reason ? ` · ${entry.reason}` : ""}`}</span>)}
+                      {live?.events.map((event, index) => <span className="lab-meta" key={`${event.at}-${event.type}-${index}`}>{`${new Date(event.at).toLocaleTimeString()} ${event.text}`}</span>)}
+                      {(!live || live.events.length === 0) && transitions.length === 0 && <span className="lab-meta">暂无阶段记录</span>}
+                      {(!live || live.events.length === 0) && transitions.slice(-6).map(entry => <span className="lab-meta" key={`${entry.at}-${entry.phase}`}>{`${new Date(entry.at).toLocaleTimeString()} ${PHASE_LABEL[entry.phase as LabAttempt["phase"]] ?? entry.phase}${entry.reason ? ` · ${entry.reason}` : ""}`}</span>)}
                       {attempt.error && <span className="lab-error">{attempt.error}</span>}
                     </div>
                   </CollapsePanel>

@@ -24,7 +24,7 @@ const outcome: LabOutcome = {attemptId: "t-check", sample: "bookmarks", repeatIn
 function fixture(): LabBatchesState {
   return {
     batches: [
-      batch("run-1", "running", [attempt({id: "r1", phase: "running", trialId: "trial-r1", claimedAt: new Date().toISOString()})], {transitions: [{at: new Date().toISOString(), attempt: "r1", phase: "running"}]}),
+      batch("run-1", "running", [attempt({id: "r1", phase: "running", trialId: "trial-r1", claimedAt: new Date().toISOString(), live: {requests: 3, tokens: 1200, stage: "工具 bash", events: [{at: Date.now(), type: "tool_call", text: "调用 bash"}]}})], {transitions: [{at: new Date().toISOString(), attempt: "r1", phase: "running"}]}),
       batch("src-1", "complete", [
         attempt({id: "e1", phase: "done", trialId: "t-check"}),
         attempt({id: "e2", phase: "failed", sample: "signup", questionIndex: 1, repeatIndex: 1, stopReason: "timeout", trialId: "trial-e2"}),
@@ -135,9 +135,10 @@ test("运行中批次：行内已用时/上限，展开阶段轨迹；停止需�
   const onStop = vi.fn();
   render(<LabBatchesPanel {...props({onStop})}/>);
   const running = screen.getByText("run-1").closest("article") as HTMLElement;
-  expect(within(running).getByText(/已用 \d+s · 请求 ≤ 20 · Token ≤ 1\.0M/)).toBeTruthy();
+  expect(within(running).getByText(/已用 \d+s · 请求 3\/20 · Token 1200\/1\.0M · 工具 bash/)).toBeTruthy();
   fireEvent.click(within(running).getByRole("button", {name: "bookmarks #1"}));
   expect(within(running).getByText(/阶段 运行/)).toBeTruthy();
+  expect(within(running).getByText(/调用 bash/)).toBeTruthy();
   fireEvent.click(within(running).getByRole("button", {name: "停止"}));
   expect(onStop).not.toHaveBeenCalled();
   expect(within(running).getByRole("button", {name: "确认停止"})).toBeTruthy();

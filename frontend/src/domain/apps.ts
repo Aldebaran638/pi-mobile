@@ -259,6 +259,7 @@ export const labAttemptSchema=z.object({
   rating:z.object({state:z.enum(["unrated","rated"]),note:z.string().optional(),updatedAt:z.string().optional()}),
   claimedAt:z.string().optional(), finishedAt:z.string().optional(), trialId:z.string().optional(), sourceAttemptId:z.string().optional(),
   stopReason:z.string().optional(), error:z.string().optional(),
+  live:z.object({requests:z.number(),tokens:z.number(),stage:z.string(),events:z.array(z.object({at:z.number(),type:z.string(),text:z.string()}))}).optional(),
 });
 export const labBatchSchema=z.object({
   format:z.literal(1), labRoot:z.string(), batchId:z.string(), owner:z.string(), mode:z.enum(["mock","real"]),

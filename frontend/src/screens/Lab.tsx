@@ -221,6 +221,13 @@ export default function Lab(){
     setTrialRefresh(value => value + 1);
   };
 
+  const hasActiveRun = batchesState?.batches.some(batch => batch.attempts.some(attempt => ["preparing", "running", "freezing", "checking"].includes(attempt.phase))) ?? false;
+  useEffect(() => {
+    if (!online || activeTab !== "runs" || !hasActiveRun) return;
+    const timer = window.setInterval(() => setBatchRefresh(value => value + 1), 2000);
+    return () => window.clearInterval(timer);
+  }, [online, activeTab, hasActiveRun]);
+
   const selected = selectedCount(config);
   const total = config?.questions.length ?? 0;
   const totalAttempts = selected * (config?.repeat ?? 0);
