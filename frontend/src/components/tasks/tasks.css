@@ -22,13 +22,9 @@
 .task-run[aria-pressed=true] { color: var(--accent); background: var(--accent-soft); }
 .task-run:disabled { opacity: .45; }
 .task-run[data-arming=true] { color: var(--accent); background: var(--accent-soft); }
-.task-menu {
-  position: absolute; top: calc(var(--touch-target) + var(--sp-1)); inset-inline-end: var(--touch-target);
-  z-index: var(--z-pop); min-width: 186px; padding: var(--sp-1); display: grid; gap: 1px;
-  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-md);
-}
-.task-menu button { display: flex; align-items: center; gap: var(--sp-2); min-height: 38px; padding: 0 var(--sp-2); border-radius: var(--radius-sm); border: 0; background: none; font-size: .88rem; text-align: start; }
-
+/* 标题栏「更多」菜单同样走底座 Popover（锚定在按钮右下），外框与进退场由 .menu-pop 负责。 */
+.menu-pop.task-menu { width: auto; min-width: 186px; max-width: min(240px, calc(100vw - 16px)); max-height: min(60dvh, 420px); overflow-y: auto; overscroll-behavior: contain; padding: var(--sp-1); gap: 1px; border-radius: var(--radius); }
+.task-menu button { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--touch-target); padding: 0 var(--sp-2); border-radius: var(--radius-sm); border: 0; background: none; color: var(--text); font-size: .88rem; text-align: start; }
 .task-menu button.danger { color: var(--red); }
 .task-menu button .num { margin-inline-start: auto; color: var(--muted); }
 .task-menu-sep { height: 1px; margin: var(--sp-1) 0; background: var(--border); }

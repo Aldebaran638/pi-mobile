@@ -89,6 +89,22 @@ function scanImports(file: string, violations: Violation[]){
 	}
 }
 
+// 原生元素上的 role="menu" 与手写浮层菜单壳（*-menu 类）都算绕过底座；底座 Popover 自己可以带 role/类名。
+function menuShellHits(text: string){
+	const hits: {index: number; text: string}[] = [];
+	for (const match of text.matchAll(/<([A-Za-z][\w.]*)\b([^>]*)>/g)){
+		const tag = match[1] ?? "";
+		const attrs = match[2] ?? "";
+		if (tag === "Popover") continue;
+		const badRole = /\brole\s*=\s*["']menu["']/.test(attrs);
+		const classes = [...attrs.matchAll(/className\s*=\s*(?:"([^"]*)"|'([^']*)'|\{`([^`]*)`\})/g)]
+			.flatMap(item => (item[1] ?? item[2] ?? item[3] ?? "").split(/\s+/)).filter(Boolean);
+		const badShell = classes.some(name => name === "menu" || name === "menu-pop" || name.endsWith("-menu"));
+		if (badRole || badShell) hits.push({index: match.index ?? 0, text: match[0]});
+	}
+	return hits;
+}
+
 // 匹配一个 JSX 开始标签（[^>] 跨行，足够覆盖多行属性写法）
 function scanJsx(file: string, violations: Violation[]){
 	if (!isBusinessCode(file)) return;
@@ -103,6 +119,7 @@ function scanJsx(file: string, violations: Violation[]){
 	for (const match of text.matchAll(/(?<![A-Za-z])className\s*=\s*["'`][^"'`]*\b(pull-tray|menu-pop|pending-dialog|lightbox|overlay|toast)\b/g)){
 		push(match.index ?? 0, match[0], "native-overlay-shell");
 	}
+	for (const hit of menuShellHits(text)) push(hit.index, hit.text, "native-overlay-shell");
 	// 非聊天页不许裸写原生控件：一律走 common/Controls 的 Button / Input（聊天区冻结不动）。
 	if (rel(file).startsWith("screens/") && rel(file) !== "screens/ChatScreen.tsx"){
 		for (const match of text.matchAll(/<(button|input)\b[^>]*>/g)) push(match.index ?? 0, match[0], "native-control-in-screen");
@@ -211,5 +228,12 @@ describe("前端架构门禁", () => {
 		// 变少不算失败，但要把信号打出来，否则白名单会永远躺着
 		for (const [id, list] of shrinkable) console.info(`↓ ${id}：白名单 ${LEGACY_ALLOWLIST[id]} 条，实际 ${list.length} 条，可以下调或删除该行`);
 		expect(shrinkable).toEqual([]);
+	});
+
+	test("native-overlay-shell 能拦下野生 role=menu 与手写菜单壳，放行底座 Popover",()=>{
+		const bad = `<div role="menu"><button/></div>\n<div className="task-menu">x</div>\n<span className="task-row-menu">y</span>`;
+		expect(menuShellHits(bad)).toHaveLength(3);
+		const ok = `<Popover open onClose={()=>{}} role="menu" className="task-menu"><div className="task-menu-sep"/></Popover>`;
+		expect(menuShellHits(ok)).toEqual([]);
 	});
 });

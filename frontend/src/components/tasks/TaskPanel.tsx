@@ -6,6 +6,7 @@ import {api,send} from "../../store/runtime";
 import {useChatStore,useOverlayStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
 import {ModalSheet} from "../overlays/ModalSheet";
+import {Popover} from "../overlays/Popover";
 import {useAnimatedClose} from "../../hooks/useAnimatedClose";
 import {ScreenLayer} from "../overlays/ScreenLayer";
 import {IconButton} from "../../components/common/IconButton";
@@ -59,7 +60,7 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
   const result=useChatStore(state=>state.taskResult);
   const dialog=useOverlayStore(state=>state.dialog);
   const root=useRef<HTMLElement>(null);
-  const bar=useRef<HTMLElement>(null);
+  const moreRef=useRef<HTMLButtonElement>(null);
   // 归档是标记：主列表与进度都不算上它们，单独一页列出来并可还原。
   const archived=board[list].filter(row=>row.archived);
   const rows=board[list].filter(row=>!row.archived);
@@ -81,12 +82,6 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
   useEffect(()=>{root.current?.focus({preventScroll:true});},[]);
   // 收起行或切 tab 时行菜单跟着收：菜单不属于收起后的行。
   useEffect(()=>{if(!expanded)setRowMenu(undefined);},[expanded]);
-  useEffect(()=>{
-    if(!menu)return;
-    const away=(event:PointerEvent)=>{if(!bar.current?.contains(event.target as Node))setMenu(false);};
-    document.addEventListener("pointerdown",away);
-    return()=>document.removeEventListener("pointerdown",away);
-  },[menu]);
   useEffect(()=>{
     if(!pending||result?.requestId!==pending)return;
     setPending(undefined);setError(result.error);
@@ -143,7 +138,7 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
   const title=sub==="archive"?"已归档":sub==="manage"?"清单管理":"任务清单";
   return <>
     <ModalSheet open closing={closing} onClose={()=>{if(rowMenu){setRowMenu(undefined);return;}if(menu){setMenu(false);return;}if(!draft)requestClose();}} onEscape={dismissEscape} overlayClassName="task-overlay" className="task-panel" label={title} panelRef={root} tabIndex={-1}>
-      <header className="task-head" ref={bar}>
+      <header className="task-head">
         {sub&&<IconButton aria-label="返回清单" onClick={()=>setSub(undefined)}><Icon slot="ui.arrowLeft"/></IconButton>}
         <h2>{title}</h2>
         {sub==="archive"?<span className="task-count num">{archived.length}</span>
@@ -153,15 +148,15 @@ export function TaskPanel({sessionFile,board,close}:{sessionFile:string;board:Ta
           aria-label={running?"暂停自动推进":arming?"确认开始":"自动推进"}
           title={running?"暂停":arming?"再点一次开始":paused?"继续":"自动推进"}
           onClick={toggleRun}><Icon slot={running?"ui.pause":arming?"ui.toolOk":"ui.play"} size={18}/></IconButton>}
-        {!sub&&<IconButton aria-label="更多" aria-expanded={menu} onClick={()=>setMenu(!menu)}><Icon slot="ui.moreV"/></IconButton>}
+        {!sub&&<IconButton ref={moreRef} data-menu-anchor="true" aria-label="更多" aria-haspopup="menu" aria-expanded={menu} onClick={()=>setMenu(!menu)}><Icon slot="ui.moreV"/></IconButton>}
         <IconButton aria-label="关闭任务面板" onClick={close}><Icon slot="ui.x"/></IconButton>
-        {menu&&!sub&&<div className="task-menu">
-          <button aria-label="已归档" onClick={()=>{setMenu(false);setSub("archive");}}><Icon slot="ui.ports" size={16}/>已归档<span className="num">{archived.length}</span></button>
-          <div className="task-menu-sep"/>
-          <button onClick={()=>{setMenu(false);setSub("manage");}}><Icon slot="ui.doc" size={16}/>清单管理</button>
-          {(running||paused)&&<button className="danger" onClick={()=>{setMenu(false);save({kind:"cancel"});}}><Icon slot="ui.x" size={16}/>停止本次执行</button>}
-        </div>}
       </header>
+      <Popover open={menu&&!sub} onClose={()=>setMenu(false)} className="task-menu" label="更多操作" role="menu" id="task-header-menu" anchorRef={moreRef}>
+        <button aria-label="已归档" role="menuitem" onClick={()=>{setMenu(false);setSub("archive");}}><Icon slot="ui.ports" size={16}/>已归档<span className="num">{archived.length}</span></button>
+        <div className="task-menu-sep"/>
+        <button role="menuitem" onClick={()=>{setMenu(false);setSub("manage");}}><Icon slot="ui.doc" size={16}/>清单管理</button>
+        {(running||paused)&&<button role="menuitem" className="danger" onClick={()=>{setMenu(false);save({kind:"cancel"});}}><Icon slot="ui.x" size={16}/>停止本次执行</button>}
+      </Popover>
       {sub==="archive"?<fieldset disabled={locked} className="task-body"><TaskArchive rows={archived} restore={restore}/></fieldset>
       :sub==="manage"?<fieldset disabled={locked} className="task-body"><TaskManage board={board} importList={()=>save()} exportMarkdown={()=>send({type:"task-export",sessionFile,requestId:`export-${Date.now()}`})}/></fieldset>
       :<>

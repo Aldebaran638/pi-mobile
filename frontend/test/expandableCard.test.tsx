@@ -28,6 +28,15 @@ describe("ExpandableCardRow", () => {
     expect(screen.getByRole("button", {name: "展开 U123"})).toBeTruthy();
   });
 
+  test("状态胶囊可点：带无障碍名称并触发状态切换", () => {
+    const onStatus = vi.fn();
+    render(<ExpandableCardRow tone="active" id="U7" title="标题" statusAriaLabel="U7 状态：进行中，点按切换" onStatusClick={onStatus}
+      expanded={false} onToggle={() => {}}><p>详情</p></ExpandableCardRow>);
+    const pill = screen.getByRole("button", {name: "U7 状态：进行中，点按切换"});
+    fireEvent.click(pill);
+    expect(onStatus).toHaveBeenCalledTimes(1);
+  });
+
   test("展开按钮切换、菜单触发器带锚点与 aria 状态", () => {
     const onToggle = vi.fn();
     const onMenu = vi.fn();

@@ -98,7 +98,7 @@ test("one tree counts roots only and keeps import and audit out of the everyday 
   const message=vi.mocked(send).mock.calls[0]?.[0];
   if(message?.type!=="task-edit")throw new Error("missing edit");
   act(()=>useChatStore.setState({taskResult:{requestId:message.requestId}}));
-  fireEvent.click(button("更多"));fireEvent.click(button("清单管理"));
+  fireEvent.click(button("更多"));fireEvent.click(menuItem("清单管理"));
   expect(button("导入项目清单")).toBeTruthy();
   fireEvent.click(button("导出 Markdown"));
   expect(vi.mocked(send)).toHaveBeenCalledWith(expect.objectContaining({type:"task-export",sessionFile}));
@@ -117,7 +117,7 @@ test("an old task book is reference only: no approval, details under 清单管�
   // 历史任务书不再占用需求列表首屏，也不再提供任何批准入口。
   expect(screen.queryByText(/任务书 B12345/)).toBeNull();
   expect(screen.queryByText("批准并执行")).toBeNull();
-  fireEvent.click(button("更多"));fireEvent.click(button("清单管理"));
+  fireEvent.click(button("更多"));fireEvent.click(menuItem("清单管理"));
   fireEvent.click(screen.getByText(/历史任务书 · B12345 v1/));
   fireEvent.click(screen.getByText(/任务书 B12345 · v1/).closest("button")!);
   expect(screen.getByText(/如何核对：刷新后仍可继续/)).toBeTruthy();
@@ -133,7 +133,7 @@ test("a later version shows what changed against the previous one",()=>{
   const book={...historyBook,version:2,baseVersion:1,
     changes:[{field:"scope",kind:"added" as const,now:"新范围"},{field:"risks",kind:"removed" as const,was:"旧风险"}]};
   render(<TaskPanel {...props} board={{...board,book}}/>);
-  fireEvent.click(button("更多"));fireEvent.click(button("清单管理"));
+  fireEvent.click(button("更多"));fireEvent.click(menuItem("清单管理"));
   fireEvent.click(screen.getByText(/历史任务书 · B12345 v2/));
   fireEvent.click(screen.getByText(/任务书 B12345 · v2/).closest("button")!);
   expect(screen.getByText(/与 v1 相比 · 2 处变化/)).toBeTruthy();
@@ -166,7 +166,7 @@ test("归档的任务不再出现在主列表，但记录仍在",()=>{
   expect(document.body.textContent).toContain("在办");
 
   // 已归档页单独列出来，并按归档时的结果区分完成与部分完成。
-  fireEvent.click(button("更多"));fireEvent.click(button("已归档"));
+  fireEvent.click(button("更多"));fireEvent.click(menuItem("已归档"));
   expect(screen.getByText("旧任务A")).toBeTruthy();
   // 「已完成」也是 tab 名，所以只查归档行自己的结果标签。
   expect(document.querySelector(".task-arch-tag")?.textContent).toBe("已完成");
@@ -271,5 +271,21 @@ test("行内 ⋮ 菜单由底座 Popover 承载：点外面或 Esc 只收菜单�
     act(()=>{vi.advanceTimersByTime(220);});
     expect(document.querySelector(".menu-pop.task-row-menu")).toBeNull();
     expect(screen.getByRole("button",{name:"更多操作 T04"}).getAttribute("aria-expanded")).toBe("false");
+  } finally { vi.useRealTimers(); }
+});
+
+test("状态胶囊点按切换仍发状态变更，标题栏更多菜单也走 Popover",()=>{
+  vi.useFakeTimers();
+  try {
+    render(<TaskPanel {...props}/>);
+    fireEvent.click(screen.getByRole("button",{name:/T04 状态/}));
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({edit:{list:"project",change:{kind:"status",id:"T04",status:"done"}}}));
+    fireEvent.click(button("更多"));
+    expect(document.querySelector(".menu-pop.task-menu")?.getAttribute("role")).toBe("menu");
+    fireEvent.keyDown(document.body,{key:"Escape"});
+    expect(document.querySelector(".menu-pop.task-menu")?.classList.contains("closing")).toBe(true);
+    expect(document.querySelector(".task-panel")).toBeTruthy();
+    act(()=>{vi.advanceTimersByTime(220);});
+    expect(document.querySelector(".menu-pop.task-menu")).toBeNull();
   } finally { vi.useRealTimers(); }
 });
