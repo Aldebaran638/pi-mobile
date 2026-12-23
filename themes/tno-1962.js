@@ -116,6 +116,7 @@
 				],
 				ui: {
 					arrowLeft: '<polyline points="12,5 5,12 12,19"/><line x1="6" y1="12" x2="20" y2="12"/>',
+					arrowRight: '<polyline points="12,5 19,12 12,19"/><line x1="18" y1="12" x2="4" y2="12"/>',
 					arrowDown: '<polyline points="5,12 12,19 19,12"/><line x1="12" y1="4" x2="12" y2="18"/>',
 					moreV: '<rect x="10.4" y="4" width="3.2" height="3.2" fill="currentColor" stroke="none"/><rect x="10.4" y="10.4" width="3.2" height="3.2" fill="currentColor" stroke="none"/><rect x="10.4" y="16.8" width="3.2" height="3.2" fill="currentColor" stroke="none"/>',
 					attach: '<polyline points="18,10 10,18 6,14 15,5 20,10 11,19"/>',

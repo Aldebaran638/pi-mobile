@@ -18,8 +18,15 @@ test("a batch is answered together, with navigation and per-question draft kept"
   const submit=()=>screen.getByRole<HTMLButtonElement>("button",{name:"提交全部"});
   expect(submit().disabled).toBe(true);
   fireEvent.click(screen.getByRole("button",{name:"Narrow"}));
-  // 前后翻页是纯图标锚点（标签仍可读），把底栏宽度留给三个文字动作，窄屏不折行。
-  expect(screen.getByRole("button",{name:"上一题"}).classList.contains("icon-btn")).toBe(true);
+  // 前后翻页在顶部题号栏左右两侧（纯图标锚点，aria-label 可读）；底栏只剩统一的三个文字按钮。
+  const prev=screen.getByRole("button",{name:"上一题"});
+  expect(prev.classList.contains("icon-btn")).toBe(true);
+  expect(prev.closest(".batch-top")).toBeTruthy();
+  expect(screen.getByRole("button",{name:"下一题"}).closest(".batch-top")).toBeTruthy();
+  const actions=document.querySelector(".dialog-card > form .page-actions")!;
+  expect([...actions.querySelectorAll("button")].map(button=>button.textContent?.trim())).toEqual(["跳过这题","全部跳过","提交全部"]);
+  expect(actions.querySelector(".icon-btn")).toBeNull();
+  expect((screen.getByLabelText("补充回答") as HTMLInputElement).placeholder).toBe("或输入补充说明…");
   fireEvent.click(screen.getByRole("button",{name:"下一题"}));
   expect(screen.getByText("(2/2) Notes?")).toBeTruthy();
   expect(submit().disabled).toBe(true);

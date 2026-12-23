@@ -178,6 +178,7 @@
 			/* 18 个通用 UI 图标（含新版 themeDelete / toolOk / toolError / toolRunning） */
 			ui: {
 				arrowLeft: '<path d="M19 12 C14.5 11.6 9.5 11.8 5.4 12"/><path d="M11.2 6.2 C9 8.4 7.2 10.2 5.4 12 C7.2 13.8 9 15.6 11.2 17.8"/>',
+				arrowRight: '<path d="M5 12 C9.5 11.6 14.5 11.8 18.6 12"/><path d="M12.8 6.2 C15 8.4 16.8 10.2 18.6 12 C16.8 13.8 15 15.6 12.8 17.8"/>',
 				arrowDown: '<path d="M12 5 C11.6 9.5 11.8 14.2 12 18.6"/><path d="M6.2 12.8 C8.4 15 10.2 16.8 12 18.6 C13.8 16.8 15.6 15 17.8 12.8"/>',
 				moreV: '<path d="M12 3.8 L13.8 5.6 L12 7.4 L10.2 5.6 Z" fill="currentColor" stroke="none"/><path d="M12 10.2 L13.8 12 L12 13.8 L10.2 12 Z" fill="currentColor" stroke="none"/><path d="M12 16.6 L13.8 18.4 L12 20.2 L10.2 18.4 Z" fill="currentColor" stroke="none"/>',
 				attach: '<path d="m20.8 11.2-8.8 8.8a5.6 5.6 0 0 1-8-8l8.4-8.4a3.8 3.8 0 1 1 5.4 5.4l-8.2 8.2a1.9 1.9 0 0 1-2.7-2.7l7.8-7.8"/>',

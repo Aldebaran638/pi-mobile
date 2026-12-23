@@ -4,6 +4,7 @@ import {readFileSync} from "node:fs";
 import path from "node:path";
 import {beforeAll,describe,expect,test} from "vitest";
 import {bootTheme,themeEngine,validate} from "../src/theme/themeEngine";
+import {DEFAULT_THEME} from "../src/theme/defaultTheme";
 
 const themeDir=path.resolve(process.cwd(),"..","themes");
 const shipped=["emerald","amber","violet","tno-1962","tno-neural-1962","comic-atelier"];
@@ -50,6 +51,15 @@ describe("仓库内主题插件",()=>{
     themeEngine.use("no-such-theme");
     expect(themeEngine.getActive().id).toBe("deep-blue");
     expect(document.documentElement.dataset.themePlugin).toBe("deep-blue");
+  });
+  test("左右翻页图标成对存在且默认主题镜像对称",()=>{
+    const ui=DEFAULT_THEME.icons.ui as Record<string,string>;
+    expect(ui.arrowLeft).toContain("M19 12H5");
+    expect(ui.arrowRight).toContain("M5 12h14");
+    for(const id of shipped){
+      const plugin=load(id) as {icons?:{ui?:Record<string,string>}};
+      if(plugin.icons?.ui?.arrowLeft) expect(plugin.icons.ui.arrowRight,id).toBeTruthy();
+    }
   });
 });
 describe("过程块图标动效槽", () => {

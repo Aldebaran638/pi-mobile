@@ -100,7 +100,7 @@ export const DEFAULT_THEME = {
       "folder": "<path d=\"M3.5 7A1.5 1.5 0 0 1 5 5.5h4L11 8h8a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17V7z\"/>",
       "sidebar": "<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2\"/><path d=\"M9 5v14\"/>",
       "chat": "<path d=\"M4 5h16v11H9l-5 4z\"/>",
-      "arrowRight": "<path d=\"m9 6 6 6-6 6\"/>",
+      "arrowRight": "<path d=\"M5 12h14\"/><path d=\"m13 6 6 6-6 6\"/>",
       "ports": "<path d=\"M4 8h13m0 0-3-3m3 3-3 3M20 16H7m0 0 3-3m-3 3 3 3\"/>",
       "copy": "<rect x=\"8\" y=\"8\" width=\"12\" height=\"12\" rx=\"2\"/><path d=\"M16 8V4H4v12h4\"/>",
       "info": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 11v5.5\"/><circle cx=\"12\" cy=\"7.8\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/>",

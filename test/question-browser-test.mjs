@@ -95,7 +95,7 @@ const waitDialog = (page, step) => page.waitForSelector(".dialog-card", { timeou
 	throw error;
 });
 const clickText = (page, text) => page.evaluate(value => {
-	const button = [...document.querySelectorAll("button")].find(item => item.textContent?.trim() === value);
+	const button = [...document.querySelectorAll("button")].find(item => item.textContent?.trim() === value || item.getAttribute("aria-label") === value);
 	if (!button) throw new Error(`no button: ${value}`);
 	button.click();
 }, text);
