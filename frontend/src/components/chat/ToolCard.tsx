@@ -6,6 +6,7 @@ import {diffLines} from "../../domain/diff";
 import {Icon, type IconSlot} from "../common/Icon";
 import {Disclosure} from "../common/Disclosure";
 import {ChatAppCard,appMarkers} from "./ChatAppCard";
+import {DeferredBodyStatus,deferredSize,useDeferredBody} from "./DeferredBody";
 
 const CLIP=240;
 export function CollapsibleOutput({children}:{children:ReactNode}){
@@ -63,25 +64,38 @@ export function ToolCard({tool,sessionFile}:{tool:Tool;sessionFile?:string}){
   const status=running?"running":tool.status;
   const args=object(tool.args), command=text(args?.command), description=text(args?.description);
   const details=object(tool.details), diff=text(details?.diff);
+  const deferred=!!tool.bodyDeferred;
+  const {phase,load}=useDeferredBody(tool.historyId,sessionFile,deferred);
   // 工具结果里带了应用标记时，消息里出现的是一张卡片，而不是那行标记与整段路径。
   const apps=sessionFile?appMarkers(tool.output??""):[];
   const summary=command?command.replace(/\s+/g," "):description||text(args?.path)||text(args?.pattern)||text(args?.action);
   const icon=["read","edit","write","grep","find","ls","bash"].includes(tool.name)?tool.name:"default";
-  return <Disclosure className={`tool-exec ${status}${tool.parentToolCallId?" nested-tool":""}`} summary={<>
+  return <Disclosure className={`tool-exec ${status}${tool.parentToolCallId?" nested-tool":""}${deferred?" deferred":""}`}
+    onOpenChange={open=>{if(open&&deferred)void load();}} summary={<>
     <span ref={ref}><Icon slot={`tool.${icon}` as IconSlot} size={16} className={running&&tool.animate?"ic tool-motion":"ic"}/></span>
-    <span className="tool-label">{labels[tool.name]??tool.name}</span><span className="tool-args">{summary}</span><ToolStatus state={status}/>
+    <span className="tool-label">{labels[tool.name]??tool.name}</span><span className="tool-args">{summary}</span>
+    {deferred&&<span className="tool-size">{deferredSize(tool.deferredBytes)}</span>}
+    <ToolStatus state={status}/>
   </>}>
     {apps.map(app=><ChatAppCard key={`${app.name}-${app.hash}`} {...app} sessionFile={sessionFile!}/>)}
-    <CollapsibleOutput>{command&&<pre className="tool-cmd">{command}</pre>}{diff?<pre className="diff">{diffLines(diff).map((line,index)=><span key={index} data-diff={line.kind}>{line.text}{"\n"}</span>)}</pre>:<pre className="tool-out">{tool.output||(tool.status==="running"?"":"(无输出)")}</pre>}</CollapsibleOutput>
+    {deferred
+      ?<DeferredBodyStatus phase={phase} bytes={tool.deferredBytes} onRetry={()=>void load()}/>
+      :<CollapsibleOutput>{command&&<pre className="tool-cmd">{command}</pre>}{diff?<pre className="diff">{diffLines(diff).map((line,index)=><span key={index} data-diff={line.kind}>{line.text}{"\n"}</span>)}</pre>:<pre className="tool-out">{tool.output||(tool.status==="running"?"":"(无输出)")}</pre>}</CollapsibleOutput>}
   </Disclosure>;
 }
-export function BashCard({item}:{item:Extract<ChatItem,{kind:"bash"}>}){
+export function BashCard({item,sessionFile}:{item:Extract<ChatItem,{kind:"bash"}>;sessionFile?:string}){
   const ref=useRef<HTMLSpanElement>(null),rendered=useRef(item.status==="running");
   const running=useMinimumCycle(ref,item.status==="running",rendered.current);
   const status=running?"running":item.status;
-  return <Disclosure className={`tool-exec bash ${status}`} defaultOpen summary={<>
-    <span ref={ref}><Icon slot="tool.bash" size={16} className={running?"ic tool-motion":"ic"}/></span><span className="tool-label">{item.excluded?"!!":"!"}</span><span className="tool-args">{item.command}</span><ToolStatus state={status}/>
+  const deferred=!!item.bodyDeferred;
+  const {phase,load}=useDeferredBody(item.historyId,sessionFile,deferred);
+  return <Disclosure className={`tool-exec bash ${status}${deferred?" deferred":""}`} defaultOpen={!deferred}
+    onOpenChange={open=>{if(open&&deferred)void load();}} summary={<>
+    <span ref={ref}><Icon slot="tool.bash" size={16} className={running?"ic tool-motion":"ic"}/></span><span className="tool-label">{item.excluded?"!!":"!"}</span><span className="tool-args">{item.command}</span>
+    {deferred&&<span className="tool-size">{deferredSize(item.deferredBytes)}</span>}<ToolStatus state={status}/>
   </>}>
-    <CollapsibleOutput>{(item.command.includes("\n")||item.command.length>80)&&<pre className="tool-cmd">{item.command}</pre>}<pre className="tool-out">{item.output||(item.status==="running"?"":"(无输出)")}</pre>{item.truncated&&<small>输出已截断</small>}</CollapsibleOutput>
+    {deferred
+      ?<DeferredBodyStatus phase={phase} bytes={item.deferredBytes} onRetry={()=>void load()}/>
+      :<CollapsibleOutput>{(item.command.includes("\n")||item.command.length>80)&&<pre className="tool-cmd">{item.command}</pre>}<pre className="tool-out">{item.output||(item.status==="running"?"":"(无输出)")}</pre>{item.truncated&&<small>输出已截断</small>}</CollapsibleOutput>}
   </Disclosure>;
 }

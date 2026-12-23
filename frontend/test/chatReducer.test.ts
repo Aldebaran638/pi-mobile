@@ -28,11 +28,24 @@ test("replay and streaming settle to the same renderable parts and tool outcome"
   });
   expect(view(live)).toEqual(view(replay));
 });
-test("prepending deduplicates pages and hydration replaces the deferred slot",()=>{
+test("prepending deduplicates pages and large tool skeleton keeps pairing then hydrates in place",()=>{
   const [first,second,third]=history;
   if(!first||!second||!third)throw new Error("fixture");
-  const state=chatReducer(emptyChat(),{type:"snapshot",hello:hello([second,{...metadata(third.historyId),kind:"deferred",itemKind:"toolResult",bytes:30000}])});
+  const skeleton={...metadata(third.historyId),kind:"toolResult" as const,toolCallId:"x",toolName:"read",isError:false,bodyDeferred:true,deferredBytes:30000};
+  const state=chatReducer(emptyChat(),{type:"snapshot",hello:hello([second,skeleton])});
+  const large=state.items.find(item=>item.kind==="tool");
+  expect(large).toMatchObject({kind:"tool",toolCallId:"x",historyId:third.historyId,bodyDeferred:true,output:""});
   const older=chatReducer(state,{type:"older",history:[first,second]});
-  expect(older.items.map(x=>x.kind)).toEqual(["user","assistant","deferred"]);
-  expect(chatReducer(older,{type:"hydrate",item:third}).items.map(x=>x.kind)).toEqual(["user","assistant","tool"]);
+  expect(older.items.map(x=>x.kind)).toEqual(["user","assistant","tool"]);
+  // 大工具结果保留 toolCallId 配对，水合后还是同一个节点 id，不会换皮肤或丢配对。
+  const hydrated=chatReducer(older,{type:"hydrate",item:third});
+  expect(hydrated.items.map(x=>x.kind)).toEqual(["user","assistant","tool"]);
+  expect(hydrated.items.find(x=>x.kind==="tool")).toMatchObject({id:"tool:x",toolCallId:"x",output:"contents"});
+});
+test("large compaction skeleton uses the same summary kind without summary text until hydrate",()=>{
+  const item={...metadata("9"),kind:"compaction" as const,bodyDeferred:true,deferredBytes:83000,tokensBefore:12000};
+  const state=chatReducer(emptyChat(),{type:"snapshot",hello:hello([item])});
+  expect(state.items[0]).toMatchObject({kind:"compaction",summary:"",bodyDeferred:true,deferredBytes:83000});
+  const full={...metadata("9"),kind:"compaction" as const,summary:"长摘要",tokensBefore:12000};
+  expect(chatReducer(state,{type:"hydrate",item:full}).items[0]).toMatchObject({kind:"compaction",summary:"长摘要",tokensBefore:12000});
 });

@@ -2,7 +2,7 @@ import {type ChatItem,type Tool,toolId} from "./chatModel";
 type Assistant=Extract<ChatItem,{kind:"assistant"}>;
 type AssistantMeta={model?:string;provider?:string;usage?:unknown;stopReason?:string;errorMessage?:string};
 type TextPart={id:string;kind:"body"|"thinking";text:string;streaming:boolean;memory:string;enter?:"live";timestamp?:number;meta?:AssistantMeta};
-export type FlowNode=(Exclude<ChatItem,Assistant>|TextPart|{kind:"errors";id:string;errors:string[]})&{enter?:"live"};
+export type FlowNode=(Exclude<ChatItem,Assistant>|TextPart|{kind:"errors";id:string;errors:string[]}|{kind:"bodyDeferred";id:string;historyId:string;bytes?:number})&{enter?:"live"};
 export type Flow = {kind:"turn";id:string;nodes:FlowNode[];settled:boolean}|{kind:"level";id:string;node:FlowNode};
 export const isProcess=(item:FlowNode)=>item.kind==="tool"||item.kind==="thinking";
 
@@ -50,6 +50,11 @@ export function projectFlow(items:ChatItem[],streaming:boolean):Flow[]{
           target.nodes.push({kind:part.type==="thinking"?"thinking":"body",id:`${item.id}:${partKey}`,text:part.text,streaming:item.isStreaming,enter:item.enter,timestamp:item.timestamp,meta:{model:item.model,provider:item.provider,usage:item.usage,stopReason:item.stopReason,errorMessage:item.errorMessage},memory:`${item.timestamp??item.id}:${partKey}`});
         }
       }
+      if(item.bodyDeferred && item.historyId){
+        const prior=target.nodes.find(node=>node.kind==="bodyDeferred");
+        target.nodes=target.nodes.filter(node=>node.kind!=="bodyDeferred");
+        target.nodes.push({kind:"bodyDeferred",id:`${item.id}:body`,historyId:item.historyId,bytes:item.deferredBytes,enter:prior?.enter??item.enter});
+      }
       if(item.stopReason==="error"||item.stopReason==="aborted"){
         errors=[...errors,item.errorMessage??item.stopReason];
         // 错误是重建成同一个 id 的节点：保留已有标记，后续历史条目才不会抹掉首次的入场标记
@@ -68,7 +73,7 @@ export function projectFlow(items:ChatItem[],streaming:boolean):Flow[]{
     }else if(item.kind==="user"){
       if(turn&&continueTurn)turn.nodes.push(item);
       else{settle();turnOwner=item.id;output.push({kind:"level",id:item.id,node:item});}
-    }else if(item.kind==="compaction"||item.kind==="branch"||item.kind==="deferred"&&["compaction","branch"].includes(item.wire.itemKind)){
+    }else if(item.kind==="compaction"||item.kind==="branch"){
       settle();turnOwner=undefined;output.push({kind:"level",id:item.id,node:item});
     }else if(turn)turn.nodes.push(item);
     else output.push({kind:"level",id:item.id,node:item});

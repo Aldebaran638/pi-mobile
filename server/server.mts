@@ -43,6 +43,7 @@ import { AliasStore } from "./directory-aliases.mts";
 import { CONTAINER_TITLE, ContainerChat, containerFileSize, containerHistory, containerNameOf, containerPath, readContainerFile } from "./container-chat.mts";
 import { ContainerTerminal } from "./container-terminal.mts";
 import { bindSkillFilter, disabledSkills } from "./skill-session.mts";
+import { historyPage } from "./history-page.mts";
 
 configureModelNetwork();
 
@@ -664,7 +665,7 @@ function buildHistory(manager = sm) {
 				items.push({ kind: "compaction", summary: entry.summary ?? "", tokensBefore: entry.tokensBefore ?? 0, timestamp: ts });
 				break;
 			case "branch_summary":
-				items.push({ kind: "branch", summary: entry.summary ?? "", timestamp: ts });
+				items.push({ kind: "branch", summary: entry.summary ?? "", ...(typeof (entry as { tokensBefore?: number }).tokensBefore === "number" ? { tokensBefore: (entry as { tokensBefore?: number }).tokensBefore } : {}), timestamp: ts });
 				break;
 			case "custom": {
 				if (entry.customType !== "mobile-interrupted") break;
@@ -1009,47 +1010,6 @@ function historyVersion(items: unknown[], manager = sm): { count: number; tailId
 	const branch = manager?.getBranch();
 	const tailId = branch && branch.length ? (branch[branch.length - 1].id ?? null) : null;
 	return { count: items.length, tailId };
-}
-
-const HISTORY_PAGE_ITEMS = 40;
-const HISTORY_PAGE_BYTES = 192 * 1024;
-const HISTORY_INLINE_BYTES = 24 * 1024;
-
-// Item IDs are session-log entry IDs, so appending a new turn does not move the cursor.
-function historyPage(history: any[], sessionFile: string | undefined, before?: string) {
-	const end = before ? history.findIndex(item => item.historyId === before) : history.length;
-	if (end < 0) throw new Error("history cursor no longer exists");
-	const page: any[] = [];
-	let size = 0;
-	let start = end;
-	while (start > 0 && page.length < HISTORY_PAGE_ITEMS) {
-		const item = history[start - 1];
-		const bytes = Buffer.byteLength(JSON.stringify(item));
-		// 大项: 保留 kind + 关键字段, 前端先渲染折叠卡片, 展开时才拉完整正文。
-		const wireItem = bytes > HISTORY_INLINE_BYTES ? {
-			kind: "deferred", historyId: item.historyId, timestamp: item.timestamp,
-			itemKind: item.kind, toolName: item.toolName, bytes,
-			...(({
-				compaction: { summary: item.summary ?? "", tokensBefore: item.tokensBefore ?? 0 },
-				branch: { summary: item.summary ?? "" },
-				user: { text: item.text ?? "" },
-				assistant: { model: item.model, provider: item.provider, parts: (item.parts || []).slice(0, 2) },
-				toolResult: { toolName: item.toolName, text: (item.text || "").slice(0, 200) },
-				bash: { command: item.command ?? "", exitCode: item.exitCode },
-				system: { tone: item.tone, text: item.text ?? "" },
-				custom: { customType: item.customType, text: (item.text || "").slice(0, 200) },
-			} as Record<string, object>)[item.kind] || {}),
-		} : item;
-		const wireBytes = bytes > HISTORY_INLINE_BYTES ? Buffer.byteLength(JSON.stringify(wireItem)) : bytes;
-		if (page.length && size + wireBytes > HISTORY_PAGE_BYTES) break;
-		page.unshift(wireItem);
-		size += wireBytes;
-		start--;
-	}
-	return {
-		history: page,
-		historyPage: { sessionFile, before: start > 0 ? history[start].historyId : null, total: history.length },
-	};
 }
 
 function sendHistoryJson(req: http.IncomingMessage, res: http.ServerResponse, value: unknown) {

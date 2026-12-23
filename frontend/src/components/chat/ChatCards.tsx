@@ -1,8 +1,6 @@
 import {useEffect,useState} from "react";
 import type {ChatItem,SkillUse} from "../../domain/chatModel";
 import {splitUploadNotes} from "../../domain/chatModel";
-import {api} from "../../store/runtime";
-import {updateChat} from "../../store/receive";
 import {requestPanel,useChatStore} from "../../store/stores";
 import {FileLink, ImageButton, MarkdownView} from "./MarkdownView";
 import {Icon} from "../common/Icon";
@@ -11,6 +9,7 @@ import {IconButton} from "../../components/common/IconButton";
 import {ModalSheet} from "../overlays/ModalSheet";
 import "./task-notices.css";
 import {Disclosure} from "../common/Disclosure";
+import {DeferredBodyStatus, deferredSize, LoadBodyButton, useDeferredBody} from "./DeferredBody";
 
 /** A referenced Skill: the chip carries the name, the overlay carries the body it injected. */
 function SkillChip({skill}:{skill:SkillUse}){
@@ -42,9 +41,11 @@ export function UserMessage({item,sessionFile,pending}:{item:Extract<ChatItem,{k
     {!!item.skills?.length&&<div className="skill-chips">
       {item.skills.map(skill=><SkillChip key={skill.location} skill={skill}/>)}
     </div>}
-    {data.text&&<div className="user-text">{data.text}</div>}
+    {item.bodyDeferred
+      ?<LoadBodyButton historyId={item.historyId} sessionFile={sessionFile} bytes={item.deferredBytes} label="完整消息"/>
+      :data.text&&<div className="user-text">{data.text}</div>}
     {item.images.map((image,i)=><ImageButton key={i} src={`data:${/^image\/(png|jpeg|gif|webp|avif|bmp)$/i.test(image.mimeType)?image.mimeType:"image/png"};base64,${image.data}`} alt={`附件图片 ${i+1}`}/>)}
-    {data.files.map((file,i)=><FileLink key={i} path={`uploads/${file}`} sessionFile={sessionFile}>{file}</FileLink>)}
+    {!item.bodyDeferred&&data.files.map((file,i)=><FileLink key={i} path={`uploads/${file}`} sessionFile={sessionFile}>{file}</FileLink>)}
   </article>;
 }
 export function ThinkingBlock({text,streaming,memory,sessionFile}:{text:string;streaming:boolean;memory:string;sessionFile:string}){
@@ -56,9 +57,18 @@ export function ThinkingBlock({text,streaming,memory,sessionFile}:{text:string;s
     <div className="thinking-body">{text}</div>
   </Disclosure>;
 }
-export function SummaryCard({branch,summary,tokens,sessionFile}:{branch:boolean;summary:string;tokens?:number;sessionFile:string}){
-  return <Disclosure className="compaction-card" summary={<><Icon slot="compact" size={16}/><span className="cc-label">{branch?"分支摘要":"上下文压缩"}</span>{tokens?<span className="cc-meta">{tokens>=1000?`${(tokens/1000).toFixed(1)}k`:tokens} tokens</span>:null}</>}>
-    <div className="cc-body"><MarkdownView source={summary} sessionFile={sessionFile} summary/></div>
+export function SummaryCard({branch,summary,tokens,sessionFile,historyId,bodyDeferred,deferredBytes}:{
+  branch:boolean;summary:string;tokens?:number;sessionFile:string;historyId?:string;bodyDeferred?:boolean;deferredBytes?:number;
+}){
+  const {phase,load}=useDeferredBody(historyId,sessionFile,bodyDeferred);
+  return <Disclosure className="compaction-card" onOpenChange={open=>{if(open&&bodyDeferred)void load();}} summary={<>
+    <Icon slot="compact" size={16}/><span className="cc-label">{branch?"分支摘要":"上下文压缩"}</span>
+    {tokens?<span className="cc-meta">{tokens>=1000?`${(tokens/1000).toFixed(1)}k`:tokens} tokens</span>:null}
+    {bodyDeferred&&<span className="cc-meta">{deferredSize(deferredBytes)}</span>}
+  </>}>
+    <div className="cc-body">{bodyDeferred
+      ?<DeferredBodyStatus phase={phase} bytes={deferredBytes} onRetry={()=>void load()}/>
+      :<MarkdownView source={summary} sessionFile={sessionFile} summary/>}</div>
   </Disclosure>;
 }
 // Every custom message must be recognisable: named, folded when long, never a bare wall of text.
@@ -104,13 +114,22 @@ function ReminderCard({item,sessionFile}:{item:Extract<ChatItem,{kind:"custom"}>
     <div className="tu-body"><MarkdownView source={item.text} sessionFile={sessionFile}/></div>
   </Disclosure>;
 }
+const customTone=(customType:string)=>"mobile-update"===customType||"user-question-answered"===customType?"ok":"mobile-interrupted"===customType?"warn":"neutral";
 function FoldedCustom({item,sessionFile,label}:{item:Extract<ChatItem,{kind:"custom"}>;sessionFile:string;label:string}){
   const preview=item.text.split("\n").find(line=>line.trim())?.slice(0,80)??"";
-  return <Disclosure className="custom-fold" summary={<><Icon slot="ui.toolOk" size={15}/><span>{label}</span><small>{preview}</small></>}>
-    <div className="tu-body"><MarkdownView source={item.text} sessionFile={sessionFile}/></div>
+  const {phase,load}=useDeferredBody(item.historyId,sessionFile,item.bodyDeferred);
+  return <Disclosure className={`custom-fold tone-${customTone(item.customType)}`} onOpenChange={open=>{if(open&&item.bodyDeferred)void load();}} summary={<>
+    <Icon slot="ui.toolOk" size={15}/><span>{label}</span>
+    {item.bodyDeferred?<span className="deferred-size">{deferredSize(item.deferredBytes)}</span>:<small>{preview}</small>}
+  </>}>
+    <div className="tu-body">{item.bodyDeferred
+      ?<DeferredBodyStatus phase={phase} bytes={item.deferredBytes} onRetry={()=>void load()}/>
+      :<MarkdownView source={item.text} sessionFile={sessionFile}/>}</div>
   </Disclosure>;
 }
 export function CustomCard({item,sessionFile}:{item:Extract<ChatItem,{kind:"custom"}>;sessionFile:string}){
+  const label=CUSTOM_LABELS[item.customType]??`扩展消息 · ${item.customType}`;
+  if(item.bodyDeferred)return <FoldedCustom item={item} sessionFile={sessionFile} label={label}/>;
   if(item.customType==="approved-plan")return <div className="sys"><Icon slot="ui.toolOk" size={15}/>已批准执行</div>;
   if(item.customType==="proposed-plan"||item.customType==="collaboration-question")return <Disclosure className="plan-card" defaultOpen={item.customType==="collaboration-question"} summary={<><Icon slot="ui.planOff" size={16}/>{item.customType==="proposed-plan"?"提出的计划":"协作问答"}</>}>
     <MarkdownView source={item.text} sessionFile={sessionFile}/>
@@ -120,39 +139,19 @@ export function CustomCard({item,sessionFile}:{item:Extract<ChatItem,{kind:"cust
   </Disclosure>;
   if(item.customType==="mobile-checklist")return <TaskUpdateCard item={item} sessionFile={sessionFile}/>;
   if(item.customType==="mobile-reminder")return <ReminderCard item={item} sessionFile={sessionFile}/>;
-  const label=CUSTOM_LABELS[item.customType]??`扩展消息 · ${item.customType}`;
   const long=item.text.length>320||item.text.split("\n").length>6;
   if(long)return <FoldedCustom item={item} sessionFile={sessionFile} label={label}/>;
-  return <article className="custom-msg" aria-label={label}>
+  return <article className="custom-msg" aria-label={label} data-tone={customTone(item.customType)}>
     <div className="custom-msg-label"><StatusDot tone="muted"/><span>{label}</span></div>
     <div className="custom-msg-body"><MarkdownView source={item.text} sessionFile={sessionFile}/></div>
   </article>;
-}
-export function DeferredCard({item,sessionFile}:{item:Extract<ChatItem,{kind:"deferred"}>;sessionFile:string}){
-  const [phase,setPhase]=useState<"idle"|"loading"|"error">("idle");
-  const load=async()=>{
-    if(phase==="loading"||!item.historyId)return;
-    setPhase("loading");
-    try{const data=await api.historyItem(sessionFile,item.historyId);if(useChatStore.getState().session?.sessionFile===sessionFile)updateChat({type:"hydrate",item:data.item});}
-    catch{setPhase("error");}
-  };
-  const wire=item.wire;
-  const label=({compaction:"上下文压缩",branch:"分支摘要",user:"用户消息",assistant:"助手回复",toolResult:"工具输出",bash:"指令输出",custom:"扩展消息",system:"状态"} as Record<string,string>)[wire.itemKind]??"历史条目";
-  return <Disclosure className="deferred-card" onOpenChange={open=>{if(open&&phase==="idle")void load();}} summary={<>
-    <Icon slot="ui.doc" size={15}/><span className="dc-title">{label}</span>
-    {wire.toolName&&<span className="dc-sub">{wire.toolName}</span>}
-    <span className="dc-meta">{(wire.bytes/1024).toFixed(1)} KB</span>
-    <Icon slot="ui.arrowDown" size={14} className="chev"/>
-  </>}>
-    <div className="dc-body" role="status">{phase==="loading"?<><span className="load-dot"/> 正在加载…</>:phase==="error"?<button className="expand-btn" onClick={()=>void load()}>加载失败，重试</button>:"等待加载"}</div>
-  </Disclosure>;
 }
 export function RetryCard({errors,attempt,maxAttempts}:{errors:string[];attempt?:number;maxAttempts?:number}){
   const groups:{text:string;count:number}[]=[];
   for(const error of errors){const prev=groups.at(-1);if(prev?.text===error)prev.count++;else groups.push({text:error,count:1});}
   // 单一子节点：外层 .flow-node 是 grid，Fragment 会让明细与红色错误各占一行，
   // 第二行高度不受 0fr→1fr 控制，入场时会硬蹦出来。
-  return <div className="retry-card">
+  return <div className="retry-card" data-tone={attempt?"warn":"err"}>
     <Disclosure className="retry-wrap" defaultOpen summary={<><Icon slot="ui.toolError" size={14}/><span className="rw-title">{attempt?`自动重试 ${attempt}/${maxAttempts}`:`异常记录 ${errors.length} 条`}</span><Icon slot="ui.arrowDown" size={14} className="chev"/></>}>
       <ol>{groups.map((g,i)=><li key={i}>{g.text}{g.count>1?` ×${g.count}`:""}</li>)}</ol>
     </Disclosure>

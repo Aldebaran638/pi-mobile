@@ -134,8 +134,8 @@ export function chatReducer(chat:Chat,action:ChatAction):Chat {
       return {...chat,items:[...older.items.filter(item=>!ids.has(item.id)),...chat.items]};
     }
     case "hydrate":{
-      const target=`history:${action.item.historyId}`;
-      return {...chat,items:chat.items.flatMap(item=>item.id===target?historyToItems(action.item):[item])};
+      const hydrated=historyToItems(action.item);
+      return {...chat,items:chat.items.flatMap(item=>item.historyId===action.item.historyId?hydrated:[item])};
     }
     case "event":return onEvent(chat,action.event);
     case "bash":return onBash(chat,action.frame);

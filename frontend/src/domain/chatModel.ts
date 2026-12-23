@@ -3,7 +3,7 @@ import type { HistoryItem, Image, WirePart } from "./protocol";
 export type Part = WirePart;
 // enter:"live" 只由实时路径（WS event / bash / notice）标记；snapshot、older、hydrate 造出的项不带，
 // 组件据此只让真正新到的内容播入场动画，刷新与切会话不会满屏重播。
-interface Item {id:string; timestamp?:number; historyId?:string; enter?:"live"}
+interface Item {id:string; timestamp?:number; historyId?:string; enter?:"live"; bodyDeferred?:boolean; deferredBytes?:number}
 export type ChatItem = Item & (
   | {kind:"user";text:string;images:Image[];skills?:SkillUse[];raw?:string}
   | {kind:"assistant";parts:Part[];isStreaming:boolean;stopReason?:string;errorMessage?:string;model?:string;provider?:string;usage?:unknown}
@@ -12,7 +12,6 @@ export type ChatItem = Item & (
   | {kind:"compaction"|"branch";summary:string;tokensBefore?:number}
   | {kind:"custom";customType:string;text:string}
   | {kind:"system";tone:string;text:string}
-  | {kind:"deferred";wire:Extract<HistoryItem,{kind:"deferred"}>}
 );
 export type Tool = Extract<ChatItem,{kind:"tool"}>;
 // 排队消息：服务端尽量给结构化条目（带附件），旧服务端只给纯字符串，两种都要吃。
@@ -100,20 +99,37 @@ export function parseSkills(value:string):{text:string;skills:SkillUse[]} {
     .trim();
   return {text,skills};
 }
+function legacyDeferredItems(item:Extract<HistoryItem,{kind:"deferred"}>,base:Item):ChatItem[] {
+  const kind=item.itemKind;
+  if(kind==="compaction"||kind==="branch")return [{...base,kind,summary:item.summary??"",tokensBefore:item.tokensBefore}];
+  if(kind==="user")return [{...base,kind:"user",text:item.text??"",images:[]}];
+  if(kind==="system")return [{...base,kind:"system",tone:item.tone??"info",text:item.text??""}];
+  const common={...base,bodyDeferred:true,deferredBytes:item.bytes};
+  if(kind==="assistant")return [{...common,kind:"assistant",parts:item.parts??[],isStreaming:false,model:item.model,provider:item.provider}];
+  if(kind==="toolResult")return [{...common,kind:"tool",name:item.toolName??"工具",toolCallId:"",args:undefined,output:"",status:"ok",animate:false}];
+  if(kind==="bash")return [{...common,kind:"bash",command:item.command??"",output:"",exitCode:item.exitCode,excluded:false,status:typeof item.exitCode==="number"&&item.exitCode!==0?"error":"ok"}];
+  if(kind==="custom")return [{...common,kind:"custom",customType:item.customType??"custom",text:""}];
+  return [{...common,kind:"system",tone:"info",text:item.text??"历史条目"}];
+}
 export function historyToItems(item:HistoryItem):ChatItem[] {
   const {historyId,timestamp}=item;
   const stamp=item.kind==="assistant"?(item.messageTimestamp??Date.parse(timestamp)):Date.parse(timestamp);
-  const base={id:`history:${historyId}`,historyId,timestamp:Number.isFinite(stamp)?stamp:undefined};
+  const base:Item={id:`history:${historyId}`,historyId,timestamp:Number.isFinite(stamp)?stamp:undefined,
+    ...(item.bodyDeferred===true?{bodyDeferred:true}:{}),...(item.deferredBytes!==undefined?{deferredBytes:item.deferredBytes}:{})};
   switch(item.kind){
-    case "deferred":return [{...base,kind:"deferred",wire:item}];
-    case "assistant":return [{...base,kind:"assistant",parts:item.parts.map((part, i)=>({...part,contentIndex:part.contentIndex ?? i})),isStreaming:false,stopReason:item.stopReason,errorMessage:item.errorMessage,model:item.model,provider:item.provider,usage:item.usage}];
-    case "toolResult":return [{...base,id:toolId(item.toolCallId),kind:"tool",name:item.toolName,args:undefined,toolCallId:item.toolCallId,output:item.text,details:item.details,status:item.isError?"error":"ok",animate:false}];
+    case "deferred":return legacyDeferredItems(item,base);
+    case "assistant":return [{...base,kind:"assistant",parts:item.parts.map((part,i)=>({...part,contentIndex:part.contentIndex ?? i})),isStreaming:false,stopReason:item.stopReason,errorMessage:item.errorMessage,model:item.model,provider:item.provider,usage:item.usage}];
+    case "toolResult":return [{...base,id:toolId(item.toolCallId),kind:"tool",name:item.toolName,args:undefined,toolCallId:item.toolCallId,output:item.text??"",details:item.details,status:item.isError?"error":"ok",animate:false}];
     case "user":{
-      const parsed=parseSkills(item.text);
+      const textValue=item.text??"";
+      const parsed=parseSkills(textValue);
       return [{...base,kind:"user",text:parsed.text,images:item.images??[],
-        ...(parsed.skills.length>0?{skills:parsed.skills}:{}),raw:item.text}];
+        ...(parsed.skills.length>0?{skills:parsed.skills}:{}),raw:textValue}];
     }
-    case "bash":return [{...base,kind:"bash",command:item.command,output:item.output,exitCode:item.exitCode,excluded:!!item.excluded,status:item.cancelled || typeof item.exitCode==="number"&&item.exitCode!==0?"error":"ok",cancelled:item.cancelled,truncated:item.truncated}];
-    default:return [{...item,...base}];
+    case "bash":return [{...base,kind:"bash",command:item.command,output:item.output??"",exitCode:item.exitCode,excluded:!!item.excluded,status:item.cancelled || typeof item.exitCode==="number"&&item.exitCode!==0?"error":"ok",cancelled:item.cancelled,truncated:item.truncated}];
+    case "compaction":return [{...base,kind:"compaction",summary:item.summary??"",tokensBefore:item.tokensBefore}];
+    case "branch":return [{...base,kind:"branch",summary:item.summary??"",tokensBefore:item.tokensBefore}];
+    case "custom":return [{...base,kind:"custom",customType:item.customType,text:item.text??""}];
+    case "system":return [{...base,kind:"system",tone:item.tone,text:item.text??""}];
   }
 }

@@ -4,7 +4,8 @@ import type {Chat} from "../../domain/chatModel";
 import {MarkdownView} from "./MarkdownView";
 import {ProcessBox} from "./ProcessBox";
 import {BashCard,ToolCard} from "./ToolCard";
-import {CustomCard,DeferredCard,RetryCard,SummaryCard,ThinkingBlock,UserMessage} from "./ChatCards";
+import {CustomCard,RetryCard,SummaryCard,ThinkingBlock,UserMessage} from "./ChatCards";
+import {LoadBodyButton} from "./DeferredBody";
 import {MessageActions} from "./MessageActions";
 import {useChatStore} from "../../store/stores";
 
@@ -18,12 +19,14 @@ function Node({item,sessionFile,retry,retryFrom,pendingUser,deliveries}:{item:Fl
     case "user":return <UserMessage item={item} sessionFile={sessionFile} pending={!!pendingUser&&item.historyId===pendingUser}/>;
     case "thinking":return <ThinkingBlock {...item} sessionFile={sessionFile}/>;
     case "tool":return <ToolCard tool={item} sessionFile={sessionFile}/>;
-    case "bash":return <BashCard item={item}/>;
-    case "compaction":case "branch":return <SummaryCard branch={item.kind==="branch"} summary={item.summary} tokens={item.tokensBefore} sessionFile={sessionFile}/>;
+    case "bash":return <BashCard item={item} sessionFile={sessionFile}/>;
+    case "compaction":case "branch":return <SummaryCard branch={item.kind==="branch"} summary={item.summary} tokens={item.tokensBefore} sessionFile={sessionFile} historyId={item.historyId} bodyDeferred={item.bodyDeferred} deferredBytes={item.deferredBytes}/>;
     case "custom":return <CustomCard item={item} sessionFile={sessionFile}/>;
-    case "deferred":return <DeferredCard item={item} sessionFile={sessionFile}/>;
+    case "bodyDeferred":return <LoadBodyButton historyId={item.historyId} sessionFile={sessionFile} bytes={item.bytes} label="回复正文"/>;
     case "errors":return <RetryCard errors={item.errors} {...retry}/>;
-    case "system":return <div className={`sys ${item.tone}`} role="status">{item.tone==="terminal"?<pre>{item.text}</pre>:item.text}</div>;
+    case "system":return <div className={`sys ${item.tone}`} data-tone={item.tone==="warn"?"warn":item.tone==="error"?"err":"neutral"} role="status">
+      {item.bodyDeferred?<LoadBodyButton historyId={item.historyId} sessionFile={sessionFile} bytes={item.deferredBytes} label="系统内容"/>:item.tone==="terminal"?<pre>{item.text}</pre>:item.text}
+    </div>;
   }
 }
 // 一轮里用户真正输入的文字；用户消息本身可能是 level 行，所以要跨行记住上一条。

@@ -22,16 +22,16 @@ export const partSchema = z.union([
   z.object({type:z.literal("toolCall"),toolCallId:str,toolName:str,args:z.unknown(),parentToolCallId:str.optional(),contentIndex:num.optional()}),
 ]);
 export type WirePart = z.infer<typeof partSchema>;
-const base = {historyId:str,timestamp:str};
+const base = {historyId:str,timestamp:str,bodyDeferred:bool.optional(),deferredBytes:num.optional()};
 export const historyItemSchema = z.discriminatedUnion("kind", [
-  z.object({...base,kind:z.literal("user"),text:str,images:z.array(imageSchema).optional()}),
+  z.object({...base,kind:z.literal("user"),text:str.optional(),images:z.array(imageSchema).optional()}),
   z.object({...base,kind:z.literal("assistant"),parts:z.array(partSchema),messageTimestamp:num.optional(),model:str.optional(),provider:str.optional(),usage:z.unknown().optional(),stopReason:str.optional(),errorMessage:str.optional()}),
-  z.object({...base,kind:z.literal("toolResult"),toolCallId:str,toolName:str,text:str,isError:bool,details:z.unknown().optional()}),
-  z.object({...base,kind:z.literal("bash"),command:str,output:str,exitCode:num.nullish(),cancelled:bool.optional(),excluded:bool.optional(),truncated:bool.optional()}),
-  z.object({...base,kind:z.literal("compaction"),summary:str,tokensBefore:num}),
-  z.object({...base,kind:z.literal("branch"),summary:str}),
-  z.object({...base,kind:z.literal("custom"),customType:str,text:str}),
-  z.object({...base,kind:z.literal("system"),tone:str,text:str,label:str.optional()}),
+  z.object({...base,kind:z.literal("toolResult"),toolCallId:str,toolName:str,text:str.optional(),isError:bool,details:z.unknown().optional()}),
+  z.object({...base,kind:z.literal("bash"),command:str,output:str.optional(),exitCode:num.nullish(),cancelled:bool.optional(),excluded:bool.optional(),truncated:bool.optional()}),
+  z.object({...base,kind:z.literal("compaction"),summary:str.optional(),tokensBefore:num}),
+  z.object({...base,kind:z.literal("branch"),summary:str.optional(),tokensBefore:num.optional()}),
+  z.object({...base,kind:z.literal("custom"),customType:str,text:str.optional()}),
+  z.object({...base,kind:z.literal("system"),tone:str,text:str.optional(),label:str.optional()}),
   z.object({...base,kind:z.literal("deferred"),itemKind:str,bytes:num,toolName:str.optional(),text:str.optional(),summary:str.optional(),tokensBefore:num.optional(),customType:str.optional(),parts:z.array(partSchema).optional(),command:str.optional(),exitCode:num.nullish(),tone:str.optional(),model:str.optional(),provider:str.optional()}),
 ]);
 export type HistoryItem = z.infer<typeof historyItemSchema>;

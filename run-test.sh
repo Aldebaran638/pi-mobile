@@ -146,6 +146,8 @@ node --experimental-strip-types test/prompt-layers-test.mts
 LAYERS=$?
 node --experimental-strip-types test/prompt-history-test.mts
 HISTORY=$?
+node --experimental-strip-types test/history-wire-test.mts
+HISTORYWIRE=$?
 node --experimental-strip-types test/prompt-runtime-test.mts
 PRUNTIME=$?
 node --experimental-strip-types test/session-tools-test.mts
@@ -435,6 +437,7 @@ echo "sources:    $([ $SOURCES -eq 0 ] && echo PASS || echo "FAIL (exit $SOURCES
 echo "settings:   $([ $SETTINGS -eq 0 ] && echo PASS || echo "FAIL (exit $SETTINGS)")"
 echo "layers:     $([ $LAYERS -eq 0 ] && echo PASS || echo "FAIL (exit $LAYERS)")"
 echo "history:    $([ $HISTORY -eq 0 ] && echo PASS || echo "FAIL (exit $HISTORY)")"
+echo "history-wire:$([ $HISTORYWIRE -eq 0 ] && echo " PASS" || echo " FAIL (exit $HISTORYWIRE)")"
 echo "runtime:    $([ $PRUNTIME -eq 0 ] && echo PASS || echo "FAIL (exit $PRUNTIME)")"
 echo "tools:      $([ $STOOLS -eq 0 ] && echo PASS || echo "FAIL (exit $STOOLS)")"
 echo "events:     $([ $SEVENTS -eq 0 ] && echo PASS || echo "FAIL (exit $SEVENTS)")"
@@ -531,6 +534,7 @@ SUITE_STAGES=(
 	"settings ${SETTINGS:-0}"
 	"layers ${LAYERS:-0}"
 	"history ${HISTORY:-0}"
+	"history-wire ${HISTORYWIRE:-0}"
 	"runtime ${PRUNTIME:-0}"
 	"tools ${STOOLS:-0}"
 	"events ${SEVENTS:-0}"
