@@ -27,8 +27,8 @@ import { deleteToolFeedback, readToolFeedback, setToolFeedbackEnabled, setToolFe
 import { consumeAppTicket, issueAppTicket } from "./task-app-ticket.mts";
 import { listAppVersions, readAppMeta, revertTaskApp } from "./task-app.mts";
 import { qwenUsage } from "./qwen-usage.mts";
-import { OpenCodeGoError, opencodeGoSnapshot } from "./opencode-go.mts";
 import { aiUsageQuery } from "./ai-usage-query.mts";
+import { beginCockpitRefresh, finishCockpitRefresh, readCachedOpenCodeSnapshot, readQuotaView, recordCockpitSnapshot, refreshOpenCodeQuota } from "./quota-observe.mts";
 import { sessionInspection } from "./request-wiring.mts";
 import type { Trace as importedTrace } from "./session-events.mts";
 import { labSettings } from "./lab-config.mts";
@@ -199,7 +199,7 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 	}
 	const login = req.method === "POST" && url.pathname === "/api/apps/cockpit/login";
 	const write = login || req.method === "POST" && url.pathname === "/api/apps/cockpit/change";
-	if ((!write && req.method !== "GET" && !(req.method === "POST" && (url.pathname === "/api/apps/aiusage/backfill" || url.pathname === "/api/apps/network" || url.pathname === "/api/apps/prompts" || url.pathname === "/api/apps/tools" || url.pathname === "/api/apps/skills" || url.pathname === "/api/apps/ideas/file" || url.pathname === "/api/apps/feedback" || url.pathname === "/api/apps/task-app/ticket" || url.pathname === "/api/apps/task-app/revert" || url.pathname === "/api/apps/chat-app/ticket"))) || (url.search && url.pathname !== "/api/apps/aiusage" && url.pathname !== "/api/apps/prompts" && url.pathname !== "/api/apps/network" && url.pathname !== "/api/apps/tools" && url.pathname !== "/api/apps/skills" && url.pathname !== "/api/apps/ideas/file" && url.pathname !== "/api/apps/feedback" && url.pathname !== "/api/apps/task-app" && url.pathname !== "/api/apps/task-app/versions" && url.pathname !== "/api/apps/chat-app")) return { code: 400, body: { error: "请求不支持" } };
+	if ((!write && req.method !== "GET" && !(req.method === "POST" && (url.pathname === "/api/apps/aiusage/backfill" || url.pathname === "/api/apps/quota/refresh" || url.pathname === "/api/apps/network" || url.pathname === "/api/apps/prompts" || url.pathname === "/api/apps/tools" || url.pathname === "/api/apps/skills" || url.pathname === "/api/apps/ideas/file" || url.pathname === "/api/apps/feedback" || url.pathname === "/api/apps/task-app/ticket" || url.pathname === "/api/apps/task-app/revert" || url.pathname === "/api/apps/chat-app/ticket"))) || (url.search && url.pathname !== "/api/apps/aiusage" && url.pathname !== "/api/apps/prompts" && url.pathname !== "/api/apps/network" && url.pathname !== "/api/apps/tools" && url.pathname !== "/api/apps/skills" && url.pathname !== "/api/apps/ideas/file" && url.pathname !== "/api/apps/feedback" && url.pathname !== "/api/apps/task-app" && url.pathname !== "/api/apps/task-app/versions" && url.pathname !== "/api/apps/chat-app")) return { code: 400, body: { error: "请求不支持" } };
 	const apps = enabledApps(mode, grantPath);
 	if (url.pathname === "/api/apps") return { code: 200, body: { apps } };
 	if (url.pathname === "/api/apps/network") {
@@ -473,11 +473,23 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 	if (url.pathname === "/api/apps/opencode-go") {
 		if (mode !== "authenticated") return { code: 401, body: { error: "需要鉴权" } };
 		if (!apps.includes("opencode-go")) return { code: 404, body: { error: "应用不可用" } };
-		try {
-			return { code: 200, body: await opencodeGoSnapshot() };
-		} catch (error) {
-			return { code: error instanceof OpenCodeGoError ? error.status : 502, body: { error: error instanceof Error ? error.message : "无法读取 OpenCode 额度" } };
-		}
+		// Default read is the local observation cache: opening a page never calls the upstream quota API.
+		return { code: 200, body: readCachedOpenCodeSnapshot() };
+	}
+	if (url.pathname === "/api/apps/quota") {
+		if (mode !== "authenticated") return { code: 401, body: { error: "需要鉴权" } };
+		if (!apps.includes("qwen")) return { code: 404, body: { error: "应用不可用" } };
+		if (req.method !== "GET") return { code: 405, body: { error: "只支持读取" } };
+		return { code: 200, body: readQuotaView() };
+	}
+	if (url.pathname === "/api/apps/quota/refresh") {
+		if (mode !== "authenticated") return { code: 401, body: { error: "需要鉴权" } };
+		if (!apps.includes("qwen")) return { code: 404, body: { error: "应用不可用" } };
+		if (req.method !== "POST") return { code: 405, body: { error: "请求不支持" } };
+		const body = await readJson(req, 10000);
+		if (!body || body.channel !== "opencode-go") return { code: 400, body: { error: "不支持的渠道" } };
+		const result = await refreshOpenCodeQuota();
+		return { code: 200, body: { quota: readQuotaView(), result } };
 	}
 	if (url.pathname === "/api/apps/aiusage/backfill") {
 		if (!apps.includes("qwen")) return { code: 404, body: { error: "应用不可用" } };
@@ -503,12 +515,28 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 	const denied = { code: 403, body: { error: "Cockpit 主机授权不可用" } };
 	const grant = await readGrant(grantPath).catch(() => undefined);
 	if (!grant) return denied;
+	let refreshAccount: string | undefined;
+	let refreshHandled = false;
 	try {
 		const payload = write ? await readOperation(req, login ? "login" : "change").catch(() => undefined) : undefined;
 		if (write && !payload) return { code: 400, body: { error: "操作无效" } };
+		if (write && !login) {
+			const parsed = JSON.parse(payload!) as { id?: string; action?: string };
+			if (parsed.action === "refresh" && typeof parsed.id === "string") {
+				const gate = beginCockpitRefresh(parsed.id);
+				if (!gate.allowed) return { code: 429, body: { error: gate.message } };
+				refreshAccount = parsed.id;
+			}
+		}
 		const response = await send(port, grant, login ? "login" : write ? "change" : "snapshot", payload);
-		if (response.statusCode === 401 || response.statusCode === 403) return denied;
-		if (!login && write && response.statusCode === 204) return { code: 200, body: { ok: true } };
+		if (response.statusCode === 401 || response.statusCode === 403) {
+			if (refreshAccount && !refreshHandled) { finishCockpitRefresh(refreshAccount, "failed"); refreshHandled = true; }
+			return denied;
+		}
+		if (!login && write && response.statusCode === 204) {
+			if (refreshAccount) { finishCockpitRefresh(refreshAccount, "ok"); refreshHandled = true; }
+			return { code: 200, body: { ok: true } };
+		}
 		if (response.statusCode === 409) return { code: 409, body: { error: "操作冲突或未完成" } };
 		if ((write && !login) || response.statusCode !== 200) throw new Error();
 		let size = 0;
@@ -520,8 +548,10 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 		}
 		const body = (login ? loginResult : cockpitSchema).parse(JSON.parse(Buffer.concat(chunks).toString()));
 		if (JSON.stringify(body).includes(grant)) throw new Error();
+		if (!write && !login) recordCockpitSnapshot(body);
 		return { code: 200, body };
 	} catch {
+		if (refreshAccount && !refreshHandled) finishCockpitRefresh(refreshAccount, "failed");
 		return { code: 503, body: { error: "Cockpit 暂时不可用" } };
 	}
 }

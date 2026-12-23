@@ -1,7 +1,7 @@
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useState} from "react";
 import type {CockpitChange,CockpitSnapshot} from "../domain/apps";
 import {useRequest} from "../hooks/useRequest";
-import {api} from "../store/runtime";
+import {api,navigate} from "../store/runtime";
 import {CockpitLogin} from "./CockpitLogin";
 import "./cockpit.css";
 import {Button,Input} from "../components/common/Controls";
@@ -34,26 +34,7 @@ export default function Cockpit(){
     return result;
   },[pending]);
   const {data,error,loading}=useRequest(load,revision,true);
-  const [syncing,setSyncing]=useState(0);
-  const synced=useRef<boolean|{cancel?:boolean}>(false);
-  // Quota in the snapshot is whatever the account last stored, so one open of this
-  // screen asks each account for its current windows. Refreshing never touches the pool.
-  useEffect(()=>{
-    if(!data||synced.current)return;
-    const gate:{cancel?:boolean}={};
-    synced.current=gate;
-    void (async()=>{
-      let changed=false;
-      for(const row of data.accounts){
-        if(row.membership==="outside"&&row.requiresReauth)continue;
-        setSyncing(n=>n+1);
-        changed=await api.changeAccount({id:row.id,action:"refresh",expected:row.membership}).then(()=>true,()=>changed);
-        setSyncing(n=>n-1);
-      }
-      if(changed&&!gate.cancel){reload(n=>n+1);}
-    })();
-    return()=>{gate.cancel=true;};
-  },[data,reload]);
+  // 只读缓存快照：进页不再自动遍历全池刷新配额，低频同步由用户显式触发并受冷却/熔断约束。
   async function submit(row:Account,action:CockpitChange["action"]){
     if(busy||loading)return;
     if(action==="remove"&&!window.confirm(`将 ${row.email} 移出号池？账号会保留。`))return;
@@ -73,10 +54,10 @@ export default function Cockpit(){
   return <section className="cockpit">
     <div className="cp-row"><h1>Cockpit</h1>
       {data&&<Button disabled={busy||loading} onClick={refresh}>刷新列表</Button>}
+      <Button disabled={busy||loading} onClick={()=>navigate({screen:"qwen"})}>用量观测</Button>
     </div>
     {loading&&<p role="status">正在读取账号…</p>}
     {busy&&<p role="status">正在提交…</p>}
-    {syncing>0&&<p role="status">正在同步实时额度 —— 还有 {syncing} 个账号没读到…</p>}
     {!loading&&!error&&notice&&<p role="status">{notice}</p>}
     {error!==undefined&&<div role="alert">{pending&&"操作结果未确认，请重试读取列表。"}Cockpit 暂不可用，请检查服务和主机授权。 <Button onClick={refresh}>重试</Button></div>}
     {data&&rows&&<>

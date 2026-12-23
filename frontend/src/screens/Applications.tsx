@@ -17,8 +17,7 @@ type App=
 const registry:App[]=[
   {screen:"lab",name:"AI 实验室",kind:"page",Page:lazy(modules["./Lab.tsx"]!),group:"work"},
   {screen:"cockpit",name:"Cockpit",kind:"page",Page:lazy(modules["./Cockpit.tsx"]!),group:"work"},
-  {screen:"qwen",name:"AI 用量",kind:"page",Page:lazy(modules["./AiUsage.tsx"]!),group:"observe"},
-  {screen:"opencode-go",name:"OpenCode 额度",kind:"page",Page:lazy(modules["./OpenCodeGo.tsx"]!),group:"observe"},
+  {screen:"qwen",name:"用量与观测",kind:"page",Page:lazy(modules["./AiUsage.tsx"]!),group:"observe"},
   {screen:"prompts",name:"来源总览",kind:"page",Page:lazy(modules["./PromptSources.tsx"]!),group:"observe"},
   {screen:"skills",name:"Skill 管理",kind:"page",Page:lazy(modules["./Skills.tsx"]!),group:"observe"},
   {screen:"network",name:"网络规则",kind:"page",Page:lazy(modules["./NetworkRules.tsx"]!),group:"ops"},

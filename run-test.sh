@@ -126,6 +126,8 @@ node test/model-catalog-extension-test.mjs
 MODCAT=$?
 node test/opencode-go-test.mjs
 OPENCODEGO=$?
+node --experimental-strip-types test/quota-observe-test.mjs
+QUOTAOBS=$?
 node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/question-dispatch-test.mts
 QDISPATCH=$?
 node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/plan-model-sync-test.mts
@@ -422,6 +424,7 @@ echo "deliv-e2e:  $([ $DELIVERYE2E -eq 0 ] && echo PASS || echo "FAIL (exit $DEL
 echo "prompt-api: $([ $PROMPTAPI -eq 0 ] && echo PASS || echo "FAIL (exit $PROMPTAPI)")"
 echo "model-ext:  $([ $MODCAT -eq 0 ] && echo PASS || echo "FAIL (exit $MODCAT)")"
 echo "opencode-go:$([ $OPENCODEGO -eq 0 ] && echo " PASS" || echo " FAIL (exit $OPENCODEGO)")"
+echo "quota-obs:  $([ $QUOTAOBS -eq 0 ] && echo PASS || echo "FAIL (exit $QUOTAOBS)")"
 echo "q-dispatch: $([ $QDISPATCH -eq 0 ] && echo PASS || echo "FAIL (exit $QDISPATCH)")"
 echo "plan-model: $([ $PLANMODEL -eq 0 ] && echo PASS || echo "FAIL (exit $PLANMODEL)")"
 echo "containers: $([ $CONTAINERS -eq 0 ] && echo PASS || echo "FAIL (exit $CONTAINERS)")"
@@ -517,6 +520,7 @@ SUITE_STAGES=(
 	"prompt-api ${PROMPTAPI:-0}"
 	"model-ext ${MODCAT:-0}"
 	"opencode-go ${OPENCODEGO:-0}"
+	"quota-obs ${QUOTAOBS:-0}"
 	"q-dispatch ${QDISPATCH:-0}"
 	"plan-model ${PLANMODEL:-0}"
 	"containers ${CONTAINERS:-0}"

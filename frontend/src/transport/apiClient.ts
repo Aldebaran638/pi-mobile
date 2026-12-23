@@ -6,6 +6,7 @@ export type SkillWritePayload={action:"read"|"edit"|"import"|"copy"|"move"|"enab
 import {labConfig,type LabConfig} from "../domain/labSamples";
 import { z } from "zod";
 import { opencodeGoSchema } from "../domain/opencodeGo";
+import { quotaRefreshResponseSchema, quotaSchema } from "../domain/quota";
 import { browseSchema, historyItemSchema, historyPageSchema, modelSchema, packSchema, portsSchema, sessionsSchema, stateSchema } from "../domain/protocol";
 
 export class ApiError extends Error {
@@ -40,6 +41,8 @@ export function createApi(getToken: () => string, request: typeof fetch = (...ar
     changeAccount:(body:CockpitChange)=>json("/api/apps/cockpit/change",z.object({ok:z.literal(true)}),{body}),
     qwenUsage:(signal?:AbortSignal)=>json("/api/apps/qwen",qwenUsageSchema,{signal}),
     opencodeGo:(signal?:AbortSignal)=>json("/api/apps/opencode-go",opencodeGoSchema,{signal}),
+    quota:(signal?:AbortSignal)=>json("/api/apps/quota",quotaSchema,{signal}),
+    quotaRefresh:(channel:"opencode-go")=>json("/api/apps/quota/refresh",quotaRefreshResponseSchema,{body:{channel}}),
     aiUsage:(params:Record<string,string>={},signal?:AbortSignal)=>json(query("/api/apps/aiusage",params),aiUsageSchema,{signal}),
     aiUsageBackfill:()=>json("/api/apps/aiusage/backfill",z.object({started:z.boolean()}),{body:{}}),
     cockpit: (signal?:AbortSignal)=>json("/api/apps/cockpit",cockpitSchema,{signal}),

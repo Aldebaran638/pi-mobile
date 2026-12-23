@@ -2,6 +2,7 @@ import {cleanup,fireEvent,render,screen,waitFor,within} from "@testing-library/r
 import {afterEach,expect,test,vi} from "vitest";
 import OpenCodeGo from "../src/screens/OpenCodeGo";
 import {parseRoute} from "../src/domain/sessionRouter";
+import {quotaFixture} from "./quotaFixture";
 
 const snapshot={signedIn:true,product:"go",termEndsAt:"2027-01-23T05:21:36.000Z",cancelAtPeriodEnd:false,resumability:"renewing",fetchedAt:"2026-12-23T06:30:00.000Z",
   meters:[
@@ -14,9 +15,13 @@ const snapshot={signedIn:true,product:"go",termEndsAt:"2027-01-23T05:21:36.000Z"
   ]}};
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 
-test("shows plan, live meters and daily usage; refresh asks the server again",async()=>{
-  let calls=0;
-  vi.stubGlobal("fetch",async()=>{calls++;return Response.json(snapshot);});
+test("读取缓存快照并在手动同步后重读，不再自动轮询",async()=>{
+  const calls:string[]=[];
+  vi.stubGlobal("fetch",async(url:string)=>{
+    calls.push(url);
+    if(url==="/api/apps/quota/refresh")return Response.json({quota:quotaFixture(),result:{status:"refreshed",message:"已同步 OpenCode 额度"}});
+    return Response.json(snapshot);
+  });
   render(<OpenCodeGo/>);
   await screen.findByText("OpenCode Go");
   expect(screen.getByText("自动续费中")).toBeTruthy();
@@ -27,9 +32,11 @@ test("shows plan, live meters and daily usage; refresh asks the server again",as
   expect(screen.getByText("已用 $0.00 / $30.00 额度")).toBeTruthy();
   expect(screen.getByText("2026-12-23")).toBeTruthy();
   expect(screen.getByText("7 次 · 12k Token")).toBeTruthy();
-  expect(calls).toBe(1);
-  fireEvent.click(screen.getByRole("button",{name:"刷新"}));
-  await waitFor(()=>expect(calls).toBe(2));
+  expect(calls).toEqual(["/api/apps/opencode-go"]);
+  fireEvent.click(screen.getByRole("button",{name:"同步额度"}));
+  await waitFor(()=>expect(calls).toContain("/api/apps/quota/refresh"));
+  await screen.findByText("已同步 OpenCode 额度");
+  await waitFor(()=>expect(calls.filter(url=>url==="/api/apps/opencode-go")).toHaveLength(2));
 });
 
 test("signed out and failed requests have clear states",async()=>{

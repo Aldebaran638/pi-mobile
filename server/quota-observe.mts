@@ -1,0 +1,372 @@
+// 多渠道额度观测：默认只读本地快照；显式同步受冷却、Dirty Flag 与失败熔断约束。
+// 燃速/ETA 与 Token 折算都只由相邻两次有效快照差分得出，缺失或不完整时明确留空。
+import fs from "node:fs";
+import { homedir } from "node:os";
+import path from "node:path";
+import type { CockpitSnapshot } from "../frontend/src/domain/apps.ts";
+import type { QuotaView } from "../frontend/src/domain/quota.ts";
+import { opencodeGoSnapshot, type OpenCodeGoSnapshot } from "./opencode-go.mts";
+
+const WEIGHTS = { input: 1, output: 3, cacheRead: 0.1, cacheWrite: 1.25 };
+const METER_LABEL = { fiveHour: "5 小时", week: "本周", month: "本月" } as const;
+const OPENCODE_PROVIDER = /opencode/i;
+const COCKPIT_PROVIDER = /cockpit|codex|openai|gpt/i;
+
+type UsageRecord = { t: number; provider: string; model: string; usage?: { input: number; output: number; cacheRead: number; cacheWrite: number } };
+type HistorySample = {
+	at: number;
+	channel: "opencode-go" | "cockpit";
+	resource: string;
+	usedMicroCents?: number;
+	remainingPercent?: number;
+	weightedTokens: number;
+};
+type Gate = { lastAttemptAt?: number; lastSuccessAt?: number; seenUsageAt?: number; breakerUntil?: number; failures: number; lastError?: string; credentialStamp?: number };
+type CockpitStored = { running: boolean; accounts: CockpitSnapshot["accounts"] };
+type StoredState = {
+	format: 1;
+	opencode?: { snapshot: OpenCodeGoSnapshot; observedAt: string };
+	cockpit?: { snapshot: CockpitStored; observedAt: string };
+	gates: Record<string, Gate>;
+	history: HistorySample[];
+};
+
+const emptyState = (): StoredState => ({ format: 1, gates: {}, history: [] });
+const quotaRoot = () => process.env.PI_MOBILE_QUOTA_DIR ?? path.join(homedir(), ".pi-mobile", "quota");
+const stateFile = () => process.env.PI_MOBILE_QUOTA_FILE ?? path.join(quotaRoot(), "observations.json");
+const usageFile = () => process.env.PI_MOBILE_USAGE_FILE ?? path.join(homedir(), ".pi-mobile", "usage", "records.jsonl");
+const numberEnv = (name: string, fallback: number) => {
+	const value = Number(process.env[name]);
+	return Number.isFinite(value) && value >= 0 ? value : fallback;
+};
+const cooldownMs = () => numberEnv("PI_MOBILE_QUOTA_COOLDOWN_MS", 5 * 60_000);
+const backoffMs = () => numberEnv("PI_MOBILE_QUOTA_BACKOFF_MS", 15 * 60_000);
+const iso = (ms: number | undefined) => (ms === undefined ? null : new Date(ms).toISOString());
+const num = (value: unknown): number | undefined => {
+	const parsed = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN;
+	return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+};
+const round = (value: number, digits = 2) => Math.round(value * 10 ** digits) / 10 ** digits;
+
+function readState(): StoredState {
+	try {
+		const raw = JSON.parse(fs.readFileSync(stateFile(), "utf8")) as Partial<StoredState>;
+		if (!raw || raw.format !== 1) return emptyState();
+		return {
+			format: 1,
+			...(raw.opencode && typeof raw.opencode === "object" ? { opencode: raw.opencode } : {}),
+			...(raw.cockpit && typeof raw.cockpit === "object" ? { cockpit: raw.cockpit } : {}),
+			gates: raw.gates && typeof raw.gates === "object" ? raw.gates : {},
+			history: Array.isArray(raw.history) ? raw.history.filter((row): row is HistorySample => !!row && typeof row === "object").slice(-600) : [],
+		};
+	} catch {
+		return emptyState();
+	}
+}
+
+function writeState(state: StoredState) {
+	const file = stateFile();
+	fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+	const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+	state.history = state.history.slice(-600);
+	try {
+		fs.writeFileSync(tmp, JSON.stringify(state), { mode: 0o600, flag: "wx" });
+		fs.renameSync(tmp, file);
+	} finally {
+		fs.rmSync(tmp, { force: true });
+	}
+}
+
+function readUsage(): UsageRecord[] {
+	try {
+		const out: UsageRecord[] = [];
+		for (const line of fs.readFileSync(usageFile(), "utf8").split("\n")) {
+			if (!line) continue;
+			try {
+				const row = JSON.parse(line) as UsageRecord;
+				if (row && typeof row.t === "number" && typeof row.provider === "string") out.push(row);
+			} catch { /* 坏行跳过 */ }
+		}
+		return out;
+	} catch {
+		return [];
+	}
+}
+
+function weighted(usage: NonNullable<UsageRecord["usage"]>) {
+	return usage.input * WEIGHTS.input + usage.output * WEIGHTS.output + usage.cacheRead * WEIGHTS.cacheRead + usage.cacheWrite * WEIGHTS.cacheWrite;
+}
+function groupWeighted(records: UsageRecord[], pattern: RegExp, until = Infinity) {
+	let total = 0;
+	for (const row of records) if (row.t <= until && row.usage && pattern.test(row.provider)) total += weighted(row.usage);
+	return total;
+}
+function latestUsageAt(records: UsageRecord[], pattern: RegExp) {
+	let latest = 0;
+	for (const row of records) if (pattern.test(row.provider) && row.t > latest) latest = row.t;
+	return latest;
+}
+
+function credentialStamp() {
+	const dataHome = process.env.XDG_DATA_HOME?.trim() || path.join(homedir(), ".local", "share");
+	try { return fs.statSync(path.join(dataHome, "opencode-console", "credential.json")).mtimeMs; }
+	catch { return 0; }
+}
+
+function gateFor(state: StoredState, key: string, pattern: RegExp, now: number, options: { needsPriorSuccess: () => boolean; credentialChanged?: boolean }) {
+	const gate = state.gates[key];
+	if (gate?.breakerUntil && gate.breakerUntil > now && !options.credentialChanged)
+		return { ok: false as const, reason: "circuit-open", retryAt: gate.breakerUntil, message: "上游失败熔断中，先读缓存" };
+	if (gate?.lastAttemptAt && now - gate.lastAttemptAt < cooldownMs() && !options.credentialChanged)
+		return { ok: false as const, reason: "cooldown", retryAt: gate.lastAttemptAt + cooldownMs(), message: "冷却中，先读缓存" };
+	const records = readUsage();
+	const latest = latestUsageAt(records, pattern);
+	if (options.needsPriorSuccess() && !(latest > (gate?.seenUsageAt ?? 0)))
+		return { ok: false as const, reason: "no-new-usage", message: "本端没有新消耗，不查上游" };
+	return { ok: true as const, latestUsageAt: latest, records };
+}
+
+function burnFromHistory(samples: HistorySample[], kind: "opencode-go" | "cockpit") {
+	if (samples.length < 2) return { burn: null, microCentsPerWeighted: null, latest: samples.at(-1) };
+	const latest = samples[samples.length - 1]!;
+	const previous = samples[samples.length - 2]!;
+	const hours = (latest.at - previous.at) / 3_600_000;
+	if (!(hours > 0)) return { burn: null, microCentsPerWeighted: null, latest };
+	const weightedDelta = latest.weightedTokens - previous.weightedTokens;
+	if (kind === "opencode-go") {
+		const usedDelta = (latest.usedMicroCents ?? 0) - (previous.usedMicroCents ?? 0);
+		if (usedDelta < 0) return { burn: null, microCentsPerWeighted: null, latest };
+		const burn = usedDelta === 0 ? 0 : usedDelta / hours;
+		const microCentsPerWeighted = usedDelta > 0 && weightedDelta > 0 ? usedDelta / weightedDelta : null;
+		return { burn, microCentsPerWeighted, latest };
+	}
+	const remainingDelta = (previous.remainingPercent ?? 0) - (latest.remainingPercent ?? 0);
+	if (remainingDelta < 0) return { burn: null, microCentsPerWeighted: null, latest };
+	const burn = remainingDelta === 0 ? 0 : remainingDelta / hours;
+	return { burn, microCentsPerWeighted: null, latest };
+}
+
+function buildOpenCode(state: StoredState, records: UsageRecord[], now: number) {
+	const stored = state.opencode;
+	const gate = state.gates["opencode-go"];
+	const snapshot = stored?.snapshot;
+	if (!stored || !snapshot) {
+		return {
+			channel: "opencode-go" as const, status: "never" as const, observedAt: null, fetchedAt: null,
+			meters: [], dirty: latestUsageAt(records, OPENCODE_PROVIDER) > 0, nextAllowedAt: null, breakerUntil: null, sampleCount: 0,
+		};
+	}
+	const dirty = latestUsageAt(records, OPENCODE_PROVIDER) > (gate?.seenUsageAt ?? 0);
+	let meters = [] as QuotaView["opencode"]["meters"];
+	if (snapshot.signedIn) {
+		const currentWeighted = groupWeighted(records, OPENCODE_PROVIDER);
+		meters = snapshot.meters.map((meter) => {
+			const samples = state.history.filter(row => row.channel === "opencode-go" && row.resource === meter.key);
+			const derived = burnFromHistory(samples, "opencode-go");
+			const latestWeighted = derived.latest?.weightedTokens ?? groupWeighted(records, OPENCODE_PROVIDER, stored ? Date.parse(stored.observedAt) : now);
+			const extraWeighted = Math.max(0, currentWeighted - latestWeighted);
+			const projectedExtra = derived.microCentsPerWeighted !== null && extraWeighted > 0 ? extraWeighted * derived.microCentsPerWeighted : 0;
+			const remainingRaw = meter.limitMicroCents - (meter.usedMicroCents + projectedExtra);
+			const remaining = meter.limitMicroCents > 0 ? Math.max(0, remainingRaw) : null;
+			const remainingPercent = remaining === null ? null : Math.max(0, Math.min(100, (remaining / meter.limitMicroCents) * 100));
+			const burn = derived.burn;
+			const etaHours = burn !== null && remaining !== null ? (remaining <= 0 ? 0 : burn > 0 ? remaining / burn : null) : null;
+			const resetsAtMs = meter.resetsAt ? Date.parse(meter.resetsAt) : NaN;
+			const hoursToReset = Number.isFinite(resetsAtMs) ? (resetsAtMs - now) / 3_600_000 : null;
+			let risk: QuotaView["opencode"]["meters"][number]["risk"] = "unknown";
+			let riskLabel = "待校准";
+			if (remaining !== null && remaining <= 0) { risk = "exhausted"; riskLabel = "已耗尽"; }
+			else if (burn === 0 && remaining !== null) { risk = "ok"; riskLabel = "暂无消耗"; }
+			else if (etaHours !== null && hoursToReset !== null && hoursToReset > 0 && etaHours < hoursToReset) { risk = "warn"; riskLabel = "预计提前耗尽"; }
+			else if (etaHours !== null) { risk = "ok"; riskLabel = hoursToReset !== null ? "重置前够用" : "按当前燃速"; }
+			return {
+				key: meter.key, label: METER_LABEL[meter.key], limitMicroCents: meter.limitMicroCents, usedMicroCents: meter.usedMicroCents,
+				projectedExtraMicroCents: Math.max(0, projectedExtra), remainingMicroCents: remaining, remainingPercent,
+				resetsAt: meter.resetsAt, burnMicroCentsPerHour: burn, etaHours, hoursToReset, risk, riskLabel,
+				costPerMillionWeightedUsd: derived.microCentsPerWeighted === null ? null : round((derived.microCentsPerWeighted * 1_000_000) / 100_000_000, 4),
+				projected: projectedExtra > 0,
+			};
+		});
+	}
+	const status = snapshot.signedIn ? "ok" : snapshot.reason === "unauthorized" || snapshot.reason === "expired" || snapshot.reason === "missing" || snapshot.reason === "invalid" ? "signed-out" : "error";
+	const nextAllowedAt = gate?.lastAttemptAt && gate.lastAttemptAt + cooldownMs() > now ? iso(gate.lastAttemptAt + cooldownMs()) : null;
+	return {
+		channel: "opencode-go" as const, status, ...(snapshot.error ? { message: snapshot.error } : {}),
+		observedAt: stored.observedAt, fetchedAt: snapshot.fetchedAt,
+		...(snapshot.product !== undefined ? { product: snapshot.product } : {}),
+		...(snapshot.resumability !== undefined ? { resumability: snapshot.resumability } : {}),
+		...(snapshot.termEndsAt !== undefined ? { termEndsAt: snapshot.termEndsAt } : {}),
+		...(snapshot.cancelAtPeriodEnd !== undefined ? { cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd } : {}),
+		meters, dirty, nextAllowedAt, breakerUntil: iso(gate?.breakerUntil && gate.breakerUntil > now ? gate.breakerUntil : undefined),
+		sampleCount: state.history.filter(row => row.channel === "opencode-go").length,
+	};
+}
+
+function buildCockpit(state: StoredState, now: number) {
+	const stored = state.cockpit;
+	if (!stored) return { channel: "cockpit" as const, status: "never" as const, observedAt: null, accounts: [] };
+	const accounts = stored.snapshot.accounts.map((account) => {
+		const key = `cockpit:${account.id}`;
+		const gate = state.gates[key];
+		const burnFor = (window: "hourly" | "weekly") => {
+			const samples = state.history.filter(row => row.channel === "cockpit" && row.resource === `${key}:${window}`);
+			const burn = burnFromHistory(samples, "cockpit").burn;
+			return burn === null ? null : round(burn, 3);
+		};
+		const hourlyBurn = burnFor("hourly");
+		const weeklyBurn = burnFor("weekly");
+		const eta = (remaining: number | null, burn: number | null) => remaining === null || burn === null ? null : remaining <= 0 ? 0 : burn > 0 ? round(remaining / burn, 2) : null;
+		return {
+			id: account.id, plan: account.plan, membership: account.membership, requiresReauth: account.requiresReauth, quotaFailed: account.quotaFailed,
+			hourlyPercent: account.hourlyPercent, weeklyPercent: account.weeklyPercent,
+			hourlyBurnPerHour: hourlyBurn, weeklyBurnPerHour: weeklyBurn,
+			hourlyEtaHours: eta(account.hourlyPercent, hourlyBurn), weeklyEtaHours: eta(account.weeklyPercent, weeklyBurn),
+			nextAllowedAt: gate?.lastAttemptAt && gate.lastAttemptAt + cooldownMs() > now ? iso(gate.lastAttemptAt + cooldownMs()) : null,
+			breakerUntil: iso(gate?.breakerUntil && gate.breakerUntil > now ? gate.breakerUntil : undefined),
+		};
+	});
+	return { channel: "cockpit" as const, status: "ok" as const, observedAt: stored.observedAt, accounts };
+}
+
+export function readQuotaView(now = Date.now()): QuotaView {
+	const state = readState();
+	const records = readUsage();
+	let totalTokensKnown = 0, weightedTokens = 0, requests = 0, todayTokens = 0, todayWeightedTokens = 0, lastAt = 0;
+	const today = new Date(now);
+	const dayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+	for (const row of records) {
+		requests++;
+		lastAt = Math.max(lastAt, row.t);
+		if (!row.usage) continue;
+		const total = row.usage.input + row.usage.output + row.usage.cacheRead + row.usage.cacheWrite;
+		const weight = weighted(row.usage);
+		totalTokensKnown += total;
+		weightedTokens += weight;
+		if (row.t >= dayStart) { todayTokens += total; todayWeightedTokens += weight; }
+	}
+	const opencode = buildOpenCode(state, records, now);
+	const cockpit = buildCockpit(state, now);
+	const local = {
+		totalTokensKnown, weightedTokens: round(weightedTokens, 2), requests, todayTokens, todayWeightedTokens: round(todayWeightedTokens, 2),
+		lastAt: lastAt > 0 ? iso(lastAt) : null, weights: WEIGHTS,
+	};
+	const channels: QuotaView["channels"] = [
+		{ key: "opencode-go", label: "OpenCode Go", kind: "metered", status: opencode.status === "never" ? "未同步" : opencode.status === "ok" ? (opencode.breakerUntil ? "熔断" : opencode.dirty ? "有新用量" : "缓存") : "需登录", ...(opencode.message ? { detail: opencode.message } : {}) },
+		{ key: "cockpit", label: "Cockpit GPT / Codex", kind: "metered", status: cockpit.status === "never" ? "未同步" : "缓存", detail: cockpit.status === "ok" ? `${cockpit.accounts.length} 个账号` : undefined },
+		{ key: "local", label: "本地 qwen-lan", kind: "unlimited", status: "无限额", detail: `今日 ${Math.round(todayTokens)} Token` },
+		{ key: "openrouter", label: "OpenRouter", kind: "reserved", status: "预留", detail: "未接入" },
+	];
+	return { generatedAt: iso(now)!, local, opencode, cockpit, channels };
+}
+
+export function readCachedOpenCodeSnapshot(): OpenCodeGoSnapshot {
+	const state = readState();
+	return state.opencode?.snapshot ?? { signedIn: false, reason: "never-observed", error: "尚未同步额度", meters: [], fetchedAt: new Date().toISOString() };
+}
+
+export type RefreshResult = { status: "refreshed" | "skipped" | "failed"; reason?: string; message: string };
+const inFlight = new Set<string>();
+
+export async function refreshOpenCodeQuota(now = Date.now()): Promise<RefreshResult> {
+	const key = "opencode-go";
+	if (inFlight.has(key)) return { status: "skipped", reason: "busy", message: "同步进行中" };
+	const state = readState();
+	const stamp = credentialStamp();
+	const credentialChanged = !!state.gates[key]?.credentialStamp && state.gates[key]!.credentialStamp !== stamp;
+	const gate = gateFor(state, key, OPENCODE_PROVIDER, now, {
+		needsPriorSuccess: () => state.opencode?.snapshot?.signedIn === true,
+		credentialChanged,
+	});
+	if (!gate.ok) return { status: "skipped", reason: gate.reason, message: gate.message };
+	const previousGate = state.gates[key] ?? { failures: 0 };
+	state.gates[key] = { ...previousGate, lastAttemptAt: now, credentialStamp: stamp, ...(credentialChanged ? { breakerUntil: undefined, failures: 0, lastError: undefined } : {}) };
+	writeState(state);
+	inFlight.add(key);
+	try {
+		const snapshot = await opencodeGoSnapshot();
+		const next = readState();
+		const gateNow = next.gates[key] ?? { failures: 0, lastAttemptAt: now };
+		if (snapshot.signedIn) {
+			const observedAt = iso(now)!;
+			next.opencode = { snapshot, observedAt };
+			const records = readUsage();
+			const weightedAt = round(groupWeighted(records, OPENCODE_PROVIDER, now), 2);
+			for (const meter of snapshot.meters) {
+				next.history.push({ at: now, channel: "opencode-go", resource: meter.key, usedMicroCents: meter.usedMicroCents, weightedTokens: weightedAt });
+			}
+			next.history = next.history.slice(-600);
+			next.gates[key] = { lastAttemptAt: now, lastSuccessAt: now, seenUsageAt: latestUsageAt(records, OPENCODE_PROVIDER), failures: 0, credentialStamp: stamp };
+			writeState(next);
+			return { status: "refreshed", message: "已同步 OpenCode 额度" };
+		}
+		next.opencode = { snapshot, observedAt: iso(now)! };
+		const blocked = snapshot.reason === "unauthorized" || snapshot.reason === "expired" || snapshot.reason === "invalid";
+		next.gates[key] = blocked
+			? { ...gateNow, failures: (gateNow.failures ?? 0) + 1, breakerUntil: now + backoffMs(), lastError: snapshot.error ?? "登录失效", credentialStamp: stamp }
+			: { ...gateNow, failures: gateNow.failures ?? 0, lastError: snapshot.error, credentialStamp: stamp };
+		writeState(next);
+		return blocked
+			? { status: "failed", reason: snapshot.reason ?? "signed-out", message: snapshot.error ?? "OpenCode 登录失效，已暂停自动同步" }
+			: { status: "failed", reason: snapshot.reason ?? "signed-out", message: snapshot.error ?? "尚未登录 OpenCode Console" };
+	} catch (error) {
+		const next = readState();
+		const gateNow = next.gates[key] ?? { failures: 0, lastAttemptAt: now };
+		const message = error instanceof Error ? error.message : "OpenCode 额度同步失败";
+		next.gates[key] = { ...gateNow, lastAttemptAt: now, failures: (gateNow.failures ?? 0) + 1, breakerUntil: now + backoffMs(), lastError: message, credentialStamp: stamp };
+		writeState(next);
+		return { status: "failed", reason: "upstream-error", message };
+	} finally {
+		inFlight.delete(key);
+	}
+}
+
+export function beginCockpitRefresh(accountId: string, now = Date.now()): { allowed: true } | { allowed: false; reason: string; retryAt?: number; message: string } {
+	const state = readState();
+	const key = `cockpit:${accountId}`;
+	const gate = gateFor(state, key, COCKPIT_PROVIDER, now, { needsPriorSuccess: () => !!state.gates[key]?.lastSuccessAt });
+	if (!gate.ok) return { allowed: false, reason: gate.reason, ...(gate.retryAt ? { retryAt: gate.retryAt } : {}), message: gate.message };
+	const previous = state.gates[key] ?? { failures: 0 };
+	state.gates[key] = { ...previous, lastAttemptAt: now };
+	writeState(state);
+	return { allowed: true };
+}
+
+export function finishCockpitRefresh(accountId: string, outcome: "ok" | "failed", now = Date.now(), message?: string) {
+	const state = readState();
+	const key = `cockpit:${accountId}`;
+	const gate = state.gates[key] ?? { failures: 0, lastAttemptAt: now };
+	if (outcome === "ok") {
+		state.gates[key] = { lastAttemptAt: now, lastSuccessAt: now, seenUsageAt: latestUsageAt(readUsage(), COCKPIT_PROVIDER), failures: 0 };
+	} else {
+		state.gates[key] = { ...gate, lastAttemptAt: now, failures: (gate.failures ?? 0) + 1, breakerUntil: now + backoffMs(), lastError: message ?? "Cockpit 配额刷新失败" };
+	}
+	writeState(state);
+}
+
+/** Cockpit 页面读取快照时顺带落盘：不发起额外上游请求，只在数值变化时追加差分样本。 */
+export function recordCockpitSnapshot(snapshot: CockpitSnapshot, now = Date.now()) {
+	try {
+		const accounts: CockpitStored["accounts"] = snapshot.accounts.map(account => ({
+			id: account.id, email: account.email, plan: account.plan, membership: account.membership,
+			requiresReauth: account.requiresReauth, hourlyPercent: account.hourlyPercent, weeklyPercent: account.weeklyPercent, quotaFailed: account.quotaFailed,
+		}));
+		const state = readState();
+		const nextSnapshot: CockpitStored = { running: snapshot.running, accounts };
+		const before = state.cockpit?.snapshot;
+		const sameAccount = (a: CockpitStored["accounts"][number] | undefined, b: CockpitStored["accounts"][number]) => !!a &&
+			a.id === b.id && a.email === b.email && a.plan === b.plan && a.membership === b.membership &&
+			a.requiresReauth === b.requiresReauth && a.hourlyPercent === b.hourlyPercent && a.weeklyPercent === b.weeklyPercent && a.quotaFailed === b.quotaFailed;
+		const changed = !before || before.running !== nextSnapshot.running || before.accounts.length !== accounts.length ||
+			accounts.some((account, index) => !sameAccount(before.accounts[index], account));
+		const records = readUsage();
+		const weightedAt = round(groupWeighted(records, COCKPIT_PROVIDER, now), 2);
+		if (changed) for (const account of accounts) {
+			const key = `cockpit:${account.id}`;
+			if (account.hourlyPercent !== null) state.history.push({ at: now, channel: "cockpit", resource: `${key}:hourly`, remainingPercent: account.hourlyPercent, weightedTokens: weightedAt });
+			if (account.weeklyPercent !== null) state.history.push({ at: now, channel: "cockpit", resource: `${key}:weekly`, remainingPercent: account.weeklyPercent, weightedTokens: weightedAt });
+		}
+		state.cockpit = { snapshot: nextSnapshot, observedAt: iso(now)! };
+		state.history = state.history.slice(-600);
+		writeState(state);
+	} catch { /* 观测落盘失败不影响 Cockpit 读取 */ }
+}

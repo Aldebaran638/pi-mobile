@@ -1,0 +1,56 @@
+/* 用量与额度观测：板式分区沿用主题令牌；日志/进度条全部自绘，不用原生 progress/details。 */
+.quota-panel { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.quota-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+@media (min-width: 720px) { .quota-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.quota-summary-item { display: grid; gap: 2px; padding: var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); min-width: 0; }
+.quota-summary-item > span:first-child { font-size: .78rem; color: var(--ink-secondary); overflow-wrap: anywhere; }
+.quota-card { padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-1); min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.quota-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; min-width: 0; }
+.quota-title { display: flex; align-items: center; gap: var(--sp-1) var(--sp-2); flex-wrap: wrap; min-width: 0; }
+.quota-meta { color: var(--ink-muted); font-family: var(--mono); font-size: .68rem; overflow-wrap: anywhere; }
+.quota-actions { display: flex; align-items: center; gap: var(--sp-1); flex-wrap: wrap; min-width: 0; }
+.quota-btn.ui-btn { display: inline-flex; align-items: center; gap: 4px; min-height: var(--touch-target); padding: 0 var(--sp-2); font-family: var(--mono); font-size: .72rem; white-space: nowrap; }
+.quota-chip.ui-btn { min-height: 32px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface-1); color: var(--ink-secondary); font-family: var(--mono); font-size: .7rem; }
+.quota-chip[aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.quota-state { display: grid; gap: var(--sp-2); padding: var(--sp-3); min-width: 0; }
+.quota-state-line { margin: 0; color: var(--ink-secondary); font-size: .82rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); }
+.quota-error { margin: 0; color: var(--red); font-size: .8rem; }
+.quota-notice { margin: 0; color: var(--green); font-size: .8rem; }
+.quota-meters { display: grid; gap: var(--sp-2); min-width: 0; }
+.quota-meter { display: grid; gap: var(--sp-1); padding: var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-0); min-width: 0; }
+.quota-meter-head { display: flex; align-items: center; gap: var(--sp-1) var(--sp-2); flex-wrap: wrap; min-width: 0; }
+.quota-percent { margin-inline-start: auto; font-family: var(--mono); font-size: 1.05rem; font-weight: 700; color: var(--ink-primary); font-variant-numeric: tabular-nums; }
+.quota-bar { position: relative; height: 8px; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; min-width: 0; }
+.quota-bar > i { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--accent); transition: width var(--dur-base) var(--ease-out-soft); }
+.quota-detail-grid { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); color: var(--ink-secondary); font-size: .72rem; min-width: 0; }
+.quota-detail-grid > span { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.quota-accounts { display: grid; gap: var(--sp-2); min-width: 0; }
+.quota-account { display: grid; gap: var(--sp-1); padding: var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-0); min-width: 0; }
+.quota-account-head { display: flex; align-items: center; gap: var(--sp-1) var(--sp-2); flex-wrap: wrap; min-width: 0; }
+.quota-other { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; padding: var(--sp-1) 0; border-bottom: 1px solid var(--border); color: var(--ink-secondary); font-size: .8rem; min-width: 0; }
+.quota-other:last-child { border-bottom: 0; }
+.quota-stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+@media (min-width: 720px) { .quota-stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.quota-stat { display: grid; gap: 2px; padding: var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); min-width: 0; }
+.quota-stat-label { color: var(--ink-muted); font-size: .72rem; }
+.quota-stat strong { font-family: var(--mono); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.quota-kv-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-1) var(--sp-2); align-items: baseline; min-width: 0; }
+.quota-kv-grid > span { color: var(--ink-muted); font-size: .74rem; }
+.quota-kv-grid > strong { font-family: var(--mono); font-size: .82rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.quota-rows { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.quota-row { display: grid; grid-template-columns: minmax(70px, 1.1fr) minmax(0, 1fr) auto; align-items: center; gap: var(--sp-2); font-size: .76rem; color: var(--ink-secondary); min-width: 0; }
+.quota-row-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.quota-row-value { font-family: var(--mono); font-size: .72rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.quota-day-modal.term-panel { width: min(94vw, 620px); max-height: min(84dvh, 680px); display: flex; flex-direction: column; gap: var(--sp-2); overflow-y: auto; padding: var(--sp-3); }
+.quota-close.ui-btn { display: inline-flex; align-items: center; justify-content: center; width: var(--touch-target); min-width: var(--touch-target); height: var(--touch-target); min-height: var(--touch-target); padding: 0; flex: none; }
+.quota-day-records { display: flex; flex-direction: column; gap: 2px; max-height: 34dvh; overflow-y: auto; border-top: 1px solid var(--border); padding-top: var(--sp-2); min-width: 0; }
+.quota-day-record { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); padding: 4px 0; border-bottom: 1px solid var(--border); color: var(--ink-secondary); font-family: var(--mono); font-size: .68rem; min-width: 0; }
+.quota-day-record:last-child { border-bottom: 0; }
+@media (hover: hover) { .quota-chip.ui-btn:hover, .quota-btn.ui-btn:hover { border-color: var(--accent); color: var(--accent); } }
+.usage-page { max-width: 780px; margin-inline: auto; gap: var(--sp-2); min-width: 0; }
+.usage-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; min-width: 0; }
+.usage-head h1 { margin: 0; font-size: 1.15rem; }
+.usage-page .segmented { width: 100%; }
+.usage-page .segmented-item { flex: 1 1 0; justify-content: center; min-height: 36px; }
+.usage-pager { display: flex; align-items: center; justify-content: center; gap: var(--sp-2); flex-wrap: wrap; }
+.usage-pager .ui-btn { min-height: 36px; }

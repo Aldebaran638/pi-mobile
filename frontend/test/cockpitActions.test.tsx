@@ -27,24 +27,23 @@ test("取消移出零写入；移出与刷新后回读最新状态",async()=>{
   });
   render(<Cockpit/>);
   await screen.findByText("网关运行中");
-  await waitFor(()=>expect(writes).toHaveLength(1)); // 打开页面时的自动同步
-  expect(writes[0]).toEqual({id:"sample",action:"refresh",expected:"outside"});
+  await new Promise(resolve=>setTimeout(resolve,30));
+  expect(writes).toEqual([]); // 打开页面不再自动刷新配额
   fireEvent.click(screen.getByText("账号详情"));
+  fireEvent.click(await screen.findByText("刷新配额"));
+  await waitFor(()=>expect(screen.getByText("70%")).toBeTruthy());
   fireEvent.click(await screen.findByText("加入号池"));
   await screen.findByText("移出号池");
   expect(confirm).not.toHaveBeenCalled(); // 只有移出需要确认
   fireEvent.click(screen.getByText("移出号池"));
   expect(confirm).toHaveBeenCalledTimes(1); // 第一次取消：不应写入
-  expect(writes).toHaveLength(2);
   fireEvent.click(screen.getByText("移出号池"));
   await screen.findByText("加入号池");
   expect(confirm).toHaveBeenCalledTimes(2);
-  fireEvent.click(await screen.findByText("刷新配额"));
-  await waitFor(()=>expect(screen.getByText("70%")).toBeTruthy());
-  expect(writes.slice(1).map(({action,expected})=>({action,expected}))).toEqual([
+  expect(writes.map(({action,expected})=>({action,expected}))).toEqual([
+    {action:"refresh",expected:"outside"},
     {action:"join",expected:"outside"},
     {action:"remove",expected:"active"},
-    {action:"refresh",expected:"outside"},
   ]);
 });
 
@@ -55,19 +54,22 @@ test("结果未确认时锁定操作，只重读列表不再重发写请求",asy
     if(url.endsWith("/change")){
       const body=JSON.parse(String(init.body)) as Write;
       writes.push(body);
-      if(body.action==="refresh"&&writes.length===1)return Response.json({ok:true});
+      
       return new Promise((_,reject)=>{release=()=>reject(new Error("timeout"));});
     }
     return snapshot("active");
   });
   render(<Cockpit/>);
+  await screen.findByText("网关运行中");
+  await new Promise(resolve=>setTimeout(resolve,30));
+  expect(writes).toHaveLength(0);
   fireEvent.click(await screen.findByText("账号详情"));
   const button=screen.getByText("刷新配额");
   fireEvent.click(button);
-  await waitFor(()=>expect(writes).toHaveLength(2));
+  await waitFor(()=>expect(writes).toHaveLength(1));
   fireEvent.click(button);
   expect(button.hasAttribute("disabled")).toBe(true);
   release();
   await waitFor(()=>expect(screen.getByText(/未能确认操作成功/)).toBeTruthy());
-  expect(writes.filter(item=>item.action==="refresh")).toHaveLength(2);
+  expect(writes.filter(item=>item.action==="refresh")).toHaveLength(1);
 });

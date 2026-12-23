@@ -1,4 +1,4 @@
-// OpenCode Go quota app: reads the CLI credential server-side, returns sanitized meters and usage.
+// OpenCode Go 额度观测: 默认读本地缓存不触上游；显式同步受冷却/Dirty 闸门约束，不泄露凭据/邮箱。
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -13,6 +13,7 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), "pm-opencode-go-"));
 const home = path.join(root, "home");
 const agent = path.join(root, "agent");
 const cwd = path.join(root, "work");
+const usageFile = path.join(root, "usage.jsonl");
 for (const dir of [home, agent, cwd]) fs.mkdirSync(dir, { recursive: true });
 
 fs.writeFileSync(path.join(agent, "models.json"), JSON.stringify({ providers: { stub: {
@@ -64,20 +65,53 @@ await once(probe, "listening");
 const port = probe.address().port;
 await new Promise((resolve) => probe.close(resolve));
 const worker = spawn(process.execPath, ["--import", "file:///home/aldebaran/workspace/pi/packages/coding-agent/src/experimental/source-resolver.ts", path.join(workspace, "server/server.mts")], {
-	env: { HOME: home, PATH: process.env.PATH, PI_CODING_AGENT_DIR: agent, PI_MOBILE_PORT: String(port), PI_MOBILE_HOST: "127.0.0.1", PI_MOBILE_RELEASE_WEB: path.join(workspace, "frontend/dist"), PI_MOBILE_WORKSPACE: workspace, PI_OFFLINE: "1" },
+	env: {
+		HOME: home, PATH: process.env.PATH, PI_CODING_AGENT_DIR: agent, PI_MOBILE_PORT: String(port), PI_MOBILE_HOST: "127.0.0.1",
+		PI_MOBILE_RELEASE_WEB: path.join(workspace, "frontend/dist"), PI_MOBILE_WORKSPACE: workspace, PI_OFFLINE: "1",
+		PI_MOBILE_QUOTA_DIR: path.join(root, "quota"), PI_MOBILE_USAGE_FILE: usageFile,
+		PI_MOBILE_QUOTA_COOLDOWN_MS: "0", PI_MOBILE_QUOTA_BACKOFF_MS: "0",
+	},
 });
 let log = "";
 worker.stdout.on("data", (chunk) => { log += chunk; });
 worker.stderr.on("data", (chunk) => { log += chunk; });
+
+const touchUsage = () => fs.appendFileSync(usageFile, JSON.stringify({
+	t: Date.now(), file: "f", entry: `${Date.now()}-${Math.random()}`, provider: "opencode-go", model: "m",
+	purpose: "chat", status: "ok", usage: { input: 1000, output: 0, cacheRead: 0, cacheWrite: 0 },
+}) + "\n");
 
 try {
 	for (let i = 0; i < 150 && !log.includes("local:"); i++) await sleep(200);
 	assert.ok(log.includes("local:"), `worker did not start: ${log.slice(-400)}`);
 	const token = fs.readFileSync(path.join(home, ".pi-mobile/token"), "utf8").trim();
 	const get = async () => fetch(`http://127.0.0.1:${port}/api/apps/opencode-go`, { headers: { authorization: `Bearer ${token}` } });
+	const refresh = async () => fetch(`http://127.0.0.1:${port}/api/apps/quota/refresh`, {
+		method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+		body: JSON.stringify({ channel: "opencode-go" }),
+	});
 
 	const anonymous = await fetch(`http://127.0.0.1:${port}/api/apps/opencode-go`);
 	assert.equal(anonymous.status, 401, "quota endpoint requires the app token");
+	const quotaAnonymous = await fetch(`http://127.0.0.1:${port}/api/apps/quota`);
+	assert.equal(quotaAnonymous.status, 401, "unified quota endpoint requires the app token");
+	const quotaInitial = await (await fetch(`http://127.0.0.1:${port}/api/apps/quota`, { headers: { authorization: `Bearer ${token}` } })).json();
+	assert.equal(quotaInitial.opencode.status, "never");
+	assert.equal(quotaInitial.channels.find((row) => row.key === "local")?.kind, "unlimited");
+	const cached0 = await (await get()).json();
+	assert.equal(cached0.signedIn, false);
+	assert.equal(cached0.reason, "never-observed");
+	assert.equal(seen.length, 0, "opening the page must not contact upstream");
+
+	const first = await refresh();
+	assert.equal(first.status, 200);
+	const firstBody = await first.json();
+	assert.equal(firstBody.result.status, "refreshed");
+	assert.equal(firstBody.quota.opencode.status, "ok");
+	assert.equal(firstBody.quota.opencode.meters.length, 3);
+	assert.equal(firstBody.quota.opencode.meters[0].label, "5 小时");
+	assert.equal(seen.filter((item) => item.url === "/api/go/status").length, 1);
+	assert.ok(seen.some((item) => item.url === "/api/go/status" && item.auth === "Bearer fixture-access-secret" && item.org === "org-fixture"));
 
 	const response = await get();
 	assert.equal(response.status, 200);
@@ -96,20 +130,34 @@ try {
 	assert.equal(body.activity.daily[0].requests, 7);
 	assert.equal(body.activity.daily[0].costMicroCents, 45000000);
 	assert.ok(!raw.includes("fixture-access-secret") && !raw.includes("fixture-refresh-secret") && !raw.includes("secret@example.test"), "credentials/email must not leak to the phone");
-	assert.ok(seen.some((item) => item.url === "/api/go/status" && item.auth === "Bearer fixture-access-secret" && item.org === "org-fixture"));
+	assert.ok(!JSON.stringify(firstBody.quota).includes("fixture-access-secret"), "quota view must not leak credentials");
 
+	// Without new local usage the second manual sync is skipped without touching upstream.
+	const skipped = await (await refresh()).json();
+	assert.equal(skipped.result.status, "skipped");
+	assert.equal(skipped.result.reason, "no-new-usage");
+	assert.equal(seen.filter((item) => item.url === "/api/go/status").length, 1);
+
+	touchUsage();
 	mode = "unauthorized";
+	const failed = await (await refresh()).json();
+	assert.equal(failed.result.status, "failed");
+	assert.equal(failed.result.reason, "unauthorized");
 	const expired = await (await get()).json();
 	assert.equal(expired.signedIn, false);
 	assert.equal(expired.reason, "unauthorized");
 	assert.equal(expired.meters.length, 0);
 
+	touchUsage();
 	mode = "ok";
 	fs.rmSync(credentialFile);
-	const missing = await (await get()).json();
-	assert.equal(missing.signedIn, false);
-	assert.equal(missing.reason, "missing");
-	console.log("PASS OpenCode Go quota snapshot: auth required, live meters parsed, credential/email never sent");
+	const missing = await (await refresh()).json();
+	assert.equal(missing.result.status, "failed");
+	assert.equal(missing.quota.opencode.status, "signed-out");
+	const missingCache = await (await get()).json();
+	assert.equal(missingCache.signedIn, false);
+	assert.equal(missingCache.reason, "missing");
+	console.log("PASS OpenCode Go quota observation: cache-only reads, gated refresh, auth/parsing, credential never sent");
 } finally {
 	worker.kill("SIGKILL");
 	upstream.close();

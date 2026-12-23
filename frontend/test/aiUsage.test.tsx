@@ -1,68 +1,143 @@
-import {cleanup,fireEvent,render,screen,waitFor,within} from "@testing-library/react";
-import {afterEach,expect,test,vi} from "vitest";
+import {cleanup, fireEvent, render, screen, waitFor, within} from "@testing-library/react";
+import {afterEach, expect, test, vi} from "vitest";
 import AiUsageScreen from "../src/screens/AiUsage";
+import {quotaFixture, usageFixture} from "./quotaFixture";
 
-const usage={coverage:{firstAt:"2026-12-15T00:00:00.000Z",lastAt:"2026-12-16T10:00:00.000Z"},
-  days:[{date:"2026-12-15",requests:3,input:1500,output:400,cacheRead:100,cacheWrite:0,total:2000},
-    {date:"2026-12-16",requests:2,input:500,output:100,cacheRead:0,cacheWrite:0,total:600}],
-  hours:Array.from({length:24},(_,h)=>({hour:h,requests:h===9?5:0,total:h===9?2600:0})),
-  models:[{provider:"qwen-lan",model:"M1",requests:4,input:1800,output:450,cacheRead:0,cacheWrite:0,total:2250},
-    {provider:"openai",model:"M1",requests:1,input:200,output:50,cacheRead:0,cacheWrite:0,total:250}],
-  purposes:{chat:{requests:5,input:2000,output:500,cacheRead:100,cacheWrite:0,total:2600}},
-  unknown:{requests:1,noUsage:1,interrupted:0},
-  totalKnown:{requests:5,input:2000,output:500,cacheRead:100,cacheWrite:0,total:2600},
-  records:{total:5,page:1,pageSize:50,items:[]},
-  unattributed:{requests:2,providers:["openai"],firstAt:"2026-12-01T00:00:00.000Z",lastAt:"2026-12-02T00:00:00.000Z"}};
-afterEach(()=>{cleanup();vi.unstubAllGlobals();});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-test("合计、每天与按模型拆分，未知与未归类单列",async()=>{
-  vi.stubGlobal("fetch",async()=>Response.json(usage));
-  render(<AiUsageScreen/>);
-  await screen.findByText("12-15");
-  const overview=within(screen.getByText("合计").closest(".cp-box")!);
-  expect(overview.getAllByRole("definition").map(el=>el.textContent)).toEqual(["5","2k","500","100","0","3k"]);
-  // 首屏四窗口汇总来自全量数据: 今天、近 7 天、近 30 天、累计。
-  expect(await screen.findByText("今天")).toBeTruthy();
-  expect(screen.getByText("近 7 天")).toBeTruthy();
-  expect(screen.getByText("近 30 天")).toBeTruthy();
-  expect(screen.getAllByText("3k").length).toBeGreaterThanOrEqual(2);
-  expect(screen.getByText("12-15")).toBeTruthy();
-  expect(screen.getByText("qwen-lan/M1")).toBeTruthy();
-  expect(screen.getByText("openai/M1")).toBeTruthy();
-  expect(screen.getByText(/不计入合计/)).toBeTruthy();
-  expect(screen.getByText(/不混入总数/)).toBeTruthy();
+function stubFetch(overrides: {quota?: unknown; refreshResult?: {status: string; message: string}} = {}) {
+	const calls: {url: string; method: string; body?: unknown}[] = [];
+	const usage = usageFixture();
+	vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+		const url = String(input);
+		const method = init.method ?? "GET";
+		calls.push({url, method, ...(init.body ? {body: JSON.parse(String(init.body))} : {})});
+		if (url === "/api/apps/quota") return Response.json(overrides.quota ?? quotaFixture());
+		if (url === "/api/apps/quota/refresh") return Response.json({quota: quotaFixture(), result: {status: "refreshed", message: overrides.refreshResult?.message ?? "已同步 OpenCode 额度"}});
+		if (url.startsWith("/api/apps/aiusage/backfill")) return Response.json({started: true});
+		if (url.startsWith("/api/apps/aiusage")) {
+			if (url.includes("from=2026-12-15&to=2026-12-15")) return Response.json(usage);
+			return Response.json(usage);
+		}
+		throw new Error(`unexpected request ${url}`);
+	});
+	return calls;
+}
+
+test("默认进入额度观测：缓存水位、燃速/ETA、折算与手动同步；进页面不自动请求上游", async () => {
+	const calls = stubFetch();
+	render(<AiUsageScreen/>);
+	await screen.findByRole("button", {name: /额度/});
+	const fiveHour = await screen.findByLabelText("5 小时额度");
+	expect(within(fiveHour).getByText("75%")).toBeTruthy();
+	expect(within(fiveHour).getByText("重置前够用")).toBeTruthy();
+	expect(within(fiveHour).getByText(/燃速 \$0\.30\/h/)).toBeTruthy();
+	expect(within(fiveHour).getByText(/ETA 30\.0h/)).toBeTruthy();
+	expect(within(fiveHour).getByText(/≈ 0\.12 美元\/M 等效 Token/)).toBeTruthy();
+	expect((await screen.findAllByText("Cockpit GPT / Codex")).length).toBeGreaterThan(0);
+	expect(screen.getAllByText("无限额").length).toBeGreaterThan(0);
+	expect(screen.getAllByText("预留").length).toBeGreaterThan(0);
+	expect(screen.getByText("5 小时 80%")).toBeTruthy();
+	expect(calls.some(call => call.url === "/api/apps/quota/refresh")).toBe(false);
+	expect(calls.some(call => call.url === "/api/apps/opencode-go")).toBe(false);
+	expect(calls.some(call => call.url === "/api/apps/cockpit")).toBe(false);
+
+	fireEvent.click(screen.getByRole("button", {name: /同步额度/}));
+	await waitFor(() => expect(calls.some(call => call.url === "/api/apps/quota/refresh" && call.method === "POST")).toBe(true));
+	await screen.findByText("已同步 OpenCode 额度");
+	expect(calls.find(call => call.url === "/api/apps/quota/refresh")?.body).toEqual({channel: "opencode-go"});
 });
 
-test("没有记录时不显示假数据",async()=>{
-  vi.stubGlobal("fetch",async()=>Response.json({coverage:{firstAt:null,lastAt:null},days:[],hours:Array.from({length:24},(_,h)=>({hour:h,requests:0,total:0})),models:[],purposes:{},
-    unknown:{requests:0,noUsage:0,interrupted:0},totalKnown:{requests:0,input:0,output:0,cacheRead:0,cacheWrite:0,total:0},
-    records:{total:0,page:1,pageSize:50,items:[]},unattributed:{requests:0,providers:[],firstAt:null,lastAt:null}}));
-  render(<AiUsageScreen/>);
-  await screen.findByText("这段时间没有已记录的调用。");
-  expect(screen.getByText("暂无记录")).toBeTruthy();
+test("未同步和熔断状态有明确原因；无新消耗或冷却中禁用同步", async () => {
+	const quota = quotaFixture({
+		opencode: {...quotaFixture().opencode, status: "never", observedAt: null, fetchedAt: null, product: undefined, meters: [], dirty: false, nextAllowedAt: null, breakerUntil: null, sampleCount: 0},
+	});
+	stubFetch({quota});
+	const {unmount} = render(<AiUsageScreen/>);
+	await screen.findByText("尚未同步");
+	expect((screen.getByRole("button", {name: /同步额度/}) as HTMLButtonElement).disabled).toBe(false);
+	unmount();
+
+	const cooled = quotaFixture({
+		opencode: {...quotaFixture().opencode, dirty: true, nextAllowedAt: "2099-01-01T00:00:00.000Z"},
+	});
+	stubFetch({quota: cooled});
+	render(<AiUsageScreen/>);
+	await screen.findByLabelText("5 小时额度");
+	await waitFor(() => expect((screen.getByRole("button", {name: /同步额度/}) as HTMLButtonElement).disabled).toBe(true));
 });
 
-test("筛选四控件是自绘按钮，点开浮层即可选择，不依赖原生控件",async()=>{
-  vi.stubGlobal("fetch",async()=>Response.json(usage));
-  const {container}=render(<AiUsageScreen/>);
-  await screen.findByText("12-15");
-  const picks=[...container.querySelectorAll<HTMLButtonElement>(".usage-pick")];
-  expect(picks.map(button=>button.getAttribute("aria-label"))).toEqual(["开始日期","结束日期","服务商","模型"]);
-  expect(container.querySelectorAll(".usage-field input, .usage-field select")).toHaveLength(0);
-  // 服务商浮层：点开列选项，选一项后按钮文字更新。
-  fireEvent.click(picks[2]!);
-  const providerSheet=await screen.findByRole("dialog",{name:"服务商"});
-  fireEvent.click(within(providerSheet).getByText("qwen-lan"));
-  await waitFor(()=>expect(picks[2]!.textContent).toContain("qwen-lan"));
-  // 模型浮层按选中的服务商收窄。
-  fireEvent.click(picks[3]!);
-  const modelSheet=await screen.findByRole("dialog",{name:"模型"});
-  expect(modelSheet.querySelectorAll(".choice-row")).toHaveLength(2);
-  fireEvent.click(within(modelSheet).getByText("M1"));
-  await waitFor(()=>expect(picks[3]!.textContent).toContain("M1"));
-  // 日期浮层：月历按钮点一天回填。
-  fireEvent.click(picks[0]!);
-  const dateSheet=await screen.findByRole("dialog",{name:"开始日期"});
-  fireEvent.click(within(dateSheet).getByRole("button",{name:"2026-12-15"}));
-  await waitFor(()=>expect(picks[0]!.textContent).toContain("2026-12-15"));
+test("用量分区：四窗口汇总、已知用量拆分、筛选与未上报/未归类单列", async () => {
+	stubFetch();
+	const {container} = render(<AiUsageScreen/>);
+	await screen.findByLabelText("5 小时额度");
+	fireEvent.click(screen.getByRole("button", {name: "用量"}));
+	await screen.findByText("已知用量");
+	expect(screen.getByText("今天")).toBeTruthy();
+	expect(screen.getByText("近 7 天")).toBeTruthy();
+	expect(screen.getByText("近 30 天")).toBeTruthy();
+	const overview = within(document.querySelector('section[aria-label="已知用量汇总"]') as HTMLElement);
+	expect(overview.getByText("3k")).toBeTruthy();
+	expect(overview.getByText(/另有 1 次无 Token/)).toBeTruthy();
+	expect(overview.getByText(/未归类 2 次/)).toBeTruthy();
+
+	const picks = [...container.querySelectorAll<HTMLButtonElement>(".usage-pick")];
+	expect(picks.map(button => button.getAttribute("aria-label"))).toEqual(["开始日期", "结束日期", "服务商", "模型"]);
+	expect(container.querySelectorAll(".usage-field input, .usage-field select")).toHaveLength(0);
+	fireEvent.click(picks[2]!);
+	const providerSheet = await screen.findByRole("dialog", {name: "服务商"});
+	fireEvent.click(within(providerSheet).getByText("qwen-lan"));
+	await waitFor(() => expect(picks[2]!.textContent).toContain("qwen-lan"));
+	fireEvent.click(picks[3]!);
+	const modelSheet = await screen.findByRole("dialog", {name: "模型"});
+	expect(modelSheet.querySelectorAll(".choice-row")).toHaveLength(2);
+	fireEvent.click(within(modelSheet).getByText("M1"));
+	await waitFor(() => expect(picks[3]!.textContent).toContain("M1"));
+});
+
+test("打卡分区：年度热力图、连续纪录与点某天打开详情弹窗", async () => {
+	stubFetch();
+	render(<AiUsageScreen/>);
+	await screen.findByLabelText("5 小时额度");
+	fireEvent.click(screen.getByRole("button", {name: "打卡"}));
+	await screen.findByText("个人纪录");
+	expect(screen.getByRole("grid", {name: "年度用量热力图"})).toBeTruthy();
+	expect(screen.getAllByText(/当前连续/).length).toBeGreaterThan(0);
+	fireEvent.click(screen.getByRole("gridcell", {name: /2026-12-15 用量/}));
+	const dialog = await screen.findByRole("dialog", {name: "某天用量详情"});
+	expect(within(dialog).getByText("2026-12-15 详情")).toBeTruthy();
+	expect(within(dialog).getByText("09:00")).toBeTruthy();
+	fireEvent.click(within(dialog).getByRole("button", {name: "关闭详情"}));
+	await waitFor(() => expect(screen.queryByRole("dialog", {name: "某天用量详情"})).toBeNull());
+});
+
+test("明细分区：每天用量、模型排行与逐笔记录；空数据不伪造", async () => {
+	stubFetch();
+	render(<AiUsageScreen/>);
+	await screen.findByLabelText("5 小时额度");
+	fireEvent.click(screen.getByRole("button", {name: "明细"}));
+	await screen.findByText("每天用量");
+	expect(screen.getByText("12-15")).toBeTruthy();
+	expect(screen.getAllByText("qwen-lan/M1").length).toBeGreaterThan(0);
+	expect(screen.getByText("逐笔记录")).toBeTruthy();
+	expect(screen.getByText("未上报用量")).toBeTruthy();
+	expect(screen.getByText("未归类会话")).toBeTruthy();
+	cleanup();
+
+	const empty = usageFixture({
+		coverage: {firstAt: null, lastAt: null}, days: [], models: [], hours: Array.from({length: 24}, (_, hour) => ({hour, requests: 0, total: 0})),
+		records: {total: 0, page: 1, pageSize: 50, items: []}, unknown: {requests: 0, noUsage: 0, interrupted: 0},
+		unattributed: {requests: 0, providers: [], firstAt: null, lastAt: null},
+	});
+	vi.stubGlobal("fetch", async (input: string) => {
+		const url = String(input);
+		if (url === "/api/apps/quota") return Response.json(quotaFixture());
+		if (url.startsWith("/api/apps/aiusage")) return Response.json(empty);
+		throw new Error("unexpected");
+	});
+	render(<AiUsageScreen/>);
+	await screen.findByLabelText("5 小时额度");
+	fireEvent.click(screen.getByRole("button", {name: "明细"}));
+	await screen.findByText("这段时间没有已记录的调用。");
+	expect(screen.queryByText("每天用量")).toBeNull();
 });

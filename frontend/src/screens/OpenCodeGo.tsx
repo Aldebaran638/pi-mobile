@@ -1,7 +1,7 @@
 // OpenCode Go subscription allowance: plan, live 5h/week/month meters and daily usage.
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useState} from "react";
 import {useRequest} from "../hooks/useRequest";
-import {api} from "../store/runtime";
+import {api,navigate} from "../store/runtime";
 import {Button} from "../components/common/Controls";
 import "./cockpit.css";
 
@@ -23,22 +23,28 @@ const compact=(value:number)=>{
 
 export default function OpenCodeGo(){
   const [refresh,setRefresh]=useState(0);
+  const [syncing,setSyncing]=useState(false);
+  const [notice,setNotice]=useState("");
   const load=useCallback((signal:AbortSignal)=>api.opencodeGo(signal),[]);
   const {data,error,loading}=useRequest(load,refresh,true);
-  // The screen is meant to show live allowance while open; refreshing also stays read-only.
-  useEffect(()=>{
-    const timer=window.setInterval(()=>setRefresh(n=>n+1),30_000);
-    return()=>window.clearInterval(timer);
-  },[]);
+  // 默认只读本地缓存；手动同步才请求上游，冷却、无新用量与失败熔断都由服务端判定。
+  const sync=async()=>{
+    setSyncing(true);setNotice("");
+    try{const result=await api.quotaRefresh("opencode-go");setNotice(result.result.message);setRefresh(n=>n+1);}
+    catch(cause){setNotice(cause instanceof Error?cause.message:"同步失败");}
+    finally{setSyncing(false);}
+  };
   return <section className="cockpit">
     <div className="cp-row"><h1>OpenCode 额度</h1>
-      <Button disabled={loading} onClick={()=>setRefresh(n=>n+1)}>{loading?"刷新中…":"刷新"}</Button>
+      <Button disabled={syncing} onClick={()=>void sync()}>{syncing?"同步中…":"同步额度"}</Button>
+      <Button onClick={()=>navigate({screen:"qwen"})}>用量观测</Button>
     </div>
+    {notice&&<p role="status">{notice}</p>}
     {loading&&!data&&<p role="status">正在读取额度…</p>}
     {error!==undefined&&<div role="alert">无法读取 OpenCode 额度：{error} <Button onClick={()=>setRefresh(n=>n+1)}>重试</Button></div>}
-    {data&&!data.signedIn&&<div className="cp-box"><strong>未登录</strong>
+    {data&&!data.signedIn&&<div className="cp-box"><strong>{data.reason==="never-observed"?"尚未同步":"未登录"}</strong>
       <p>{data.error??"还没登录 OpenCode Console。"}</p>
-      <p className="cp-meta">在终端运行 npx @opencode/console@latest login，登录后点刷新。</p>
+      <p className="cp-meta">在终端运行 npx @opencode/console@latest login，登录后点同步额度。</p>
     </div>}
     {data?.signedIn&&<>
       <div className="cp-box cp-overview">
@@ -67,7 +73,7 @@ export default function OpenCodeGo(){
             <span className="cp-muted">{day.requests} 次 · {compact(day.tokens)} Token</span><span>{money(day.costMicroCents)}</span></div>)
           :<p className="cp-meta">还没有用量记录。</p>}
       </div>
-      <p className="cp-muted">数据来自 OpenCode Console；每 30 秒自动刷新。更新于 {when(data.fetchedAt)}。</p>
+      <p className="cp-muted">读取本地缓存，不自动轮询上游。更新于 {when(data.fetchedAt)}。</p>
     </>}
   </section>;
 }

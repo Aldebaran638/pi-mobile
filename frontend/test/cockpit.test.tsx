@@ -1,4 +1,4 @@
-import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
+import {cleanup,fireEvent,render,screen,waitFor,within} from "@testing-library/react";
 import {afterEach,expect,test,vi} from "vitest";
 import Cockpit from "../src/screens/Cockpit";
 
@@ -45,10 +45,13 @@ test("counts include paused members; usage, details and combined filters",async(
   fireEvent.change(input,{target:{value:"missing"}});
   fireEvent.click(screen.getByText("清除筛选"));
   expect(screen.getAllByRole("article")).toHaveLength(4);
-  // Opening the screen asks every account for current windows, without touching the pool.
-  // The refresh loop is async; wait for it to finish before asserting (avoids a race under load).
-  await waitFor(()=>expect(writes).toHaveLength(accounts.length));
-  expect(writes).toEqual(accounts.map(row=>({id:row.id,action:"refresh",expected:row.membership})));
+  // 只读缓存快照：进页不再自动遍历全池刷新配额；手动点击才写 refresh。
+  await new Promise(resolve=>setTimeout(resolve,30));
+  expect(writes).toEqual([]);
+  const account4=screen.getByText("four@example.test").closest("article") as HTMLElement;
+  fireEvent.click(within(account4).getByRole("button",{name:"刷新配额"}));
+  await waitFor(()=>expect(writes).toHaveLength(1));
+  expect(writes[0]).toEqual({id:"4",action:"refresh",expected:"active"});
 });
 
 test("failed reload clears stale rows; only a successful empty response shows zero accounts",async()=>{

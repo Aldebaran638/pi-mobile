@@ -79,7 +79,7 @@ test("enabled: one entry, on-demand snapshot and return to draft",async()=>{
   fireEvent.click(screen.getByText("返回当前会话"));
   await waitFor(()=>expect(useNavigationStore.getState().route).toEqual({screen:"chat",target}));
   expect(readDraft(target.sessionFile).text).toBe("未发送");expect(urls.slice(0,2)).toEqual(["/api/apps","/api/apps/cockpit"]);
-  expect(urls.filter(url=>url.endsWith("/change"))).toHaveLength(1); // 打开时同步一次额度
+  expect(urls.filter(url=>url.endsWith("/change"))).toHaveLength(0); // 只读快照，不再自动刷新额度
 });
 test("dev container opens the chat screen on the container target",async()=>{
   setup(["container"]);

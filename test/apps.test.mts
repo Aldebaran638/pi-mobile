@@ -16,6 +16,8 @@ async function listen(server: http.Server) {
 
 test("shared host grant is rechecked for every device; snapshot is projected and fails closed", async t => {
 	const root = await mkdtemp(join(tmpdir(), "apps-"));
+	process.env.PI_MOBILE_QUOTA_FILE = join(root, "quota.json");
+	process.env.PI_MOBILE_USAGE_FILE = join(root, "usage.jsonl");
 	const path = join(root, "mobile.grant");
 	const grant = `pm1_${"a".repeat(64)}`;
 	await writeFile(path, grant, { mode: 0o600 });
@@ -65,6 +67,8 @@ test("shared host grant is rechecked for every device; snapshot is projected and
 	t.after(async () => {
 		mobile.close();
 		cockpit.close();
+		delete process.env.PI_MOBILE_QUOTA_FILE;
+		delete process.env.PI_MOBILE_USAGE_FILE;
 		await rm(root, { recursive: true });
 	});
 	const base = `http://127.0.0.1:${await listen(mobile)}/api/apps`;
@@ -80,7 +84,7 @@ test("shared host grant is rechecked for every device; snapshot is projected and
 	configured = path;
 	await get("A", 404);
 	mode = "authenticated";
-	assert.deepEqual(await get("A", 200, ""), { apps: ["cockpit", "container", "qwen", "prompts", "network", "tools", "requests", "skills", "feedback", "lab"] });
+	assert.deepEqual(await get("A", 200, ""), { apps: ["cockpit", "container", "qwen", "opencode-go", "prompts", "network", "tools", "requests", "skills", "feedback", "lab"] });
 	await get("A", 403, "/cockpit", "https://foreign.invalid");
 	await get("A", 400, "/cockpit?url=http://other.invalid");
 	await get("A", 404, "/cockpit/delete");
@@ -124,7 +128,7 @@ test("shared host grant is rechecked for every device; snapshot is projected and
 	// Revoking removes the entry too: the grant file is the only opt-in.
 	await rm(path);
 	await devices(404);
-	assert.deepEqual(await (await fetch(base, { headers: { Authorization: "Bearer A" } })).json(), { apps: ["container", "qwen", "prompts", "network", "tools", "requests", "skills", "feedback", "lab"] });
+	assert.deepEqual(await (await fetch(base, { headers: { Authorization: "Bearer A" } })).json(), { apps: ["container", "qwen", "opencode-go", "prompts", "network", "tools", "requests", "skills", "feedback", "lab"] });
 	assert.equal(calls, 7);
 	await writeFile(path, grant, { mode: 0o600 });
 	cockpit.close();
