@@ -133,6 +133,7 @@ describe("灵感池已完成状态", () => {
     const input=getByLabelText("灵感附件") as HTMLInputElement;
     fireEvent.change(input,{target:{files:[new File(["abc"],"a.png",{type:"image/png"})]}});
     await waitFor(()=>expect(uploads.length).toBe(1));
+    expect(getByLabelText("灵感内容").classList.contains("text-area")).toBe(true);
     fireEvent.change(getByLabelText("灵感内容"),{target:{value:"带图的灵感"}});
     fireEvent.click(getAllByText("记下灵感")[0]!);
     const saved=useIdeas.getState().data?.items[0];

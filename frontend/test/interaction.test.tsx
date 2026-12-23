@@ -85,6 +85,16 @@ test("reconnect restores only the exact question and clears it on server dismiss
   receive({type:"ui-dismiss",sessionFile:"/a",id:"live"});
   mount();expect(screen.queryByRole("textbox")).toBeNull();expect(send).toHaveBeenCalledOnce();
 });
+test("ui-editor uses the base TextArea and submits the edited value",()=>{
+  useOverlayStore.setState({dialog:{type:"ui-editor",sessionFile:"/a",id:"ed",title:"编辑内容",prefill:"旧内容"}});
+  render(<PendingDialog/>);
+  const box=screen.getByLabelText("编辑内容") as HTMLTextAreaElement;
+  expect(box.classList.contains("text-area")).toBe(true);
+  expect(box.value).toBe("旧内容");
+  fireEvent.change(box,{target:{value:"新内容"}});
+  fireEvent.click(screen.getByRole("button",{name:"提交"}));
+  expect(send).toHaveBeenCalledWith({type:"ui-editor-answer",sessionFile:"/a",id:"ed",value:"新内容"});
+});
 test("plan approval submits the selected execution profile only when confirmed",()=>{
   useChatStore.setState({models:[{provider:"local",id:"normal",name:"Normal"},{provider:"local",id:"other",name:"Other"}]});
   useOverlayStore.setState({dialog:{type:"ui-select",sessionFile:"/a",id:"review",title:"执行计划",options:["Stay","Execute","Edit"],execution:{model:"local/normal",thinkingLevel:"low"}}});

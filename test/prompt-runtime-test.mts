@@ -13,6 +13,8 @@ const agent = path.join(scratch, "agent");
 const alpha = path.join(scratch, "alpha");
 const beta = path.join(scratch, "beta");
 for (const dir of [agent, alpha, beta]) fs.mkdirSync(path.join(dir, ".pi"), { recursive: true });
+// Isolate the global tool-feedback switch so a user's local toggle cannot change the plan prompt.
+process.env.PI_MOBILE_FEEDBACK_DIR = path.join(scratch, "feedback");
 const ID = "chat-guidance";
 
 // --- nothing configured: the defaults are what the request carries -------------------------------------

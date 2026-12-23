@@ -28,6 +28,7 @@ test("实验室从应用进入，可多选和查看三题，浏览不调用模�
   for(const pattern of [/恢复四条/,/林溪仍在/,/渡口排在花市前/])expect(screen.getByText(pattern)).toBeTruthy();
   fireEvent.change(screen.getByLabelText("每题次数"),{target:{value:"3"}});
   expect(screen.getByText(/共 6 次/)).toBeTruthy();
+  expect(screen.getByLabelText("题面 书签筛选与空态").classList.contains("text-area")).toBe(true);
   fireEvent.change(screen.getByLabelText("题面 书签筛选与空态"),{target:{value:"新题"}});
   expect(screen.queryByText(/恢复四条/)).toBeNull();
   fireEvent.click(screen.getByText("保存配置"));

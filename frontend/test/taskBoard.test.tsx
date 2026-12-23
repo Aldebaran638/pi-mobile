@@ -26,6 +26,7 @@ test("split is a revision-checked single operation; preserve draft until the ser
   expect(menuItem("上移").disabled).toBe(true);
   fireEvent.click(menuItem("拆分"));
   const draft=screen.getByRole("textbox");
+  expect(draft.classList.contains("text-area")).toBe(true);
   fireEvent.change(draft,{target:{value:"一步"}});
   expect(button("保存").disabled).toBe(true);
   fireEvent.change(draft,{target:{value:"一步\n 二步"}});

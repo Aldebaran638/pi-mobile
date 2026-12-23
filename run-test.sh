@@ -351,6 +351,7 @@ UI_SCRIPTS=(
   "FLOWUI task-flow-ui-test.mjs"
   "TASKPANELUI task-panel-ui.mjs"
   "TASKCARDS task-cards-ui-test.mjs"
+  "ISSUE3UI issue3-ui-test.mjs"
   "AUDIT audit-screens.mjs"
 )
 UI_JOBS="${PI_UI_JOBS:-3}"
@@ -599,6 +600,7 @@ SUITE_STAGES=(
 	"prompt-ui ${PROMPTUI:-0}"
 	"task-panel ${TASKPANELUI:-0}"
 	"task-cards ${TASKCARDS:-0}"
+	"issue3-ui ${ISSUE3UI:-0}"
 	"net-ui ${NETUI:-0}"
 	"req-ui ${REQUI:-0}"
 )
