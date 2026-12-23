@@ -121,10 +121,10 @@ describe("亮色档不留深色玻璃底", () => {
     const text=[plugin.css,...Object.values(plugin.animations??{})].filter(Boolean).join("\n");
     const missing:string[]=[];
     for(const block of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)){
-      const selector=block[1].replace(/\/\*[\s\S]*?\*\//g,"").trim();
+      const selector=(block[1] ?? "").replace(/\/\*[\s\S]*?\*\//g,"").trim();
       if(selector.includes(':not([data-theme="light"])'))continue;
-      for(const match of block[2].matchAll(paint)){
-        const rgb=[+match[1],+match[2],+match[3]],alpha=+match[4];
+      for(const match of (block[2] ?? "").matchAll(paint)){
+        const rgb=[Number(match[1] ?? 0),Number(match[2] ?? 0),Number(match[3] ?? 0)],alpha=Number(match[4] ?? 0);
         if(Math.max(...rgb)>=30||alpha<=0.2)continue;
         for(const one of selector.split(",").map(part=>part.trim())){
           const tail=one.replace(/^\[data-theme-plugin="[^"]+"\]\s*/,"");
