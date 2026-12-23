@@ -22,8 +22,9 @@ test("读取缓存快照并在手动同步后重读，不再自动轮询",async(
     if(url==="/api/apps/quota/refresh")return Response.json({quota:quotaFixture(),result:{status:"refreshed",message:"已同步 OpenCode 额度"}});
     return Response.json(snapshot);
   });
-  render(<OpenCodeGo/>);
+  const {container}=render(<OpenCodeGo/>);
   await screen.findByText("OpenCode Go");
+  expect(container.querySelector("progress")).toBeNull();
   expect(screen.getByText("自动续费中")).toBeTruthy();
   const fiveHour=within(screen.getByLabelText("5 小时额度"));
   expect(fiveHour.getByText("75%")).toBeTruthy();

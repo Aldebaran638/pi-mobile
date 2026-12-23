@@ -6,6 +6,7 @@ import {updateChat} from "../../store/receive";
 import {requestPanel,useChatStore} from "../../store/stores";
 import {FileLink, ImageButton, MarkdownView} from "./MarkdownView";
 import {Icon} from "../common/Icon";
+import {StatusDot} from "../common/Status";
 import {IconButton} from "../../components/common/IconButton";
 import {ModalSheet} from "../overlays/ModalSheet";
 import "./task-notices.css";
@@ -122,7 +123,10 @@ export function CustomCard({item,sessionFile}:{item:Extract<ChatItem,{kind:"cust
   const label=CUSTOM_LABELS[item.customType]??`扩展消息 · ${item.customType}`;
   const long=item.text.length>320||item.text.split("\n").length>6;
   if(long)return <FoldedCustom item={item} sessionFile={sessionFile} label={label}/>;
-  return <article className="custom-msg" aria-label={label}><MarkdownView source={item.text} sessionFile={sessionFile}/></article>;
+  return <article className="custom-msg" aria-label={label}>
+    <div className="custom-msg-label"><StatusDot tone="muted"/><span>{label}</span></div>
+    <div className="custom-msg-body"><MarkdownView source={item.text} sessionFile={sessionFile}/></div>
+  </article>;
 }
 export function DeferredCard({item,sessionFile}:{item:Extract<ChatItem,{kind:"deferred"}>;sessionFile:string}){
   const [phase,setPhase]=useState<"idle"|"loading"|"error">("idle");
@@ -134,8 +138,13 @@ export function DeferredCard({item,sessionFile}:{item:Extract<ChatItem,{kind:"de
   };
   const wire=item.wire;
   const label=({compaction:"上下文压缩",branch:"分支摘要",user:"用户消息",assistant:"助手回复",toolResult:"工具输出",bash:"指令输出",custom:"扩展消息",system:"状态"} as Record<string,string>)[wire.itemKind]??"历史条目";
-  return <Disclosure className="deferred-card" onOpenChange={open=>{if(open&&phase==="idle")void load();}} summary={<>{label} · {(wire.bytes/1024).toFixed(1)} KB{wire.toolName?` · ${wire.toolName}`:""}</>}>
-    <div role="status">{phase==="loading"?<><span className="load-dot"/> 正在加载…</>:phase==="error"?<button className="expand-btn" onClick={()=>void load()}>加载失败，重试</button>:"等待加载"}</div>
+  return <Disclosure className="deferred-card" onOpenChange={open=>{if(open&&phase==="idle")void load();}} summary={<>
+    <Icon slot="ui.doc" size={15}/><span className="dc-title">{label}</span>
+    {wire.toolName&&<span className="dc-sub">{wire.toolName}</span>}
+    <span className="dc-meta">{(wire.bytes/1024).toFixed(1)} KB</span>
+    <Icon slot="ui.arrowDown" size={14} className="chev"/>
+  </>}>
+    <div className="dc-body" role="status">{phase==="loading"?<><span className="load-dot"/> 正在加载…</>:phase==="error"?<button className="expand-btn" onClick={()=>void load()}>加载失败，重试</button>:"等待加载"}</div>
   </Disclosure>;
 }
 export function RetryCard({errors,attempt,maxAttempts}:{errors:string[];attempt?:number;maxAttempts?:number}){
@@ -144,7 +153,7 @@ export function RetryCard({errors,attempt,maxAttempts}:{errors:string[];attempt?
   // 单一子节点：外层 .flow-node 是 grid，Fragment 会让明细与红色错误各占一行，
   // 第二行高度不受 0fr→1fr 控制，入场时会硬蹦出来。
   return <div className="retry-card">
-    <Disclosure className="retry-wrap" defaultOpen summary={attempt?`自动重试 ${attempt}/${maxAttempts}`:`异常记录 ${errors.length} 条`}>
+    <Disclosure className="retry-wrap" defaultOpen summary={<><Icon slot="ui.toolError" size={14}/><span className="rw-title">{attempt?`自动重试 ${attempt}/${maxAttempts}`:`异常记录 ${errors.length} 条`}</span><Icon slot="ui.arrowDown" size={14} className="chev"/></>}>
       <ol>{groups.map((g,i)=><li key={i}>{g.text}{g.count>1?` ×${g.count}`:""}</li>)}</ol>
     </Disclosure>
     <div className="msg-error" role="status">{errors.at(-1)}</div>

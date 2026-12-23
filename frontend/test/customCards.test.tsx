@@ -44,8 +44,10 @@ test("auto-continuation prompts are labelled by target, not shown as user input"
 });
 
 test("unknown custom types stay recognisable and short ones stay inline",()=>{
-  render(<CustomCard item={{id:"c3",kind:"custom",customType:"some-extension",text:"短消息"}} sessionFile={sessionFile}/>);
+  const {container}=render(<CustomCard item={{id:"c3",kind:"custom",customType:"some-extension",text:"短消息"}} sessionFile={sessionFile}/>);
   expect(screen.getByText("短消息")).toBeTruthy();
+  expect(container.querySelector(".custom-msg-label")?.textContent).toBe("扩展消息 · some-extension");
+  expect(container.querySelector(".custom-msg .ui-dot")).toBeTruthy();
   cleanup();
   render(<CustomCard item={{id:"c4",kind:"custom",customType:"some-extension",text:"长".repeat(400)}} sessionFile={sessionFile}/>);
   expect(screen.getByText("扩展消息 · some-extension")).toBeTruthy();

@@ -85,15 +85,15 @@ function DialogContent({dialog}:{dialog:Dialog}){
       return;
     }
     // Draft indices are zero-based, but the model receives one-based option numbers.
+    const selected=[...options].sort((a,b)=>a-b);
+    const labels=selected.flatMap(index=>question?.options?.[index]?.label??[]);
+    const text=[...labels,...(custom?[custom]:[])].join("\n");
     if(!question?.multiSelect){
-      const index=options[0],label=index===undefined?undefined:question?.options?.[index]?.label;
-      respond({...reply,answer:label&&index!==undefined?{status,answer:label,option:index+1}:{status,answer:custom}});
+      if(!selected.length){respond({...reply,answer:{status,answer:custom}});return;}
+      respond({...reply,answer:{status,answer:text,option:selected[0]!+1,...(custom?{customAnswer:custom}:{})}});
       return;
     }
-    const selected=[...options].sort((a,b)=>a-b);
-    const labels=selected.flatMap(index=>question.options?.[index]?.label??[]);
-    const text=[...labels,...(custom?[custom]:[])].join("\n");
-    respond({...reply,answer:{status,answer:text,options:selected.map(index=>index+1),customAnswer:custom||undefined}});
+    respond({...reply,answer:{status,answer:text,options:selected.map(index=>index+1),...(custom?{customAnswer:custom}:{})}});
   }
   const cancel=()=>{
     if(question){questionAnswer("cancelled");return;}
@@ -114,7 +114,7 @@ function DialogContent({dialog}:{dialog:Dialog}){
       {dialog.type==="ui-confirm"&&<><MarkdownView source={dialog.message} sessionFile={sessionFile??""}/><div className="page-actions"><button className="ui-btn primary" onClick={()=>respond({type:"ui-confirm-answer",sessionFile,id,value:true})}>确认</button><button className="ui-btn" onClick={()=>respond({type:"ui-confirm-answer",sessionFile,id,value:false})}>取消</button></div></>}
       {(dialog.type==="ui-input"||dialog.type==="ui-editor"||question)&&<form onSubmit={submit} className="dialog-form">
         {question?.options?.map((option,i)=><button key={i} className="ui-btn dialog-opt" type="button" aria-pressed={choice.includes(i)} onClick={()=>{
-          if(question.multiSelect)change({choice:choice.includes(i)?choice.filter(index=>index!==i):[...choice,i]});else questionAnswer("answered",[i]);
+          change({choice:choice.includes(i)?choice.filter(index=>index!==i):question.multiSelect?[...choice,i]:[i]});
         }}><strong>{option.label}</strong>{option.description&&<small>{option.description}</small>}</button>)}
         {question&&!!question.options?.length&&!own&&<button className="ui-btn" type="button" onClick={()=>change({own:true})}>自定义回答</button>}
         {dialog.type==="ui-editor"?<TextArea rows={6} aria-label="编辑内容" value={answer} onChange={event=>change({answer:event.target.value})}/>:(dialog.type==="ui-input"||question&&(!question.options?.length||own))&&<input className="ui-input" aria-label="回答" placeholder={dialog.type==="ui-input"?dialog.placeholder:undefined} value={answer} onChange={event=>change({answer:event.target.value})}/>}

@@ -56,9 +56,14 @@
 .cp-warning { color: var(--red-ink); }
 .cp-meta { margin: 6px 0 12px; }
 .cp-usage { display: grid; grid-template-columns: 6em 1fr 3em; align-items: center; gap: 6px; margin: 7px 0; }
-.cp-usage progress { width: 100%; min-width: 0; accent-color: var(--accent); }
+.cp-usage .ui-progress { width: 100%; min-width: 0; }
 .cp-usage span:last-child { text-align: right; color: var(--text); }
 .cp-box details { margin-top: 12px; border-top: 1px solid var(--border); }
+.cp-account-details > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: var(--touch-target); color: var(--muted); list-style: none; }
+.cp-account-details > summary::-webkit-details-marker { display: none; }
+.cp-account-details > summary .chev { flex: none; transition: transform var(--dur-micro) var(--ease-out-soft); }
+.cp-account-details[open]:not([data-collapsed]) > summary .chev { transform: rotate(180deg); }
+.cp-account-details .disclosure-body { padding-top: var(--sp-2); color: var(--muted); font-size: 13px; }
 .cp-box summary { padding: 12px 0; cursor: pointer; color: var(--text); }
 .cp-box details div { margin-bottom: 10px; }
 

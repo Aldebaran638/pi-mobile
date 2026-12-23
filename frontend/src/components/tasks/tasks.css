@@ -121,14 +121,26 @@
 .task-arch summary::-webkit-details-marker { display: none; }
 .task-arch-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; color: var(--muted); }
 .task-arch-tag { flex: none; font-size: .76rem; color: var(--muted); }
-.task-arch details[data-result=done] .task-arch-tag { color: var(--green); }
-.task-arch details[data-result=done] summary > .ic { color: var(--green); }
-.task-arch details[data-result=partial] summary > .ic { color: var(--yellow); }
+.task-arch-item.is-done .task-arch-tag { color: var(--green); }
+.task-arch-item.is-done summary > .ic:first-child { color: var(--green); }
+.task-arch-item.is-partial summary > .ic:first-child { color: var(--yellow); }
+.task-arch-item summary .chev, .task-manage-book > summary .chev { flex: none; transition: transform var(--dur-micro) var(--ease-out-soft); }
+.task-arch-item[open]:not([data-collapsed]) summary .chev, .task-manage-book[open]:not([data-collapsed]) > summary .chev { transform: rotate(180deg); }
 .task-arch .ui-btn { flex: none; }
 .task-arch-scroll > .ui-btn { justify-self: start; }
 .task-manage-line { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--touch-target); padding: 0 var(--sp-1); border: 0; background: none; color: var(--text); font-size: .92rem; text-align: start; border-bottom: 1px solid var(--border); }
 .task-manage-book { margin-top: var(--sp-2); }
-.task-manage-book > summary { cursor: pointer; color: var(--accent); font-size: .86rem; padding: var(--sp-2) 0; }
+.task-manage-book > summary { display: flex; align-items: center; gap: var(--sp-2); cursor: pointer; color: var(--accent); font-size: .86rem; padding: var(--sp-2) 0; min-height: var(--touch-target); list-style: none; }
+.task-manage-book > summary::-webkit-details-marker { display: none; }
+.task-manage-review > .disclosure-body { color: var(--muted); font-size: .82rem; }
+.task-manage-review p { margin: 0 0 var(--sp-2); overflow-wrap: anywhere; }
+
+/* 灵感同步冲突也走底座折叠，不再用原生 details 三角 */
+.sync-conflict { border: 1px solid var(--border); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--surface-1) 55%, transparent); color: var(--muted); font-size: .82rem; }
+.sync-conflict > summary { display: flex; align-items: center; gap: var(--sp-2); min-height: 36px; padding: 0 var(--sp-2); color: var(--muted); list-style: none; }
+.sync-conflict > summary::-webkit-details-marker { display: none; }
+.sync-conflict-body { display: grid; gap: var(--sp-2); padding: var(--sp-2); border-top: 1px solid var(--border); }
+.sync-conflict-body p { margin: 0; overflow-wrap: anywhere; }
 
 /* 灵感面板沿用同一套行与折叠（它有自己的页，不在这里切 tab） */
 /* 输入区固定、条目区自己滚；两层都从 idea-panel 这一列拿高度 */

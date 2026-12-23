@@ -31,8 +31,13 @@ export function ChatFlow({sessionFile}:{sessionFile:string}){
     <div className="messages" id="chat-messages" aria-label="对话内容" tabIndex={0} ref={scroll.scroller}>
       <div className="message-content read-width" ref={scroll.inner}>
         <div ref={page.sentinel}/>
-        {page.canLoad&&<details id="history-load-more" onToggle={event=>{if(event.currentTarget.open&&!page.error)void page.load();}}><summary>加载更早的消息</summary>
-          <div role="status">{page.error?<button className="expand-btn" onClick={()=>void page.load()}>{page.error} · 重试</button>:page.busy?<><span className="load-dot"/> 正在加载…</>:"等待加载"}</div></details>}
+        {page.canLoad&&<div id="history-load-more" className="history-load" role="status">
+          <span className="history-rule" aria-hidden/>
+          <button type="button" className="history-trigger" disabled={page.busy} onClick={()=>{if(!page.busy)void page.load();}}>
+            {page.busy?<><span className="load-dot"/> 正在加载…</>:page.error?`${page.error} · 重试`:"加载更早的消息"}
+          </button>
+          <span className="history-rule" aria-hidden/>
+        </div>}
         <MessageList chat={chat} sessionFile={sessionFile} holdAnchor={scroll.holdAnchor}/>
         <IconButton className={`chat-fab st-${phase}`} id="chat-fab" type="button" ref={mark} aria-label={{idle:"空闲",tool:"工具执行中",thinking:"思考中",waiting:"等待模型响应",generating:"正在生成"}[phase]}><Icon slot="pi" pi size={36} view={48} stroke={4.6}/></IconButton>
       </div>

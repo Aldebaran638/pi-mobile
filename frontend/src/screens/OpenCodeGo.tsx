@@ -3,6 +3,7 @@ import {useCallback,useState} from "react";
 import {useRequest} from "../hooks/useRequest";
 import {api,navigate} from "../store/runtime";
 import {Button} from "../components/common/Controls";
+import {ProgressBar} from "../components/common/ProgressBar";
 import "./cockpit.css";
 
 const METER_LABELS={fiveHour:"5 小时",week:"本周",month:"本月"} as const;
@@ -61,7 +62,7 @@ export default function OpenCodeGo(){
             <strong>{label}</strong>
             {remaining===null
               ?<div className="cp-usage"><span>剩余</span><span>未知</span></div>
-              :<div className="cp-usage"><span>剩余</span><progress aria-label={`${label}剩余`} max={100} value={remaining}/><span>{remaining}%</span></div>}
+              :<div className="cp-usage"><span>剩余</span><ProgressBar label={`${label}剩余`} value={remaining}/><span>{remaining}%</span></div>}
             <p className="cp-meta">已用 {money(meter.usedMicroCents)} / {money(meter.limitMicroCents)} 额度</p>
             <p className="cp-meta">{meter.resetsAt?`重置于 ${when(meter.resetsAt)}`:"重置时间未知"}</p>
           </article>;

@@ -90,8 +90,8 @@ export function BatchQuestions({ dialog, sessionFile }: { dialog: Batch; session
 		persist(drafts, next);
 	};
 	const toggle = (option: number) => {
-		if (current.multiSelect) update({ picked: draft.picked.includes(option) ? draft.picked.filter((i) => i !== option) : [...draft.picked, option] });
-		else update({ picked: [option] });
+		if (draft.picked.includes(option)) update({ picked: draft.picked.filter((i) => i !== option) });
+		else update({ picked: current.multiSelect ? [...draft.picked, option] : [option] });
 	};
 	const complete = (item: Draft) => !!item.text.trim() || item.picked.length > 0;
 	const allAnswered = !conflict && dialog.questions.every((_, i) => complete(drafts[i]!));

@@ -112,3 +112,32 @@ test("storage failure keeps the live draft and warns before refresh",()=>{
   expect(screen.getByRole("alert").textContent).toContain("暂存失败");
   expect(screen.getByRole<HTMLInputElement>("textbox").value).toBe("保留");
 });
+
+
+test("单选确定项可反选，清空后仅填自定义也可提交",()=>{
+  const one={...dialog,questions:[dialog.questions[0]!]};
+  render(<BatchQuestions dialog={one} sessionFile={sessionFile}/>);
+  const narrow=screen.getByRole("button",{name:"Narrow"});
+  fireEvent.click(narrow);
+  expect(narrow.getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(narrow);
+  expect(narrow.getAttribute("aria-pressed")).toBe("false");
+  expect(screen.getByRole<HTMLButtonElement>("button",{name:"提交全部"}).disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("补充回答"),{target:{value:"只写自定义"}});
+  expect(screen.getByRole<HTMLButtonElement>("button",{name:"提交全部"}).disabled).toBe(false);
+  fireEvent.click(screen.getByRole("button",{name:"提交全部"}));
+  expect(send).toHaveBeenCalledWith({type:"ui-batch-answer",id:"dlg-7",sessionFile,answers:[
+    {status:"answered",answer:"只写自定义",customAnswer:"只写自定义"},
+  ]});
+});
+
+test("单选确定项与自定义回答同时保留并一起提交",()=>{
+  const one={...dialog,questions:[dialog.questions[0]!]};
+  render(<BatchQuestions dialog={one} sessionFile={sessionFile}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Broad"}));
+  fireEvent.change(screen.getByLabelText("补充回答"),{target:{value:"补充说明"}});
+  fireEvent.click(screen.getByRole("button",{name:"提交全部"}));
+  expect(send).toHaveBeenCalledWith({type:"ui-batch-answer",id:"dlg-7",sessionFile,answers:[
+    {status:"answered",answer:"Broad\n补充说明",options:[2],customAnswer:"补充说明"},
+  ]});
+});

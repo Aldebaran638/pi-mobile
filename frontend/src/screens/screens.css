@@ -39,8 +39,12 @@
 .pending-counts b { color: var(--text); }
 .row-marks { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); block-size: var(--sp-4); }
 .row-pending { min-inline-size: 1.25rem; justify-content: center; padding-inline: 5px; }
-.session-group > summary { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 .session-group { margin-block: var(--sp-2); }
+.session-group > summary { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--touch-target); color: var(--muted); cursor: pointer; list-style: none; }
+.session-group > summary::-webkit-details-marker { display: none; }
+.session-group > summary > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-group > summary .chev { flex: none; transition: transform var(--dur-micro) var(--ease-out-soft); }
+.session-group[open]:not([data-collapsed]) > summary .chev { transform: rotate(180deg); }
 .ports-list { padding: 0; }
 @media (hover: hover) { .nav-row:hover { background: var(--surface-2); } }
 /* 提示词来源：主文字与层级标签分开排，长文本与路径自己换行，不撑破手机屏幕。 */

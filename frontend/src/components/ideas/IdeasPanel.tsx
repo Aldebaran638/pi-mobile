@@ -117,8 +117,11 @@ export function IdeasPanel({cwd,sessionFile,close}:{cwd:string;sessionFile:strin
       {error&&!remote&&<button className="ui-btn" onClick={()=>syncIdeas(send)}>重试同步</button>}
       <button className="ui-btn primary" disabled={!text.trim()||!!request||!!remote} onClick={add}>记下灵感</button>
     </div>
-    {remote&&<details><summary>同步冲突 · 查看服务器版本</summary>{remote.items.map(item=><p key={item.id}>{item.text}</p>)}
-      <button className="ui-btn danger" onClick={()=>storeIdeas(remote,false)}>放弃本机改动，使用服务器版本</button></details>}
+    {remote&&<Disclosure className="sync-conflict" summary={<><Icon slot="ui.loop" size={14}/><span>同步冲突 · 查看服务器版本</span></>}>
+      <div className="sync-conflict-body">{remote.items.map(item=><p key={item.id}>{item.text}</p>)}
+        <button className="ui-btn danger" onClick={()=>storeIdeas(remote,false)}>放弃本机改动，使用服务器版本</button>
+      </div>
+    </Disclosure>}
     {!!chosen.length&&<button className="ui-btn primary" disabled={!!pending||!!remote||!!request||!!error||dirty||connection!=="online"} onClick={discuss}>{pending?"请先核对待发消息":`交给 AI 讨论 · ${chosen.length} 条`}</button>}
     {/* 输入区固定在顶部，只有下面的条目滚：滚到第 18 条时也还能直接记新的 */}
     <div className="idea-list">

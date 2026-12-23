@@ -135,3 +135,29 @@ test("legacy registration queue works after boot, hidden themes stay hidden unti
   expect(themeEngine.list().some(item=>item.id===entry.id)).toBe(false);
   restoreThemes();expect(themeEngine.list().some(item=>item.id===entry.id)).toBe(true);
 });
+
+
+test("单选问题点击只选择不立即提交，可反选，确定项与自定义同时发送",()=>{
+  const single={type:"ui-question" as const,sessionFile:"/a",id:"single-1",questionId:"q-single",question:"Pick one",multiSelect:false,canDefer:false,options:[{label:"Alpha"},{label:"Beta"}]};
+  useOverlayStore.setState({dialog:single});
+  const view=render(<PendingDialog/>);
+  const alpha=screen.getByRole("button",{name:"Alpha"});
+  fireEvent.click(alpha);
+  expect(alpha.getAttribute("aria-pressed")).toBe("true");
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(alpha);
+  expect(alpha.getAttribute("aria-pressed")).toBe("false");
+  expect(screen.getByRole<HTMLButtonElement>("button",{name:"提交"}).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button",{name:"自定义回答"}));
+  fireEvent.change(screen.getByRole("textbox",{name:"回答"}),{target:{value:"只写自定义"}});
+  fireEvent.click(screen.getByRole("button",{name:"提交"}));
+  expect(send).toHaveBeenCalledWith({type:"ui-question-answer",sessionFile:"/a",id:"single-1",answer:{status:"answered",answer:"只写自定义"}});
+  view.unmount();vi.mocked(send).mockClear();
+  useOverlayStore.setState({dialog:{...single,id:"single-2"}});
+  render(<PendingDialog/>);
+  fireEvent.click(screen.getByRole("button",{name:"Beta"}));
+  fireEvent.click(screen.getByRole("button",{name:"自定义回答"}));
+  fireEvent.change(screen.getByRole("textbox",{name:"回答"}),{target:{value:"补充"}});
+  fireEvent.click(screen.getByRole("button",{name:"提交"}));
+  expect(send).toHaveBeenCalledWith({type:"ui-question-answer",sessionFile:"/a",id:"single-2",answer:{status:"answered",answer:"Beta\n补充",option:2,customAnswer:"补充"}});
+});

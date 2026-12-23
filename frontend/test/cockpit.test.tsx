@@ -26,8 +26,9 @@ afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 
 test("counts include paused members; usage, details and combined filters",async()=>{
   const writes=stub({reply:{running:true,accounts}});
-  render(<Cockpit/>);
+  const {container}=render(<Cockpit/>);
   await screen.findByText("网关运行中");
+  expect(container.querySelector("progress")).toBeNull();
   expect(screen.getAllByRole("definition").map(el=>el.textContent)).toEqual(["4","3","1","1"]);
   expect(screen.getAllByText("未知")).toHaveLength(4);
   expect(screen.getAllByText("32%")).toHaveLength(4);

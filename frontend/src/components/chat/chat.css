@@ -24,7 +24,13 @@
 .skill-sheet-head strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .skill-sheet-path { margin: 0; font-family: var(--mono); font-size: .76rem; overflow-wrap: anywhere; }
 .skill-sheet-body { margin: 0; flex: 1; min-height: 0; overflow: auto; padding: var(--sp-2); border-radius: var(--radius-sm); background: var(--surface-1); font-family: var(--mono); font-size: .78rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.msg-user, .custom-msg { min-width: 0; overflow-wrap: anywhere; }
+.msg-user { min-width: 0; overflow-wrap: anywhere; }
+/* 短扩展消息是系统条，不是 AI 正文：左侧细色条 + 静音标签，和回复拉开层级 */
+.custom-msg { min-width: 0; overflow-wrap: anywhere; display: grid; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); border-left: 2px solid color-mix(in srgb, var(--accent) 38%, var(--border)); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: color-mix(in srgb, var(--surface-1) 62%, transparent); color: var(--muted); font-size: .8rem; }
+.custom-msg-label { display: flex; align-items: center; gap: var(--sp-1); color: var(--muted); font-family: var(--mono); font-size: .68rem; letter-spacing: .02em; }
+.custom-msg-body, .custom-msg-body .md { min-width: 0; color: var(--muted); font-size: .8rem; line-height: 1.55; }
+.custom-msg-body .md p, .custom-msg-body .md ul, .custom-msg-body .md ol { margin: 0; }
+.custom-msg-body .md p + p { margin-top: var(--sp-1); }
 .msg-user { padding: var(--sp-2) var(--sp-3); border-radius: var(--radius); background: var(--user-bg); width: fit-content; max-width: min(90%,660px); margin-inline-start: auto; }
 .user-text, .thinking-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* 消息正文永远不许横向撑出容器（长图、宽表格、长 URL 都算） */
@@ -83,14 +89,35 @@
 @keyframes node-enter { from { opacity: 0; transform: translateY(var(--sp-2)); } }
 .node-slot[data-enter="live"] { animation: node-enter var(--dur-enter) var(--ease-out-soft) backwards; }
 .node-inner { min-height: 0; overflow: hidden; }
-.thinking, .tool-exec, .compaction-card, .plan-card, .deferred-card, .task-update, .auto-reminder, .custom-fold, #history-load-more { min-width: 0; }
+.thinking, .tool-exec, .compaction-card, .plan-card, .deferred-card, .task-update, .auto-reminder, .custom-fold, .history-load { min-width: 0; }
 .thinking summary,.tool-exec summary,.compaction-card summary,.plan-card summary,.task-update summary,.auto-reminder summary,.custom-fold summary { display: flex; align-items: center; gap: var(--sp-2); min-height: 36px; list-style: none; text-align: left; }
 .task-update summary,.auto-reminder summary,.custom-fold summary { color: var(--muted); }
 .task-update summary > span,.auto-reminder summary > span { color: var(--text); }
 .custom-fold summary small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .tu-body { padding-left: var(--sp-3); margin-left: var(--sp-2); border-left: 1px solid var(--border); }
-summary { cursor: pointer; }
+summary { cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
+summary::marker { content: ""; }
+/* 历史懒加载：居中弱分割线 + 静音按钮，不再用原生 details 三角 */
+.history-load { display: flex; align-items: center; gap: var(--sp-2); color: var(--muted); font-size: .76rem; }
+.history-rule { flex: 1; height: 1px; background: var(--border); }
+.history-trigger { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 32px; padding: 0 var(--sp-2); border: 0; background: none; color: var(--muted); font: inherit; white-space: nowrap; }
+.history-trigger:disabled { opacity: .7; }
+/* 懒加载占位与重试卡：细边静音行，右侧 tabular-nums 元信息与旋转 chevron */
+.deferred-card, .retry-wrap { border: 1px solid var(--border); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--surface-1) 55%, transparent); color: var(--muted); font-size: .82rem; }
+.deferred-card summary, .retry-wrap summary { display: flex; align-items: center; gap: var(--sp-2); min-height: 36px; padding: 0 var(--sp-2); color: var(--muted); text-align: left; list-style: none; }
+.deferred-card summary > .ic:first-child, .retry-wrap summary > .ic:first-child { flex: none; color: var(--ink-muted, var(--muted)); }
+.dc-title, .rw-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dc-sub { flex: 0 1 auto; min-width: 0; max-width: 35%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: .7rem; color: var(--muted); }
+.dc-meta, .rw-title { font-variant-numeric: tabular-nums; }
+.dc-meta { flex: none; font-family: var(--mono); font-size: .72rem; color: var(--muted); }
+.deferred-card summary .chev, .retry-wrap summary .chev { flex: none; transition: transform var(--dur-micro) var(--ease-out-soft); }
+.deferred-card[open]:not([data-collapsed]) summary .chev, .retry-wrap[open]:not([data-collapsed]) summary .chev { transform: rotate(180deg); }
+.deferred-card .disclosure-body, .retry-wrap .disclosure-body { border-top: 1px solid var(--border); }
+.dc-body { padding: var(--sp-1) var(--sp-2); color: var(--muted); font-size: .78rem; }
+.retry-wrap ol { margin: 0; padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-5); color: var(--red); }
+.retry-wrap .expand-btn { color: var(--muted); }
+@media (hover: hover) { .history-trigger:hover, .deferred-card summary:hover, .retry-wrap summary:hover { color: var(--text); } }
 .thinking summary,.compaction-card summary,.tool-exec summary { color: var(--muted); }
 .tri { transition: transform var(--dur-micro) var(--ease-out-soft); }
 .thinking[open] summary .tri { transform: rotate(90deg); }
@@ -155,7 +182,7 @@ details[data-collapsed] .disclosure-body { grid-template-rows: 0fr; opacity: 0; 
 @media (hover: hover) { .expand-btn:hover, .tool-exec summary:hover, .thinking summary:hover { color: var(--text); } }
 @media (prefers-reduced-motion: reduce) {
 	.theme-default-tool-motion .tool-motion, .theme-default-process-motion .process-box.active .process-toggle .ic > *, .load-dot, .node-slot, .flow-node { animation: none; }
-	.node-slot, .process-window, .process-track, .process-toggle .ic, .tri, .expand-btn .ic, .jump-btn, #sticky-head, .disclosure-body, .tool-body, .msg-tools, .msg-detail { transition: none; }
+	.node-slot, .process-window, .process-track, .process-toggle .ic, .tri, .chev, .expand-btn .ic, .jump-btn, #sticky-head, .disclosure-body, .tool-body, .msg-tools, .msg-detail { transition: none; }
 }
 /* 已入历史但还没有回答的消息：标明待处理，避免看起来像已经处理过 */
 .pending-badge { display: block; margin-top: var(--sp-1); color: var(--warning, var(--yellow)); font-size: .78rem; }

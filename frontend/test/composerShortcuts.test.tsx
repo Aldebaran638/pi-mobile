@@ -171,3 +171,12 @@ describe("高级操作行动效", () => {
     expect(input).toBeTruthy();
   });
 });
+
+
+test("底栏权限与思考强度始终纯图标，模型名照常显示", () => {
+  useChatStore.setState({session:{...session(false),model:{provider:"local",id:"m1",name:"Model-X"}}});
+  const {container}=render(<Composer sessionFile={file}/>);
+  expect(container.querySelector("#btn-perm")?.textContent?.trim()).toBe("");
+  expect(container.querySelector("#btn-think")?.textContent?.trim()).toBe("");
+  expect(container.querySelector("#btn-model")?.textContent).toContain("Model-X");
+});

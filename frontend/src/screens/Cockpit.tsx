@@ -6,6 +6,9 @@ import {CockpitLogin} from "./CockpitLogin";
 import "./cockpit.css";
 import {Button,Input} from "../components/common/Controls";
 import {StatusBadge} from "../components/common/Status";
+import {Disclosure} from "../components/common/Disclosure";
+import {Icon} from "../components/common/Icon";
+import {ProgressBar} from "../components/common/ProgressBar";
 
 type Account=CockpitSnapshot["accounts"][number];
 const membership={active:"在池",paused:"已暂停",outside:"未入池"};
@@ -97,7 +100,7 @@ function AccountCard({row,disabled,submit,login}: {login:()=>void;row:Account;di
     {row.quotaFailed&&!row.requiresReauth&&<p className="cp-meta">配额读取失败，下面的百分比可能是旧的</p>}
     <Usage label="5 小时" remaining={row.hourlyPercent}/>
     <Usage label="每周" remaining={row.weeklyPercent}/>
-    <details><summary>账号详情</summary>
+    <Disclosure className="cp-account-details" summary={<><span>账号详情</span><Icon slot="ui.arrowDown" size={14} className="chev"/></>}>
       <div>{row.membership==="outside"?"账号已保留，不参与号池服务。":row.membership==="paused"?"仍在号池中，已暂停服务。":"号池成员，未暂停。"}</div>
       <div><Button disabled={disabled} onClick={login}>重新授权</Button></div>
       <div>账号 ID：{row.id}</div>
@@ -107,14 +110,14 @@ function AccountCard({row,disabled,submit,login}: {login:()=>void;row:Account;di
           <Button disabled={disabled||row.requiresReauth} onClick={()=>void submit(row,"join")}>加入号池</Button>:
           <Button disabled={disabled} onClick={()=>void submit(row,"remove")}>移出号池</Button>}
       </div>
-    </details>
+    </Disclosure>
   </article>;
 }
 
 function Usage({label,remaining}:{label:string;remaining:number|null}){
   // The bar is what is left: it drains from the right as quota is consumed.
   return <div className="cp-usage"><span>{label}剩余</span>
-    {remaining===null?<span/>:<progress aria-label={`${label}剩余`} max={100} value={remaining}/>}
+    {remaining===null?<span/>:<ProgressBar label={`${label}剩余`} value={remaining}/>}
     <span>{remaining===null?"未知":`${remaining}%`}</span>
   </div>;
 }

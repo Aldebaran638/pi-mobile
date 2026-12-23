@@ -8,6 +8,7 @@ import {useRequest} from "../../hooks/useRequest";
 import {Icon} from "../common/Icon";
 import {SessionMarks} from "../chat/SessionMarks";
 import {SegmentedControl} from "../common/Atoms";
+import {Disclosure} from "../common/Disclosure";
 
 // 加载态不占位：只画一条 2px 细条（绝对定位），加载结束后下面的会话列表不会整体上弹。
 // 文字仍在 DOM 里供读屏（sr-only），不是“悄悄没了”。
@@ -53,6 +54,6 @@ export function SessionList({cwd,compact=false}:{cwd?:string;compact?:boolean}){
       {value:"idle",text:"空闲",count:countOf("idle")},
     ]}/>}
     <Status loading={loading} error={error}/>{data&&!display.length&&<p className="muted">这里还没有会话。</p>}{!compact&&display.length>0&&!shown.length&&<p className="muted">这一档暂时没有会话。</p>}
-    {cwd?<div className="row-list">{shown.map(row=><SessionCard key={row.path} row={row} fallback={cwd}/>)}</div>:[...groups].map(([dir,rows0])=>{const rows=rows0.filter(row=>shown.includes(row));return rows.length?<details className="session-group" key={dir} open={!compact}><summary>{dir} · {rows.length}</summary><div className="row-list">{rows.map(row=><SessionCard key={row.path} row={row}/>)}</div></details>:null;})}
+    {cwd?<div className="row-list">{shown.map(row=><SessionCard key={row.path} row={row} fallback={cwd}/>)}</div>:[...groups].map(([dir,rows0])=>{const rows=rows0.filter(row=>shown.includes(row));return rows.length?<Disclosure className="session-group" key={dir} defaultOpen={!compact} summary={<><span>{dir} · {rows.length}</span><Icon slot="ui.arrowDown" size={14} className="chev"/></>}><div className="row-list">{rows.map(row=><SessionCard key={row.path} row={row}/>)}</div></Disclosure>:null;})}
   </div>;
 }

@@ -266,3 +266,8 @@
 .section-changes-caret { transition: transform var(--dur-fast) var(--ease-out-soft); }
 .section-changes-toggle[aria-expanded=true] .section-changes-caret { transform: rotate(90deg); }
 .section-changes-body { display: grid; gap: var(--sp-1); color: var(--ink-secondary); font-size: .84rem; overflow-wrap: anywhere; }
+
+/* ---- 主题化进度条（替代原生 <progress>） ---- */
+.ui-progress { position: relative; width: 100%; min-width: 0; height: 6px; overflow: hidden; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--border) 70%, transparent); }
+.ui-progress-fill { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width var(--dur-base) var(--ease-out-soft); }
+@media (prefers-reduced-motion: reduce) { .ui-progress-fill { transition: none; } }
