@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import type {LoginResult} from "../domain/apps";
 import {api} from "../store/runtime";
 import {Button,Input} from "../components/common/Controls";
+import {FormField} from "../components/common/FormField";
 
 type Started=Extract<LoginResult,{kind:"started"}>;
 type Props={target?:{id:string;email:string};close:(message:string)=>void};
@@ -80,7 +81,7 @@ export function CockpitLogin({target,close}:Props){
     {session?<>
       <a  href={session.authUrl} target="_blank" rel="noopener noreferrer">打开 Codex 官方登录页</a>
       <div>登录后返回此页。若手机提示 localhost 无法访问，请复制浏览器地址栏中的完整地址，粘贴到下方。不要发到聊天中。</div>
-      <Input type="password" ref={input} aria-label="回调地址" placeholder="回调地址（可选）" autoComplete="off" spellCheck={false} maxLength={8192} disabled={busy}/>
+      <FormField label="回调地址"><Input type="password" ref={input} placeholder="回调地址（可选）" autoComplete="off" spellCheck={false} maxLength={8192} disabled={busy}/></FormField>
       <Button disabled={busy} onClick={()=>void finish(session)}>完成授权</Button>
     </>:<Button disabled={busy} onClick={()=>void start()}>开始官方登录</Button>}
     {error&&<p role="alert">{error}</p>}

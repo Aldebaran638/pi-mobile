@@ -10,6 +10,7 @@ import {Disclosure} from "../components/common/Disclosure";
 import "./screens.css";
 import "./requestTrace.css";
 import {Button} from "../components/common/Controls";
+import {FormField} from "../components/common/FormField";
 import {StatusDot} from "../components/common/Status";
 
 const KIND_LABEL:Record<RequestSnapshot["kind"],string>={"preview":"预览","pre-send":"发送前","sent":"已发出"};
@@ -214,10 +215,10 @@ export default function RequestInspect(){
         <h2 className="req-title">比较差异</h2>
         <p className="req-hint">选两个请求，按来源列出内容变化；完全相同的来源不显示。</p>
         <div className="req-compare-selects">
-          <label>基准 <select value={base?.requestId??""} onChange={e=>setBaseId(e.target.value)}>
-            {groups.map((g,i)=><option key={g.requestId} value={g.requestId}>请求 {groups.length-i}</option>)}</select></label>
-          <label>对比 <select value={target?.requestId??""} onChange={e=>setTargetId(e.target.value)}>
-            {groups.map((g,i)=><option key={g.requestId} value={g.requestId}>请求 {groups.length-i}</option>)}</select></label>
+          <FormField label="基准"><select value={base?.requestId??""} onChange={e=>setBaseId(e.target.value)}>
+            {groups.map((g,i)=><option key={g.requestId} value={g.requestId}>请求 {groups.length-i}</option>)}</select></FormField>
+          <FormField label="对比"><select value={target?.requestId??""} onChange={e=>setTargetId(e.target.value)}>
+            {groups.map((g,i)=><option key={g.requestId} value={g.requestId}>请求 {groups.length-i}</option>)}</select></FormField>
         </div>
         <div className="req-compare-result">
           {compareRows.length===0&&<p className="muted">这两个请求的内容完全一致，没有差异。</p>}

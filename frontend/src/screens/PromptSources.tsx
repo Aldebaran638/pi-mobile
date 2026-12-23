@@ -11,6 +11,7 @@ import Tools from "./Tools";
 import "./screens.css";
 import {Button,Input} from "../components/common/Controls";
 import {DocumentEditor} from "../components/common/DocumentEditor";
+import {FormField} from "../components/common/FormField";
 import {StatusDot} from "../components/common/Status";
 
 const LAYER_LABEL:Record<Source["layer"],string>={"system":"系统正文",tools:"工具声明",messages:"额外消息"};
@@ -62,7 +63,7 @@ export default function PromptSources(){
     </div>
     {view==="tools"?<Tools embedded/>:<>
     <div className="prompt-tools">
-      <Input aria-label="检索来源" placeholder="按名称或路径检索" value={query} onChange={event=>setQuery(event.target.value)}/>
+      <FormField label="检索来源"><Input type="search" aria-label="检索来源" placeholder="按名称或路径检索" value={query} onChange={event=>setQuery(event.target.value)}/></FormField>
       <div className="prompt-layers" role="tablist" aria-label="按层级筛选">
         {(["all","system","tools","messages"] as const).map(item=><Button key={item} type="button" role="tab" aria-selected={layer===item}
            onClick={()=>setLayer(item)}>{item==="all"?"全部":LAYER_LABEL[item]}</Button>)}

@@ -32,6 +32,8 @@ type Rule =
 	| "css-hardcoded-color"
 	| "css-override-overlay-motion"
 	| "native-control-in-screen"
+	| "native-textarea"
+	| "unwrapped-form-control"
 	| "custom-module-registry";
 
 type Violation = {file: string; line: number; text: string; rule: Rule; hint: string};
@@ -53,6 +55,8 @@ const HINTS: Record<Rule, string> = {
 	"css-hardcoded-color": "改用 var(--*) 颜色令牌",
 	"css-override-overlay-motion": "禁止在业务 CSS 里写 animation: none / transition: none 覆盖底座弹窗与浮层动效（reduced-motion 与聊天区除外）",
 	"native-control-in-screen": "非聊天业务页禁止直接裸写 <button> 或 <input>，请改用底座的 Button / Input",
+	"native-textarea": "业务代码禁止裸写 <textarea>，请改用 common/TextArea 或 common/DocumentEditor（仅 Composer.tsx 聊天主输入框例外）",
+	"unwrapped-form-control": "非聊天业务页的表单控件必须包在 common/FormField 里（搜索框、勾选框、单选框、文件框与隐藏输入除外）",
 	"custom-module-registry": "未登记的 CustomModule：只有特殊可视化/定制部件才允许使用，请先加入 APPROVED_CUSTOM_MODULES",
 };
 
@@ -105,6 +109,27 @@ function menuShellHits(text: string){
 	return hits;
 }
 
+// 业务代码（除聊天主输入框 Composer.tsx）不得裸写 <textarea>。
+function rawTextareaHits(text: string){
+	return [...text.matchAll(/<textarea\b[^>]*>/g)].map(match => ({index: match.index ?? 0, text: match[0]}));
+}
+
+// 非聊天业务页的文本/选择控件必须被 FormField 包住；搜索框、勾选框、单选框、文件框与隐藏输入不算字段。
+function unwrappedFormControls(text: string){
+	const hits: {index: number; text: string}[] = [];
+	for (const match of text.matchAll(/<(Input|TextArea|input|textarea|select)\b([^>]*)>/g)){
+		const attrs = match[2] ?? "";
+		if (/\btype\s*=\s*["'](checkbox|radio|file|hidden|search)["']/.test(attrs)) continue;
+		let depth = 0;
+		for (const tag of (text.slice(0, match.index ?? 0)).matchAll(/<(\/?)FormField\b[^>]*>/g)){
+			if (tag[1]) depth -= 1;
+			else if (!/\/\s*>$/.test(tag[0])) depth += 1;
+		}
+		if (depth <= 0) hits.push({index: match.index ?? 0, text: match[0]});
+	}
+	return hits;
+}
+
 // 匹配一个 JSX 开始标签（[^>] 跨行，足够覆盖多行属性写法）
 function scanJsx(file: string, violations: Violation[]){
 	if (!isBusinessCode(file)) return;
@@ -123,6 +148,11 @@ function scanJsx(file: string, violations: Violation[]){
 	// 非聊天页不许裸写原生控件：一律走 common/Controls 的 Button / Input（聊天区冻结不动）。
 	if (rel(file).startsWith("screens/") && rel(file) !== "screens/ChatScreen.tsx"){
 		for (const match of text.matchAll(/<(button|input)\b[^>]*>/g)) push(match.index ?? 0, match[0], "native-control-in-screen");
+		for (const hit of unwrappedFormControls(text)) push(hit.index, hit.text, "unwrapped-form-control");
+	}
+	// 除聊天主输入框外，业务代码不再裸写 textarea；长文本走 TextArea / DocumentEditor。
+	if (rel(file) !== "components/composer/Composer.tsx"){
+		for (const hit of rawTextareaHits(text)) push(hit.index, hit.text, "native-textarea");
 	}
 	// 受控逃生舱必须登记，否则说明有人把整页或普通卡片塞进了 CustomModule。
 	for (const match of text.matchAll(/<CustomModule\b[^>]*>/g)){
@@ -235,5 +265,14 @@ describe("前端架构门禁", () => {
 		expect(menuShellHits(bad)).toHaveLength(3);
 		const ok = `<Popover open onClose={()=>{}} role="menu" className="task-menu"><div className="task-menu-sep"/></Popover>`;
 		expect(menuShellHits(ok)).toEqual([]);
+	});
+
+	test("native-textarea 拦裸 textarea，unwrapped-form-control 拦未包字段壳的表单控件",()=>{
+		expect(rawTextareaHits(`<div><textarea rows={3}/></div>`)).toHaveLength(1);
+		expect(unwrappedFormControls(`<div><Input aria-label="名字"/></div>`)).toHaveLength(1);
+		expect(unwrappedFormControls(`<FormField label="名字"><Input aria-label="名字"/></FormField>`)).toEqual([]);
+		expect(unwrappedFormControls(`<Input type="search" /><Input type="checkbox" /><Input type="file" />`)).toEqual([]);
+		expect(unwrappedFormControls(`<FormField label="选择"><select><option>a</option></select></FormField>`)).toEqual([]);
+		expect(unwrappedFormControls(`<div><select><option>a</option></select></div>`)).toHaveLength(1);
 	});
 });

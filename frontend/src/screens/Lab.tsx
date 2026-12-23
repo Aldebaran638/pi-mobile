@@ -1,6 +1,7 @@
 import {useEffect,useState} from "react";
 import {ListRow,Switch} from "../components/common/Atoms";
 import {Button,Input} from "../components/common/Controls";
+import {FormField} from "../components/common/FormField";
 import {TextArea} from "../components/common/TextArea";
 import {Disclosure} from "../components/common/Disclosure";
 import {labSamples,labConfig,limits,type LabConfig} from "../domain/labSamples";
@@ -48,9 +49,9 @@ export default function Lab(){
     <p>预设约束：minimalist-frontend-ui · 项目前端规范</p>
     <fieldset disabled={busy}>
       <legend>串行 · 每次独立限额</legend>
-      <div className="lab-budget">{keys.map(k=><label key={k}>{fields[k]}（1–{limits[k]}）
+      <div className="lab-budget">{keys.map(k=><FormField key={k} label={`${fields[k]}（1–${limits[k]}）`} className="lab-field">
         <Input aria-label={fields[k]} type="number" inputMode="numeric" min={1} max={limits[k]} value={config[k]||""} onChange={e=>change({[k]:Number(e.target.value)})}/>
-      </label>)}</div>
+      </FormField>)}</div>
       <p>{valid?`共 ${total} 次 · 最多 ${total*config.requests} 请求 · ${total*config.minutes} 分钟 · ${total*config.tokens} Token`:"请输入范围内的整数"}</p>
       <Button disabled={!valid} onClick={()=>submit("check")}>检查参数</Button>
       <Button disabled={!valid} variant="primary" onClick={()=>submit("save")}>保存配置</Button>
@@ -63,7 +64,7 @@ export default function Lab(){
           <ListRow active={q.selected} title={title} subtitle={`${s.category} · 预估 L${s.level}`}
             right={<Switch label={`选择${title}`} checked={q.selected} onChange={selected=>update(i,{selected})}/>}/>
           <Disclosure className="lab-sample" defaultOpen={i===0||i>=labSamples.length} summary="题面与验收">
-            <TextArea aria-label={`题面 ${title}`} rows={4} value={q.prompt} maxLength={4000} onChange={e=>update(i,{prompt:e.target.value,generic:false})}/>
+            <FormField label="题面"><TextArea aria-label={`题面 ${title}`} rows={4} value={q.prompt} maxLength={4000} onChange={e=>update(i,{prompt:e.target.value,generic:false})}/></FormField>
             <Button disabled={questions.length>=12} onClick={()=>change({questions:[...questions,{...q,selected:true}]})}>复制题目</Button>
             <Button onClick={()=>update(i,{prompt:s.prompt,generic:false})}>恢复题面</Button>
             <p>初始数据：{s.data}</p><p>仅改动：<code>{s.scope}</code></p>

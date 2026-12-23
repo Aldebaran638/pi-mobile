@@ -7,6 +7,7 @@ import {api} from "../store/runtime";
 import {notify} from "../store/stores";
 import "./screens.css";
 import {Button,Input} from "../components/common/Controls";
+import {FormField} from "../components/common/FormField";
 import {StatusBadge} from "../components/common/Status";
 
 const SOURCE_LABEL:Record<string,string>={
@@ -49,9 +50,9 @@ export default function NetworkRules(){
       <h1>网络规则</h1>
       <p>全局层只能查看；这里只能改指定容器的放行项。被全局禁止覆盖时会被标出来。</p>
     </header>
-    <label className="ui-field">容器
+    <FormField label="容器">
       <Input aria-label="容器名" value={container} onChange={event=>setContainer(event.target.value)}/>
-    </label>
+    </FormField>
     {error&&<p role="alert" className="error">{error}</p>}
     {loading&&<p className="muted">正在读取…</p>}
     {state&&<>
@@ -73,7 +74,7 @@ export default function NetworkRules(){
         </li>)}
       </ul>
       <div className="net-add">
-        <Input className="rule-input" aria-label="要放行的目标" placeholder="主机或 IP[:端口]" value={target} onChange={event=>setTarget(event.target.value)}/>
+        <FormField label="目标"><Input className="rule-input" aria-label="要放行的目标" placeholder="主机或 IP[:端口]" value={target} onChange={event=>setTarget(event.target.value)}/></FormField>
         <Button type="button" variant="primary" disabled={busy} onClick={()=>void change("allow",target)}>仅为这个容器放行</Button>
       </div>
       </>}

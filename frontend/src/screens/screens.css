@@ -64,7 +64,8 @@
 .prompt-editor { font-family: var(--mono); font-size: .8rem; min-block-size: 8rem; resize: vertical; }
 .prompt-text { margin: 0; padding: var(--sp-2); background: var(--code-bg); border-radius: 8px; font-family: var(--mono); font-size: .8rem; white-space: pre-wrap; overflow-wrap: anywhere; max-block-size: 40vh; overflow: auto; }
 /* 网络规则：目标与操作分列，长主机名换行；全局层用虚线边框表示只读。 */
-.net-add { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-block: var(--sp-3); }
+.net-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-2); margin-block: var(--sp-3); }
+.net-add .form-field { flex: 1 1 12rem; min-inline-size: 0; }
 .net-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .net-list > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-block-size: var(--touch-target); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: 10px; background: var(--surface-1); overflow-wrap: anywhere; }
 .net-list > li > span:first-child { flex: none; }
@@ -113,8 +114,8 @@
 .req-compare { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--border); }
 .req-title { font-size: .9rem; font-weight: 700; color: var(--fg); margin: 0 0 var(--sp-1); }
 .req-compare-selects { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-block-end: var(--sp-2); }
-.req-compare-selects label { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: .78rem; color: var(--muted); }
-.req-compare-selects select { padding: 4px var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface2); color: var(--fg); font-size: .78rem; max-block-size: 2.4em; }
+.req-compare-selects .form-field { flex: 1 1 10rem; min-width: 0; }
+.req-compare-selects select { width: 100%; padding: 4px var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); color: var(--text); font-size: .78rem; max-block-size: 2.4em; }
 .req-diff-block { border: 1px solid var(--border); border-radius: var(--r-md); margin-block-end: var(--sp-2); overflow: hidden; }
 .req-diff-head { padding: var(--sp-1) var(--sp-2); background: var(--surface2); font-size: .78rem; font-weight: 600; color: var(--fg); }
 .req-diff-head em { font-style: normal; font-size: .72rem; }
