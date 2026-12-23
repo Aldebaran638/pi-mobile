@@ -56,5 +56,5 @@ test("任务面板里切换视图并点节点回到详情",async()=>{
   // 点流程图里的节点：回到列表并展开该任务。
   fireEvent.click(container.querySelectorAll(".task-flow-node")[1]!);
   expect(view.classList.contains("show-flow")).toBe(false);
-  expect(container.querySelector('.task-detail[aria-expanded=true]')).toBeTruthy();
+  expect(container.querySelector('.expand-card-toggle[aria-expanded=true]')).toBeTruthy();
 });

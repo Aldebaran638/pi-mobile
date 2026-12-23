@@ -11,7 +11,7 @@ export type CardTone = "active" | "ok" | "warn" | "err" | "muted";
 export type CardBadge = {key?: string; icon?: ReactNode; count: number; label: string};
 
 export function ExpandableCardRow({
-  tone, id, statusLabel, title, summary, badges = [],
+  tone, id, statusLabel, statusAriaLabel, onStatusClick, title, summary, badges = [],
   expanded, onToggle, toggleLabel,
   menu, menuOpen, menuId, onMenuToggle, menuLabel = "更多操作",
   lazy = true, className, children,
@@ -20,6 +20,9 @@ export function ExpandableCardRow({
   id: ReactNode;
   /** 状态胶囊里的文字；不传时只留色点胶囊，避免底座强加文案。 */
   statusLabel?: ReactNode;
+  /** 状态胶囊可点时的无障碍名称与提示。 */
+  statusAriaLabel?: string;
+  onStatusClick?: () => void;
   title: ReactNode;
   summary?: ReactNode;
   badges?: CardBadge[];
@@ -40,10 +43,15 @@ export function ExpandableCardRow({
   const fallbackLabel = typeof id === "string" || typeof id === "number" ? `${expanded ? "收起" : "展开"} ${id}` : expanded ? "收起" : "展开";
   return <article className={`expand-card${className ? ` ${className}` : ""}`} data-tone={tone}>
     <div className="expand-card-meta">
-      <span className="expand-card-pill" data-tone={tone}>
-        <span className="expand-card-dot" aria-hidden="true"/>
-        {statusLabel !== undefined && statusLabel !== null && <span>{statusLabel}</span>}
-      </span>
+      {onStatusClick
+        ? <button type="button" className="expand-card-pill expand-card-status" data-tone={tone} aria-label={statusAriaLabel} title={statusAriaLabel} onClick={onStatusClick}>
+          <span className="expand-card-dot" aria-hidden="true"/>
+          {statusLabel !== undefined && statusLabel !== null && <span>{statusLabel}</span>}
+        </button>
+        : <span className="expand-card-pill" data-tone={tone}>
+          <span className="expand-card-dot" aria-hidden="true"/>
+          {statusLabel !== undefined && statusLabel !== null && <span>{statusLabel}</span>}
+        </span>}
       <span className="expand-card-id">{id}</span>
       {shown.length > 0 && <span className="expand-card-badges">
         {shown.map((badge, index) => <span key={badge.key ?? index} className="expand-card-badge" data-kind={badge.key} aria-label={`${badge.label} ${badge.count}`}>

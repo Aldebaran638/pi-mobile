@@ -7,7 +7,7 @@ import {receive} from "../src/store/receive";
 import {send} from "../src/store/runtime";
 import {useChatStore} from "../src/store/stores";
 
-vi.mock("../src/store/runtime",()=>({send:vi.fn(()=>true)}));
+vi.mock("../src/store/runtime",()=>({send:vi.fn(()=>true),api:{fileUrl:(path:string)=>path}}));
 const sessionFile="/job/session.jsonl";
 const row={id:"T04",group:"T · 任务",text:"编辑步骤",status:"active"} as const;
 const board:TaskBoard={revision:"v1",mode:"on",steps:[],project:[row,{...row,id:"T05",status:"done",text:"恢复"}]};
@@ -216,4 +216,26 @@ test("collapsed rows do not render their detail",()=>{
   expect(screen.queryByText("结果可见")).toBeNull();
   fireEvent.click(button("展开 T04"));
   expect(screen.getByText("结果可见")).toBeTruthy();
+});
+
+test("任务行元信息与标题分行，展开按语义分区，变更记录默认折叠",()=>{
+  const detail=boardSchema.parse({revision:"r",steps:[],history:[{id:"T04",list:"project",at:"2026-01-01T00:00:00Z",summary:"改过标题"}],
+    project:[
+      {id:"T04",group:"T · 任务",text:"一个很长需要换行的标题",status:"active",outcome:"预期效果",acceptance:["验收一"],checks:[{passed:true,result:"通过",proof:"uploads/a.png"}]},
+      {id:"T05",group:"T · 任务",parent:"T04",text:"子步骤",status:"done"},
+    ]});
+  render(<TaskPanel board={detail} sessionFile={sessionFile} close={vi.fn()}/>);
+  const row=document.querySelector("article.expand-card")!;
+  expect(row.querySelector(".expand-card-meta")!.textContent).toContain("T04");
+  expect(row.querySelector(".expand-card-meta")!.textContent).not.toContain("一个很长");
+  expect(row.querySelector(".expand-card-toggle")!.textContent).toContain("一个很长");
+  fireEvent.click(button("展开 T04"));
+  expect(row.querySelector(".section-changes-toggle")!.getAttribute("aria-expanded")).toBe("false");
+  expect(row.querySelector(".section-overview")!.textContent).toContain("预期效果");
+  expect(row.querySelector(".section-steps")!.textContent).toContain("子步骤");
+  expect(row.querySelector(".section-acceptance")!.textContent).toContain("验收一");
+  expect(row.querySelector(".section-acceptance")!.textContent).toContain("通过");
+  expect(document.body.textContent).not.toContain("改过标题");
+  fireEvent.click(row.querySelector(".section-changes-toggle")!);
+  expect(document.body.textContent).toContain("改过标题");
 });

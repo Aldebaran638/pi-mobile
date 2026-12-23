@@ -32,7 +32,7 @@ afterEach(()=>{cleanup();calls.length=0;fail=false;});
 describe("任务应用入口",()=>{
 	test("有应用时才出现入口，打开后是可运行的沙箱 iframe",async()=>{
 		render(<TaskPanel board={board({hash:"abc123",at:"2026-01-01T00:00:00Z",size:2048})} sessionFile="/s.jsonl" close={()=>{}}/>);
-		fireEvent.click(document.querySelector<HTMLButtonElement>(".task-detail")!);
+		fireEvent.click(document.querySelector<HTMLButtonElement>(".expand-card-toggle")!);
 		const open=await screen.findByText("打开应用");
 		expect(screen.getByText(/哈希 abc123/)).toBeTruthy();
 		fireEvent.click(open);
@@ -47,7 +47,7 @@ describe("任务应用入口",()=>{
 
 	test("历史版本可列出并回退，回退后当前版本变成旧版",async()=>{
 		render(<TaskPanel board={board({hash:"abc123",at:"2026-01-01T00:00:00Z",size:2048})} sessionFile="/s.jsonl" close={()=>{}}/>);
-		fireEvent.click(document.querySelector<HTMLButtonElement>(".task-detail")!);
+		fireEvent.click(document.querySelector<HTMLButtonElement>(".expand-card-toggle")!);
 		fireEvent.click(await screen.findByText("历史版本"));
 		await waitFor(()=>expect(calls.some(call=>call.kind==="versions")).toBe(true));
 		expect(await screen.findByText("回退到此版")).toBeTruthy();
@@ -59,14 +59,14 @@ describe("任务应用入口",()=>{
 
 	test("没有应用的任务不显示入口",async()=>{
 		render(<TaskPanel board={board()} sessionFile="/s.jsonl" close={()=>{}}/>);
-		fireEvent.click(document.querySelector<HTMLButtonElement>(".task-detail")!);
+		fireEvent.click(document.querySelector<HTMLButtonElement>(".expand-card-toggle")!);
 		expect(screen.queryByText("打开应用")).toBeNull();
 	});
 
 	test("打不开时给出原因，而不是空白",async()=>{
 		fail=true;
 		render(<TaskPanel board={board({hash:"abc123",at:"2026-01-01T00:00:00Z",size:2048})} sessionFile="/s.jsonl" close={()=>{}}/>);
-		fireEvent.click(document.querySelector<HTMLButtonElement>(".task-detail")!);
+		fireEvent.click(document.querySelector<HTMLButtonElement>(".expand-card-toggle")!);
 		fireEvent.click(await screen.findByText("打开应用"));
 		expect(await screen.findByRole("alert")).toBeTruthy();
 		expect(screen.getByRole("alert").textContent).toContain("还没有应用");

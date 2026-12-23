@@ -222,6 +222,7 @@
 .expand-card[data-tone=err] { --expand-tone: var(--red); --expand-tone-bg: var(--tone-err-bg); --expand-tone-line: var(--tone-err-line); }
 .expand-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-2); min-height: var(--touch-target); min-width: 0; padding-top: var(--sp-1); }
 .expand-card-pill { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 22px; padding: 0 var(--sp-2); border: 1px solid var(--expand-tone-line); border-radius: var(--radius-pill); background: var(--expand-tone-bg); color: var(--expand-tone); font-size: .72rem; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.expand-card-status { min-width: 32px; min-height: var(--touch-target); padding: 0 var(--sp-2); }
 .expand-card-dot { flex: none; width: 6px; height: 6px; border-radius: var(--radius-pill); background: var(--expand-tone); }
 .expand-card-id { flex: none; color: var(--ink-muted); font-size: .76rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .expand-card-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-2); min-width: 0; }

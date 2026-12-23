@@ -16,7 +16,7 @@ test("expanded goal shows outcome, acceptance result and evidence",()=>{
   // 详情用 0fr/1fr 折叠，DOM 常驻；收起由 class 与 aria-hidden 表达，不靠文本消失。
   expect(host.querySelector(".collapse-wrap")?.classList.contains("open")).toBe(false);
   expect(host.querySelector(".collapse-wrap")?.getAttribute("aria-hidden")).toBe("true");
-  act(()=>host.querySelector<HTMLButtonElement>(".task-detail")!.click());
+  act(()=>host.querySelector<HTMLButtonElement>(".expand-card-toggle")!.click());
   expect(host.textContent).toContain("返回结果");
   expect(host.textContent).toContain("结果可见");
   expect(host.textContent).toContain("未收到数据");

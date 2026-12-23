@@ -90,7 +90,7 @@
 .task-chips-sum .chip b { font-weight: 500; font-variant-numeric: tabular-nums; }
 .task-line .icon-btn:not(.task-ops-toggle)[aria-expanded=true] .ic { transform: rotate(180deg); }
 /* 行的 ⋮ 菜单：贴着行首下方浮出来（绝对定位，不把后面的行挤开，也不被收起容器裁掉） */
-.task-row-menu { position: absolute; top: 100%; inset-inline-end: var(--sp-2); z-index: var(--z-pop); min-width: 176px; padding: var(--sp-1); display: grid; gap: 1px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-md); }
+.task-row-menu { position: absolute; top: calc(var(--touch-target) + var(--sp-2)); inset-inline-end: var(--sp-2); z-index: var(--z-pop); min-width: 176px; padding: var(--sp-1); display: grid; gap: 1px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-md); }
 .task-row-menu button { display: flex; align-items: center; gap: var(--sp-2); min-height: 38px; padding: 0 var(--sp-2); border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font-size: .88rem; text-align: start; }
 .task-row-menu button[aria-checked=true] { color: var(--accent); background: var(--accent-soft); }
 .task-row-menu button.danger { color: var(--red); }
@@ -98,6 +98,9 @@
 .task-row-menu .task-dot::after { display: none; }
 .task-menu-label { margin: 0; padding: 2px var(--sp-2); font-size: .72rem; color: var(--muted); }
 
+/* 任务行展开区沿用底座卡片行：分区之间由 SectionBox 拉开，分区外段落与证据也保持同样的行距。 */
+.expand-card-body p { margin: 0; font-size: .88rem; overflow-wrap: anywhere; }
+.expand-card-body small { color: var(--ink-muted); font-size: .8rem; }
 /* 展开：0fr/1fr + opacity，不用条件渲染硬切；内容常驻，收起时高度为 0。 */
 .task-controls { display: grid; gap: var(--sp-2); padding: 0 var(--sp-2) var(--sp-3) calc(var(--sp-2) + 18px); }
 .task-controls p { margin: 0; font-size: .88rem; overflow-wrap: anywhere; }
