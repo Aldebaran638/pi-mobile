@@ -195,3 +195,14 @@
 	.overlay, .term-panel, .pending-dialog, .lightbox, .toast, .menu-pop, .menu-pop.closing, .term-pages, .tm-info, .pull-tray { animation: none; transition: none; }
 }
 @media (max-width: 600px) { .overlay { align-items: end; padding: 0; } .term-panel { border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding-bottom: calc(var(--sp-3) + var(--safe-b)); } }
+/* 结构化确认弹窗底座：摘要行紧跟标题，避免说明段落重复。 */
+.confirm-sheet.term-panel { width: min(94vw, 480px); max-height: min(88dvh, 720px); display: flex; flex-direction: column; gap: var(--sp-2); overflow-y: auto; padding: var(--sp-3); }
+.confirm-sheet-head { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.confirm-sheet-head strong { flex: 1 1 auto; min-width: 0; font-size: .95rem; overflow-wrap: anywhere; }
+.confirm-summary { display: grid; gap: var(--sp-1); margin: 0; min-width: 0; }
+.confirm-summary-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-2); align-items: baseline; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-0); min-width: 0; }
+.confirm-summary-row dt { color: var(--ink-muted); font-family: var(--mono); font-size: .68rem; white-space: nowrap; }
+.confirm-summary-row dd { margin: 0; color: var(--ink-primary); font-size: .8rem; overflow-wrap: anywhere; min-width: 0; }
+.confirm-note { margin: 0; color: var(--ink-secondary); font-size: .76rem; overflow-wrap: anywhere; }
+.confirm-error { margin: 0; color: var(--red); font-size: .78rem; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); flex-wrap: wrap; }

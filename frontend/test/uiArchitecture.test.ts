@@ -4,6 +4,7 @@
 import {existsSync, readFileSync, readdirSync, statSync} from "node:fs";
 import path from "node:path";
 import {describe, expect, test} from "vitest";
+import {DEFAULT_THEME} from "../src/theme/defaultTheme";
 
 // vitest 从 frontend/ 目录运行；找不到 src/components 就说明跑错地方了，直接报出来而不是空扫描通过。
 const SRC = path.resolve(process.cwd(), "src");
@@ -274,5 +275,37 @@ describe("前端架构门禁", () => {
 		expect(unwrappedFormControls(`<Input type="search" /><Input type="checkbox" /><Input type="file" />`)).toEqual([]);
 		expect(unwrappedFormControls(`<FormField label="选择"><select><option>a</option></select></FormField>`)).toEqual([]);
 		expect(unwrappedFormControls(`<div><select><option>a</option></select></div>`)).toHaveLength(1);
+	});
+});
+describe("Icon 字面量与空按钮门禁", () => {
+	const iconFiles = files.filter(file => file.endsWith(".tsx"));
+	const collectKeys = (node: unknown, prefix = "", out = new Set<string>()): Set<string> => {
+		if (!node || typeof node !== "object" || Array.isArray(node)) return out;
+		for (const [key, value] of Object.entries(node)) {
+			const slot = prefix ? `${prefix}.${key}` : key;
+			if (typeof value === "string") out.add(slot);
+			else if (value && typeof value === "object") collectKeys(value, slot, out);
+		}
+		return out;
+	};
+	test("所有字面量 Icon slot 都必须在默认图标表中注册；图标按钮必须带无障碍名称", () => {
+		const allowed = collectKeys(DEFAULT_THEME.icons);
+		const problems: string[] = [];
+		for (const file of iconFiles) {
+			const text = readFileSync(file, "utf8");
+			for (const match of text.matchAll(/<Icon\b[^>]*\bslot\s*=\s*["']([^"']+)["']/g)) {
+				const slot = match[1] ?? "";
+				if (!allowed.has(slot)) {
+					problems.push(`${rel(file)}:${lineAt(text, match.index ?? 0)} · 未注册图标 slot "${slot}"`);
+				}
+			}
+			for (const match of text.matchAll(/<(Button|IconButton|button)\b([^>]*)>\s*<Icon\b[^>]*\/>\s*<\/\1>/gs)) {
+				const attrs = match[2] ?? "";
+				if (!/\baria-label\s*=|\btitle\s*=/.test(attrs)) {
+					problems.push(`${rel(file)}:${lineAt(text, match.index ?? 0)} · 只有图标没有 aria-label/title 的空壳按钮`);
+				}
+			}
+		}
+		expect(problems).toEqual([]);
 	});
 });

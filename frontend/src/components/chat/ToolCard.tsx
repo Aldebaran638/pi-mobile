@@ -3,7 +3,7 @@ import {motionTokens} from "../../theme/motionTokens";
 import type {ChatItem,Tool} from "../../domain/chatModel";
 import {object,text} from "../../domain/chatModel";
 import {diffLines} from "../../domain/diff";
-import {Icon} from "../common/Icon";
+import {Icon, type IconSlot} from "../common/Icon";
 import {Disclosure} from "../common/Disclosure";
 import {ChatAppCard,appMarkers} from "./ChatAppCard";
 
@@ -68,7 +68,7 @@ export function ToolCard({tool,sessionFile}:{tool:Tool;sessionFile?:string}){
   const summary=command?command.replace(/\s+/g," "):description||text(args?.path)||text(args?.pattern)||text(args?.action);
   const icon=["read","edit","write","grep","find","ls","bash"].includes(tool.name)?tool.name:"default";
   return <Disclosure className={`tool-exec ${status}${tool.parentToolCallId?" nested-tool":""}`} summary={<>
-    <span ref={ref}><Icon slot={`tool.${icon}`} size={16} className={running&&tool.animate?"ic tool-motion":"ic"}/></span>
+    <span ref={ref}><Icon slot={`tool.${icon}` as IconSlot} size={16} className={running&&tool.animate?"ic tool-motion":"ic"}/></span>
     <span className="tool-label">{labels[tool.name]??tool.name}</span><span className="tool-args">{summary}</span><ToolStatus state={status}/>
   </>}>
     {apps.map(app=><ChatAppCard key={`${app.name}-${app.hash}`} {...app} sessionFile={sessionFile!}/>)}

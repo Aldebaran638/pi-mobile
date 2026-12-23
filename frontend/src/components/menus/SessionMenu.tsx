@@ -3,7 +3,7 @@ import {completed} from "../../domain/taskBoard";
 import {closeSession,navigate,newSession,refreshSession,send} from "../../store/runtime";
 import {useChatStore,useOverlayStore} from "../../store/stores";
 import {useTheme} from "../../theme/themeEngine";
-import {Icon} from "../common/Icon";
+import {Icon, type IconSlot} from "../common/Icon";
 import {IconButton} from "../../components/common/IconButton";
 import {Popover} from "../overlays/Popover";
 import {ThemeGrid} from "../menus/ThemeGrid";
@@ -27,7 +27,7 @@ function SessionMenuBody({close,rename,tasks,inbox,prompts,requests,skills}:{clo
     document.addEventListener("keydown",onKey,{capture:true});
     return()=>document.removeEventListener("keydown",onKey,{capture:true});
   },[themes]);
-  function row(slot:string,label:string,action:()=>void,hint?:string,tone=""){
+  function row(slot:IconSlot,label:string,action:()=>void,hint?:string,tone=""){
     return <button className={`menu-line ${tone}`} onClick={()=>{close();action();}}>
       <Icon slot={slot} size={18}/><span>{label}</span>{hint&&<small>{hint}</small>}
     </button>;

@@ -94,6 +94,38 @@ def audit_static(path: str):
                     f"Replace with 2-4 char labels or move explanation into an anchored Popover. ({body[:36]}...)"
                 )
 
+        # 5b-2. Prose dump in <span> (including interpolated long sentences ending with 。/；)
+        for m in re.finditer(r"<span\b([^>]*)>(.*?)</span>", text, re.IGNORECASE | re.DOTALL):
+            attrs, body = m.group(1), m.group(2).strip()
+            if len(body) > 360 or re.search(r'role\s*=\s*["\'](?:status|alert)["\']', attrs, re.IGNORECASE):
+                continue
+            cjk = re.findall(r"[\u4e00-\u9fff]", body)
+            if len(cjk) >= 18 and re.search(r"[。；]", body):
+                line = text.count("\n", 0, m.start()) + 1
+                warnings.append(
+                    f"[LINE {line}] PROSE_DUMP_PARAGRAPH: Explanatory `<span>` ({len(cjk)} CJK chars) on primary canvas. "
+                    f"Use 2-4 char labels or a headerless Popover. ({body[:36]}...)"
+                )
+
+        # 5f. Native <progress>/<details> on business canvases and empty icon-only buttons
+        for m in re.finditer(r"<(progress|details)\b", text, re.IGNORECASE):
+            line = text.count("\n", 0, m.start()) + 1
+            errors.append(
+                f"[LINE {line}] NATIVE_{m.group(1).upper()}: Native `<{m.group(1)}>` is banned on business screens; "
+                f"use the base progress bar / CollapsePanel / ModalSheet instead."
+            )
+        for m in re.finditer(r"<(button|Button|IconButton)\b([^>]*)>(.*?)</\1>", text, re.IGNORECASE | re.DOTALL):
+            attrs, inner = m.group(2), m.group(3)
+            plain = re.sub(r"<[^>]+>|\{[^{}]*\}", "", inner).strip()
+            has_icon = bool(re.search(r"<Icon\b", inner))
+            has_name = bool(re.search(r"aria-label\s*=|aria-labelledby\s*=|title\s*=", attrs, re.IGNORECASE))
+            if not plain and not has_icon and not re.search(r"\{", inner):
+                line = text.count("\n", 0, m.start()) + 1
+                errors.append(f"[LINE {line}] EMPTY_BUTTON: Button has no visible text, icon or accessible content.")
+            elif not plain and has_icon and not has_name:
+                line = text.count("\n", 0, m.start()) + 1
+                errors.append(f"[LINE {line}] EMPTY_ICON_BUTTON: Icon-only button needs an aria-label or title.")
+
         # 5c. Adjacent glued <Button>...</Button><Button in JSX (missing ActionBar gap container)
         for m in re.finditer(r"</Button>\s*<Button\b", text):
             ctx_start = max(0, m.start() - 180)
