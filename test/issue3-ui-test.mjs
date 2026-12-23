@@ -31,11 +31,13 @@ fs.writeFileSync(path.join(agent, "skills", "editor-demo", "SKILL.md"),
   `---\nname: editor-demo\ndescription: 用来检查 Skill 表单与长文档查看编辑的示例\n---\n\n${longBody}\n`);
 
 // Fake provider: one batch question.ask tool call, answers-received after tool result.
+const providerCalls = [];
 const provider = http.createServer(async (req, res) => {
   let raw = "";
   for await (const chunk of req) raw += String(chunk);
   if (req.method !== "POST" || !req.url?.endsWith("/chat/completions")) { res.writeHead(404).end(); return; }
   const body = JSON.parse(raw);
+  providerCalls.push(body);
   const base = { id: "fixture", object: "chat.completion.chunk", created: 1700000000, model: "fixture-model" };
   const write = (delta, finish = null) => res.write(`data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
   res.writeHead(200, { "Content-Type": "text/event-stream" });
@@ -50,7 +52,7 @@ const provider = http.createServer(async (req, res) => {
     action: "question.ask",
     input: { questions: [
       { question: "Q1 选择哪个方案？", options: [{ label: "ALPHA" }, { label: "BRAVO" }] },
-      { question: "Q2 还需要补充什么？", options: [{ label: "CHARLIE" }, { label: "DELTA" }] },
+      { question: "Q2 还需要补充什么？请把每一个取舍、风险、替代方案和后续验证步骤都写清楚，方便我在手机上逐条核对，不要只给结论。", options: [{ label: "CHARLIE" }, { label: "DELTA" }] },
     ] },
   }) } }] });
   write({}, "tool_calls");
@@ -224,7 +226,12 @@ try {
       const form = card.querySelector("form");
       const fr = form.getBoundingClientRect();
       const opts = [...form.querySelectorAll(".dialog-opt")];
-      const input = form.querySelector('input[aria-label="补充回答"]');
+      const input = form.querySelector('textarea[aria-label="补充回答"]');
+      const header = form.querySelector(".modal-header");
+      const cardBox = card.getBoundingClientRect();
+      const headerBox = header.getBoundingClientRect();
+      const inputBox = input.getBoundingClientRect();
+      const actionsBox = form.querySelector(".page-actions").getBoundingClientRect();
       const prev = form.querySelector('.batch-top button[aria-label="上一题"]');
       const next = form.querySelector('.batch-top button[aria-label="下一题"]');
       const dots = form.querySelector(".batch-dots");
@@ -241,6 +248,11 @@ try {
         inputTop: +input.getBoundingClientRect().top.toFixed(1),
         lastOptionBottom: +optBoxes.at(-1).bottom.toFixed(1),
         placeholder: input.placeholder,
+        inputClass: input.className, inputTag: input.tagName,
+        inputHeight: +inputBox.height.toFixed(1),
+        cardLeft: +cardBox.left.toFixed(1), cardRight: +cardBox.right.toFixed(1),
+        cardTop: +cardBox.top.toFixed(1), cardBottom: +cardBox.bottom.toFixed(1),
+        headerHeight: +headerBox.height.toFixed(1), actionsBottom: +actionsBox.bottom.toFixed(1),
         prev: box(prev), next: box(next), dots: box(dots),
         prevDisabled: prev.disabled, nextDisabled: next.disabled,
         prevSvg: !!prev.querySelector("svg"), nextSvg: !!next.querySelector("svg"),
@@ -258,6 +270,9 @@ try {
     assert.equal(batch.optionGaps.every((gap) => Math.abs(gap - 8) <= 1.5), true, `${tag}: 选项间距不一致 ${JSON.stringify(batch.optionGaps)}`);
     assert.ok(Math.abs((batch.inputTop - batch.lastOptionBottom) - 8) <= 1.5, `${tag}: 输入框与选项间距不一致`);
     assert.equal(batch.placeholder, "或输入补充说明…", `${tag}: 自由输入缺少提示文案`);
+    assert.equal(batch.inputTag, "TEXTAREA", `${tag}: 补充说明不是多行输入`);
+    assert.match(batch.inputClass, /text-area/, `${tag}: 补充说明不是底座 TextArea`);
+    assert.match(batch.inputClass, /batch-answer/, `${tag}: 补充说明缺少自适应高度样式`);
     assert.ok(batch.prevSvg && batch.nextSvg, `${tag}: 翻页缺少图标`);
     assert.ok(batch.prev.height >= 39.5 && batch.prev.width >= 39.5 && batch.next.height >= 39.5 && batch.next.width >= 39.5, `${tag}: 翻页触控不足 ${JSON.stringify({ prev: batch.prev, next: batch.next })}`);
     assert.ok(batch.prev.right <= batch.dots.left + 1, `${tag}: 上一题不在题号栏左侧`);
@@ -268,13 +283,50 @@ try {
     for (const action of batch.actions) {
       assert.equal(action.lines, 1, `${tag}: 底栏按钮折行 ${JSON.stringify(action)}`);
       assert.ok(action.height >= 39.5, `${tag}: 底栏按钮触控不足 ${JSON.stringify(action)}`);
-      assert.ok(action.left >= -1 && action.right <= batch.formWidth + 80, `${tag}: 底栏按钮被裁 ${JSON.stringify(action)}`);
+      assert.ok(action.left >= batch.cardLeft - 1 && action.right <= batch.cardRight + 1, `${tag}: 底栏按钮被裁 ${JSON.stringify({ action, cardLeft: batch.cardLeft, cardRight: batch.cardRight, formWidth: batch.formWidth })}`);
     }
+    // 补充说明随内容增高，清空后收回；底栏与输入区随卡片底边固定。
+    const answerField = page.locator('textarea[aria-label="补充回答"]');
+    const initialHeight = await answerField.evaluate((element) => element.getBoundingClientRect().height);
+    await answerField.fill("第一行\n第二行\n第三行\n第四行\n第五行");
+    await page.waitForTimeout(80);
+    const grownHeight = await answerField.evaluate((element) => element.getBoundingClientRect().height);
+    assert.ok(grownHeight > initialHeight + 30, `${tag}: 补充说明未随输入增高 ${initialHeight} -> ${grownHeight}`);
+    await answerField.fill("");
+    await page.waitForTimeout(80);
+    const shrunkHeight = await answerField.evaluate((element) => element.getBoundingClientRect().height);
+    assert.ok(Math.abs(shrunkHeight - initialHeight) <= 3, `${tag}: 清空后未收回 ${initialHeight} -> ${shrunkHeight}`);
     await page.screenshot({ path: path.join(shots, `batch-${tag}.png`) });
 
-    // Paging at top, then answer both questions and submit once.
+    // Paging at top: 长题面把卡片顶部顶高，底栏/输入框/卡片底边保持不动。
+    const beforePage = await page.evaluate(() => {
+      const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+      return {
+        actionsBottom: box(".dialog-card > form .page-actions").bottom,
+        inputBottom: box('textarea[aria-label="补充回答"]').bottom,
+        cardTop: box(".dialog-card").top,
+        cardBottom: box(".dialog-card").bottom,
+        headerHeight: box(".dialog-card .modal-header").height,
+      };
+    });
     await page.click('.batch-top button[aria-label="下一题"]');
     await page.waitForFunction(() => document.querySelector(".dialog-card .modal-header strong")?.textContent?.includes("Q2"), undefined, { timeout: 5000 });
+    await page.waitForTimeout(80);
+    const afterPage = await page.evaluate(() => {
+      const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+      return {
+        actionsBottom: box(".dialog-card > form .page-actions").bottom,
+        inputBottom: box('textarea[aria-label="补充回答"]').bottom,
+        cardTop: box(".dialog-card").top,
+        cardBottom: box(".dialog-card").bottom,
+        headerHeight: box(".dialog-card .modal-header").height,
+      };
+    });
+    assert.ok(Math.abs(afterPage.actionsBottom - beforePage.actionsBottom) <= 1, `${tag}: 换题后底栏跳动 ${JSON.stringify({ beforePage, afterPage })}`);
+    assert.ok(Math.abs(afterPage.inputBottom - beforePage.inputBottom) <= 1, `${tag}: 换题后输入框跳动 ${JSON.stringify({ beforePage, afterPage })}`);
+    assert.ok(Math.abs(afterPage.cardBottom - beforePage.cardBottom) <= 1, `${tag}: 卡片底边未固定 ${JSON.stringify({ beforePage, afterPage })}`);
+    assert.ok(afterPage.cardTop < beforePage.cardTop - 4, `${tag}: 长题面没有向上长 ${JSON.stringify({ beforePage, afterPage })}`);
+    assert.ok(afterPage.headerHeight > beforePage.headerHeight + 4, `${tag}: 长题面没有换行 ${JSON.stringify({ beforePage, afterPage })}`);
     await page.click('.batch-top button[aria-label="上一题"]');
     await page.waitForFunction(() => document.querySelector(".dialog-card .modal-header strong")?.textContent?.includes("Q1"), undefined, { timeout: 5000 });
     await page.locator(".dialog-opt").filter({ hasText: "ALPHA" }).click();
@@ -285,6 +337,21 @@ try {
     await page.waitForSelector(".dialog-card", { state: "detached", timeout: 8000 });
     await page.waitForFunction(() => document.body.innerText.includes("answers-received"), undefined, { timeout: 15000 }).catch(() => undefined);
     await page.waitForTimeout(150);
+
+    // 真实点击「全部跳过」：提交整批跳过，服务端接受并继续对话，不出现「对话框不存在或已超时」。
+    if (combo.width === 390 && combo.plugin === "deep-blue" && combo.mode === "dark") {
+      const callsBeforeSkip = providerCalls.length;
+      await page.waitForFunction(() => document.querySelector("#btn-send")?.getAttribute("aria-label") === "发送", undefined, { timeout: 15000 });
+      await page.fill("#chat-input", "batch-skip-all");
+      await page.click("#btn-send");
+      await page.waitForSelector(".dialog-card .batch-top", { timeout: 15000 });
+      await page.getByRole("button", { name: "全部跳过" }).click();
+      await page.waitForSelector(".dialog-card", { state: "detached", timeout: 8000 });
+      for (let waited = 0; waited < 150 && providerCalls.length < callsBeforeSkip + 2; waited++) await sleep(100);
+      assert.ok(providerCalls.length >= callsBeforeSkip + 2, `全部跳过后对话没有继续：${providerCalls.length - callsBeforeSkip} 次模型请求`);
+      assert.equal(await page.evaluate(() => document.body.innerText.includes("对话框不存在或已超时")), false, "全部跳过仍报对话框不存在或已超时");
+      evidence.skipAll = { width: combo.width, plugin: combo.plugin, mode: combo.mode, calls: providerCalls.length - callsBeforeSkip };
+    }
 
     assert.deepEqual(errors, [], `${tag}: 控制台有错误 ${JSON.stringify(errors)}`);
     evidence.combos.push({ ...combo, skills: form, preview, fullscreen: { modalWidth: fullscreen.modalWidth, viewportWidth: fullscreen.viewportWidth, actionsBottom: fullscreen.actionsBottom }, viewer: source, batch: { formWidth: batch.formWidth, optionWidths: batch.optionWidths, inputWidth: batch.inputWidth, placeholder: batch.placeholder, prev: batch.prev, next: batch.next, actions: batch.actions.map((item) => item.text) } });

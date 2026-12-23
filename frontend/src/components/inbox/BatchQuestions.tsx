@@ -1,10 +1,11 @@
 // A batch of foreground questions: move between them, keep per-question drafts, submit once.
 import "./batch.css";
-import {useState} from "react";
+import {useLayoutEffect, useRef, useState} from "react";
 import type {Dialog, QuestionAnswer} from "../../domain/protocol";
 import {batchKey} from "../../store/questionInput";
 import {send} from "../../store/runtime";
 import {Icon} from "../common/Icon";
+import {TextArea} from "../common/TextArea";
 import {ModalSheet} from "../overlays/ModalSheet";
 import {IconButton} from "../../components/common/IconButton";
 
@@ -60,6 +61,7 @@ export function BatchQuestions({ dialog, sessionFile }: { dialog: Batch; session
 		remote.some((item,i) => item.text !== drafts[i]!.text || item.picked.length !== drafts[i]!.picked.length ||
 			item.picked.some((value,j) => drafts[i]!.picked[j] !== value)));
 	const [notice, setNotice] = useState<string>();
+	const answerRef = useRef<HTMLTextAreaElement>(null);
 	const persist = (next: Draft[], at: number) => {
 		try {
 			sessionStorage.setItem(key, JSON.stringify({ drafts: next, index: at }));
@@ -70,6 +72,14 @@ export function BatchQuestions({ dialog, sessionFile }: { dialog: Batch; session
 	};
 	const current = dialog.questions[index]!;
 	const draft = drafts[index]!;
+	useLayoutEffect(() => {
+		const area = answerRef.current;
+		if (!area || !area.scrollHeight) return;
+		area.style.height = "auto";
+		const max = Number.parseFloat(getComputedStyle(area).maxHeight) || 160;
+		area.style.height = `${Math.min(area.scrollHeight, max)}px`;
+		area.style.overflowY = area.scrollHeight > max + 1 ? "auto" : "hidden";
+	}, [draft.text, index]);
 	const update = (next: Partial<Draft>) => {
 		const copy = drafts.map((item, i) => (i === index ? { ...item, ...next } : item));
 		setDrafts(copy);
@@ -120,7 +130,7 @@ export function BatchQuestions({ dialog, sessionFile }: { dialog: Batch; session
 			{current.options?.map((option, i) => <button key={option.label} type="button" className="ui-btn dialog-opt"
 				aria-pressed={draft.picked.includes(i)} onClick={() => toggle(i)}>{option.label}
 				{option.description && <small>{option.description}</small>}</button>)}
-			<input className="ui-input" aria-label="补充回答" placeholder="或输入补充说明…" value={draft.text}
+			<TextArea ref={answerRef} className="batch-answer" rows={1} aria-label="补充回答" placeholder="或输入补充说明…" value={draft.text}
 				onChange={(event) => update({ text: event.target.value })} />
 			{conflict && <div role="alert">本机草稿与会话暂存不同，当前显示本机草稿。
 				<button type="button" className="ui-btn" onClick={()=>setConflict(false)}>保留本机</button>

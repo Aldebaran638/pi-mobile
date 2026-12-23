@@ -1,14 +1,19 @@
-.dialog-overlay { grid-template-columns: minmax(0,1fr); }
+/* 批量问题贴着屏幕底部往上长：固定高度的底栏与输入区相对屏幕不跳，上面不固定的题面变长只会把卡片顶部顶高。 */
+.overlay.dialog-overlay { align-items: end; justify-items: center; }
+/* 底座 .term-panel 默认钉死 80dvh；批量问题要按内容定高并从底边向上长，必须覆盖这个固定高度。 */
+.dialog-overlay .dialog-card { height: auto; }
 .dialog-card {
   display: grid; grid-template-columns: minmax(0,1fr); gap: var(--sp-2);
   width: min(100%,560px); max-height: 90dvh; overflow: auto; overscroll-behavior: contain;
   background: var(--surface-1); box-shadow: var(--shadow-lg); border-radius: var(--radius-lg);
-  padding: var(--sp-4); overflow-wrap: anywhere;
+  padding: var(--sp-4); overflow-wrap: anywhere; flex: none;
 }
 .dialog-card .modal-header small { white-space: nowrap; color: var(--muted); }
 /* 表单自己铺成单列 grid：选项与自由输入强制 100% 满宽，行距一致不再阶梯状收缩。 */
 .dialog-card > form { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--sp-2); min-width: 0; width: 100%; }
-.dialog-card > form > .dialog-opt, .dialog-card > form > .ui-input { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.dialog-card > form > .dialog-opt, .dialog-card > form > .ui-input, .dialog-card > form > .text-area { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+/* 补充说明随输入行数增高，到上限后内部滚动；卡片底边固定，所以只有上方内容向上长。 */
+.dialog-card > form > .batch-answer { min-height: 44px; max-height: 160px; line-height: 1.45; overflow-y: hidden; }
 .dialog-card .dialog-opt { white-space: normal; height: auto; text-align: start; }
 .dialog-card .dialog-opt[aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: var(--accent-bg); }
 /* 顶栏题号栏：翻页图标左右对称锚定，题号标签填中间，触控目标不小于 40px。 */

@@ -26,7 +26,11 @@ test("a batch is answered together, with navigation and per-question draft kept"
   const actions=document.querySelector(".dialog-card > form .page-actions")!;
   expect([...actions.querySelectorAll("button")].map(button=>button.textContent?.trim())).toEqual(["跳过这题","全部跳过","提交全部"]);
   expect(actions.querySelector(".icon-btn")).toBeNull();
-  expect((screen.getByLabelText("补充回答") as HTMLInputElement).placeholder).toBe("或输入补充说明…");
+  const answer = screen.getByLabelText("补充回答") as HTMLTextAreaElement;
+  expect(answer.tagName).toBe("TEXTAREA");
+  expect(answer.classList.contains("text-area")).toBe(true);
+  expect(answer.classList.contains("batch-answer")).toBe(true);
+  expect(answer.placeholder).toBe("或输入补充说明…");
   fireEvent.click(screen.getByRole("button",{name:"下一题"}));
   expect(screen.getByText("(2/2) Notes?")).toBeTruthy();
   expect(submit().disabled).toBe(true);
@@ -60,6 +64,16 @@ test("skipping one question clears it, and skipping all submits once with no can
   fireEvent.click(screen.getByRole("button",{name:"全部跳过"}));
   expect(send).toHaveBeenLastCalledWith({type:"ui-batch-answer",id:"dlg-7",sessionFile,answers:[
     {status:"skipped"},{status:"skipped"},
+  ]});
+});
+
+test("skipping all keeps answers already filled and marks the rest skipped in one submit",()=>{
+  render(<BatchQuestions dialog={dialog} sessionFile={sessionFile}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Narrow"}));
+  fireEvent.click(screen.getByRole("button",{name:"全部跳过"}));
+  expect(send).toHaveBeenLastCalledWith({type:"ui-batch-answer",id:"dlg-7",sessionFile,answers:[
+    {status:"answered",answer:"Narrow",options:[1]},
+    {status:"skipped"},
   ]});
 });
 
