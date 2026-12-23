@@ -307,6 +307,10 @@
 					border: 1px solid var(--border);
 					box-shadow: inset 0 0 16px rgba(0, 0, 0, 0.35), 0 0 10px var(--accent-soft);
 				}
+				/* 亮色档案纸：黑内阴影会把代码块压暗，换成极淡的青墨内阴影。 */
+				[data-theme-plugin="tno-1962"][data-theme="light"] .codeblock {
+					box-shadow: inset 0 0 10px rgba(11, 110, 106, 0.08);
+				}
 				[data-theme-plugin="tno-1962"] .codeblock-head {
 					background: linear-gradient(90deg, var(--surface-2), var(--surface-1));
 					border-bottom: 1px solid var(--border);
