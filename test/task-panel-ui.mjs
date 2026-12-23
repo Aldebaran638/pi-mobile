@@ -108,9 +108,9 @@ try {
 	};
 	const metrics = (page) => page.evaluate(() => {
 		const panel = document.querySelector(".task-panel").getBoundingClientRect();
-		const rows = [...document.querySelectorAll(".task-view-list .task-row")];
+		const rows = [...document.querySelectorAll(".task-view-list .expand-card")];
 		const clipped = rows.filter(row => {
-			const line = row.querySelector(".task-line").getBoundingClientRect();
+			const line = row.querySelector(".expand-card-meta").getBoundingClientRect();
 			return line.right > panel.right + 1 || line.width <= 0;
 		}).length;
 		return {
@@ -139,14 +139,14 @@ try {
 		await page.screenshot({ path: `${shots}/${tag}-open.png` });
 
 		// 展开第一行：详情走 0fr/1fr 的 CollapsePanel（.collapse-wrap.open）。
-		await page.locator('.task-view-list .task-row .icon-btn[aria-label^="展开"]').first().click();
+		await page.locator('.task-view-list .expand-card .expand-card-caret').first().click();
 		await page.waitForTimeout(350);
 		const expandedOpen = await page.evaluate(() => document.querySelectorAll(".collapse-wrap.open").length);
 		assert.equal(expandedOpen, 1, `${tag}: 展开没有生效`);
 		await page.screenshot({ path: `${shots}/${tag}-expanded.png` });
 
 		// 状态与低频操作收进行的 ⋮ 菜单：菜单在面板内、不被裁；依赖改带搜索的选择浮层。
-		await page.locator(".task-view-list .task-row .task-ops-toggle").first().click();
+		await page.locator('.task-view-list .expand-card .expand-card-actions button[aria-haspopup="menu"]').first().click();
 		await page.waitForSelector(".task-row-menu", { timeout: 5000 });
 		await page.waitForTimeout(120);
 		const menuBox = await page.evaluate(() => {
@@ -199,12 +199,12 @@ try {
 		await page.getByRole("button", { name: "更多", exact: true }).click();
 		await page.waitForTimeout(200);
 		await page.screenshot({ path: `${shots}/${tag}-menu.png` });
-		await page.getByRole("button", { name: "已归档" }).click();
+		await page.getByRole("menuitem", { name: "已归档" }).click();
 		await page.waitForTimeout(350);
 		const archive = await page.evaluate(() => ({
 			title: document.querySelector(".task-head h2")?.textContent ?? "",
 			archived: document.querySelectorAll(".task-arch details").length,
-			rows: document.querySelectorAll(".task-view-list .task-row").length,
+			rows: document.querySelectorAll(".task-view-list .expand-card").length,
 			leaking: document.querySelectorAll(".task-seg").length,
 		}));
 		assert.equal(archive.archived, 2, `${tag}: 归档行数不对 ${JSON.stringify(archive)}`);
@@ -221,11 +221,11 @@ try {
 			await page.getByRole("button", { name: /^已完成/ }).click();
 			await page.waitForTimeout(300);
 			const done = await page.evaluate(() => {
-				const row = document.querySelector(".task-view-list .task-row");
-				const style = getComputedStyle(row.querySelector(".task-description"));
-				return { state: row.getAttribute("data-state"), decoration: style.textDecorationLine };
+				const row = document.querySelector(".task-view-list .expand-card");
+				const style = getComputedStyle(row.querySelector(".expand-card-title"));
+				return { state: row.getAttribute("data-tone"), decoration: style.textDecorationLine };
 			});
-			assert.equal(done.state, "done", `${tag}: 已完成行状态不对`);
+			assert.equal(done.state, "ok", `${tag}: 已完成行状态不对`);
 			assert.equal(done.decoration, "none", `${tag}: 已完成行不该叠划线`);
 			await page.screenshot({ path: `${shots}/${tag}-done.png` });
 		}

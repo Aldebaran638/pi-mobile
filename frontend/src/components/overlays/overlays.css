@@ -112,7 +112,7 @@
 }
 @keyframes popover-out { to { opacity: 0; transform: translateY(-6px) scale(.98); } }
 .menu-pop.closing { animation: popover-out var(--dur-exit) var(--ease-std) forwards; pointer-events: none; }
-.menu-pop-anchored { right: auto; transform-origin: calc(100% - 20px) top; }
+.menu-pop-anchored { right: auto; z-index: calc(var(--z-overlay) + 1); transform-origin: calc(100% - 20px) top; }
 @media (max-width: 600px) {
 	.menu-pop { right: var(--sp-2); top: calc(var(--safe-t) + 52px); width: calc(100vw - 16px); max-height: min(76dvh, 640px); }
 }
