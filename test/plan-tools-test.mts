@@ -103,18 +103,35 @@ try {
 	assert.doesNotMatch(hooks.tool.description, /plan\.submit|submit the task book/);
 	assert.match(await approve("tool_use", { action: "plan.submit", input: { markdown: "old" } }) ?? "", /tasks.draft/);
 	assert.match(await approve("tool_use", { action: "tasks.update", input: { requirement: "T01" } }) ?? "", /blocks/);
-	mobile.checklist.importProject(session, "## T · tasks\n- [ ] T01 查询\n- [ ] T02 不相关");
+	const longTitle = "旧需求正文".repeat(15) + "不能丢掉的结尾";
+	mobile.checklist.importProject(session, `## T · tasks\n- [ ] T01 查询\n- [ ] T02 ${longTitle}`);
 	const original = mobile.checklist.snapshot();
 	const detail = "点开需求就能看到查询结果。输入一个编号会立刻返回对应内容，查不到时明确说明原因。怎么算对：能查到正确结果且不报错。";
 	const input = { revision: original.revision, previous: null, requirements: [{ id: "T01", goal: "查询", outcome: detail, steps: ["检查"], acceptance: ["返回结果"] }] };
 	assert.throws(() => draft.execute(input), /重新读取/);
 	// The draft read is a compact board now: same revision, one row per task, no full text.
-	const board = await draft.execute({ read: true }) as { revision: string; rows: unknown[]; counts: { total: number }; previous: null; draft: null };
+	const board = await draft.execute({ read: true }) as ReturnType<Checklist["summary"]> & { previous: null; draft: null };
 	assert.equal(board.revision, original.revision);
 	assert.equal(board.rows.length, original.project.length);
 	assert.equal(board.counts.total, original.project.length);
 	assert.equal(board.previous, null);
 	assert.equal(board.draft, null);
+	const lookup = { action: "tasks.draft", input: { read: { ids: ["T02"] } } };
+	assert.equal(await approve("tool_use", lookup), undefined);
+	const leaf = manager.getLeafId();
+	const selected = await hooks.tool.execute("lookup", lookup);
+	assert.equal(board.rows[1]?.text, `${longTitle.slice(0, 60)}…`);
+	assert.deepEqual(selected.details, {
+		revision: original.revision, counts: board.counts, rows: [original.project[1]],
+		history: mobile.checklist.phoneSnapshot().history.filter(entry => entry.id === "T02"),
+	});
+	assert.ok(hooks.tool.description.includes("tasks.draft {read:{ids:[...]}}"));
+	for (const invalid of [{ read: { ids: [] } }, { read: { ids: ["bad"] } }, { read: { ids: ["T01"], full: true } }, { ...lookup.input, ...input }]) {
+		await assert.rejects(async () => hooks.tool.execute("invalid", { action: lookup.action, input: invalid }), /Invalid arguments for tasks.draft/);
+	}
+	await assert.rejects(async () => hooks.tool.execute("missing", { action: lookup.action, input: { read: { ids: ["T01", "T99"] } } }), /未找到任务 T99/);
+	assert.equal(manager.getLeafId(), leaf);
+	assert.equal(mobile.checklist.phoneSnapshot().plan, undefined);
 	const saved = await draft.execute(input) as { previous: string };
 	const review = mobile.reviewPlan();
 	const frame = frames.at(-1)!;
@@ -130,6 +147,8 @@ try {
 	assert.deepEqual((await draft.execute({ read: true }) as { draft: unknown }).draft, input);
 	await mobile.togglePlanMode();
 	await mobile.togglePlanMode();
+	await draft.execute(lookup.input);
+	assert.equal(mobile.checklist.plan?.id, saved.previous);
 	assert.throws(() => draft.execute({ ...input, previous: saved.previous }), /重新读取/);
 	await draft.execute({ read: true });
 	await draft.execute({ ...input, previous: saved.previous });
@@ -251,11 +270,11 @@ try {
 	await assert.rejects(async () => report.execute(finish), /缺少证据/);
 	const failed = [{ passed: false, result: "没有返回结果", proof: "uploads/failed.png" }];
 	await assert.rejects(async () => report.execute({ ...finish, checks: failed }), /验收未通过/);
-	await report.execute({ ...finish, status: "blocked", checks: failed });
+	await report.execute({ ...finish, status: "blocked", checks: failed, result: "初次查询失败" });
 	assert.equal(verify.snapshot().project.find(row => row.id === "T01")?.status, "blocked");
 	await assert.rejects(verify.edit(session, verify.snapshot().revision, { list: "project", change: { kind: "status", id: "T01", status: "done" } }), /缺少证据/);
 	const checks = [{ passed: true, result: "查询已返回结果", proof: "uploads/result.png" }];
-	await report.execute({ ...finish, checks });
+	await report.execute({ ...finish, checks, result: "修复后查询成功" });
 	const reload = new Checklist();
 	reload.attach(session);
 	const delivered = reload.phoneSnapshot().project.find(row => row.id === "T01")!;
@@ -264,6 +283,13 @@ try {
 	assert.deepEqual(delivered.acceptance, ["返回结果"]);
 	console.log("PASS approved requirement blocks missing or failed acceptance, persists verified evidence");
 	await mobile.togglePlanMode();
+	const reopened = taskDraftAction(session, reload, mobile.collaboration);
+	const details = await reopened.execute({ read: { ids: ["T01", task.id] } }) as ReturnType<Checklist["planDetail"]>;
+	assert.deepEqual(details.rows, reload.snapshot().project.filter(row => row.id === "T01" || row.id === task.id));
+	assert.equal(details.rows[0]?.result, "修复后查询成功");
+	assert.ok(details.history.some(event => event.id === "T01" && event.summary.includes("初次查询失败")));
+	assert.ok(details.history.every(event => event.id !== "T02"));
+	console.log("PASS plan detail returns selected full rows, checks and prior results without enabling draft writes");
 	const latest = await draft.execute({ read: true }) as { previous: string; revision: string };
 	await draft.execute({ revision: latest.revision, previous: latest.previous, requirements: input.requirements });
 	assert.ok(mobile.checklist.phoneSnapshot().plan);

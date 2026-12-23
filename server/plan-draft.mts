@@ -2,12 +2,12 @@
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
 import type { ToolUseAction } from "@earendil-works/pi-coding-agent/core/tool-use";
 import type { CollaborationControls } from "@earendil-works/pi-coding-agent/modes/interactive/collaboration-controls";
-import { Type } from "typebox";
+import { type Static, Type } from "typebox";
 import { Value } from "typebox/value";
 import type { Checklist } from "./checklist.mts";
 import { CHAT_GUIDANCE, PLAN_MODE_RULE, TOOL_FEEDBACK } from "./prompt-defaults.mts";
 import { isToolFeedbackEnabled } from "./tool-feedback-store.mts";
-import { type Requirements, validateTree } from "./task-edit.mts";
+import { Id, type Requirements, validateTree } from "./task-edit.mts";
 
 export const chatGuidance = CHAT_GUIDANCE;
 export const planPrompt = `${chatGuidance}\n${PLAN_MODE_RULE}`;
@@ -25,6 +25,9 @@ export function planPromptWith(prompts: { texts?: Record<string, string>; disabl
 const key = "mobile-plan-draft";
 const text = Type.String({ minLength: 1, maxLength: 2048, pattern: "\\S" });
 const read = Type.Object({ read: Type.Literal(true) }, { additionalProperties: false });
+const detail = Type.Object({
+	read: Type.Object({ ids: Type.Array(Id, { minItems: 1, maxItems: 200 }) }, { additionalProperties: false }),
+}, { additionalProperties: false });
 const draftKey = Type.String({ minLength: 1, maxLength: 32, pattern: "^[a-z][a-z0-9_-]*$" });
 const requirement = Type.Object({
 	id: Type.Optional(text), key: Type.Optional(draftKey), goal: text, outcome: text,
@@ -112,14 +115,16 @@ export function taskDraftAction(session: AgentSession, checklist: Checklist, con
 	let readRevision: string | undefined;
 	let readDraft: string | null = null;
 	return {
-		description: "Plan mode only. {read:true} returns a compact board (id, state, short text) plus `previous` and your current draft; call {read:{ids:[...]}} on tasks.update when you need a full row. Then save the proposed requirements with that revision and previous. Use id only for existing goals. Give a new prerequisite a lowercase key and reference that key in another requirement's depends; existing prerequisites use task IDs. Never executes tasks.",
-		parameters: Type.Union([read, save]),
+		description: "Plan mode only. {read:true} returns a compact board (id, state, short text) plus `previous` and your current draft. Use tasks.draft {read:{ids:[...]}} for selected full rows, including outcomes, acceptance, checks, evidence and recorded history. Save proposals with revision and previous from {read:true}. Use id only for existing goals. Give a new prerequisite a lowercase key and reference that key in another requirement's depends; existing prerequisites use task IDs. Never executes tasks.",
+		parameters: Type.Union([read, detail, save]),
 		execute(input) {
 			if (!controls.active) throw new Error("请先进入计划模式");
 			const board = checklist.snapshot();
 			const branch = session.sessionManager.getBranch();
 			const mode = branch.findLast(e => e.type === "custom" && e.customType === "collaboration-plan-state");
 			if (!mode) throw new Error("请重新进入计划模式");
+			// Looking up a few rows must not refresh the whole-board revision required to save.
+			if (Value.Check(detail, input)) return checklist.planDetail(input.read.ids);
 			const last = branch.findLast(e => e.type === "custom" && e.customType === key);
 			const previous = last?.id ?? null;
 			if (Value.Check(read, input)) {

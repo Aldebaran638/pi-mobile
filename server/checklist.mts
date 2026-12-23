@@ -377,6 +377,12 @@ export class Checklist {
 		return { revision: this.revision, counts: this.counts(), rows: this.project.filter((row) => ids.includes(row.id)) };
 	}
 
+	planDetail(ids: string[]) {
+		const detail = this.detail(ids);
+		const selected = new Set(ids);
+		return { ...detail, history: this.history.filter(entry => selected.has(entry.id)) };
+	}
+
 	phoneSnapshot() {
 		const book = this.books.at(-1);
 		return {
