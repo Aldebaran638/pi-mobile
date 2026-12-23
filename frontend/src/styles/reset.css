@@ -25,7 +25,10 @@ button:disabled { cursor: default; opacity: .55; }
 .icon-btn:active, .ct-btn:active, .adv-btn:active, .attach-btn:active, .send-btn:active { transform: scale(.96); opacity: .8; }
 @media (hover: hover) { .icon-btn:hover, .ct-btn:hover, .adv-btn:hover, .attach-btn:hover, .send-btn:hover { color: var(--text); } }
 .ui-btn { border: 1px solid var(--border); background: var(--surface-1); border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-3); }
-.ui-btn.primary { color: var(--accent-ink); background: var(--accent); }
+/* 主按钮：半透明语义底 + 描边，不用大面积实心强调色；文字用与正文混合的强调色保证对比度。 */
+.ui-btn.primary { color: var(--btn-primary-fg); background: var(--btn-primary-bg); border-color: var(--btn-primary-line); }
+.ui-btn.primary:not(:disabled):active { transform: scale(.98); }
+@media (hover: hover) { .ui-btn.primary:not(:disabled):hover { background: var(--btn-primary-bg-hover); border-color: var(--accent); } }
 .ui-btn.danger { color: var(--red); }
 .ui-input { border: 1px solid var(--border); background: var(--surface-1); border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-3); min-width: 0; caret-color: var(--caret); }
 .muted { color: var(--muted); }
