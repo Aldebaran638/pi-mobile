@@ -67,20 +67,35 @@ describe("模型弹层", () => {
 
   // 回归：Glyph 默认按线稿图标画（fill:none + stroke），厂家 logo 是实心路径，
   // 不挂 .vendor-svg 就会被描成空心粗线框。GLM 自带行内 style，本来就该保持线框。
-  test("厂家 logo 走 vendor-svg 实心画法，线稿厂家不受影响", () => {
+  test("厂家 logo 走 vendor-svg 实心画法", () => {
     const {container}=render(<ModelPicker/>);
     const marks=[...container.querySelectorAll<SVGElement>(".model-row svg.model-mark, .model-group > summary svg.model-mark")];
     expect(marks.length).toBeGreaterThan(0);
     for(const mark of marks)expect(mark.classList.contains("vendor-svg")).toBe(true);
   });
+
+  test("OpenCode 分组标题用 OpenCode 图标，不错借组内首个模型的图标", () => {
+    for(const provider of ["opencode-go","opencode"]){
+      useChatStore.setState({models:[
+        {provider,id:"claude-haiku-5-5",name:"Claude Haiku 5.5"},
+        {provider,id:"glm-5.3",name:"GLM-5.3"},
+      ],session:{...useChatStore.getState().session!,model:{provider,id:"claude-haiku-5-5",name:"Claude Haiku 5.5"}}});
+      const {container,unmount}=render(<ModelPicker/>);
+      const summary=container.querySelector(".model-group > summary")!;
+      expect(summary.innerHTML).toContain("M16 18H8V10H16V18Z");
+      expect(summary.innerHTML).not.toContain("M6.91 1.25");
+      expect(summary.innerHTML).not.toContain("M23.748 4.651");
+      unmount();
+    }
+  });
 });
 
 describe("厂家图标画法", () => {
-  // DEFAULT_THEME.icons.models 里除 glm 之外都是实心路径；glm 自带 fill:none 行内样式。
-  test("实心厂家都带 vendor-svg，glm 保留自带线框样式", () => {
+  test("所有内置厂家图标都用实心路径（GLM 已改为纯分体 Z）", () => {
     const themed=DEFAULT_THEME.icons.models;
-    expect(themed.glm).toMatch(/fill:none/);
     expect(themed.openai).not.toMatch(/fill:none/);
     expect(themed.deepseek).not.toMatch(/fill:none/);
+    expect(themed.glm).not.toMatch(/fill:none/);
+    expect(themed.glm).not.toMatch(/stroke:currentColor/);
   });
 });

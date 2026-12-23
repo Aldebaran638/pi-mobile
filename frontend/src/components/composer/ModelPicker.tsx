@@ -19,7 +19,7 @@ const builtinIcons: Record<string, string | undefined> = DEFAULT_THEME.icons.mod
 // 百炼代理下的 DeepSeek/GLM 要显示各自的图标，不能显示代理方 Qwen 的。
 export function ModelMark({model,variant="model",size=20}:{model?:Model|null;variant?:"model"|"provider";size?:number}){
   const icons=useTheme(s=>s.active.icons?.models);
-  const vendor=model?(variant==="provider"?resolveVendor(model.provider,model.name,model.id):resolveModelVendor(model)):undefined;
+  const vendor=model?(variant==="provider"?resolveVendor(model.provider):resolveModelVendor(model)):undefined;
   if(!vendor)return <Icon slot="model" size={size} className="ic model-mark"/>;
   const themed=icons?.[vendor];
   if(themed&&themed!==builtinIcons[vendor])return <Glyph markup={themed} size={size} className="ic model-mark vendor-svg"/>;

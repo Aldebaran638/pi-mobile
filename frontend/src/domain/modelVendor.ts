@@ -1,7 +1,7 @@
 // 模型供应商识别：从 provider / 模型名 / 模型 id 判断走哪家图标。
 // 之前只做子串匹配（openai / claude / qwen…），像 "Cockpit-GPT" 这种本地代理名
 // 匹配不到任何一家，就退成默认立方体图标。
-export type Vendor = "openai" | "anthropic" | "google" | "deepseek" | "kimi" | "qwen" | "glm" | "minimax" | "hunyuan" | "meta" | "nvidia" | "perplexity";
+export type Vendor = "openai" | "anthropic" | "google" | "deepseek" | "kimi" | "qwen" | "glm" | "minimax" | "hunyuan" | "meta" | "nvidia" | "perplexity" | "opencode" | "xai" | "mimo" | "longcat" | "stepfun";
 
 export const vendorNames: Record<Vendor, string> = {
   openai: "OpenAI",
@@ -16,6 +16,11 @@ export const vendorNames: Record<Vendor, string> = {
   meta: "Meta",
   nvidia: "NVIDIA",
   perplexity: "Perplexity",
+  opencode: "OpenCode",
+  xai: "xAI",
+  mimo: "小米 MiMo",
+  longcat: "美团 LongCat",
+  stepfun: "阶跃星辰",
 };
 
 // 顺序即优先级：先认自家名字，再认模型家族（gpt/o 系列、claude、gemini…）。
@@ -28,10 +33,15 @@ const rules: {vendor: Vendor; pattern: RegExp}[] = [
   {vendor: "qwen", pattern: /qwen|tongyi|alibaba|bailian|百炼|通义/},
   {vendor: "glm", pattern: /zhipu|glm|chatglm|智谱/},
   {vendor: "minimax", pattern: /minimax|\babab\b/},
-  {vendor: "hunyuan", pattern: /hunyuan|tencent|混元/},
+  {vendor: "hunyuan", pattern: /hunyuan|tencent|混元|\bhy\d/},
   {vendor: "nvidia", pattern: /nvidia|nemotron/},
   {vendor: "perplexity", pattern: /perplexity|sonar/},
-  {vendor: "meta", pattern: /\bmeta\b|llama|mixtral|mistral/},
+  {vendor: "meta", pattern: /\bmeta\b|llama|mixtral|mistral|\bmuse\b/},
+  {vendor: "opencode", pattern: /opencode/},
+  {vendor: "xai", pattern: /\bxai\b|grok/},
+  {vendor: "mimo", pattern: /\bmimo\b|xiaomi/},
+  {vendor: "longcat", pattern: /longcat/},
+  {vendor: "stepfun", pattern: /stepfun|\bstep[\s-]?\d/},
 ];
 
 function match(text: string): Vendor | undefined {
@@ -40,9 +50,9 @@ function match(text: string): Vendor | undefined {
   return undefined;
 }
 
-// 供应商维度：只看 provider 名（列表分组标题用）。
-export function resolveVendor(provider: string, ...rest: string[]): Vendor | undefined {
-  return match(provider) ?? match([provider, ...rest].join(" "));
+// 供应商维度：只看 provider 名（列表分组标题用），不拿首个模型的名字/ID 冒充供应商。
+export function resolveVendor(provider: string): Vendor | undefined {
+  return match(provider);
 }
 
 // 模型维度：模型自己的名字/id 优先，认不出来才退回 provider。
