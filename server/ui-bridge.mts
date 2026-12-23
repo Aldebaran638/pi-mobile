@@ -67,10 +67,15 @@ export class MobileUIContext implements ExtensionUIContext {
 			const questions = entry.payload.questions;
 			if (!Array.isArray(questions) || !value || typeof value !== "object" || !("answers" in value)) return false;
 			const answers = value.answers;
-			if (!Array.isArray(answers) || answers.length !== questions.length) return false;
-			const status = answers[0]?.status;
-			if (status !== "answered" && status !== "cancelled" && !(status === "deferred" && entry.payload.canDefer)) return false;
-			if (!answers.every((item: unknown) => Value.Check(Answer, item) && item.status === status)) return false;
+			if (!Array.isArray(answers) || answers.length !== questions.length || !answers.every((item: unknown) => Value.Check(Answer, item))) return false;
+			const statuses = answers.map((item: { status: string }) => item.status);
+			const deferred = statuses.every((status) => status === "deferred");
+			const cancelled = statuses.every((status) => status === "cancelled");
+			// 逐题作答与跳过可以混在同一批：全部跳过/跳过剩余未答的题都只回传各题自己的状态。
+			const resolved = statuses.every((status) => status === "answered" || status === "skipped");
+			if (deferred) {
+				if (!entry.payload.canDefer) return false;
+			} else if (!cancelled && !resolved) return false;
 			this.lastAcceptedBatchDialog = id;
 		}
 		this.finish(id, value);

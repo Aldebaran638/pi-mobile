@@ -62,6 +62,24 @@ function check(name, cond) { cond ? pass++ : fail++; console.log((cond ? "  ✓ 
 	const qres = await pq;
 	check("question 解析为回答对象", qres?.status === "answered" && qres?.answer === "A");
 
+	// 5b. 批量问答：整批跳过与「已答 + 跳过」混合都算合法提交，不能报对话框不存在。
+	const batchRequests = [
+		{ id: "bq-1", question: "Q1?", multiSelect: false, canDefer: false },
+		{ id: "bq-2", question: "Q2?", multiSelect: false, canDefer: false },
+	];
+	const pb = ui.askQuestions(batchRequests);
+	const bmsg = sent.filter((m) => m.type === "ui-batch").at(-1);
+	check("askQuestions 发出 ui-batch", !!bmsg && bmsg.payload.questions?.length === 2);
+	check("残缺批次仍被拒绝", !ui.answer(bmsg.payload.id, { answers: [{ status: "skipped" }] }, "ui-batch-answer") && ui.pendingCount === 1);
+	check("整批跳过被接受", ui.answer(bmsg.payload.id, { answers: [{ status: "skipped" }, { status: "skipped" }] }, "ui-batch-answer"));
+	const bres = await pb;
+	check("整批跳过解析为 skipped", bres?.length === 2 && bres.every((answer) => answer.status === "skipped"));
+	const pbMixed = ui.askQuestions(batchRequests);
+	const bmsgMixed = sent.filter((m) => m.type === "ui-batch").at(-1);
+	check("已答与跳过混合被接受", ui.answer(bmsgMixed.payload.id, { answers: [{ status: "answered", answer: "A", options: [1] }, { status: "skipped" }] }, "ui-batch-answer"));
+	const bresMixed = await pbMixed;
+	check("混合批次保留各题状态", bresMixed?.[0].status === "answered" && bresMixed?.[1].status === "skipped");
+
 	// 6. question 超时/丢弃: undefined 必须映射为 cancelled(回归 pi 读 answer.status 崩溃)
 	const pq2 = ui.question({ id: "pi-q-uuid-2", question: "再选一个?", multiSelect: false, canDefer: false });
 	const qmsg2 = sent.filter((m) => m.type === "ui-question").at(-1);
