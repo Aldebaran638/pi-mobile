@@ -1,0 +1,53 @@
+/* 实验室报告与逐件盲评：共用主题令牌与底座弹窗壳，不写死色值或层级。 */
+.lab-report-page { overflow: auto; padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
+.lab-page-head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; min-width: 0; }
+.lab-page-head h1 { margin: 0; font-size: 1rem; }
+.lab-report-state { display: grid; gap: var(--sp-2); padding: var(--sp-3); min-width: 0; }
+.lab-report-meta { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-1) var(--sp-2); border-top: 1px solid var(--border); background: var(--surface-0); color: var(--ink-muted); font-family: var(--mono); font-size: .68rem; overflow-wrap: anywhere; }
+.lab-kpis.kpi-grid { padding: var(--sp-2); gap: var(--sp-2); }
+.lab-kpi.ui-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; min-height: var(--touch-target); padding: var(--sp-2); border-color: var(--border); border-radius: var(--radius-sm); background: var(--surface-2); text-align: left; white-space: normal; }
+.lab-kpi[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
+.lab-kpi .kpi-label { color: var(--ink-muted); font-family: var(--mono); font-size: .68rem; }
+.lab-kpi-value { color: var(--ink-primary); font-family: var(--mono); font-size: 1rem; overflow-wrap: anywhere; }
+.lab-kpi-sub { color: var(--accent); font-family: var(--mono); font-size: .68rem; overflow-wrap: anywhere; }
+.lab-report-body { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2); min-width: 0; }
+.lab-report-body > .lab-error, .lab-report-body > .lab-notice { margin: 0; font-size: .76rem; }
+.lab-reasons { margin: 0; font-size: .72rem; overflow-wrap: anywhere; }
+.lab-outcomes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.lab-outcome { display: flex; align-items: center; gap: var(--sp-1) var(--sp-2); flex-wrap: wrap; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-0); min-width: 0; }
+.lab-outcome-main { color: var(--ink-primary); font-size: .76rem; min-width: 0; }
+.lab-outcome-id { margin-inline-start: auto; color: var(--ink-muted); font-family: var(--mono); font-size: .66rem; max-width: 100%; overflow-wrap: anywhere; }
+.lab-calls { border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; min-width: 0; }
+.lab-calls-toggle.ui-btn { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); width: 100%; min-height: var(--touch-target); padding: 0 var(--sp-2); border: 0; border-radius: 0; background: var(--surface-2); color: var(--ink-secondary); font-family: var(--mono); font-size: .72rem; }
+.lab-caret { transition: transform var(--dur-fast) var(--ease-out-soft); }
+.lab-calls-toggle[aria-expanded=true] .lab-caret { transform: rotate(180deg); }
+.lab-calls-body { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2); background: var(--surface-0); }
+.lab-call { display: flex; align-items: center; gap: var(--sp-1) var(--sp-2); flex-wrap: wrap; color: var(--ink-secondary); font-family: var(--mono); font-size: .68rem; overflow-wrap: anywhere; min-width: 0; }
+.lab-call code { color: var(--ink-primary); }
+.lab-report-note { margin: 0; font-size: .7rem; overflow-wrap: anywhere; }
+
+.lab-review-panel.term-panel { width: min(96vw, 720px); height: min(88dvh, 780px); max-width: none; max-height: none; display: flex; flex-direction: column; gap: var(--sp-2); overflow: hidden; padding: var(--sp-2); transform: translate3d(0, 0, 0); }
+.lab-review-head { flex: none; }
+.lab-review-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-1); overflow: hidden; min-width: 0; }
+.lab-review-body.lab-review-state { overflow-y: auto; }
+.lab-review-statusline { display: flex; align-items: center; gap: var(--sp-1) var(--sp-2); flex-wrap: wrap; flex: none; min-width: 0; }
+.lab-review-complete { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.lab-review-strip { display: flex; gap: var(--sp-1); flex: none; overflow-x: auto; padding-block: 2px; min-width: 0; scrollbar-width: none; }
+.lab-review-strip::-webkit-scrollbar { display: none; }
+.lab-review-strip .ui-btn { display: inline-flex; align-items: center; flex: none; gap: 4px; min-height: var(--touch-target); }
+.lab-review-strip .ui-btn.on { border-color: var(--accent); color: var(--accent); }
+.lab-review-note { margin: 0; flex: none; font-size: .68rem; line-height: 1.35; overflow-wrap: anywhere; }
+.lab-review-stage { flex: 1 1 0; min-height: 96px; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-0); }
+.lab-review-frame { flex: 1 1 auto; width: 100%; height: 100%; border: 0; background: var(--surface-1); }
+.lab-review-wait { margin: 0; padding: var(--sp-3); }
+.lab-review-title { flex: 0 1 auto; min-height: 0; max-height: 16dvh; overflow-y: auto; display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.lab-review-title strong { font-size: .86rem; }
+.lab-review-title p { margin: 0; font-size: .76rem; }
+.lab-review-self { align-items: center; gap: var(--sp-1); font-size: .72rem; }
+.lab-review-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); color: var(--red); font-size: .76rem; flex: none; min-width: 0; }
+.lab-review-revealed { flex: 0 1 auto; min-height: 0; max-height: 16dvh; overflow-y: auto; display: grid; gap: var(--sp-1); font-size: .74rem; min-width: 0; }
+.lab-review-revealed ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.lab-review-revealed li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); min-width: 0; overflow-wrap: anywhere; }
+.lab-review-actions { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.lab-review-actions .ui-btn { min-height: 48px; height: auto; padding: var(--sp-1); white-space: normal; line-height: 1.25; }
+.tabular { font-variant-numeric: tabular-nums; }

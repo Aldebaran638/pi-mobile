@@ -60,10 +60,11 @@ try {
   page.on("request", (request) => { if (request.url().includes("/api/apps/lab/trial") && request.method() === "POST") trialPosts.push(1); });
   const base = `http://127.0.0.1:${port}/?token=${token}`;
   await page.goto(`${base}#/lab`);
+  await page.getByRole("tab", { name: /批次/ }).click();
   const section = page.locator(".lab-trial");
   await section.scrollIntoViewIfNeeded();
-  await section.getByText(/题目：书签筛选与空态/).waitFor({ timeout: 15_000 });
-  const startButton = section.getByRole("button", { name: "开始真实试跑…" });
+  await section.getByText("书签筛选与空态").waitFor({ timeout: 15_000 });
+  const startButton = section.getByRole("button", { name: "开始试跑" });
   if (await startButton.isDisabled()) {
     console.log(`SKIP lab trial UI: prerequisites unavailable (${(await section.locator("[role=alert]").allTextContents()).join("；")})`);
     await browser.close();
@@ -80,6 +81,7 @@ try {
   await startButton.click();
   const dialog = page.locator(".lab-trial-confirm");
   await dialog.waitFor({ timeout: 5000 });
+  await page.getByRole("dialog", { name: "确认真实试跑" }).waitFor();
   await dialog.getByText(/将实际向内网 qwen-lan（Qwen3.8-27B）发起请求：书签筛选与空态，串行 2 次/).waitFor();
   const dialogCopy = await dialog.textContent();
   assert.match(dialogCopy ?? "", /最坏 40 请求 \/ 20 分钟 \/ 200000 Token/);
@@ -110,8 +112,10 @@ try {
   fs.rmSync(skillDir, { recursive: true, force: true });
   await page.setViewportSize({ width: 390, height: 820 });
   await page.reload();
+  await page.getByRole("tab", { name: /批次/ }).click();
   await section.getByText(/缺少 Skill：minimalist-frontend-ui/).waitFor({ timeout: 15_000 });
-  assert.equal(await section.getByRole("button", { name: "开始真实试跑…" }).isDisabled(), true);
+  assert.equal(await section.getByRole("button", { name: "开始试跑" }).isDisabled(), true);
+  assert.equal(await page.getByRole("button", { name: "试跑", exact: true }).isDisabled(), true);
   assert.equal(trialPosts.length, 0);
   assert.equal(batchFiles().length, 0);
   await section.scrollIntoViewIfNeeded();

@@ -98,7 +98,7 @@ export function AppLinks({apps}:Props){
 export function AppPage({apps,screen}:Props&{screen:string}){
   const session=useChatStore(s=>s.session),target=session&&targetOf(session);
   const app=apps.apps?.find(row=>row.screen===screen);
-  return <PageStage id={`app-${screen}`} className="app-page">
+  return <PageStage id={`app-${screen}`} className={`app-page${screen === "lab" ? " lab-host" : ""}`}>
     {target&&<Button onClick={()=>navigate({screen:"chat",target})}>返回当前会话</Button>}
     {app?.kind==="page"?<Suspense fallback={<p role="status">正在加载应用…</p>}><app.Page/></Suspense>:<p role="status">{app?"应用请从侧栏打开":"应用未启用"}</p>}
   </PageStage>;

@@ -12,37 +12,44 @@ function Fixture(){
   const apps=useApplications(),route=useNavigationStore(s=>s.route);
   return <><AppLinks apps={apps}/>{["cockpit","qwen","lab"].includes(route.screen)&&<AppPage apps={apps} screen={route.screen}/>}</>;
 }
-test("实验室从应用进入，可多选和查看三题，浏览不调用模型",async()=>{
+test("实验室从应用进入，可选题与查看三题，浏览不调用模型",async()=>{
   const urls=setup(["lab"]);
   navigate({screen:"home"});render(<Fixture/>);
   fireEvent.click(await screen.findByRole("button",{name:"AI 实验室"}));
-  await screen.findByText("书签筛选与空态");
+  await screen.findByRole("button",{name:"展开题目 书签筛选与空态"});
   expect(parseRoute(new URL(location.href))).toEqual({screen:"lab"});
-  const switches=screen.getAllByRole("switch");
-  expect(switches).toHaveLength(3);
-  fireEvent.click(switches[1]!);
-  expect(screen.getByText(/已选 2 题/)).toBeTruthy();
-  const summaries=screen.getAllByText("题面与验收");
-  for(const summary of summaries.slice(1))fireEvent.click(summary);
-  expect(document.querySelectorAll("details.lab-sample[open]")).toHaveLength(3);
-  for(const pattern of [/恢复四条/,/林溪仍在/,/渡口排在花市前/])expect(screen.getByText(pattern)).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("每题次数"),{target:{value:"3"}});
-  expect(screen.getByText(/共 6 次/)).toBeTruthy();
-  expect(screen.getByLabelText("题面 书签筛选与空态").classList.contains("text-area")).toBe(true);
-  fireEvent.change(screen.getByLabelText("题面 书签筛选与空态"),{target:{value:"新题"}});
+  const checkboxes=screen.getAllByRole("checkbox");
+  expect(checkboxes).toHaveLength(3);
+  fireEvent.click(checkboxes[1]!);
+  await screen.findByText("已选 2/3");
+  fireEvent.click(screen.getByRole("button",{name:"展开题目 书签筛选与空态"}));
+  fireEvent.click(screen.getByRole("button",{name:"展开题目 报名名额与撤销"}));
+  fireEvent.click(screen.getByRole("button",{name:"展开题目 行程编辑与多视图同步"}));
+  for(const pattern of [/恢复四条/,/林溪仍在/,/渡口排在花市前/])await screen.findByText(pattern);
+  fireEvent.change(screen.getByLabelText("次数"),{target:{value:"3"}});
+  await screen.findByText("MAX 6× · 120 请求 · 60 分 · 600K Token");
+  const prompt=screen.getByLabelText("题面 书签筛选与空态");
+  expect(prompt.classList.contains("text-area")).toBe(true);
+  fireEvent.change(prompt,{target:{value:"新题"}});
   expect(screen.queryByText(/恢复四条/)).toBeNull();
-  fireEvent.click(screen.getByText("保存配置"));
-  expect(await screen.findByText(/修改题面后/)).toBeTruthy();
-  fireEvent.click(screen.getByRole("switch",{name:/通用检查/}));
-  fireEvent.click(screen.getAllByText("复制题目")[0]!);
-  expect(screen.getByText(/共 9 次/)).toBeTruthy();
-  expect(urls).toEqual(["/api/apps","/api/apps/lab","/api/apps/lab/trial","/api/apps/lab/batches"]);
+  expect((screen.getByRole("button",{name:"保存"}) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("switch",{name:"确认通用检查 书签筛选与空态"}));
+  expect((screen.getByRole("button",{name:"保存"}) as HTMLButtonElement).disabled).toBe(false);
+  fireEvent.click(screen.getByRole("button",{name:"保存"}));
+  await screen.findByText(/已保存 · rev saved-re/);
+  fireEvent.click(screen.getByRole("button",{name:"复制题目"}));
+  await screen.findByRole("button",{name:"展开题目 书签筛选与空态 · 副本 1"});
+  expect(screen.getByText("MAX 9× · 180 请求 · 90 分 · 900K Token")).toBeTruthy();
+  expect(urls.slice(0,4).sort()).toEqual(["/api/apps","/api/apps/lab","/api/apps/lab/batches","/api/apps/lab/trial"].sort());
+  expect(urls.includes("/api/apps/lab")).toBe(true);
+  expect(urls.some(url=>url.includes("/api/models"))).toBe(false);
 });
 function setup(apps:string[]){
   const urls:string[]=[];
-  vi.stubGlobal("fetch",async (url:string)=>{
+  vi.stubGlobal("fetch",async (url:string,init?:RequestInit)=>{
     urls.push(url);
     if(url==="/api/apps")return Response.json({apps});
+    if(url==="/api/apps/lab"&&init?.method==="POST"){const body=JSON.parse(String(init.body));return Response.json({...body,revision:"saved-rev-123456"});}
     if(url==="/api/apps/lab")return Response.json(initialConfig());
     if(url==="/api/apps/lab/trial")return Response.json({ready:false,problems:["缺少 Skill"],plan:null,planError:"测试不提供真实试跑",lastRun:null});
     if(url==="/api/apps/lab/batches")return Response.json({batches:[],storage:{totalBytes:0,batches:{count:0,bytes:0},trials:{count:0,bytes:0,frozenBytes:0},otherBytes:0}});

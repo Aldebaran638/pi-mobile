@@ -64,7 +64,7 @@ test("逐件评价：稍后评移到末尾不计分，全部评完后可返回�
   expect(firstFrame.getAttribute("src")).toBe("/api/apps/lab/preview/anon-t1/index.html");
   expect(screen.getByText(/已评 0 · 稍后 0 · 待评 3/)).toBeTruthy();
   const actions = screen.getByRole("group",{name:"评价作品"});
-  expect(within(actions).getAllByRole("button").map(button => button.textContent)).toEqual(["满意，可直接用","不满意，需要修改","稍后评"]);
+  expect(within(actions).getAllByRole("button").map(button => button.textContent)).toEqual(["满意可用","需修改","稍后评"]);
   expect(screen.getByText(/单模型批次/)).toBeTruthy();
 
   fireEvent.click(within(actions).getByRole("button",{name:"稍后评"}));
@@ -72,11 +72,11 @@ test("逐件评价：稍后评移到末尾不计分，全部评完后可返回�
   await screen.findByTitle("报名名额与撤销 · 匿名作品");
   expect(screen.getByText(/已评 0 · 稍后 1 · 待评 2/)).toBeTruthy();
 
-  fireEvent.click(screen.getByRole("button",{name:"满意，可直接用"}));
+  fireEvent.click(screen.getByRole("button",{name:"满意可用"}));
   await screen.findByTitle("行程编辑 · 匿名作品");
   await waitFor(() => expect(screen.getByText(/已评 1 · 稍后 1 · 待评 1/)).toBeTruthy());
 
-  fireEvent.click(screen.getByRole("button",{name:"满意，可直接用"}));
+  fireEvent.click(screen.getByRole("button",{name:"满意可用"}));
   await waitFor(() => expect(calls).toHaveLength(3));
   // The skipped item moved to the end of the pending queue (not counted as judged).
   await screen.findByTitle("书签筛选与空态 · 匿名作品");
@@ -88,7 +88,7 @@ test("逐件评价：稍后评移到末尾不计分，全部评完后可返回�
   fireEvent.click(screen.getByRole("button",{name:/第 1 件/}));
   await screen.findByTitle("书签筛选与空态 · 匿名作品");
   fireEvent.click(screen.getByRole("switch",{name:"本作品有自署名或模型标识"}));
-  fireEvent.click(screen.getByRole("button",{name:"不满意，需要修改"}));
+  fireEvent.click(screen.getByRole("button",{name:"需修改"}));
   await waitFor(() => expect(calls).toHaveLength(4));
   expect(calls[3]).toMatchObject({batchId:"b1",ticket:"t1",choice:"needs-work",revision:"r4",selfMarked:true});
   await screen.findByText(/本批已全部评完/);
@@ -167,7 +167,7 @@ test("整批评完需二次确认后揭晓，揭晓后锁定首轮评价并展�
   fireEvent.click(screen.getByRole("button",{name:"确认揭晓"}));
   await waitFor(() => expect(api.labReviewReveal).toHaveBeenCalledWith({batchId:"b1",confirm:true,revision:"r4"}));
   await screen.findByText(/已揭晓，首轮评价已锁定/);
-  for (const name of ["满意，可直接用","不满意，需要修改","稍后评"]) {
+  for (const name of ["满意可用","需修改","稍后评"]) {
     expect(screen.getByRole("button",{name}).hasAttribute("disabled")).toBe(true);
   }
   expect(screen.getByText(/第 2 次 · bookmarks/)).toBeTruthy();

@@ -83,6 +83,10 @@ try {
     await page.setViewportSize({ width, height });
     await page.goto(`http://127.0.0.1:${port}/?token=${token}#/lab-review?batch=${batchId}`);
     await page.locator(".lab-review-frame").waitFor({ timeout: 10_000 });
+    await page.evaluate(async () => {
+      const panel = document.querySelector(".term-panel");
+      if (panel) await Promise.all(panel.getAnimations().map(animation => animation.finished));
+    });
     const measurements = await page.evaluate(() => {
       const frame = document.querySelector(".lab-review-frame")!.getBoundingClientRect();
       const actions = document.querySelector(".lab-review-actions")!.getBoundingClientRect();
@@ -116,12 +120,12 @@ try {
   await page.locator(".lab-review-frame").waitFor();
   await page.getByText(/已评 0 · 稍后 1 · 待评 1/).waitFor();
   await page.getByText("匿名作品乙").waitFor();
-  await page.getByRole("button", { name: "满意，可直接用" }).click();
+  await page.getByRole("button", { name: "满意可用" }).click();
   await page.getByText(/已评 1 · 稍后 1 · 待评 0/).waitFor();
   // The later item moved to the end and is now the only one pending; go back to it and re-judge.
   await page.getByText("匿名作品甲").waitFor();
   await page.getByRole("button", { name: /第 1 件/ }).click();
-  await page.getByRole("button", { name: "不满意，需要修改" }).click();
+  await page.getByRole("button", { name: "需修改" }).click();
   await page.getByText(/已评 2 · 稍后 0 · 待评 0/).waitFor();
   const saved = JSON.parse(fs.readFileSync(path.join(labRoot, "library", "reviews", `${batchId}.json`), "utf8")) as { evaluations: Record<string, { choice: string; selfMarked?: boolean }> };
   assert.equal(saved.evaluations["review-item-a"]?.choice, "needs-work");

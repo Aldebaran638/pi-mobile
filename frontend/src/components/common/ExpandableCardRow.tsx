@@ -11,12 +11,14 @@ export type CardTone = "active" | "ok" | "warn" | "err" | "muted";
 export type CardBadge = {key?: string; icon?: ReactNode; count: number; label: string};
 
 export function ExpandableCardRow({
-  tone, id, statusLabel, statusAriaLabel, onStatusClick, title, summary, badges = [],
+  tone, leading, id, statusLabel, statusAriaLabel, onStatusClick, title, summary, badges = [], extra,
   expanded, onToggle, toggleLabel,
   menu, menuOpen, menuId, menuAnchorRef, onMenuToggle, menuLabel = "更多操作",
   lazy = true, className, children,
 }:{
   tone: CardTone;
+  /** 第一行最左的附加控制（例如题库复选框），不参与状态胶囊语义。 */
+  leading?: ReactNode;
   id: ReactNode;
   /** 状态胶囊里的文字；不传时只留色点胶囊，避免底座强加文案。 */
   statusLabel?: ReactNode;
@@ -26,6 +28,8 @@ export function ExpandableCardRow({
   title: ReactNode;
   summary?: ReactNode;
   badges?: CardBadge[];
+  /** 第一行的附加徽章（不折叠计数）。 */
+  extra?: ReactNode;
   expanded: boolean;
   onToggle: () => void;
   toggleLabel?: string;
@@ -44,6 +48,7 @@ export function ExpandableCardRow({
   const fallbackLabel = typeof id === "string" || typeof id === "number" ? `${expanded ? "收起" : "展开"} ${id}` : expanded ? "收起" : "展开";
   return <article className={`expand-card${className ? ` ${className}` : ""}`} data-tone={tone}>
     <div className="expand-card-meta">
+      {leading}
       {onStatusClick
         ? <button type="button" className="expand-card-pill expand-card-status" data-tone={tone} aria-label={statusAriaLabel} title={statusAriaLabel} onClick={onStatusClick}>
           <span className="expand-card-dot" aria-hidden="true"/>
@@ -59,6 +64,7 @@ export function ExpandableCardRow({
           {badge.icon}<b>{badge.count}</b>
         </span>)}
       </span>}
+      {extra}
       <span className="expand-card-actions">
         {onMenuToggle && <IconButton ref={menuAnchorRef} type="button" data-menu-anchor="true"
           aria-label={`${menuLabel} ${typeof id === "string" || typeof id === "number" ? id : ""}`.trim()}

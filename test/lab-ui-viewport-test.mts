@@ -185,7 +185,7 @@ try {
   const base = `http://127.0.0.1:${port}/?token=${token}`;
 
   for (const theme of ["dark", "light"] as const) {
-    for (const [width, height] of [[320, 720], [390, 820], [768, 1024]] as const) {
+    for (const [width, height] of [[320, 720], [390, 820], [768, 1024], [1440, 900]] as const) {
       fs.writeFileSync(reviewFile, JSON.stringify(sealedReview, null, 2));
       const context = await browser.newContext({ viewport: { width, height } });
       await context.addInitScript((mode) => { try { localStorage.setItem("pi-theme", mode); } catch { /* ignore */ } }, theme);
@@ -195,11 +195,12 @@ try {
       page.on("console", (message) => { if (message.type() === "error") errors.push(`console: ${message.text().slice(0, 120)}`); });
 
       const screenChecks: { screen: string; overflow: number; small: string[]; clipped: string[] }[] = [];
-      for (const [label, hash, waitText, minTouch] of [
-        ["lab", "#/lab", reviewBatchId, 32],
+      for (const [label, hash, waitText, touch] of [
+        ["lab", "#/lab", "就绪 · 1/3 题", 32],
         ["lab-review", `#/lab-review?batch=${reviewBatchId}`, "体验要点", 32],
         ["lab-report", `#/lab-report?batch=${reportBatchId}`, "实验报告", 32],
       ] as const) {
+        const minTouch = width >= 1440 ? 0 : touch;
         await page.goto(`${base}${hash}`);
         await page.getByText(waitText).first().waitFor({ timeout: 15_000 });
         if (label === "lab-review") {
@@ -213,7 +214,10 @@ try {
         shots.push(path.basename(file));
         await page.evaluate(() => {
           window.scrollTo(0, 0);
-          for (const node of document.querySelectorAll<HTMLElement>(".lab-review-title, .lab-report-page, .lab-editor")) node.scrollTop = 0;
+          for (const node of document.querySelectorAll<HTMLElement>(".lab-review-title, .lab-report-page, .lab-editor, .lab-stage")) node.scrollTop = 0;
+        });
+        await page.evaluate(async () => {
+          for (const panel of document.querySelectorAll(".term-panel")) await Promise.all(panel.getAnimations().map(animation => animation.finished));
         });
         const metrics = await measure(page, minTouch);
         assert.equal(metrics.theme, theme, `${theme}/${width}/${label}: theme not applied (${metrics.theme})`);
@@ -222,10 +226,62 @@ try {
         assert.deepEqual(metrics.small, [], `${theme}/${width}/${label}: touch target too small (<${minTouch}px)`);
         screenChecks.push({ screen: label, overflow: metrics.overflow, small: metrics.small, clipped: metrics.clipped });
       }
+      // Lab redesign: tabs, expand/popover, preview modal and report tab stay inside the viewport.
+      await page.goto(`${base}#/lab`);
+      await page.getByText("就绪 · 1/3 题").first().waitFor({ timeout: 15_000 });
+      if (width >= 1440) {
+        const shell = await page.locator(".lab-shell").boundingBox();
+        assert.ok(shell && shell.width <= 781, `${theme}/${width}: lab column wider than 780 (${shell?.width})`);
+      }
+      await page.getByRole("button", { name: "展开题目 书签筛选与空态" }).click();
+      await page.getByLabel("题面 书签筛选与空态").waitFor();
+      await page.getByRole("button", { name: /约束 · 2/ }).click();
+      await page.getByRole("dialog", { name: "预设约束" }).waitFor();
+      await page.screenshot({ path: path.join(uploads, `lab-expanded-${theme}-${width}.png`) });
+      shots.push(`lab-expanded-${theme}-${width}.png`);
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog", { name: "预设约束" }).waitFor({ state: "detached", timeout: 2000 });
+      await page.getByRole("tab", { name: /批次/ }).click();
+      await page.getByText("viewport-review").first().waitFor({ timeout: 15_000 });
+      const runsOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(runsOverflow <= 1, `${theme}/${width}/lab-runs: horizontal overflow ${runsOverflow}px`);
+      await page.screenshot({ path: path.join(uploads, `lab-runs-${theme}-${width}.png`) });
+      shots.push(`lab-runs-${theme}-${width}.png`);
+      const reviewCard = page.locator("article.lab-batch", { hasText: "viewport-review" });
+      await reviewCard.getByRole("button", { name: "预览" }).first().click();
+      const preview = page.getByRole("dialog", { name: "作品预览" });
+      await preview.waitFor({ timeout: 15_000 });
+      await preview.locator(".lab-preview-frame").waitFor({ timeout: 15_000 });
+      await page.evaluate(async () => { const panel = document.querySelector(".lab-preview-panel"); if (panel) await Promise.all(panel.getAnimations().map(animation => animation.finished)); });
+      const previewMeasure = await page.evaluate(() => {
+        const rect = document.querySelector(".lab-preview-panel")!.getBoundingClientRect();
+        return { overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, bottom: rect.bottom, right: rect.right, innerWidth: window.innerWidth, innerHeight: window.innerHeight };
+      });
+      assert.ok(previewMeasure.overflow <= 1, `${theme}/${width}/lab-preview: horizontal overflow ${previewMeasure.overflow}px`);
+      assert.ok(previewMeasure.bottom <= previewMeasure.innerHeight + 1 && previewMeasure.right <= previewMeasure.innerWidth + 1, `${theme}/${width}/lab-preview: modal clipped`);
+      await page.screenshot({ path: path.join(uploads, `lab-preview-${theme}-${width}.png`) });
+      shots.push(`lab-preview-${theme}-${width}.png`);
+      await preview.getByRole("button", { name: "关闭" }).click();
+      await preview.waitFor({ state: "detached", timeout: 5000 });
+      await page.getByRole("tab", { name: /报告/ }).click();
+      const reportTab = page.locator("#lab-view-report");
+      await reportTab.waitFor({ timeout: 15_000 });
+      const reportPill = reportTab.getByRole("button", { name: "viewport-report" });
+      if (await reportPill.count()) await reportPill.click();
+      await reportTab.getByText("自动通过").first().waitFor({ timeout: 15_000 });
+      const reportOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(reportOverflow <= 1, `${theme}/${width}/lab-report-tab: horizontal overflow ${reportOverflow}px`);
+      await page.screenshot({ path: path.join(uploads, `lab-report-tab-${theme}-${width}.png`) });
+      shots.push(`lab-report-tab-${theme}-${width}.png`);
+
       // Review: long prompt wrapped, bottom actions still visible above the fold at phone widths.
       await page.goto(`${base}#/lab-review?batch=${reviewBatchId}`);
       await page.locator(".lab-review-frame").waitFor({ timeout: 15_000 });
       if (width <= 390) {
+        await page.evaluate(async () => {
+          const panel = document.querySelector(".term-panel");
+          if (panel) await Promise.all(panel.getAnimations().map(animation => animation.finished));
+        });
         const stage = await page.evaluate(() => {
           const frame = document.querySelector(".lab-review-frame")!.getBoundingClientRect();
           const actions = document.querySelector(".lab-review-actions")!.getBoundingClientRect();
@@ -239,12 +295,12 @@ try {
       }
       // Back control returns to the lab screen; browser back returns to the previous screen.
       await page.getByRole("button", { name: "返回批次" }).click();
-      await page.getByText(reviewBatchId).first().waitFor({ timeout: 5000 });
+      await page.getByRole("tab", { name: /批次/ }).waitFor({ timeout: 5000 });
       assert.ok(page.url().endsWith("#/lab"), `${theme}/${width}: back button did not navigate to #/lab (${page.url()})`);
       await page.goto(`${base}#/lab-report?batch=${reportBatchId}`);
       await page.getByText("实验报告").waitFor({ timeout: 5000 });
       await page.goBack();
-      await page.getByText(reviewBatchId).first().waitFor({ timeout: 5000 });
+      await page.getByRole("tab", { name: /批次/ }).waitFor({ timeout: 5000 });
       // Refresh keeps review progress and report numbers.
       await page.goto(`${base}#/lab-review?batch=${reviewBatchId}`);
       await page.locator(".lab-review-frame").waitFor({ timeout: 15_000 });
@@ -258,7 +314,7 @@ try {
       await page.getByText("1/2").first().waitFor({ timeout: 5000 });
       await page.reload();
       await page.getByText("1/2").first().waitFor({ timeout: 5000 });
-      await page.getByText("程序通过").first().waitFor();
+      await page.getByText("自动通过").first().waitFor();
       const unexpected = errors.filter((row) => !/409/.test(row));
       assert.deepEqual(unexpected, [], `${theme}/${width}: console errors`);
       console.log(`${theme} ${width}: ${screenChecks.map((row) => `${row.screen}(overflow ${row.overflow})`).join(" ")} back+refresh ok`);

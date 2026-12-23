@@ -173,10 +173,10 @@ try {
   await sleep(1200);
   await page.locator(".lab-review-frame").waitFor();
   await page.getByText(/稍后 1 · 待评 1/).waitFor();
-  await page.getByRole("button", { name: "满意，可直接用", exact: true }).click();
+  await page.getByRole("button", { name: "满意可用", exact: true }).click();
   await page.getByText(/已评 1 · 稍后 1 · 待评 0/).waitFor();
   await page.getByRole("button", { name: /第 1 件/ }).click();
-  await page.getByRole("button", { name: "满意，可直接用", exact: true }).click();
+  await page.getByRole("button", { name: "满意可用", exact: true }).click();
   await page.getByText(/已评 2 · 稍后 0 · 待评 0/).waitFor();
   await page.getByRole("button", { name: "整批揭晓", exact: true }).click();
   await page.getByRole("button", { name: "确认揭晓", exact: true }).click();
