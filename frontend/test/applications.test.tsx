@@ -189,7 +189,22 @@ test("应用段默认收起，展开后全部可见，开关记忆生效",async(
   expect(screen.getByRole("button",{name:/^应用$/}).getAttribute("aria-expanded")).toBe("true");
 });
 
-// 路由层面：tab 必须能直达，否则「工具与 Hook」只能靠手点。
+// 侧栏每个应用入口都带自己的图标，不能退化成只有文字的列表。
+test("应用入口各自带可辨认的装饰图标",async()=>{
+  setup(["lab","cockpit","qwen","prompts","skills","network","requests","feedback","container"]);
+  navigate({screen:"home"});render(<Fixture/>);
+  const names=["AI 实验室","Cockpit","用量与观测","来源总览","Skill 管理","网络规则","请求检查","工具反馈","开发容器"];
+  const glyphs=new Set<string>();
+  for(const name of names){
+    const button=await screen.findByRole("button",{name});
+    const svg=button.querySelector("svg.ic");
+    expect(svg,name).toBeTruthy();
+    expect(svg?.getAttribute("aria-hidden")).toBe("true");
+    glyphs.add(svg?.innerHTML??"");
+  }
+  expect(glyphs.size).toBe(names.length);
+});
+
 test("来源总览的 tab 参数能直达并被写回地址",()=>{
   expect(parseRoute(new URL("http://x/#/prompts?tab=tools"))).toEqual({screen:"prompts",tab:"tools"});
   expect(parseRoute(new URL("http://x/#/prompts"))).toEqual({screen:"prompts"});

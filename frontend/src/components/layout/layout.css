@@ -51,7 +51,8 @@
 .sidebar-links { display: grid; padding: var(--sp-2); }
 .sidebar-links button { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border: 0; background: none; text-align: left; border-radius: var(--radius-sm); min-width: 0; }
 .sidebar-links button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-@media (hover: hover) { .sidebar-links button:hover { background: var(--surface-2); } }
+.sidebar-links button .ic { color: var(--ink-muted, var(--muted)); }
+@media (hover: hover) { .sidebar-links button:hover { background: var(--surface-2); } .sidebar-links button:hover .ic { color: var(--text); } }
 /* 桌面端 collapse 只收列宽，侧栏内容跟着列宽一起缩，所以不需要 visibility 硬切断动画 */
 @media (min-width: 1024px) {
   .app-shell { transition: grid-template-columns var(--dur-drawer) var(--ease-out-soft); }

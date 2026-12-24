@@ -5,6 +5,7 @@ import {targetOf} from "../domain/sessionRouter";
 import {SidebarSection} from "../components/navigation/SidebarLists";
 import {containerTarget} from "../domain/container";
 import {Button} from "../components/common/Controls";
+import {Icon, type IconSlot} from "../components/common/Icon";
 import {PageStage} from "../components/layout/PageStage";
 
 const modules=import.meta.glob<{default:ComponentType}>("./*.tsx");
@@ -12,19 +13,19 @@ const modules=import.meta.glob<{default:ComponentType}>("./*.tsx");
 type AppGroup="work"|"observe"|"ops";
 const GROUP_TITLES:Record<AppGroup,string>={work:"工作台",observe:"能力与观测",ops:"运维与系统"};
 type App=
-  | {screen:"cockpit"|"qwen"|"opencode-go"|"prompts"|"network"|"requests"|"skills"|"feedback"|"lab";name:string;kind:"page";Page:LazyExoticComponent<ComponentType>;group:AppGroup}
-  | {screen:"container";name:string;kind:"target";target:{cwd:string;sessionFile:string};group:AppGroup};
+  | {screen:"cockpit"|"qwen"|"opencode-go"|"prompts"|"network"|"requests"|"skills"|"feedback"|"lab";name:string;icon:IconSlot;kind:"page";Page:LazyExoticComponent<ComponentType>;group:AppGroup}
+  | {screen:"container";name:string;icon:IconSlot;kind:"target";target:{cwd:string;sessionFile:string};group:AppGroup};
 const registry:App[]=[
-  {screen:"lab",name:"AI 实验室",kind:"page",Page:lazy(modules["./Lab.tsx"]!),group:"work"},
-  {screen:"cockpit",name:"Cockpit",kind:"page",Page:lazy(modules["./Cockpit.tsx"]!),group:"work"},
-  {screen:"qwen",name:"用量与观测",kind:"page",Page:lazy(modules["./AiUsage.tsx"]!),group:"observe"},
-  {screen:"prompts",name:"来源总览",kind:"page",Page:lazy(modules["./PromptSources.tsx"]!),group:"observe"},
-  {screen:"skills",name:"Skill 管理",kind:"page",Page:lazy(modules["./Skills.tsx"]!),group:"observe"},
-  {screen:"network",name:"网络规则",kind:"page",Page:lazy(modules["./NetworkRules.tsx"]!),group:"ops"},
-  {screen:"requests",name:"请求检查",kind:"page",Page:lazy(modules["./RequestInspect.tsx"]!),group:"observe"},
-  {screen:"feedback",name:"工具反馈",kind:"page",Page:lazy(modules["./Feedback.tsx"]!),group:"observe"},
+  {screen:"lab",name:"AI 实验室",icon:"ui.lab",kind:"page",Page:lazy(modules["./Lab.tsx"]!),group:"work"},
+  {screen:"cockpit",name:"Cockpit",icon:"ui.cockpit",kind:"page",Page:lazy(modules["./Cockpit.tsx"]!),group:"work"},
+  {screen:"qwen",name:"用量与观测",icon:"ui.usage",kind:"page",Page:lazy(modules["./AiUsage.tsx"]!),group:"observe"},
+  {screen:"prompts",name:"来源总览",icon:"ui.sources",kind:"page",Page:lazy(modules["./PromptSources.tsx"]!),group:"observe"},
+  {screen:"skills",name:"Skill 管理",icon:"ui.skills",kind:"page",Page:lazy(modules["./Skills.tsx"]!),group:"observe"},
+  {screen:"network",name:"网络规则",icon:"ui.network",kind:"page",Page:lazy(modules["./NetworkRules.tsx"]!),group:"ops"},
+  {screen:"requests",name:"请求检查",icon:"ui.requests",kind:"page",Page:lazy(modules["./RequestInspect.tsx"]!),group:"observe"},
+  {screen:"feedback",name:"工具反馈",icon:"ui.feedback",kind:"page",Page:lazy(modules["./Feedback.tsx"]!),group:"observe"},
   // The dev container opens the normal chat screen on its own target; it never creates a host session.
-  {screen:"container",name:"开发容器",kind:"target",target:containerTarget,group:"work"},
+  {screen:"container",name:"开发容器",icon:"ui.container",kind:"target",target:containerTarget,group:"work"},
 ];
 export interface ApplicationsState {
   apps: App[] | undefined;
@@ -86,7 +87,7 @@ export function AppLinks({apps}:Props){
         if(!list.length)return null;
         return <div className="sidebar-group" key={group}>
           <span className="sidebar-group-title">{GROUP_TITLES[group]}</span>
-          {list.map(app=><Button key={app.screen} onClick={()=>navigate(app.kind==="target"?{screen:"chat",target:app.target}:{screen:app.screen})}>{app.name}</Button>)}
+          {list.map(app=><Button key={app.screen} onClick={()=>navigate(app.kind==="target"?{screen:"chat",target:app.target}:{screen:app.screen})}><Icon slot={app.icon} size={16}/><span>{app.name}</span></Button>)}
         </div>;
       })}
       {apps.failed&&<Button type="button" className="sidebar-retry" onClick={apps.retry}>刷新失败 · 重试</Button>}

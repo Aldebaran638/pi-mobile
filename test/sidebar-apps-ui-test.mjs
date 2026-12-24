@@ -136,11 +136,14 @@ try {
 			const body = section?.querySelector(".sidebar-section-body");
 			const buttons = [...document.querySelectorAll('[aria-label="应用"] button')];
 			return { open: section?.classList.contains("open") ?? null, bodyHeight: body?.getBoundingClientRect().height ?? 0,
-				buttons: buttons.map(button => button.textContent?.trim()) };
+				buttons: buttons.map(button => button.textContent?.trim()),
+				icons: buttons.map(button => button.querySelector("svg.ic")?.innerHTML ?? "") };
 		});
 		assert.equal(opened.open, true, `${label}: 展开后带 open 类`);
 		assert.ok(opened.bodyHeight > 0, `${label}: 展开后真正占位`);
 		assert.ok(opened.buttons.length > 0, `${label}: 展开后出现应用入口`);
+		assert.ok(opened.icons.every(icon => icon.length > 0), `${label}: 每个应用入口都有图标`);
+		assert.equal(new Set(opened.icons).size, opened.icons.length, `${label}: 各应用图标互不相同`);
 		assert.equal(await page.evaluate(() => localStorage.getItem("pi-sidebar-open:apps")), "1", `${label}: 开关已记住`);
 		await page.screenshot({ path: path.join(shots, `sidebar-${label}-open.png`) });
 		await page.close();
