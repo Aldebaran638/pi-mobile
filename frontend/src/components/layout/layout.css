@@ -1,7 +1,14 @@
-.app-shell { display: grid; grid-template-columns: var(--sidebar-width) minmax(0,1fr); height: 100dvh; background: var(--surface-0); }
+.app-shell { display: grid; grid-template-columns: var(--sidebar-width) minmax(0,1fr); height: 100dvh; background: var(--surface-0); position: relative; }
 .app-shell.no-sidebar { grid-template-columns: minmax(0,1fr); }
 .app-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; position: relative; }
 .app-sidebar { min-height: 0; display: flex; flex-direction: column; background: var(--surface-1); border-right: 1px solid var(--border); overflow: hidden; min-width: 0; }
+.sidebar-resizer { position: absolute; top: 0; bottom: 0; left: calc(var(--sidebar-width) - 8px); width: 16px; z-index: var(--z-topbar); cursor: col-resize; touch-action: none; }
+.sidebar-resizer::after { content: ""; position: absolute; top: 50%; left: 50%; width: 2px; height: 44px; transform: translate(-50%, -50%); border-radius: var(--radius-pill); background: var(--border-hover); opacity: .55; transition: opacity var(--dur-micro) var(--ease-std), height var(--dur-micro) var(--ease-std), background var(--dur-micro) var(--ease-std); }
+.sidebar-resizer:focus-visible { outline: none; }
+.sidebar-resizer:focus-visible::after { opacity: 1; width: 3px; height: 64px; background: var(--accent); }
+.sidebar-resizer:active::after { opacity: 1; height: 64px; background: var(--accent); }
+.app-shell.resizing { user-select: none; }
+@media (hover: hover) { .sidebar-resizer:hover::after { opacity: 1; height: 56px; background: var(--accent); } }
 /* 顶栏三分区：两侧按内容宽度不压缩，中间吃剩余宽度并允许收缩 */
 .topbar-group { display: flex; align-items: center; gap: var(--sp-2); flex: none; min-width: 0; }
 .topbar-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); }
@@ -56,7 +63,9 @@
 /* 桌面端 collapse 只收列宽，侧栏内容跟着列宽一起缩，所以不需要 visibility 硬切断动画 */
 @media (min-width: 1024px) {
   .app-shell { transition: grid-template-columns var(--dur-drawer) var(--ease-out-soft); }
+  .app-shell.resizing { transition: none; }
   .app-shell.sidebar-collapsed:not(.no-sidebar) { grid-template-columns: 0 minmax(0,1fr); }
+  .app-shell.sidebar-collapsed .sidebar-resizer { visibility: hidden; pointer-events: none; }
   /* 侧栏常驻时，顶栏不再重复「π Mobile」和折叠按钮：同一件事各说一遍就是噪音。 */
   .app-shell:not(.no-sidebar):not(.sidebar-collapsed) .topbar > strong,
   .app-shell:not(.no-sidebar):not(.sidebar-collapsed) .topbar .nav-toggle { display: none; }
@@ -84,9 +93,11 @@
   .drawer-open .app-sidebar { visibility: visible; transform: translate3d(0, 0, 0); }
   .drawer-scrim { display: block; position: fixed; inset: 0; z-index: calc(var(--z-overlay) - 1); border: 0; background: var(--overlay-scrim); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--dur-drawer) var(--ease-out-soft), visibility var(--dur-drawer); }
   .drawer-open .drawer-scrim { opacity: 1; visibility: visible; pointer-events: auto; }
+  .sidebar-resizer { left: min(86vw, var(--sidebar-width)); margin-left: -8px; z-index: calc(var(--z-overlay) + 1); }
+  .app-shell:not(.drawer-open) .sidebar-resizer { visibility: hidden; pointer-events: none; }
 }
 @media (hover: hover) { .sidebar-section-toggle:hover { color: var(--text); } }
-@media (prefers-reduced-motion: reduce) { .app-shell, .app-sidebar, .drawer-scrim, .sidebar-section-body, .sidebar-caret { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .app-shell, .app-sidebar, .drawer-scrim, .sidebar-section-body, .sidebar-caret, .sidebar-resizer::after { transition: none; } }
 
 .sidebar-recents > summary { padding: var(--sp-2) var(--sp-3); color: var(--muted); }
 /* 非聊天页阅读舞台：内容收在居中列里，宽屏不摊大饼。列宽用 --read-width 与顶栏保持一致。 */

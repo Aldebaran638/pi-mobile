@@ -10,6 +10,7 @@ import {IconButton} from "../common/IconButton";
 import {NavGroup, NavItem} from "../common/Nav";
 import {AppShell} from "../layout/AppShell";
 import {SidebarLists} from "./SidebarLists";
+import {useSidebarWidth} from "./useSidebarWidth";
 
 const DESKTOP = "(min-width: 1024px)";
 
@@ -57,12 +58,14 @@ export function AppChrome({children, sidebar}:{children: ReactNode; sidebar?: Re
   const height = useVisualViewport();
   const open = useNavigationStore(s => s.mobileDrawerOpen);
   const collapsed = useNavigationStore(s => s.desktopSidebarCollapsed);
+  const sidebarResize = useSidebarWidth();
   const dev = useAuthStore(s => s.dev);
   return <AppShell
     open={open}
     collapsed={collapsed}
     height={height}
     sidebar={sidebar}
+    sidebarResize={sidebarResize}
     onScrimClose={() => useNavigationStore.setState({mobileDrawerOpen: false})}
     footer={dev ? <span className="dev-pill">DEV</span> : null}
   >{children}</AppShell>;

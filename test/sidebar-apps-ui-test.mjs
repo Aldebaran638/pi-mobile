@@ -54,6 +54,7 @@ try {
 		await page.addInitScript(([a, b]) => {
 			localStorage.setItem("pi-mobile-recents", JSON.stringify([{ cwd: a, at: Date.now() }, { cwd: b, at: Date.now() - 1000 }]));
 			localStorage.removeItem("pi-sidebar-open:apps");
+			localStorage.removeItem("pi-sidebar-width");
 		}, [cwd, `${cwd}-second`]);
 		await page.goto(`http://127.0.0.1:${port}/?token=${token}#/home`);
 		await page.waitForSelector(".sidebar-section-toggle", { state: "attached", timeout: 20_000 }).catch(async error => {
@@ -146,9 +147,66 @@ try {
 		assert.equal(new Set(opened.icons).size, opened.icons.length, `${label}: 各应用图标互不相同`);
 		assert.equal(await page.evaluate(() => localStorage.getItem("pi-sidebar-open:apps")), "1", `${label}: 开关已记住`);
 		await page.screenshot({ path: path.join(shots, `sidebar-${label}-open.png`) });
+
+		// 抽屉右缘可拖拽，限制在可视范围内的 86%；宽度保存到本地。
+		const handle = page.locator(".sidebar-resizer");
+		const box = await handle.boundingBox();
+		assert.ok(box, `${label}: 抽屉右缘有可调节手柄`);
+		const beforeWidth = await page.evaluate(() => document.querySelector(".app-sidebar")?.getBoundingClientRect().width ?? 0);
+		const delta = width === 320 ? -36 : 60;
+		const expectedWidth = Math.max(200, Math.min(Math.max(200, Math.min(560, Math.floor(width * 0.86))), beforeWidth + delta));
+		await page.mouse.move(box.x + box.width / 2, box.y + 160);
+		await page.mouse.down();
+		await page.mouse.move(box.x + box.width / 2 + delta, box.y + 160, { steps: 5 });
+		await page.mouse.up();
+		await sleep(100);
+		const resized = await page.evaluate(() => ({
+			width: document.querySelector(".app-sidebar")?.getBoundingClientRect().width ?? 0,
+			stored: localStorage.getItem("pi-sidebar-width"),
+		}));
+		assert.ok(Math.abs(resized.width - expectedWidth) <= 1, `${label}: 拖动后宽度 ${resized.width} ≈ ${expectedWidth}`);
+		assert.equal(resized.stored, String(expectedWidth), `${label}: 宽度写入本地`);
 		await page.close();
 	}
-	console.log("sidebar-apps-ui: 320/390/768 首屏能看到目录，应用默认收起、展开后出现");
+
+	// 桌面端：拖动分隔条改变列宽并持久化，刷新后仍在。
+	const desktop = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+	await desktop.goto(`http://127.0.0.1:${port}/?token=${token}#/home`);
+	await desktop.evaluate(() => localStorage.removeItem("pi-sidebar-width"));
+	await desktop.reload({ waitUntil: "networkidle" });
+	await desktop.waitForSelector(".sidebar-resizer", { state: "visible", timeout: 20_000 });
+	const desktopHandle = desktop.locator(".sidebar-resizer");
+	const deskBox = await desktopHandle.boundingBox();
+	assert.ok(deskBox, "桌面端有侧栏宽度调节手柄");
+	const beforeDesk = await desktop.evaluate(() => document.querySelector(".app-sidebar")?.getBoundingClientRect().width ?? 0);
+	await desktop.mouse.move(deskBox.x + deskBox.width / 2, deskBox.y + 200);
+	await desktop.mouse.down();
+	await desktop.mouse.move(deskBox.x + deskBox.width / 2 + 100, deskBox.y + 200, { steps: 6 });
+	await desktop.mouse.up();
+	await sleep(100);
+	const afterDesk = await desktop.evaluate(() => ({
+		width: document.querySelector(".app-sidebar")?.getBoundingClientRect().width ?? 0,
+		main: document.querySelector(".app-main")?.getBoundingClientRect().width ?? 0,
+		stored: localStorage.getItem("pi-sidebar-width"),
+		overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+	}));
+	assert.ok(Math.abs(beforeDesk - 280) <= 1, `桌面默认侧栏宽度 ${beforeDesk}`);
+	assert.ok(Math.abs(afterDesk.width - 380) <= 1, `桌面拖动后侧栏宽度 ${afterDesk.width}`);
+	assert.ok(Math.abs(afterDesk.main - (1280 - afterDesk.width)) <= 1, "正文区随侧栏收窄且不溢出");
+	assert.equal(afterDesk.stored, "380", "桌面宽度写入本地");
+	assert.ok(afterDesk.overflow <= 1, `桌面无横向溢出，实际 ${afterDesk.overflow}px`);
+	await desktop.reload({ waitUntil: "networkidle" });
+	await desktop.waitForSelector(".sidebar-resizer", { state: "visible" });
+	const restored = await desktop.evaluate(() => document.querySelector(".app-sidebar")?.getBoundingClientRect().width ?? 0);
+	assert.ok(Math.abs(restored - 380) <= 1, `刷新后恢复侧栏宽度 ${restored}`);
+	await desktop.keyboard.press("Tab");
+	await desktop.locator(".sidebar-resizer").focus();
+	await desktop.keyboard.press("ArrowLeft");
+	await sleep(50);
+	assert.equal(await desktop.evaluate(() => localStorage.getItem("pi-sidebar-width")), "364", "键盘可调宽度");
+	await desktop.screenshot({ path: path.join(shots, "sidebar-desktop-open.png") });
+	await desktop.close();
+	console.log("sidebar-apps-ui: 320/390/768/1280 侧栏应用图标与宽度调节通过");
 } finally {
 	if (browser) await browser.close();
 	worker.kill("SIGTERM");
