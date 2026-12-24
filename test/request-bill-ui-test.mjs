@@ -80,7 +80,7 @@ try {
     env: {
       HOME: home, PATH: process.env.PATH, PI_CODING_AGENT_DIR: agent,
       PI_MOBILE_PORT: String(port), PI_MOBILE_HOST: "127.0.0.1", PI_MOBILE_WORKSPACE: workspace,
-      PI_MOBILE_RELEASE_WEB: path.join(workspace, "frontend", "dist"), PI_OFFLINE: "1",
+      PI_MOBILE_WEB: "react", PI_MOBILE_RELEASE_WEB: path.join(workspace, "frontend", "dist"), PI_OFFLINE: "1",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -114,7 +114,12 @@ try {
   await page.click("#btn-send");
   await waitFor(page, () => (document.querySelector("#chat-messages")?.textContent?.includes("检查完成") ?? false), 40_000);
   assert.equal(calls.length, 3, `one turn must make exactly three model requests, saw ${calls.length}`);
-  assert.equal(await page.locator(".msg-tools.detail-only").count(), 2, "two intermediate requests have quiet detail-only entry");
+  assert.equal(await page.locator(".process-box").count(), 1, "consecutive process blocks from all requests merge into one ProcessBox");
+  assert.equal(await page.locator(".process-box .process-detail-host").count(), 2, "two intermediate request details attach to their process block rows");
+  assert.equal(await page.locator(".process-box .msg-tools.inline-detail").count(), 2);
+  const processToggle = page.locator(".process-box .process-toggle");
+  assert.equal(await processToggle.getAttribute("aria-expanded"), "false", "process block starts collapsed");
+  assert.equal(await page.locator(".msg-tools.detail-only").count(), 2, "two intermediate requests have detail-only entry");
   assert.equal(await page.locator(".msg-tools:not(.detail-only)").count(), 1, "final reply keeps existing action row");
   assert.equal(await page.locator('.msg-tools.detail-only [aria-label="复制这条消息"]').count(), 0);
   assert.equal(await page.locator('.msg-tools.detail-only [aria-label="重试这一轮"]').count(), 0);
@@ -135,14 +140,22 @@ try {
     const closedOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.ok(closedOverflow <= 1, `${width} closed: horizontal overflow ${closedOverflow}px`);
     await page.screenshot({path: path.join(shots, `${width}-closed.png`)});
+    assert.equal(await processToggle.getAttribute("aria-expanded"), "false");
 
+    // 详情入口在合并后的过程块内部，先展开过程块才出现。
+    await processToggle.click();
+    await page.waitForFunction(() => document.querySelector(".process-box .process-toggle")?.getAttribute("aria-expanded") === "true");
+    await page.waitForTimeout(320);
     const detailButtons = page.locator('.msg-tools [aria-label="消息详情"]');
-    assert.equal(await detailButtons.count(), 3, `${width}: one detail per request segment`);
+    assert.equal(await detailButtons.count(), 3, `${width}: one detail per request`);
+    assert.equal(await page.locator(".process-box .msg-tools.inline-detail [aria-label='消息详情']").count(), 2);
+    assert.equal(await page.locator(".msg-tools:not(.detail-only) [aria-label='消息详情']").count(), 1);
     for (let i = 0; i < 3; i++) {
       await detailButtons.nth(i).click();
       await page.waitForSelector(".request-bill", {timeout: 5000});
     }
     assert.equal(await page.locator(".request-bill").count(), 3, `${width}: one bill per request`);
+    assert.equal(await page.locator(".process-box .request-bill").count(), 2, `${width}: two inline bills open below their process blocks`);
     for (let i = 0; i < 3; i++) {
       const bill = page.locator(".request-bill").nth(i);
       const cells = await bill.locator(".request-bill-cell").evaluateAll(items => items.map(item => [item.querySelector("dt")?.textContent, item.querySelector("dd")?.textContent]));
@@ -162,6 +175,19 @@ try {
       const overflow = await bill.evaluate(el => Math.max(el.scrollWidth - el.clientWidth, el.getBoundingClientRect().right - window.innerWidth));
       assert.ok(overflow <= 1, `${width} request ${i + 1}: bill horizontal overflow ${overflow}px`);
     }
+    // 详情按钮和过程块摘要同一行；点击后账单在该块下方，而不是另起一行详情入口。
+    for (let i = 0; i < 2; i++) {
+      const host = page.locator(".process-box .process-detail-host").nth(i);
+      const block = host.locator(":scope > details").first();
+      const trigger = host.locator(".inline-detail-trigger");
+      const bill = host.locator(".request-bill");
+      const [bb, tb, pb] = await Promise.all([block.boundingBox(), trigger.boundingBox(), bill.boundingBox()]);
+      assert.ok(bb && tb && pb, `${width} host ${i}: geometry available`);
+      assert.ok(Math.abs(tb.y - bb.y) <= 6, `${width} host ${i}: detail trigger on block summary row (${tb.y} vs ${bb.y})`);
+      assert.ok(tb.x + tb.width >= bb.x + bb.width - 4 && tb.x >= bb.x, `${width} host ${i}: detail trigger at row right`);
+      assert.ok(pb.y >= bb.y + bb.height - 2, `${width} host ${i}: bill opens below the process block`);
+      assert.ok(pb.y >= tb.y + tb.height - 2, `${width} host ${i}: bill below its trigger`);
+    }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.ok(overflow <= 1, `${width} open: horizontal overflow ${overflow}px`);
     for (let i = 0; i < 3; i++) {
@@ -176,6 +202,9 @@ try {
     assert.equal(await expanded.count(), 3);
     for (let i = 0; i < 3; i++) await page.locator('.msg-tools [aria-label="消息详情"][aria-expanded="true"]').first().click();
     await page.waitForFunction(() => document.querySelectorAll(".request-bill").length === 0, null, {timeout: 2000});
+    await processToggle.click();
+    await page.waitForFunction(() => document.querySelector(".process-box .process-toggle")?.getAttribute("aria-expanded") === "false");
+    await page.waitForTimeout(300);
   }
   assert.equal(calls.length, 3, "opening/closing details and resizing must not resend to the model");
   assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);

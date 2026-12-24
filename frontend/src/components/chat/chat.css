@@ -71,6 +71,17 @@
 .msg-tool:disabled { opacity: .4; }
 .msg-detail { flex-basis: 100%; min-width: 0; }
 .msg-detail-panel { width: 100%; }
+/* 过程块行内详情：按钮压在该块行右侧，账单在同一块下方展开（不占独立一行） */
+.process-detail-host { position: relative; min-width: 0; }
+.process-detail-host > details > summary,
+.process-detail-host > .retry-wrap > summary,
+.process-detail-host > .body-load-row { padding-inline-end: 38px; }
+.msg-tools.inline-detail { display: block; margin-top: 0; opacity: 1; }
+.inline-detail-trigger { position: absolute; top: 2px; right: 0; display: flex; opacity: .62; transition: opacity var(--dur-micro) var(--ease-std); }
+.msg-tools.inline-detail:focus-within .inline-detail-trigger { opacity: 1; }
+@media (hover: hover) { .inline-detail-trigger:hover { opacity: 1; } }
+.inline-detail-trigger .msg-tool { min-height: 32px; min-width: 32px; background: var(--surface-1); border-radius: var(--radius-sm); }
+.msg-tools.inline-detail .inline-detail-panel { margin-top: var(--sp-1); }
 .request-bill { min-width: 0; display: grid; gap: var(--sp-2); margin-top: var(--sp-1); padding: var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); color: var(--text); font-size: .76rem; }
 .request-bill-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-width: 0; }
 .request-bill-time, .request-bill-model { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; max-width: 100%; color: var(--ink-secondary); overflow-wrap: anywhere; }

@@ -60,24 +60,42 @@ test("一轮三次模型请求的 90 个过程步骤拆成三段，只有带正�
 	expect(first.nodes.filter(isProcess).every(node => node.requestId === "h0")).toBe(true);
 	expect(second.nodes.filter(isProcess).every(node => node.requestId === "h1")).toBe(true);
 	expect(third.nodes.filter(isProcess).every(node => node.requestId === "h2")).toBe(true);
-	expect(turn.nodes.filter(node => node.kind === "requestDetail")).toHaveLength(2);
+	const firstProcess = [...first.nodes].reverse().find(isProcess);
+	const secondProcess = [...second.nodes].reverse().find(isProcess);
+	expect(firstProcess?.detailAnchorId).toBe("h0:detail");
+	expect(secondProcess?.detailAnchorId).toBe("h1:detail");
 	expect(third.nodes.find(node => node.kind === "body")?.detailAnchorId).toBe("h2:detail");
 
 	const {container} = renderChat(chatOf(items));
-	expect(container.querySelectorAll(".process-box")).toHaveLength(3);
+	// 连续过程块合成一个 ProcessBox，展开后详情入口在该请求的过程行内。
+	expect(container.querySelectorAll(".process-box")).toHaveLength(1);
+	const processBox = container.querySelector(".process-box") as HTMLElement;
+	expect(processBox.querySelectorAll(".node-slot")).toHaveLength(90);
+	expect(processBox.querySelectorAll(".msg-tools.inline-detail")).toHaveLength(2);
+	expect(processBox.querySelectorAll('[aria-label="消息详情"]')).toHaveLength(2);
 	expect(container.querySelectorAll(".msg-tools.detail-only")).toHaveLength(2);
 	expect(container.querySelectorAll('[aria-label="消息详情"]')).toHaveLength(3);
 	expect(container.querySelectorAll('[aria-label="复制这条消息"]')).toHaveLength(1);
 	expect(container.querySelectorAll('[aria-label="重试这一轮"]')).toHaveLength(1);
+	expect(processBox.getAttribute("class")).not.toContain("expanded");
+	fireEvent.click(within(processBox).getByRole("button", {name: /过程 · 90 项/}));
+	expect(processBox.classList.contains("expanded")).toBe(true);
 	for (const id of ["h0:detail", "h1:detail", "h2:detail"]) expect(container.querySelector(`[id="${id}"]`)).toBeTruthy();
 	for (const id of ["h0:detail", "h1:detail"]) {
 		const row = container.querySelector(`[id="${id}"]`) as HTMLElement;
+		expect(row.classList.contains("inline-detail")).toBe(true);
+		const host = row.parentElement as HTMLElement;
+		expect(host.classList.contains("process-detail-host")).toBe(true);
+		expect(host.querySelector(":scope > details.thinking, :scope > details.tool-exec")).toBeTruthy();
 		expect(within(row).queryByLabelText("复制这条消息")).toBeNull();
 		expect(within(row).queryByLabelText("重试这一轮")).toBeNull();
 		expect(within(row).getByRole("button", {name: "消息详情"})).toBeTruthy();
 	}
 	fireEvent.click(within(container.querySelector('[id="h0:detail"]') as HTMLElement).getByRole("button", {name: "消息详情"}));
-	expect(container.querySelector('[id="h0:detail"] [data-open]')).toBeTruthy();
+	const opened = container.querySelector('[id="h0:detail"]') as HTMLElement;
+	expect(opened.querySelector("[data-open]")).toBeTruthy();
+	expect(opened.getAttribute("data-detail-open")).toBe("true");
+	expect(opened.querySelector(".request-bill")).toBeTruthy();
 });
 
 test("流式进行中的请求不生成详情节点，最后的过程块保持活跃", () => {
@@ -92,15 +110,17 @@ test("流式进行中的请求不生成详情节点，最后的过程块保持�
 	expect(turn.segments).toHaveLength(2);
 	const [done, runningSegment] = turn.segments;
 	if (!done || !runningSegment) throw new Error("missing segments");
-	expect(done.nodes.some(node => node.kind === "requestDetail")).toBe(true);
+	expect([...done.nodes].reverse().find(isProcess)?.detailAnchorId).toBe("h0:detail");
 	expect(runningSegment.complete).toBe(false);
-	expect(runningSegment.nodes.some(node => node.kind === "requestDetail" || node.kind === "body")).toBe(false);
+	expect(runningSegment.nodes.some(node => node.detailAnchorId === "live:2:detail")).toBe(false);
 	const {container} = renderChat(chatOf(items, true));
-	expect(container.querySelectorAll(".process-box")).toHaveLength(2);
+	// 跨请求的连续过程仍合成一个 ProcessBox；流式当前段不挂详情。
+	expect(container.querySelectorAll(".process-box")).toHaveLength(1);
+	const activeProcess = container.querySelector(".process-box") as HTMLElement;
+	expect(activeProcess.querySelectorAll(".msg-tools.inline-detail")).toHaveLength(1);
 	expect(container.querySelectorAll('[aria-label="消息详情"]')).toHaveLength(1);
-	const running = container.querySelectorAll(".process-box")[1];
-	expect(running?.classList.contains("done")).toBe(false);
-	expect(running?.classList.contains("active")).toBe(true);
+	expect(activeProcess.classList.contains("done")).toBe(false);
+	expect(activeProcess.classList.contains("active")).toBe(true);
 });
 
 test("同一请求有多个正文块时只在最后一个正文块保留一组操作与详情锚点", () => {
@@ -124,13 +144,19 @@ test("三次请求各自展开自己的账单，金额/模型/命中率不串也
 		assistant("a2", "bill-2", [...thinkingParts("b2", 2), {type: "text", text: "答复", contentIndex: 2}], "stop", {model: "model-c", provider: "provider-c", usage: usageOf(60, 20, 20, 0.033), timestamp: 3000}),
 	];
 	const {container} = renderChat(chatOf(items));
+	expect(container.querySelectorAll(".process-box")).toHaveLength(1);
+	const processBox = container.querySelector(".process-box") as HTMLElement;
 	expect(container.querySelectorAll(".request-bill")).toHaveLength(0);
+	fireEvent.click(within(processBox).getByRole("button", {name: /过程 · 6 项/}));
 	const rows = ["bill-0:detail", "bill-1:detail", "bill-2:detail"].map(id => container.querySelector(`[id="${id}"]`) as HTMLElement);
 	for (const row of rows) {
 		expect(row).toBeTruthy();
 		expect(row.querySelector(".request-bill")).toBeNull();
 		expect(within(row).getAllByRole("button", {name: "消息详情"})).toHaveLength(1);
 	}
+	expect(processBox.contains(rows[0]!)).toBe(true);
+	expect(processBox.contains(rows[1]!)).toBe(true);
+	expect(processBox.contains(rows[2]!)).toBe(false);
 	const expected = [
 		{model: "model-a · provider-a", input: "50", rate: "50%", cost: "目录价估算 ≈$0.011", output: "10"},
 		{model: "model-b · provider-b", input: "30", rate: "0%", cost: "目录价估算 ≈$0.022", output: "5"},
@@ -163,6 +189,8 @@ test("旧快照与老历史没有用量：详情写未记录用量、不补 0，
 	const {container}=renderChat(chat);
 	const row=container.querySelector('[id="old-d:detail"]') as HTMLElement;
 	expect(row).toBeTruthy();
+	expect(row.classList.contains("inline-detail")).toBe(true);
+	expect(row.parentElement?.querySelector(":scope > .body-load-row")).toBeTruthy();
 	expect(row.querySelector(".request-bill")).toBeNull();
 	fireEvent.click(within(row).getByRole("button", {name: "消息详情"}));
 	const bill=row.querySelector(".request-bill") as HTMLElement;

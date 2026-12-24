@@ -20,10 +20,12 @@ type Props = {
   retryFrom?:string;
   // 中间请求没有正文：只保留详情入口，不显示复制与重试
   detailOnly?:boolean;
+  // 挂在过程块（思考/工具）行上：按钮绝对定位到行右侧，账单在块下方展开
+  inline?:boolean;
   id?:string;
 };
 
-export function MessageActions({text,timestamp,meta,retryFrom,detailOnly,id}:Props){
+export function MessageActions({text,timestamp,meta,retryFrom,detailOnly,inline,id}:Props){
   const [open,setOpen]=useState(false);
   const [mounted,setMounted]=useState(false);
   useEffect(()=>{
@@ -48,11 +50,12 @@ export function MessageActions({text,timestamp,meta,retryFrom,detailOnly,id}:Pro
     ? (meta.provider?`${meta.model} · ${meta.provider}`:meta.model)
     : sessionModel?`${sessionModel.name} · ${sessionModel.provider}`:undefined;
   const bill=buildRequestBill(meta?.usage,meta?.stopReason,meta?.errorMessage);
-  return <div className={`msg-tools${detailOnly?" detail-only":""}`} id={id}>
+  const detailButton=<IconButton type="button" className="msg-tool" aria-expanded={open} aria-label="消息详情" title="详情" onClick={()=>{if(!open)setMounted(true);setOpen(!open);}}><Icon slot="ui.info" size={18}/></IconButton>;
+  return <div className={`msg-tools${detailOnly?" detail-only":""}${inline?" inline-detail":""}`} id={id} data-detail-open={inline&&open?"true":undefined}>
     {!detailOnly&&<IconButton type="button" className="msg-tool" aria-label="复制这条消息" title="复制" onClick={copy}><Icon slot="ui.copy" size={18}/></IconButton>}
     {!detailOnly&&retryFrom?.trim()&&<IconButton type="button" className="msg-tool" aria-label="重试这一轮" title={busy?"等这一轮结束再重试":"把这轮的输入再发一次"} disabled={!online||busy} onClick={retry}><Icon slot="refresh" size={18}/></IconButton>}
-    <IconButton type="button" className="msg-tool" aria-expanded={open} aria-label="消息详情" title="详情" onClick={()=>{if(!open)setMounted(true);setOpen(!open);}}><Icon slot="ui.info" size={18}/></IconButton>
-    <div className="msg-detail" data-open={open?"":undefined} aria-hidden={!open}>
+    {inline?<div className="inline-detail-trigger">{detailButton}</div>:detailButton}
+    <div className={`msg-detail${inline?" inline-detail-panel":""}`} data-open={open?"":undefined} aria-hidden={!open}>
       <CollapsePanel open={open} className="msg-detail-panel">
         {mounted&&<RequestBillBlock bill={bill} timestamp={timestamp} model={model} errorMessage={meta?.errorMessage}/>}
       </CollapsePanel>

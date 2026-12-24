@@ -1,10 +1,9 @@
 import {type ChatItem,type Tool,toolId} from "./chatModel";
 type Assistant=Extract<ChatItem,{kind:"assistant"}>;
 export type AssistantMeta={model?:string;provider?:string;usage?:unknown;stopReason?:string;errorMessage?:string};
-type BaseFlow={enter?:"live";requestId?:string;detailAnchorId?:string};
+type BaseFlow={enter?:"live";requestId?:string;detailAnchorId?:string;detailMeta?:AssistantMeta;detailTimestamp?:number};
 type TextPart={id:string;kind:"body"|"thinking";text:string;streaming:boolean;memory:string;timestamp?:number;meta?:AssistantMeta};
-export type RequestDetailNode={kind:"requestDetail";id:string;requestId:string;detailAnchorId:string;timestamp?:number;meta?:AssistantMeta};
-export type FlowNode=(Exclude<ChatItem,Assistant>|TextPart|{kind:"errors";id:string;errors:string[]}|{kind:"bodyDeferred";id:string;historyId:string;bytes?:number}|RequestDetailNode)&BaseFlow;
+export type FlowNode=(Exclude<ChatItem,Assistant>|TextPart|{kind:"errors";id:string;errors:string[]}|{kind:"bodyDeferred";id:string;historyId:string;bytes?:number})&BaseFlow;
 export type RequestSegment={id:string;requestId:string;detailAnchorId:string;hasBody:boolean;complete:boolean;timestamp?:number;meta:AssistantMeta;nodes:FlowNode[]};
 export type Flow = {kind:"turn";id:string;nodes:FlowNode[];segments:RequestSegment[];settled:boolean}|{kind:"level";id:string;node:FlowNode};
 export const isProcess=(item:FlowNode)=>item.kind==="tool"||item.kind==="thinking";
@@ -111,8 +110,8 @@ export function projectFlow(items:ChatItem[],streaming:boolean):Flow[]{
   if(!streaming)settle();
   for(const flow of output){
     if(flow.kind!=="turn")continue;
-    // 每个已完成的 assistant 请求各自收一个详情锚点：带正文的段沿用正文上的现有操作条，
-    // 没有正文的段在段末补一个只带详情的静音行（不带复制/重试）。
+    // 每个已完成的 assistant 请求各有一个详情锚点：带正文的段沿用正文操作条；
+    // 没有正文的段把详情按钮挂在该请求最后一个过程块（思考/工具）的行上，账单在块下方展开。
     for(const segment of flow.segments){
       if(!segment.complete)continue;
       if(segment.hasBody){
@@ -120,12 +119,13 @@ export function projectFlow(items:ChatItem[],streaming:boolean):Flow[]{
         if(body)body.detailAnchorId=segment.detailAnchorId;
         continue;
       }
-      if(segment.nodes.some(node=>node.kind==="requestDetail"))continue;
-      const last=segment.nodes.at(-1);
-      const detail:FlowNode={kind:"requestDetail",id:`${segment.id}:detail`,requestId:segment.requestId,detailAnchorId:segment.detailAnchorId,timestamp:segment.timestamp,meta:segment.meta};
-      const index=last?flow.nodes.lastIndexOf(last):-1;
-      if(index>=0)flow.nodes.splice(index+1,0,detail);else flow.nodes.push(detail);
-      segment.nodes.push(detail);
+      const nodes=[...segment.nodes].reverse();
+      const host=nodes.find(node=>isProcess(node)) ?? nodes.find(node=>node.kind==="bodyDeferred");
+      if(host){
+        host.detailAnchorId=segment.detailAnchorId;
+        host.detailMeta=segment.meta;
+        host.detailTimestamp=segment.timestamp;
+      }
     }
     flow.settled=flow!==active||!streaming;
   }

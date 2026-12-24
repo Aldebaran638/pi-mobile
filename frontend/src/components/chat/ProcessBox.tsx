@@ -34,13 +34,13 @@ export function ProcessBox({children,nodes,id,settled,holdAnchor}:{children:Reac
       track.style.transform=`translateY(${Math.min(0,height-content)}px)`;
     };
     // details 的 toggle 事件不冒泡，靠属性变更监听卡片展开/合上，用来暂停挤出
-    const details=()=>setDetailOpen(!!win.querySelector("details[open]"));
+    const details=()=>setDetailOpen(!!win.querySelector('details[open], [data-detail-open="true"]'));
     details();sync();
     const observer=typeof ResizeObserver==="undefined"?undefined:new ResizeObserver(sync);
     observer?.observe(track);
     for(const slot of track.children)observer?.observe(slot);
     const mutations=typeof MutationObserver==="undefined"?undefined:new MutationObserver(details);
-    mutations?.observe(win,{subtree:true,attributes:true,attributeFilter:["open"]});
+    mutations?.observe(win,{subtree:true,attributes:true,attributeFilter:["open","data-detail-open"]});
     return()=>{observer?.disconnect();mutations?.disconnect();};
   },[mode,nodes.length]);
   // .evicted = 不在可见窗口里：滚筒模式是上面被裁掉的旧行，收起态是全部
