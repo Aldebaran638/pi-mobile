@@ -367,6 +367,7 @@ UI_SCRIPTS=(
   "TASKCARDS task-cards-ui-test.mjs"
   "ISSUE3UI issue3-ui-test.mjs"
   "AUDIT audit-screens.mjs"
+  "BILLUI request-bill-ui-test.mjs"
 )
 UI_JOBS="${PI_UI_JOBS:-3}"
 UI_PIDS=()
@@ -578,6 +579,7 @@ SUITE_STAGES=(
 	"motion-audit ${MOTION:-0}"
 	"flow-ui ${FLOWUI:-0}"
 	"audit ${AUDIT:-0}"
+	"bill-ui ${BILLUI:-0}"
 	"skill-kinds ${SKILLKINDS:-0}"
 	"task-app ${TASKAPP:-0}"
 	"ideas-store ${IDEASSTORE:-0}"
