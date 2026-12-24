@@ -185,6 +185,11 @@ try {
       assert.ok(bb && tb && pb, `${width} host ${i}: geometry available`);
       assert.ok(Math.abs(tb.y - bb.y) <= 6, `${width} host ${i}: detail trigger on block summary row (${tb.y} vs ${bb.y})`);
       assert.ok(tb.x + tb.width >= bb.x + bb.width - 4 && tb.x >= bb.x, `${width} host ${i}: detail trigger at row right`);
+      const status = block.locator(".status");
+      if (await status.count()) {
+        const sb = await status.boundingBox();
+        assert.ok(sb && sb.x + sb.width + 8 <= tb.x, `${width} host ${i}: tool status and detail trigger separated (status right ${sb ? sb.x + sb.width : "?"} vs trigger ${tb.x})`);
+      }
       assert.ok(pb.y >= bb.y + bb.height - 2, `${width} host ${i}: bill opens below the process block`);
       assert.ok(pb.y >= tb.y + tb.height - 2, `${width} host ${i}: bill below its trigger`);
     }
