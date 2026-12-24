@@ -24,7 +24,7 @@ export function historyWireItem(item: Record<string, unknown>) {
 			const entry = part && typeof part === "object" ? part as Record<string, unknown> : {};
 			return entry.type === "toolCall" ? entry : { type: entry.type, text: "" };
 		}) : [];
-		return { wire: { ...base, kind, messageTimestamp: item.messageTimestamp, model: item.model, provider: item.provider, usage: item.usage, stopReason: item.stopReason, errorMessage: item.errorMessage, parts }, bytes };
+		return { wire: { ...base, kind, messageTimestamp: item.messageTimestamp, model: item.model, provider: item.provider, ...(item.usage !== undefined && item.usage !== null ? { usage: item.usage } : {}), stopReason: item.stopReason, errorMessage: item.errorMessage, parts }, bytes };
 	}
 	if (kind === "custom") return { wire: { ...base, kind, customType: item.customType }, bytes };
 	if (kind === "user") return { wire: { ...base, kind, ...(item.images ? { images: item.images } : {}) }, bytes };

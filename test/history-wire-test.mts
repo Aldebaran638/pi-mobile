@@ -44,6 +44,9 @@ const assistant = {
 const assistantWire = historyWireItem(assistant).wire;
 assert.equal(assistantWire.kind, "assistant");
 assert.equal(assistantWire.model, "m");
+assert.deepEqual(assistantWire.usage, { input: 1 });
+const noUsageWire = historyWireItem({ ...assistant, usage: undefined }).wire;
+assert.ok(!("usage" in noUsageWire), "无用量时不带 usage，而不是补 0");
 const parts = assistantWire.parts as Array<Record<string, unknown>>;
 assert.equal(parts.length, 4, "全部 part 骨架都保留");
 assert.deepEqual(parts[2], assistant.parts[2]);

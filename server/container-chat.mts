@@ -124,6 +124,11 @@ export class ContainerChat {
 		}
 		if (record.type === "agent_start") this.streaming = true;
 		if (record.type === "agent_settled") this.streaming = false;
+		if (record.type === "message_end") {
+			const message = record.message as { role?: unknown; timestamp?: unknown } | undefined;
+			const historyId = message ? containerAssistantHistoryId(message) : undefined;
+			if (historyId) record = { ...record, historyId };
+		}
 		for (const listener of this.listeners) listener(record);
 	}
 
@@ -286,13 +291,18 @@ function textOf(content: unknown, pick: (block: { type?: string; text?: string }
 	return content.map((block) => pick(block as { type?: string; text?: string }) ?? "").join("\n");
 }
 
+/** Stable identity for a container assistant reply: its request timestamp is kept in session history and live events. */
+export function containerAssistantHistoryId(message: { role?: unknown; timestamp?: unknown }): string | undefined {
+	return message.role === "assistant" && typeof message.timestamp === "number" ? `container:assistant:${message.timestamp}` : undefined;
+}
+
 /** Convert container session messages into the mobile history item format. */
 export function containerHistory(messages: unknown[]): unknown[] {
 	const items: unknown[] = [];
 	messages.forEach((raw, index) => {
 		const message = raw as WireMessage;
 		const timestamp = new Date(typeof message.timestamp === "number" ? message.timestamp : Date.now()).toISOString();
-		const historyId = `container:${index}`;
+		const historyId = containerAssistantHistoryId(message) ?? `container:${index}`;
 		if (message.role === "user") {
 			const images = Array.isArray(message.content)
 				? message.content.filter((block) => (block as { type?: string }).type === "image").map((block) => {
@@ -314,7 +324,8 @@ export function containerHistory(messages: unknown[]): unknown[] {
 				: [];
 			items.push({
 				kind: "assistant", messageTimestamp: message.timestamp, parts, model: message.model, provider: message.provider,
-				usage: message.usage, stopReason: message.stopReason, errorMessage: message.errorMessage, timestamp, historyId,
+				...(message.usage !== undefined && message.usage !== null ? { usage: message.usage } : {}),
+				stopReason: message.stopReason, errorMessage: message.errorMessage, timestamp, historyId,
 			});
 		} else if (message.role === "toolResult") {
 			const text = textOf(message.content, (block) => (block.type === "text" ? block.text : undefined));

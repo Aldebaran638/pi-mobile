@@ -80,14 +80,15 @@ function onEvent(chat:Chat,event:AgentEvent):Chat {
     case "agent_settled":return {...chat,streaming:false,retry:undefined,activeAssistant:undefined};
     case "message_start":case "message_end":{
       const start=event.type==="message_start";
-      const raw=agentItem(nextId(chat),event.message);
+      const raw=agentItem(nextId(chat),event.message,!start&&typeof event.historyId==="string"?event.historyId:undefined);
       if(!raw)return chat;
       const candidate:ChatItem={...raw,enter:"live"};
       if(start&&(candidate.kind==="assistant"||candidate.kind==="user"))chat={...chat,pendingUser:undefined};
       if(candidate.kind==="assistant"){
         const existing=current(chat);
         if(start&&existing && (existing.timestamp===candidate.timestamp || existing.timestamp===undefined))return chat;
-        const item={...candidate,id:(!start&&existing)?existing.id:candidate.id,isStreaming:start};
+        const item={...candidate,id:(!start&&existing)?existing.id:candidate.id,isStreaming:start,
+          ...(!candidate.historyId&&existing?.historyId?{historyId:existing.historyId}:{})};
         return {...put(chat,item),activeAssistant:start?item.id:undefined};
       }
       if(candidate.kind==="tool"&&!start)return incoming(chat,candidate);

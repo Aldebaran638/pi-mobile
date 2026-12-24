@@ -118,7 +118,7 @@ export function historyToItems(item:HistoryItem):ChatItem[] {
     ...(item.bodyDeferred===true?{bodyDeferred:true}:{}),...(item.deferredBytes!==undefined?{deferredBytes:item.deferredBytes}:{})};
   switch(item.kind){
     case "deferred":return legacyDeferredItems(item,base);
-    case "assistant":return [{...base,kind:"assistant",parts:item.parts.map((part,i)=>({...part,contentIndex:part.contentIndex ?? i})),isStreaming:false,stopReason:item.stopReason,errorMessage:item.errorMessage,model:item.model,provider:item.provider,usage:item.usage}];
+    case "assistant":return [{...base,kind:"assistant",parts:item.parts.map((part,i)=>({...part,contentIndex:part.contentIndex ?? i})),isStreaming:false,stopReason:item.stopReason,errorMessage:item.errorMessage,model:item.model,provider:item.provider,...(item.usage!==undefined&&item.usage!==null?{usage:item.usage}:{})}];
     case "toolResult":return [{...base,id:toolId(item.toolCallId),kind:"tool",name:item.toolName,args:undefined,toolCallId:item.toolCallId,output:item.text??"",details:item.details,status:item.isError?"error":"ok",animate:false}];
     case "user":{
       const textValue=item.text??"";
