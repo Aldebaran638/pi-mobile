@@ -4,12 +4,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { Checklist } from "../server/checklist.mts";
-import { planPromptWith } from "../server/plan-draft.mts";
-import { TOOL_FEEDBACK } from "../server/prompt-defaults.mts";
-import { promptSettingText } from "../server/prompt-config.mts";
-import { listPromptSources } from "../server/prompt-sources.mts";
-import { setToolFeedbackEnabled } from "../server/tool-feedback-store.mts";
+import { Checklist } from "../server/tasks/checklist.mts";
+import { planPromptWith } from "../server/agent/plan-draft.mts";
+import { TOOL_FEEDBACK } from "../server/prompts/prompt-defaults.mts";
+import { promptSettingText } from "../server/prompts/prompt-config.mts";
+import { listPromptSources } from "../server/prompts/prompt-sources.mts";
+import { setToolFeedbackEnabled } from "../server/agent/tool-feedback-store.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "pm-tool-feedback-prompt-"));
 process.env.PI_MOBILE_FEEDBACK_DIR = path.join(root, "feedback");

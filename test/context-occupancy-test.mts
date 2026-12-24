@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { attachRealUsage, estimateOccupancy, realUsageFor } from "../server/context-occupancy.mts";
+import { attachRealUsage, estimateOccupancy, realUsageFor } from "../server/sessions/context-occupancy.mts";
 
 const root = join(tmpdir(), `pm-occ-${process.pid}-${Date.now()}`);
 mkdirSync(root, { recursive: true });

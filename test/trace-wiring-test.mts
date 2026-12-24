@@ -1,7 +1,7 @@
 // The trace only records events the session really emits, on the boundaries those events belong to.
 import assert from "node:assert/strict";
-import { createTrace } from "../server/session-events.mts";
-import { wireTrace } from "../server/trace-wiring.mts";
+import { createTrace } from "../server/sessions/session-events.mts";
+import { wireTrace } from "../server/agent/trace-wiring.mts";
 
 const listeners: ((event: { type: string; message?: { role?: string; stopReason?: string }; toolName?: string }) => void)[] = [];
 let unsubscribed = false;

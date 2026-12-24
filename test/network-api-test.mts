@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { allowForContainer, readNetworkState, readRejections, revokeForContainer } from "../server/network-api.mts";
-import { defaultRules, NetworkRules } from "../server/network-rules.mts";
+import { allowForContainer, readNetworkState, readRejections, revokeForContainer } from "../server/network/network-api.mts";
+import { defaultRules, NetworkRules } from "../server/network/network-rules.mts";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-network-api-"));
 const paths = { rules: path.join(dir, "rules.json"), log: path.join(dir, "rejections.jsonl") };

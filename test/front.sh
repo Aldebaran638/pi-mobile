@@ -34,14 +34,14 @@ if [[ -n "$UI" ]]; then
 			session-skills-ui-test skill-chip-ui-test sidebar-apps-ui-test motion-audit \
 			task-flow-ui-test task-panel-ui task-cards-ui-test issue3-ui-test audit-screens \
 			| xargs -P "${PI_UI_JOBS:-3}" -I{} bash -c \
-				'node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/{}.mjs >/tmp/front-ui-{}.log 2>&1 || { echo "浏览器段 {}: FAIL（/tmp/front-ui-{}.log）"; exit 1; }'
+				'node test/{}.mjs >/tmp/front-ui-{}.log 2>&1 || { echo "浏览器段 {}: FAIL（/tmp/front-ui-{}.log）"; exit 1; }'
 		[[ $? -eq 0 ]] || exit 1
 	else
 		# 短名（task-panel）与全名（task-panel-ui）都认
 		script="test/$UI.mjs"
 		[[ -f "$script" ]] || script="test/${UI}-ui.mjs"
 		[[ -f "$script" ]] || { echo "找不到浏览器段: $UI"; exit 2; }
-		node --import ../packages/coding-agent/src/experimental/source-resolver.ts "$script" || exit 1
+		node "$script" || exit 1
 	fi
 fi
 echo "前端验证通过 · $(( SECONDS - STARTED ))s"

@@ -42,7 +42,6 @@ await once(probe,'listening');
 const port=probe.address().port;
 await new Promise(resolve=>probe.close(resolve));
 const worker=new Worker(new URL('../server/server.mts',import.meta.url),{
-  execArgv:['--import',new URL('../../packages/coding-agent/src/experimental/source-resolver.ts',import.meta.url).href],
   env:{HOME:home,PATH:process.env.PATH,PI_CODING_AGENT_DIR:agent,PI_OFFLINE:'1',PI_MOBILE_PORT:String(port),PI_MOBILE_HOST:'127.0.0.1'},stdout:true,
 });
 let ready=false;

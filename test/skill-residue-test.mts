@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { listSkillHistory, readSkill, skillRoots, trashSkill, writeSkill } from "../server/skill-store.mts";
-import { listSessionSkills } from "../server/session-skills.mts";
+import { listSkillHistory, readSkill, skillRoots, trashSkill, writeSkill } from "../server/skills/skill-store.mts";
+import { listSessionSkills } from "../server/skills/session-skills.mts";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "pm-skill-residue-"));
 const agent = path.join(scratch, "agent");

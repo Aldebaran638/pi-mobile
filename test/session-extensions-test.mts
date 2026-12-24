@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
-import { listSessionTools } from "../server/session-tools.mts";
+import { createAgentSession, SessionManager } from "../server/agent/pi.mts";
+import { listSessionTools } from "../server/sessions/session-tools.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "pm-ext-"));
 const agent = path.join(root, "agent");

@@ -5,8 +5,8 @@ import fs from "node:fs";
 import { once } from "node:events";
 import os from "node:os";
 import path from "node:path";
-import { create, exec, inspect, remove, start, stop } from "../server/containers.mts";
-import { NetworkRules } from "../server/network-rules.mts";
+import { create, exec, inspect, remove, start, stop } from "../server/containers/containers.mts";
+import { NetworkRules } from "../server/network/network-rules.mts";
 
 const suffix = Math.random().toString(36).slice(2, 8);
 const name = `test-sidecar-${suffix}`;
@@ -35,7 +35,7 @@ try {
 	fs.writeFileSync(logFile, "");
 	const gateway = docker([
 		"run", "-d", "--name", gatewayName, "--network", network, "--network-alias", "gw",
-		"-v", `${path.join(repo, "server")}:/gw:ro`,
+		"-v", `${path.join(repo, "server/network")}:/gw:ro`,
 		"-v", `${path.join(repo, "containers/dev/gateway-runner.mjs")}:/runner.mjs:ro`,
 		"-v", `${path.join(ruleDir, "rules.json")}:/rules.json:ro`,
 		"-e", "RULES_FILE=/rules.json",

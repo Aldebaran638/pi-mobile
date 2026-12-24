@@ -1,6 +1,6 @@
 // A tool call cut off by a restart is reported as unknown; it is never replayed.
 import assert from "node:assert/strict";
-import { danglingToolCalls } from "../server/collaboration.mts";
+import { danglingToolCalls } from "../server/agent/collaboration.mts";
 
 const assistant = (content: unknown) => ({ type: "message", message: { role: "assistant", content } });
 const result = { type: "message", message: { role: "toolResult", toolCallId: "t1" } };

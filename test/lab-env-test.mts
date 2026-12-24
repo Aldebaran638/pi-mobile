@@ -3,10 +3,10 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { list } from "../server/containers.mts";
-import { createLabEnv, destroyLabEnv, type LabEnv } from "../server/lab-env.mts";
-import { NetworkRules } from "../server/network-rules.mts";
-import { prepareStart } from "../server/lab-start.mts";
+import { list } from "../server/containers/containers.mts";
+import { createLabEnv, destroyLabEnv, type LabEnv } from "../server/lab/lab-env.mts";
+import { NetworkRules } from "../server/network/network-rules.mts";
+import { prepareStart } from "../server/lab/lab-start.mts";
 import { labSamples } from "../frontend/src/domain/labSamples.ts";
 
 const docker = (args: string[], input?: string, timeout = 40_000) => spawnSync("docker", args, { encoding: "utf8", input, timeout });

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { skillRoots, writeSkill } from "../server/skill-store.mts";
-import { skillsStatus, writeSkillSetting } from "../server/skills-api.mts";
+import { skillRoots, writeSkill } from "../server/skills/skill-store.mts";
+import { skillsStatus, writeSkillSetting } from "../server/skills/skills-api.mts";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "pm-skills-api-"));
 const cwd = path.join(scratch, "work");

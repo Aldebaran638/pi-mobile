@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
-import { MobileCollaboration } from "../server/collaboration.mts";
-import { Handoff } from "../server/handoff.mts";
-import { readToolFeedback, setToolFeedbackEnabled } from "../server/tool-feedback-store.mts";
+import { createAgentSession, SessionManager } from "../server/agent/pi.mts";
+import { MobileCollaboration } from "../server/agent/collaboration.mts";
+import { Handoff } from "../server/sessions/handoff.mts";
+import { readToolFeedback, setToolFeedbackEnabled } from "../server/agent/tool-feedback-store.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "mobile-tool-feedback-"));
 process.env.PI_OFFLINE = "1";

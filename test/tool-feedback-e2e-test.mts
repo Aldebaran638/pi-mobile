@@ -7,12 +7,12 @@ import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
-import { MobileCollaboration } from "../server/collaboration.mts";
-import { Handoff } from "../server/handoff.mts";
+import { createAgentSession, SessionManager } from "../server/agent/pi.mts";
+import { MobileCollaboration } from "../server/agent/collaboration.mts";
+import { Handoff } from "../server/sessions/handoff.mts";
 import { appResponse } from "../server/apps.mts";
-import { TOOL_FEEDBACK } from "../server/prompt-defaults.mts";
-import { readToolFeedback } from "../server/tool-feedback-store.mts";
+import { TOOL_FEEDBACK } from "../server/prompts/prompt-defaults.mts";
+import { readToolFeedback } from "../server/agent/tool-feedback-store.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "tool-feedback-e2e-"));
 process.env.PI_OFFLINE = "1";

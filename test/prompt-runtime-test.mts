@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { planPrompt, planPromptWith } from "../server/plan-draft.mts";
-import { promptText, promptTexts, summarizationPrompts } from "../server/prompt-runtime.mts";
-import { SUMMARIZATION_PROMPT, SUMMARIZATION_SYSTEM_PROMPT } from "@earendil-works/pi-coding-agent";
-import { layerPaths, writeLayer } from "../server/prompt-layers.mts";
+import { planPrompt, planPromptWith } from "../server/agent/plan-draft.mts";
+import { promptText, promptTexts, summarizationPrompts } from "../server/prompts/prompt-runtime.mts";
+import { SUMMARIZATION_PROMPT, SUMMARIZATION_SYSTEM_PROMPT } from "../server/agent/pi.mts";
+import { layerPaths, writeLayer } from "../server/prompts/prompt-layers.mts";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "pm-runtime-"));
 const agent = path.join(scratch, "agent");

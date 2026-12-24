@@ -6,8 +6,8 @@ import http from "node:http";
 import { once } from "node:events";
 import os from "node:os";
 import path from "node:path";
-import { createAgentSession, DefaultResourceLoader, SessionManager } from "@earendil-works/pi-coding-agent";
-import { bindSkillFilter, disabledSkills, setDisabledSkills } from "../server/skill-session.mts";
+import { createAgentSession, DefaultResourceLoader, SessionManager } from "../server/agent/pi.mts";
+import { bindSkillFilter, disabledSkills, setDisabledSkills } from "../server/skills/skill-session.mts";
 
 process.env.PI_OFFLINE = "1";
 

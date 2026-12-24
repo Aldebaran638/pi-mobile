@@ -1,6 +1,6 @@
 // The session tool view: registered tools with their real origin, and only the events an extension registered.
 import assert from "node:assert/strict";
-import { listSessionTools } from "../server/session-tools.mts";
+import { listSessionTools } from "../server/sessions/session-tools.mts";
 
 const info = (path: string, source = "builtin", scope = "user", origin = "top-level") => ({ path, source, scope, origin });
 

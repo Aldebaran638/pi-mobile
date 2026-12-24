@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import { UsageRecorder } from "../server/ai-usage.mts";
+import { UsageRecorder } from "../server/usage/ai-usage.mts";
 
 const HOME = os.homedir();
 const STATE_FILE = process.env.PI_MOBILE_USAGE_STATE ?? path.join(HOME, ".pi-mobile", "usage", "backfill-state.json");

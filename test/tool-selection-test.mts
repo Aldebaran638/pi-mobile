@@ -1,6 +1,6 @@
 // Tool selection: only registered tools, protected names refused, nothing registered or granted by it.
 import assert from "node:assert/strict";
-import { applyToolSelection } from "../server/tool-selection.mts";
+import { applyToolSelection } from "../server/agent/tool-selection.mts";
 
 function stubSession(names: string[], active: string[]) {
 	const state = { active: [...active] };

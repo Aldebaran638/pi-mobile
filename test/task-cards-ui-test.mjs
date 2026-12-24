@@ -8,7 +8,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
+import { SessionManager } from "../server/agent/pi.mts";
 import WebSocket from "../node_modules/ws/index.js";
 
 const playwrightPath = process.env.PLAYWRIGHT_CORE ?? "/home/aldebaran/workspace/multi-user-browser/node_modules/playwright-core/index.mjs";
@@ -55,7 +55,7 @@ async function startServer(label, seed) {
   await once(probe, "listening");
   const port = probe.address().port;
   await new Promise((resolve) => probe.close(resolve));
-  const worker = spawn(process.execPath, ["--import", "file:///home/aldebaran/workspace/pi/packages/coding-agent/src/experimental/source-resolver.ts", path.join(workspace, "server/server.mts")], { env: baseEnv(home, agent, port) });
+  const worker = spawn(process.execPath, [path.join(workspace, "server/server.mts")], { env: baseEnv(home, agent, port) });
   let log = "";
   worker.stdout.on("data", (chunk) => { log += chunk; });
   worker.stderr.on("data", (chunk) => { log += chunk; });

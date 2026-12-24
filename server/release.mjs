@@ -5,14 +5,12 @@ import fs from "node:fs";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { releaseIds, releaseStore } from "./release-store.mjs";
 
 const execute = promisify(execFile);
 const mobile = process.env.PI_MOBILE_WORKSPACE || path.dirname(import.meta.dirname);
-const resolverPath = "packages/coding-agent/src/experimental/source-resolver.ts";
-const core = path.resolve(path.dirname(fileURLToPath(process.argv[2])), "../../../..");
+const core = "runtime-v1";
 const store = releaseStore(os.homedir(), mobile, core, process.env.PI_MOBILE_PORT);
 const manifest = path.join(store, "healthy.json");
 const sources = [
@@ -39,7 +37,6 @@ function release(id, fallback = false) {
 		root,
 		fallback,
 		entry: path.join(fallback ? path.join(root, "mobile") : mobile, "server/server.mts"),
-		resolver: fallback ? pathToFileURL(path.join(root, resolverPath)).href : process.argv[2],
 		web: path.join(root, "mobile/frontend/dist"),
 		workspace: mobile,
 	};
@@ -65,15 +62,9 @@ export async function discard(candidate) {
 }
 
 async function inputs() {
-	const files = [
-		[core, "package.json"],
-		[core, "tsconfig.json"],
-	];
-	for (const entry of await readdir(path.join(core, "packages"), { withFileTypes: true })) {
-		if (!entry.isDirectory()) continue;
-		const dir = `packages/${entry.name}`;
-		if (!fs.existsSync(path.join(core, dir, "src"))) continue;
-		files.push([core, `${dir}/src`], [core, `${dir}/package.json`]);
+	const files = [];
+	for (const name of ["package.json", "package-lock.json", "containers/lab", "containers/dev/pi-config", "containers/dev/gateway-runner.mjs", "tools/ai-usage-backfill.mjs"]) {
+		if (fs.existsSync(path.join(mobile, name))) files.push([mobile, name]);
 	}
 	for (const name of ["THEME_PLUGIN_SPEC.md", "THEME_PACK_AI_PROMPT.md", "THEME_PACK_DELIVERY.md"]) {
 		if (fs.existsSync(path.join(mobile, "docs", name))) files.push([mobile, `docs/${name}`]);
@@ -101,7 +92,7 @@ async function fingerprint(root) {
 	const hash = createHash("sha256");
 	for (const [base, name] of await inputs()) {
 		hash.update(name).update("\0");
-		await digest(path.join(root ? path.join(root, base === core ? "" : "mobile") : base, name), hash);
+		await digest(path.join(root ? path.join(root, "mobile") : base, name), hash);
 	}
 	return hash.digest("hex");
 }
@@ -112,22 +103,15 @@ export async function unchanged(candidate) {
 
 async function copyInputs(root) {
 	for (const [base, name] of await inputs()) {
-		const target = path.join(root, base === core ? "" : "mobile", name);
+		const target = path.join(root, "mobile", name);
 		await mkdir(path.dirname(target), { recursive: true });
 		await cp(path.join(base, name), target, { recursive: true, verbatimSymlinks: true });
 	}
-	// Dependencies are shared. No agent settings, queue files, uploads, tokens or workspace edits are copied back.
-	for (const [from, to] of [
-		[core, root],
-		[mobile, path.join(root, "mobile")],
-		[path.join(mobile, "frontend"), path.join(root, "mobile/frontend")],
-	]) {
-		await symlink(path.join(from, "node_modules"), path.join(to, "node_modules"));
-	}
-	for (const name of await readdir(path.join(root, "packages"))) {
-		const deps = path.join(core, "packages", name, "node_modules");
-		if (fs.existsSync(deps)) await symlink(deps, path.join(root, "packages", name, "node_modules"));
-	}
+	// Preserve the installed host SDK for rollback even after a dependency upgrade.
+	await cp(path.join(mobile, "node_modules"), path.join(root, "mobile/node_modules"), {
+		recursive: true, verbatimSymlinks: true,
+	});
+	await symlink(path.join(mobile, "frontend/node_modules"), path.join(root, "mobile/frontend/node_modules"));
 }
 
 export async function prepare(signal) {
@@ -154,10 +138,9 @@ export async function prepare(signal) {
 			});
 		};
 		const web = path.join(cwd, "frontend");
-		const loader = pathToFileURL(path.join(root, resolverPath)).href;
 		await run("后端语法", cwd, "--experimental-strip-types", "--check", "server/server.mts");
-		await run("交互测试", cwd, "--import", loader, "test/ui-bridge-test.mts");
-		await run("任务测试", cwd, "--import", loader, "test/checklist-test.mts");
+		await run("交互测试", cwd, "test/ui-bridge-test.mts");
+		await run("任务测试", cwd, "test/checklist-test.mts");
 		await run("前端架构", web, "tools/check-architecture.mjs");
 		await run("前端类型", web, "node_modules/typescript/bin/tsc", "--noEmit");
 		await run(

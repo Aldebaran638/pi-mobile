@@ -6,9 +6,9 @@ import http from "node:http";
 import { once } from "node:events";
 import os from "node:os";
 import path from "node:path";
-import { createAgentSession, DefaultResourceLoader, SessionManager } from "@earendil-works/pi-coding-agent";
-import { bindSkillFilter, disabledSkills, setDisabledSkills, skillCatalog } from "../server/skill-session.mts";
-import { listSessionSkills } from "../server/session-skills.mts";
+import { createAgentSession, DefaultResourceLoader, SessionManager } from "../server/agent/pi.mts";
+import { bindSkillFilter, disabledSkills, setDisabledSkills, skillCatalog } from "../server/skills/skill-session.mts";
+import { listSessionSkills } from "../server/skills/session-skills.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "skill-session-"));
 

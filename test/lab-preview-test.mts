@@ -7,9 +7,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium } from "/home/aldebaran/workspace/multi-user-browser/node_modules/playwright-core/index.mjs";
 import { appResponse } from "../server/apps.mts";
-import { extractTrialArtifacts } from "../server/lab-artifact.mts";
-import { issueLabPreviewTicket, PreviewError, resolveLabPreview } from "../server/lab-preview.mts";
-import { prepareStart, verifyStart } from "../server/lab-start.mts";
+import { extractTrialArtifacts } from "../server/lab/lab-artifact.mts";
+import { issueLabPreviewTicket, PreviewError, resolveLabPreview } from "../server/lab/lab-preview.mts";
+import { prepareStart, verifyStart } from "../server/lab/lab-start.mts";
 import { labSamples } from "../frontend/src/domain/labSamples.ts";
 
 const repo = path.resolve(import.meta.dirname, "..");
@@ -246,7 +246,7 @@ try {
     assert.ok(liveAddress && typeof liveAddress !== "string");
     const livePort = liveAddress.port;
     await new Promise<void>((resolve) => probePort.close(() => resolve()));
-    const child = spawn(process.execPath, ["--import", path.resolve(repo, "../packages/coding-agent/src/experimental/source-resolver.ts"), path.join(repo, "server/server.mts")], {
+    const child = spawn(process.execPath, [path.join(repo, "server/server.mts")], {
       env: { HOME: liveHome, PATH: process.env.PATH, PI_CODING_AGENT_DIR: liveAgent, PI_MOBILE_PORT: String(livePort), PI_MOBILE_HOST: "127.0.0.1", PI_MOBILE_RELEASE_WEB: path.join(repo, "frontend/dist"), PI_MOBILE_LAB_DIR: labRoot },
       stdio: ["ignore", "pipe", "pipe"],
     });

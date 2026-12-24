@@ -3,10 +3,10 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { claimNextAttempt, createBatch, readBatch, recoverBatch, requestStopAttempt, requestStopBatch, runBatch } from "../server/lab-batch.mts";
-import { destroyLabEnv } from "../server/lab-env.mts";
-import type { TrialRecord } from "../server/lab-run.mts";
-import { prepareStart } from "../server/lab-start.mts";
+import { claimNextAttempt, createBatch, readBatch, recoverBatch, requestStopAttempt, requestStopBatch, runBatch } from "../server/lab/lab-batch.mts";
+import { destroyLabEnv } from "../server/lab/lab-env.mts";
+import type { TrialRecord } from "../server/lab/lab-run.mts";
+import { prepareStart } from "../server/lab/lab-start.mts";
 import { labSamples } from "../frontend/src/domain/labSamples.ts";
 
 const repo = path.resolve(import.meta.dirname, "..");
@@ -175,7 +175,7 @@ try {
   const frozenCrash = claimNextAttempt(labRoot, interrupted);
   assert.ok(frozenCrash);
   // Reload the phase setter through the public helper, then simulate a crash after freeze started.
-  const { setAttemptPhase } = await import("../server/lab-batch.mts");
+  const { setAttemptPhase } = await import("../server/lab/lab-batch.mts");
   setAttemptPhase(labRoot, interrupted, frozenCrash.id, "freezing");
   fs.writeFileSync(trialPath(frozenCrash.id), JSON.stringify({ id: frozenCrash.id, batchId: interrupted, status: "running", createdAt: new Date().toISOString() }));
   const afterFreezeCrash = recoverBatch(labRoot, interrupted);

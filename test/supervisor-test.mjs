@@ -132,7 +132,7 @@ const guardian = path.join(home, ".local/share/pi-mobile/guardian");
 const stage = () =>
 	execFileSync(process.execPath, [path.join(scratch, "tools/prepare-service.mjs")], {
 		cwd: scratch,
-		env: { PATH: process.env.PATH, HOME: home, PI_SOURCE: path.dirname(root) },
+		env: { PATH: process.env.PATH, HOME: home },
 		stdio: "pipe",
 	});
 stage();
@@ -148,7 +148,6 @@ function launch() {
 			HOME: home,
 			PI_MOBILE_PORT: "0",
 			PI_MOBILE_HOST: "127.0.0.1",
-			PI_SOURCE: path.dirname(root),
 			PI_CODING_AGENT_DIR: agent,
 			PI_OFFLINE: "1",
 		},

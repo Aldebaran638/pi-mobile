@@ -5,7 +5,7 @@ import path from "node:path";
 import os from "node:os";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "pi-mobile-usage-"));
 fs.rmSync(tmp, { recursive: true, force: true });
-const { UsageRecorder } = await import("../server/ai-usage.mts");
+const { UsageRecorder } = await import("../server/usage/ai-usage.mts");
 
 const dir = path.join(tmp, "usage");
 const file = path.join(dir, "records.jsonl");

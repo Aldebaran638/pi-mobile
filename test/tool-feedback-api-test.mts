@@ -10,7 +10,7 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), "pm-tool-feedback-api-"));
 process.env.PI_MOBILE_FEEDBACK_DIR = path.join(root, "tool-feedback");
 
 const { appResponse } = await import("../server/apps.mts");
-const { submitToolFeedback } = await import("../server/tool-feedback-store.mts");
+const { submitToolFeedback } = await import("../server/agent/tool-feedback-store.mts");
 
 let mode: "anonymous" | "authenticated" = "anonymous";
 const toggles: boolean[] = [];

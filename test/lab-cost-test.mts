@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createBatch, readBatch } from "../server/lab-batch.mts";
-import { buildLabReport } from "../server/lab-report.mts";
+import { createBatch, readBatch } from "../server/lab/lab-batch.mts";
+import { buildLabReport } from "../server/lab/lab-report.mts";
 
 const root = fs.mkdtempSync(path.join(tmpdir(), "lab-cost-"));
 const labRoot = path.join(root, "lab");

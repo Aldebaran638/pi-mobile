@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { readIdeas } from "../server/ideas-store.mts";
+import { readIdeas } from "../server/ideas/ideas-store.mts";
 import { migrateIdeas } from "../tools/migrate-ideas.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "pm-migrate-ideas-"));

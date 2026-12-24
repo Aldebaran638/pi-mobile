@@ -63,7 +63,7 @@ const port = await new Promise((resolve) => {
 });
 const svc = spawn("bash", ["run.sh", "--supervise"], {
   cwd: workspace,
-  env: { HOME: home, PATH: process.env.PATH, PI_SOURCE: path.dirname(workspace),
+  env: { HOME: home, PATH: process.env.PATH,
     PI_MOBILE_WORKSPACE: scratch, PI_CODING_AGENT_DIR: agent,
     PI_MOBILE_HOST: "127.0.0.1", PI_MOBILE_PORT: String(port), PI_OFFLINE: "1" },
 });

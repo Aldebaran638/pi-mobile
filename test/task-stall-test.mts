@@ -1,6 +1,6 @@
 // Stall policy: keep going, ask the model to self-check once, then stop for the user.
 import assert from "node:assert/strict";
-import { progressTokens, stallLimitFrom, stallStep } from "../server/task-stall.mts";
+import { progressTokens, stallLimitFrom, stallStep } from "../server/tasks/task-stall.mts";
 
 assert.equal(stallStep(1, 3, false), "continue", "the default limit never wastes a self-check round");
 assert.equal(stallStep(2, 3, false), "continue");

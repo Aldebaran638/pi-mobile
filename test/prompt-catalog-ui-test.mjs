@@ -24,7 +24,7 @@ fs.writeFileSync(path.join(agent, "models.json"), JSON.stringify({ providers: { 
 } } }));
 fs.writeFileSync(path.join(agent, "settings.json"), JSON.stringify({ defaultProvider: "stub", defaultModel: "local" }));
 fs.writeFileSync(path.join(home, "settings.json"), "{}");
-const shots = path.join(os.homedir(), "workspace/pi/uploads/prompts");
+const shots = path.join(os.homedir(), "workspace/pi-mobile/uploads/prompts");
 fs.mkdirSync(shots, { recursive: true });
 
 const releases = path.join(os.homedir(), ".pi-mobile/releases");
@@ -39,7 +39,7 @@ const probe = http.createServer().listen(0, "127.0.0.1");
 await once(probe, "listening");
 const port = probe.address().port;
 await new Promise(resolve => probe.close(resolve));
-const worker = spawn(process.execPath, ["--import", "file:///home/aldebaran/workspace/pi/packages/coding-agent/src/experimental/source-resolver.ts", path.join(workspace, "server/server.mts")], {
+const worker = spawn(process.execPath, [path.join(workspace, "server/server.mts")], {
 	env: { HOME: home, PATH: process.env.PATH, PI_CODING_AGENT_DIR: agent, PI_MOBILE_PORT: String(port), PI_MOBILE_HOST: "127.0.0.1", PI_MOBILE_RELEASE_WEB: webDir, PI_MOBILE_WORKSPACE: workspace },
 });
 let log = "";

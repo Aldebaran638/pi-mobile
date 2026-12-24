@@ -1,9 +1,9 @@
 // The unified timeline puts the captured pre-send parts on their send step and diffs adjacent sends,
 // so a reader sees what changed between one request and the next instead of two copies of the request.
 import assert from "node:assert/strict";
-import { createTrace } from "../server/session-events.mts";
-import { createInspection } from "../server/request-inspect.mts";
-import { unifiedTimeline } from "../server/lab-trace-view.mts";
+import { createTrace } from "../server/sessions/session-events.mts";
+import { createInspection } from "../server/agent/request-inspect.mts";
+import { unifiedTimeline } from "../server/lab/lab-trace-view.mts";
 
 const scope = { environment: "host" as const, sessionFile: "/tmp/x.jsonl" };
 const trace = createTrace();

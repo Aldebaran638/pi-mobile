@@ -4,11 +4,11 @@ import fs from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { claimNextAttempt, createBatch, finishAttempt, readBatch, setAttemptPhase } from "../server/lab-batch.mts";
-import { labBatchAction, labBatchesState } from "../server/lab-batches-app.mts";
+import { claimNextAttempt, createBatch, finishAttempt, readBatch, setAttemptPhase } from "../server/lab/lab-batch.mts";
+import { labBatchAction, labBatchesState } from "../server/lab/lab-batches-app.mts";
 import { appResponse } from "../server/apps.mts";
-import { labStorageUsage } from "../server/lab-storage.mts";
-import { prepareStart } from "../server/lab-start.mts";
+import { labStorageUsage } from "../server/lab/lab-storage.mts";
+import { prepareStart } from "../server/lab/lab-start.mts";
 import { labSamples } from "../frontend/src/domain/labSamples.ts";
 
 const repo = path.resolve(import.meta.dirname, "..");

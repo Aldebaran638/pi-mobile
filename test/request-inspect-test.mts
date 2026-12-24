@@ -1,6 +1,6 @@
 // Verify snapshot scope, kind, retry identity, bounded retention and credential removal.
 import assert from "node:assert/strict";
-import { createInspection } from "../server/request-inspect.mts";
+import { createInspection } from "../server/agent/request-inspect.mts";
 
 const scope = { environment: "host" as const, sessionFile: "/s/a.jsonl" };
 const base = { ...scope, replyId: "r1", requestId: "q1", attempt: 1, part: "system" as const, source: "chat" as const };

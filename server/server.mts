@@ -1,5 +1,5 @@
 // pi mobile server — bridges a phone PWA to the local pi coding agent.
-// Runs the exact same pi source tree as the `pi` CLI (via tsx + monorepo tsconfig).
+// Compose platform services with the installed Agent SDK.
 import http from "node:http";
 import { appResponse } from "./apps.mts";
 import fs from "node:fs";
@@ -18,33 +18,33 @@ import {
 	DefaultResourceLoader,
 	type AgentSession,
 	type AgentSessionEvent,
-} from "@earendil-works/pi-coding-agent";
-import type { ImageContent, UserMessage } from "@earendil-works/pi-ai";
-import type { ThinkingLevel } from "@earendil-works/pi-ai";
-import { MobileCollaboration } from "./collaboration.mts";
-import { UsageRecorder } from "./ai-usage.mts";
-import { DELIVERY_ENTRY, messageText, recordDeliveries } from "./delivery-index.mts";
-import { DeliveryStore } from "./delivery-store.mts";
-import { interrupted } from "./terminal-link.mts";
-import { endpoint, owners, type Owner } from "./terminal-protocol.mts";
-import { Handoff } from "./handoff.mts";
-import { exportMarkdown } from "./task-export.mts";
-import { GenerationJournal, type Generation } from "./generation-journal.mts";
-import { MessageQueue, type QueueFile } from "./message-queue.mts";
-import { stopBlocksResume } from "./queue-resume.mts";
-import { readIdeas, saveIdeas, sessionCwd } from "./ideas-store.mts";
-import { SessionRegistry } from "./session-registry.mts";
-import { promptText, promptTexts, summarizationPrompts } from "./prompt-runtime.mts";
-import { configureModelNetwork } from "./model-network.mts";
-import { getThemePack, parseThemePackRequest, prepareThemePack } from "./theme-pack.mts";
-import { selectWebDirectory } from "./web-directory.mts";
-import { ShortcutStore } from "./shortcuts.mts";
-import { AliasStore } from "./directory-aliases.mts";
-import { CONTAINER_TITLE, ContainerChat, containerFileSize, containerHistory, containerNameOf, containerPath, readContainerFile } from "./container-chat.mts";
-import { ContainerTerminal } from "./container-terminal.mts";
-import { bindSkillFilter, disabledSkills } from "./skill-session.mts";
-import { historyPage } from "./history-page.mts";
-import { startOpenCodeAutoRefresh } from "./opencode-auto.mts";
+} from "./agent/pi.mts";
+import type { ImageContent, UserMessage } from "./agent/pi.mts";
+import type { ThinkingLevel } from "./agent/pi.mts";
+import { MobileCollaboration } from "./agent/collaboration.mts";
+import { UsageRecorder } from "./usage/ai-usage.mts";
+import { DELIVERY_ENTRY, messageText, recordDeliveries } from "./delivery/delivery-index.mts";
+import { DeliveryStore } from "./delivery/delivery-store.mts";
+import { interrupted } from "./terminal/terminal-link.mts";
+import { endpoint, owners, type Owner } from "./terminal/terminal-protocol.mts";
+import { Handoff } from "./sessions/handoff.mts";
+import { exportMarkdown } from "./tasks/task-export.mts";
+import { GenerationJournal, type Generation } from "./sessions/generation-journal.mts";
+import { MessageQueue, type QueueFile } from "./sessions/message-queue.mts";
+import { stopBlocksResume } from "./sessions/queue-resume.mts";
+import { readIdeas, saveIdeas, sessionCwd } from "./ideas/ideas-store.mts";
+import { SessionRegistry } from "./sessions/session-registry.mts";
+import { promptText, promptTexts, summarizationPrompts } from "./prompts/prompt-runtime.mts";
+import { configureModelNetwork } from "./network/model-network.mts";
+import { getThemePack, parseThemePackRequest, prepareThemePack } from "./platform/theme-pack.mts";
+import { selectWebDirectory } from "./platform/web-directory.mts";
+import { ShortcutStore } from "./platform/shortcuts.mts";
+import { AliasStore } from "./platform/directory-aliases.mts";
+import { CONTAINER_TITLE, ContainerChat, containerFileSize, containerHistory, containerNameOf, containerPath, readContainerFile } from "./containers/container-chat.mts";
+import { ContainerTerminal } from "./containers/container-terminal.mts";
+import { bindSkillFilter, disabledSkills } from "./skills/skill-session.mts";
+import { historyPage } from "./sessions/history-page.mts";
+import { startOpenCodeAutoRefresh } from "./usage/opencode-auto.mts";
 
 configureModelNetwork();
 
@@ -634,7 +634,7 @@ function buildHistory(manager = sm) {
 						parts,
 						model: m.model,
 						provider: m.provider,
-						usage: m.usage,
+						...(m.usage !== undefined && m.usage !== null ? { usage: m.usage } : {}),
 						stopReason: m.stopReason,
 						errorMessage: m.errorMessage,
 						timestamp: ts,
@@ -809,7 +809,35 @@ async function openSession(targetCwd: string, sessionFile?: string, mode: "view"
 	handoff.track(result.session, signal => {
 		if (eligibleForRecovery(entry)) generations.begin(entry.session, signal);
 	});
+	// message_end 先于 pi 的 appendMessage 到达订阅者；等同一任务落盘后再补 historyId 广播，
+	// 期间其余会话事件按原顺序排队，避免工具/重试事件跑到 message_end 前面。
+	let pendingEvents: Array<{ event: AgentSessionEvent; assistantMessage?: unknown }> | undefined;
+	const flushPendingEvents = () => {
+		const queued = pendingEvents ?? [];
+		pendingEvents = undefined;
+		for (const item of queued) {
+			const row = item.assistantMessage
+				? entry.session.sessionManager.getBranch().findLast(entryRow => entryRow.type === "message" && entryRow.message === item.assistantMessage)
+				: undefined;
+			broadcast({
+				type: "event", sessionFile: key,
+				event: row ? { ...item.event, historyId: row.id } : item.event,
+			});
+		}
+	};
+	const forwardSessionEvent = (ev: AgentSessionEvent, assistantMessage?: unknown) => {
+		if (pendingEvents) {
+			pendingEvents.push({ event: ev, ...(assistantMessage ? { assistantMessage } : {}) });
+			return;
+		}
+		broadcast({ type: "event", sessionFile: key, event: ev });
+	};
 	const unsubscribeSession = result.session.subscribe(async (event: AgentSessionEvent) => {
+		const assistantEnded = event.type === "message_end" && event.message.role === "assistant" ? event.message : undefined;
+		if (assistantEnded && !pendingEvents) {
+			pendingEvents = [];
+			queueMicrotask(flushPendingEvents);
+		}
 		generations.observe(entry.session, event);
 		entry.lastActive = Date.now(); // P5: 任何事件都算活动, 推迟回收
 		// 交互协作: 每个事件都喂给编排器(后台会话也喂, 它的 onSettled/onUserInput
@@ -912,13 +940,13 @@ async function openSession(targetCwd: string, sessionFile?: string, mode: "view"
 		}
 		if (event.type === "queue_update") {
 			queue.observe(event);
-			broadcast({type:"event",sessionFile:key,event:{type:"queue_update",...queue.snapshot()}});
+			forwardSessionEvent({ type: "queue_update", ...queue.snapshot() } as AgentSessionEvent);
 			broadcastStatus(key);
 			return;
 		}
 		// 事件全量广播但带 sessionFile 标签; 客户端按自己在哪个会话过滤。
 		// (不依赖服务端 viewedKey 簿记 —— 重连/刷新后 viewedKey 未建立会导致冻结)
-		broadcast({ type: "event", sessionFile: key, event });
+		forwardSessionEvent(event, assistantEnded);
 		// context usage changes when a turn ends or after compaction — push fresh state.
 		// Must be agent_settled (not agent_end): pi clears its run-active flag only in
 		// _emitAgentSettled, so a state() snapshot on agent_end still reports streaming:true

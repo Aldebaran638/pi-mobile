@@ -57,7 +57,7 @@ async function migrate() {
 	const token = fs.readFileSync(path.join(home,".pi-mobile/token"), "utf8").trim();
 	if (!token) throw new Error("未找到原访问令牌。");
 	const get = (route) => fetch(base + route, {headers:{Authorization:`Bearer ${token}`},redirect:"error", signal:AbortSignal.timeout(15000)});
-	const store = releaseStore(home,workspace,path.dirname(workspace),"4781");
+	const store = releaseStore(home,workspace,"runtime-v1","4781");
 	const [fallback] = releaseIds(store);
 	if (!fallback || !fs.existsSync(path.join(store,fallback,"mobile/frontend/dist/app.js"))) throw new Error("缺少首次回退快照。");
 	if (owner()) checkLegacy(pid);
@@ -92,7 +92,7 @@ async function migrate() {
 			const response = await get("/api/state");
 			if (!response.ok || typeof (await response.json()).open !== "boolean") continue;
 			const app = await get("/app.js");
-			if (app.ok && (await app.text()).includes("确认执行")) {
+			if (app.ok && (await app.text()).includes("确认开始")) {
 				console.log("4781 已就绪。请刷新手机页面，打开原会话的任务清单。4780 未改动。");
 				return;
 			}

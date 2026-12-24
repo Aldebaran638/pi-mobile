@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { DefaultResourceLoader } from "@earendil-works/pi-coding-agent";
-import { listSessionSkills } from "../server/session-skills.mts";
+import { DefaultResourceLoader } from "../server/agent/pi.mts";
+import { listSessionSkills } from "../server/skills/session-skills.mts";
 
 const skill = (name: string, scope: string, source: string, path: string, hidden = false) => ({
 	name,

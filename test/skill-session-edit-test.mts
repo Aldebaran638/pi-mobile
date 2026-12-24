@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { editSkillBody, trashSkillAt } from "../server/skill-session-edit.mts";
-import { listSkillHistory, listTrash, skillRoots } from "../server/skill-store.mts";
+import { editSkillBody, trashSkillAt } from "../server/skills/skill-session-edit.mts";
+import { listSkillHistory, listTrash, skillRoots } from "../server/skills/skill-store.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "skill-edit-"));
 const cwd = path.join(root, "project");

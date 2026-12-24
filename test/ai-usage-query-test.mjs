@@ -5,7 +5,7 @@ import path from "node:path";
 import os from "node:os";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "pi-mobile-usageq-"));
 const file = path.join(tmp, "records.jsonl");
-const { aiUsageQuery } = await import("../server/ai-usage-query.mts");
+const { aiUsageQuery } = await import("../server/usage/ai-usage-query.mts");
 
 const day = (d) => Date.parse(d);
 const lines = [

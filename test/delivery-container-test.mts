@@ -4,9 +4,9 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { collectDeliveries, readDelivery } from "../server/attachments.mts";
-import { DeliveryStore } from "../server/delivery-store.mts";
-import { create, remove, start } from "../server/containers.mts";
+import { collectDeliveries, readDelivery } from "../server/delivery/attachments.mts";
+import { DeliveryStore } from "../server/delivery/delivery-store.mts";
+import { create, remove, start } from "../server/containers/containers.mts";
 
 const suffix = Math.random().toString(36).slice(2, 8);
 const name = `test-deliv-${suffix}`;

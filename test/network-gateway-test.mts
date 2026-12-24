@@ -6,8 +6,8 @@ import { once } from "node:events";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { NetworkGateway, parseClientHelloSni } from "../server/network-gateway.mts";
-import { NetworkRules, type RuleSet } from "../server/network-rules.mts";
+import { NetworkGateway, parseClientHelloSni } from "../server/network/network-gateway.mts";
+import { NetworkRules, type RuleSet } from "../server/network/network-rules.mts";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-gateway-"));
 const ruleFile = path.join(dir, "rules.json");

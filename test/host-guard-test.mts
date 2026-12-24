@@ -1,6 +1,6 @@
 // The host self-destruction guard, judged by target rather than by words in the command line.
 import assert from "node:assert/strict";
-import { targetsHost, type HostTargets } from "../server/host-guard.mts";
+import { targetsHost, type HostTargets } from "../server/platform/host-guard.mts";
 
 const targets: HostTargets = { pids: [1111, 2222], ports: [4780, 4781] };
 const blocked = [

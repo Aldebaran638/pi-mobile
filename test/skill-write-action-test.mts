@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
-import { MobileCollaboration, skillDraftAction, skillWriteAction } from "../server/collaboration.mts";
-import { Handoff } from "../server/handoff.mts";
-import { skillRoots, listSkillHistory } from "../server/skill-store.mts";
+import { createAgentSession, SessionManager } from "../server/agent/pi.mts";
+import { MobileCollaboration, skillDraftAction, skillWriteAction } from "../server/agent/collaboration.mts";
+import { Handoff } from "../server/sessions/handoff.mts";
+import { skillRoots, listSkillHistory } from "../server/skills/skill-store.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "mobile-skill-write-"));
 process.env.PI_OFFLINE = "1";

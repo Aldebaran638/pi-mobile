@@ -5,12 +5,12 @@ import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
+import { createAgentSession, SessionManager } from "../server/agent/pi.mts";
 import { createHash, randomUUID } from "node:crypto";
-import { wireRequestInspection, sessionInspection } from "../server/request-wiring.mts";
+import { wireRequestInspection, sessionInspection } from "../server/agent/request-wiring.mts";
 import { appResponse } from "../server/apps.mts";
-import { createTrace } from "../server/session-events.mts";
-import { privateIdeas } from "../server/private-ideas.mts";
+import { createTrace } from "../server/sessions/session-events.mts";
+import { privateIdeas } from "../server/ideas/private-ideas.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "request-wire-"));
 process.env.PI_OFFLINE = "1";

@@ -5,19 +5,18 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 
 const workspace = path.dirname(import.meta.dirname);
-const core = path.resolve(process.env.PI_SOURCE || path.dirname(workspace));
 const home = os.homedir();
 const service = path.join(home, ".config/systemd/user/pi-mobile.service");
 const directory = path.join(home, ".local/share/pi-mobile/guardian");
 const node = path.dirname(process.execPath);
-for (const value of [home, node, workspace, core]) {
+for (const value of [home, node, workspace]) {
 	if (!/^\/[\w./-]+$/.test(value)) throw new Error("Use absolute Linux paths without spaces or unit specifiers");
 }
 if (process.argv.length !== 2) throw new Error("Usage: node tools/prepare-service.mjs");
 if (fs.existsSync(service) || fs.existsSync(directory))
 	throw new Error("Existing guardian or service found. Nothing changed.");
 for (const file of [
-	path.join(core, "packages/coding-agent/src/experimental/source-resolver.ts"),
+	path.join(workspace, "node_modules/@local/pi-runtime/index.js"),
 	path.join(workspace, "server/server.mts"),
 ])
 	fs.accessSync(file, fs.constants.R_OK);
@@ -37,7 +36,6 @@ StartLimitBurst=3
 Type=simple
 WorkingDirectory=${directory}
 Environment=PATH=${node}:/usr/local/bin:/usr/bin:/bin
-Environment=PI_SOURCE=${core}
 Environment=PI_MOBILE_WORKSPACE=${workspace}
 Environment=PI_MOBILE_PORT=4781
 ExecStart=/bin/bash ${directory}/run.sh --supervise

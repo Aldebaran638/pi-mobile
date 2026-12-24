@@ -25,14 +25,14 @@ fs.writeFileSync(path.join(home, "settings.json"), "{}");
 const webDir = [path.join(workspace, "frontend", "dist.next"), path.join(workspace, "frontend", "dist")]
 	.find(dir => fs.existsSync(path.join(dir, "app.js")));
 assert.ok(webDir, "a built frontend is required: run npm --prefix frontend run build first");
-const shots = path.join(os.homedir(), "workspace/pi/uploads/network");
+const shots = path.join(os.homedir(), "workspace/pi-mobile/uploads/network");
 fs.mkdirSync(shots, { recursive: true });
 
 const probe = http.createServer().listen(0, "127.0.0.1");
 await once(probe, "listening");
 const port = probe.address().port;
 await new Promise(resolve => probe.close(resolve));
-const worker = spawn(process.execPath, ["--import", "file:///home/aldebaran/workspace/pi/packages/coding-agent/src/experimental/source-resolver.ts", path.join(workspace, "server/server.mts")], {
+const worker = spawn(process.execPath, [path.join(workspace, "server/server.mts")], {
 	env: { HOME: home, PATH: process.env.PATH, PI_CODING_AGENT_DIR: agent, PI_MOBILE_PORT: String(port), PI_MOBILE_HOST: "127.0.0.1", PI_MOBILE_RELEASE_WEB: webDir, PI_MOBILE_WORKSPACE: workspace },
 });
 let log = "";

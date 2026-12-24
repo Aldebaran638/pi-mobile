@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ideasFile, readIdeas, saveIdeas } from "../server/ideas-store.mts";
+import { ideasFile, readIdeas, saveIdeas } from "../server/ideas/ideas-store.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "pm-ideas-store-"));
 const projectA = path.join(root, "a");

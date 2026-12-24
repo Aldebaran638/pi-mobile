@@ -1,6 +1,6 @@
 // A submitted plan that was never approved stays pending, and says so after a restart.
 import assert from "node:assert/strict";
-import { awaitingPlan, planRestoreNotice } from "../server/collaboration.mts";
+import { awaitingPlan, planRestoreNotice } from "../server/agent/collaboration.mts";
 
 const state = (data: unknown) => ({ type: "custom", customType: "collaboration-plan-state", data });
 const approved = (planId: string) => ({ type: "custom_message", customType: "approved-plan", details: { planId } });

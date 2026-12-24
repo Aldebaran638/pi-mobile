@@ -48,7 +48,7 @@ const probe = http.createServer().listen(0, "127.0.0.1");
 await once(probe, "listening");
 const port = probe.address().port;
 await new Promise(resolve => probe.close(resolve));
-const worker = spawn(process.execPath, ["--import", "file:///home/aldebaran/workspace/pi/packages/coding-agent/src/experimental/source-resolver.ts", path.join(workspace, "server/server.mts")], {
+const worker = spawn(process.execPath, [path.join(workspace, "server/server.mts")], {
 	env: { HOME: home, PATH: process.env.PATH, PI_CODING_AGENT_DIR: agent, PI_MOBILE_PORT: String(port), PI_MOBILE_HOST: "127.0.0.1", PI_MOBILE_RELEASE_WEB: path.join(frontend, "dist"), PI_MOBILE_WORKSPACE: workspace },
 });
 let log = "";
@@ -75,7 +75,7 @@ try {
 			assert.ok(overflow <= 1, `${label} ${hash}: 横向溢出 ${overflow}px`);
 		}
 		assert.deepEqual(errors, [], `${label}: 控制台有错误`);
-		await page.screenshot({ path: path.join(os.homedir(), "workspace/pi/uploads/motion-audit", `${label}.png`) });
+		await page.screenshot({ path: path.join(os.homedir(), "workspace/pi-mobile/uploads/motion-audit", `${label}.png`) });
 		await page.close();
 	}
 	console.log("motion-audit: 静态检查 0 error，五档无溢出、无控制台错误");

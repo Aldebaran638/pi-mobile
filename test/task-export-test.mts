@@ -1,6 +1,6 @@
 // The Markdown export keeps parents before children and never loses a row.
 import assert from "node:assert/strict";
-import { exportMarkdown } from "../server/task-export.mts";
+import { exportMarkdown } from "../server/tasks/task-export.mts";
 
 const row = (id: string, text: string, status: string, extra = {}) => ({ id, group: "G", text, status, ...extra });
 

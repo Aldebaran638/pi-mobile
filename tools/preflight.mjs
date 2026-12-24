@@ -9,7 +9,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { releaseStore } from "../server/release-store.mjs";
 
 const workspace = path.dirname(import.meta.dirname);
-const core = path.resolve(process.env.PI_SOURCE || path.dirname(workspace));
+const core = "runtime-v1";
 
 // The caller may retain only the tested release, never the mock agent or authentication state.
 export async function preflight(retain) {
@@ -25,7 +25,6 @@ export async function preflight(retain) {
 				PI_MOBILE_HOST: "127.0.0.1",
 				PI_MOBILE_PORT: "0",
 				PI_CODING_AGENT_DIR: agent,
-				PI_SOURCE: core,
 				PI_OFFLINE: "1",
 			},
 		});
@@ -45,7 +44,7 @@ export async function preflight(retain) {
 			assert.equal((await request("/api/state")).status, 401);
 			assert.equal((await request("/api/state", { Authorization: `Bearer ${token}` })).status, 200);
 			const app = await (await request("/app.js")).text();
-			assert.ok(app.includes("任务清单") && app.includes("确认执行"));
+			assert.ok(app.includes("任务清单") && app.includes("确认开始"));
 		} finally {
 			if (child.exitCode === null && !child.signalCode) {
 				child.kill();

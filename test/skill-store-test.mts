@@ -15,7 +15,7 @@ import {
 	skillRoots,
 	trashSkill,
 	writeSkill,
-} from "../server/skill-store.mts";
+} from "../server/skills/skill-store.mts";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "pm-skill-"));
 const agent = path.join(scratch, "agent");

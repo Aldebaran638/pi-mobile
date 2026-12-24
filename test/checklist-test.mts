@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
-import { taskDraftAction } from "../server/plan-draft.mts";
-import { Checklist } from "../server/checklist.mts";
-import { applyStatus, applyStatusBatch, type Requirements } from "../server/task-edit.mts";
+import { createAgentSession, SessionManager } from "../server/agent/pi.mts";
+import { taskDraftAction } from "../server/agent/plan-draft.mts";
+import { Checklist } from "../server/tasks/checklist.mts";
+import { applyStatus, applyStatusBatch, type Requirements } from "../server/tasks/task-edit.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-checklist-"));
 const agentDir = path.join(root, "agent");

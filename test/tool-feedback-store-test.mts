@@ -6,7 +6,7 @@ import path from "node:path";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pm-tool-feedback-"));
 process.env.PI_MOBILE_FEEDBACK_DIR = path.join(dir, "tool-feedback");
-const store = await import("../server/tool-feedback-store.mts");
+const store = await import("../server/agent/tool-feedback-store.mts");
 const { readToolFeedback, submitToolFeedback, setToolFeedbackStatus, deleteToolFeedback, setToolFeedbackEnabled, feedbackFile, feedbackSettingsFile } = store;
 
 // 缺文件：空池，开关默认关闭。

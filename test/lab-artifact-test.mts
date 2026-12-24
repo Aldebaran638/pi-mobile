@@ -3,10 +3,10 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { extractTrialArtifacts, readArtifactBlob } from "../server/lab-artifact.mts";
-import { destroyLabEnv } from "../server/lab-env.mts";
-import { startTrial, type TrialRecord } from "../server/lab-run.mts";
-import { prepareStart, verifyStart } from "../server/lab-start.mts";
+import { extractTrialArtifacts, readArtifactBlob } from "../server/lab/lab-artifact.mts";
+import { destroyLabEnv } from "../server/lab/lab-env.mts";
+import { startTrial, type TrialRecord } from "../server/lab/lab-run.mts";
+import { prepareStart, verifyStart } from "../server/lab/lab-start.mts";
 import { labSamples } from "../frontend/src/domain/labSamples.ts";
 
 const repo = path.resolve(import.meta.dirname, "..");

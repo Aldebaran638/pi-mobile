@@ -14,10 +14,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import WebSocket from "/home/aldebaran/workspace/pi/pi-mobile/node_modules/ws/index.js";
+import WebSocket from "ws";
 
-const repo = "/home/aldebaran/workspace/pi";
-const mobile = path.join(repo, "pi-mobile");
+const mobile = path.resolve(import.meta.dirname, "..");
 const CONTAINER_SESSION_FILE = "container:pi-mobile-dev";
 const port = 4797;
 
@@ -43,7 +42,7 @@ fs.writeFileSync(path.join(agent, "settings.json"), JSON.stringify({ defaultProv
 
 const server = spawn("bash", ["run.sh"], {
 	cwd: mobile,
-	env: { ...process.env, HOME: home, PI_STABLE: repo, PI_MOBILE_PORT: String(port), PI_MOBILE_WEB: "react", PI_CODING_AGENT_DIR: agent },
+	env: { ...process.env, HOME: home, PI_MOBILE_PORT: String(port), PI_MOBILE_WEB: "react", PI_CODING_AGENT_DIR: agent },
 	stdio: ["ignore", "pipe", "pipe"],
 });
 server.stderr.on("data", (d) => process.stderr.write(`[srv-err] ${d}`));

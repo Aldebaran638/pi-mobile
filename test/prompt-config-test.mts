@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { chatGuidance, planPrompt } from "../server/plan-draft.mts";
-import { PROMPT_SETTINGS, listPromptSettings, promptSettingText, renderPromptTemplate, templateVariables } from "../server/prompt-config.mts";
+import { chatGuidance, planPrompt } from "../server/agent/plan-draft.mts";
+import { PROMPT_SETTINGS, listPromptSettings, promptSettingText, renderPromptTemplate, templateVariables } from "../server/prompts/prompt-config.mts";
 import {
 	CHAT_GUIDANCE,
 	PLAN_MODE_RULE,
@@ -17,7 +17,7 @@ import {
 	TASK_VERIFY,
 	resumeTailNotice,
 	resumeUpdateFailed,
-} from "../server/prompt-defaults.mts";
+} from "../server/prompts/prompt-defaults.mts";
 
 // --- one setting per text, no duplicates --------------------------------------------------------------
 const ids = PROMPT_SETTINGS.map((setting) => setting.id);
@@ -45,7 +45,7 @@ assert.equal(promptSettingText("task-mode-off"), TASK_MODE_OFF);
 assert.equal(promptSettingText("resume-after-crash"), RESUME_AFTER_CRASH);
 
 // The task prompt pieces must come from the defaults, not from text pasted back into the module.
-const checklist = fs.readFileSync(path.join(import.meta.dirname, "..", "server", "checklist.mts"), "utf8");
+const checklist = fs.readFileSync(path.join(import.meta.dirname, "..", "server", "tasks", "checklist.mts"), "utf8");
 for (const [name, value] of [
 	["TASK_ASK_GOAL", TASK_ASK_GOAL],
 	["TASK_STEPS", TASK_STEPS],

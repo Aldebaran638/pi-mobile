@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { SessionRegistry } from "../server/session-registry.mts";
+import { SessionRegistry } from "../server/sessions/session-registry.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-registry-"));
 const fake = (file: string, cwd = "/work") => ({

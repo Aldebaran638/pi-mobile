@@ -4,8 +4,8 @@ import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { appResponse } from "../server/apps.mts";
-import { createBatch, readBatch } from "../server/lab-batch.mts";
-import { buildLabReport, ReportError } from "../server/lab-report.mts";
+import { createBatch, readBatch } from "../server/lab/lab-batch.mts";
+import { buildLabReport, ReportError } from "../server/lab/lab-report.mts";
 
 const root = fs.mkdtempSync(path.join(tmpdir(), "lab-report-"));
 const labRoot = path.join(root, "lab");

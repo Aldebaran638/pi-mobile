@@ -3,10 +3,10 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { create, remove, start as startContainer } from "../server/containers.mts";
-import { configureLabAgent, createLabEnv, destroyLabEnv, type LabEnv } from "../server/lab-env.mts";
-import { assertLabSkillEvidence, assertLabSkillReady, compareLabCaptures, labSkillCommand, summarizeLabRequest } from "../server/lab-skill.mts";
-import { prepareStart } from "../server/lab-start.mts";
+import { create, remove, start as startContainer } from "../server/containers/containers.mts";
+import { configureLabAgent, createLabEnv, destroyLabEnv, type LabEnv } from "../server/lab/lab-env.mts";
+import { assertLabSkillEvidence, assertLabSkillReady, compareLabCaptures, labSkillCommand, summarizeLabRequest } from "../server/lab/lab-skill.mts";
+import { prepareStart } from "../server/lab/lab-start.mts";
 import { labSamples } from "../frontend/src/domain/labSamples.ts";
 
 const repo = path.resolve(import.meta.dirname, "..");

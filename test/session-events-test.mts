@@ -1,6 +1,6 @@
 // The trace around a turn: boundaries, who acted, what they did, redacted values, and a bounded size.
 import assert from "node:assert/strict";
-import { createTrace, redact } from "../server/session-events.mts";
+import { createTrace, redact } from "../server/sessions/session-events.mts";
 
 const trace = createTrace(5);
 

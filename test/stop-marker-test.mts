@@ -1,6 +1,6 @@
 // Queue auto-resume must stop at anything the user stopped after the last queued message.
 import assert from "node:assert/strict";
-import { stopBlocksResume } from "../server/queue-resume.mts";
+import { stopBlocksResume } from "../server/sessions/queue-resume.mts";
 
 assert.equal(stopBlocksResume(undefined, 0), false, "no recorded stop means no block");
 assert.equal(stopBlocksResume("soon", 0), false, "a damaged marker must not block forever");

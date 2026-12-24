@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { listPromptSources } from "../server/prompt-sources.mts";
+import { listPromptSources } from "../server/prompts/prompt-sources.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-prompt-sources-"));
 const cwd = path.join(root, "project");

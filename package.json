@@ -3,16 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Phone app (PWA) for controlling pi coding agent over WSL",
+  "description": "Multi-container Agent platform with a mobile web client",
   "scripts": {
     "start": "bash run.sh",
     "test": "bash run-test.sh",
     "check:frontend:react": "npm --prefix frontend run architecture",
     "build:frontend": "npm --prefix frontend run build",
     "dev:frontend": "npm --prefix frontend run dev",
-    "icons": "node tools/make-icons.mjs"
+    "icons": "node tools/make-icons.mjs",
+    "check:architecture": "node test/architecture.mjs"
   },
   "dependencies": {
+    "@local/pi-runtime": "file:vendor/local-pi-runtime-1.0.1.tgz",
     "typebox": "1.4.7",
     "ws": "8.23.0"
   }

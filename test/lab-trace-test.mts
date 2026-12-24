@@ -6,10 +6,10 @@ import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
-import { createTrace } from "../server/session-events.mts";
-import { wireTrace } from "../server/trace-wiring.mts";
-import { wireRequestInspection } from "../server/request-wiring.mts";
+import { createAgentSession, SessionManager } from "../server/agent/pi.mts";
+import { createTrace } from "../server/sessions/session-events.mts";
+import { wireTrace } from "../server/agent/trace-wiring.mts";
+import { wireRequestInspection } from "../server/agent/request-wiring.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "lab-trace-"));
 process.env.PI_OFFLINE = "1";

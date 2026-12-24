@@ -5,7 +5,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { once } from "node:events";
-import { readQuotaView, refreshOpenCodeQuota, recordCockpitSnapshot, beginCockpitRefresh, finishCockpitRefresh } from "../server/quota-observe.mts";
+import { readQuotaView, refreshOpenCodeQuota, recordCockpitSnapshot, beginCockpitRefresh, finishCockpitRefresh } from "../server/usage/quota-observe.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "pm-quota-"));
 const quotaFile = path.join(root, "observations.json");

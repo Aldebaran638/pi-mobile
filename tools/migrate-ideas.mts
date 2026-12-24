@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { readIdeas, saveIdeas, type IdeaItem } from "../server/ideas-store.mts";
+import { readIdeas, saveIdeas, type IdeaItem } from "../server/ideas/ideas-store.mts";
 
 export interface MigrateOptions {
 	/** Where pi keeps *.jsonl session files. */

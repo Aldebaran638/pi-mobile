@@ -13,7 +13,7 @@ import {
 	parseTarget,
 	validate,
 	type RuleSet,
-} from "../server/network-rules.mts";
+} from "../server/network/network-rules.mts";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-network-rules-"));
 const file = path.join(dir, "rules.json");

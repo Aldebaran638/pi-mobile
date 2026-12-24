@@ -24,7 +24,7 @@ const agent = path.join(tmp, "agent");
 const home = path.join(tmp, "home");
 const cwd = path.join(tmp, "workspace");
 const token = "isolated-question-fixture";
-const shots = path.join(os.homedir(), "workspace/pi/uploads/question-ask");
+const shots = path.join(os.homedir(), "workspace/pi-mobile/uploads/question-ask");
 mkdirSync(shots, { recursive: true });
 
 const questions = {
@@ -122,7 +122,6 @@ try {
 		env: {
 			HOME: home,
 			PATH: process.env.PATH,
-			PI_SOURCE: path.dirname(path.resolve(import.meta.dirname, "..")),
 			PI_MOBILE_WORKSPACE: path.resolve(import.meta.dirname, ".."),
 			PI_CODING_AGENT_DIR: agent,
 			PI_MOBILE_NO_AUTH: "0",

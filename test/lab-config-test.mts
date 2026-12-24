@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {labSettings} from "../server/lab-config.mts";
+import {labSettings} from "../server/lab/lab-config.mts";
 import {initialConfig} from "../frontend/src/domain/labSamples.ts";
 
 const root=mkdtempSync(join(tmpdir(),"lab-editor-"));

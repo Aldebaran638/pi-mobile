@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { DefaultResourceLoader, SessionManager } from "@earendil-works/pi-coding-agent";
-import { setSkillEnabled, skillRoots } from "../server/skill-store.mts";
-import { bindSkillFilter, disabledSkills, setDisabledSkills } from "../server/skill-session.mts";
+import { DefaultResourceLoader, SessionManager } from "../server/agent/pi.mts";
+import { setSkillEnabled, skillRoots } from "../server/skills/skill-store.mts";
+import { bindSkillFilter, disabledSkills, setDisabledSkills } from "../server/skills/skill-session.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "pm-disable-kinds-"));
 const agent = path.join(root, "agent");

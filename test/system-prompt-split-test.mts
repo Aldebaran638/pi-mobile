@@ -1,6 +1,6 @@
 // Split a system prompt into its source blocks using Pi's own XML section tags.
 import assert from "node:assert/strict";
-import { splitSystemPrompt } from "../server/system-prompt-split.mts";
+import { splitSystemPrompt } from "../server/prompts/system-prompt-split.mts";
 
 // A realistic assembly: preamble, Pi sections, a project file, skills, cwd, and a nested task board inside the addendum.
 const prompt = [

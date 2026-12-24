@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { recordDeliveries, messageText, type DeliveryIndexData } from "../server/delivery-index.mts";
+import { recordDeliveries, messageText, type DeliveryIndexData } from "../server/delivery/delivery-index.mts";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-delivery-index-"));
 const readLocal = async (absolutePath: string) => {

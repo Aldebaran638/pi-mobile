@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { collectDeliveries, deliverySummary, readDelivery } from "../server/attachments.mts";
+import { collectDeliveries, deliverySummary, readDelivery } from "../server/delivery/attachments.mts";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-attachments-"));
 const readLocal = async (absolutePath: string) => {

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { promptSettingText } from "../server/prompt-config.mts";
-import { layerPaths, readLayers, resolveAll, resolveSetting, writeLayer } from "../server/prompt-layers.mts";
+import { promptSettingText } from "../server/prompts/prompt-config.mts";
+import { layerPaths, readLayers, resolveAll, resolveSetting, writeLayer } from "../server/prompts/prompt-layers.mts";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "pm-layers-"));
 const agent = path.join(scratch, "agent");

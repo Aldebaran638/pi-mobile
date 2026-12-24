@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import http from "node:http";
 import net from "node:net";
-import { configureModelNetwork } from "../server/model-network.mts";
+import { configureModelNetwork } from "../server/network/model-network.mts";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "pi-model-network-"));
 const originalEnv = { ...process.env };

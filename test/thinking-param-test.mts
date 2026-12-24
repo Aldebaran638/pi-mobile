@@ -11,8 +11,8 @@ import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
-import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
+import { createAgentSession, SessionManager } from "../server/agent/pi.mts";
+import { getSupportedThinkingLevels } from "../server/agent/pi.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "thinking-param-"));
 process.env.PI_OFFLINE = "1";

@@ -14,7 +14,7 @@ import {
 	resolveWorkspace,
 	start,
 	stop,
-} from "../server/containers.mts";
+} from "../server/containers/containers.mts";
 
 const suffix = Math.random().toString(36).slice(2, 8);
 const names = {

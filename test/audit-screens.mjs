@@ -17,7 +17,7 @@ const home = path.join(scratch, "home");
 const agent = path.join(scratch, "agent");
 const cwd = path.join(scratch, "work");
 for (const dir of [home, agent, cwd]) fs.mkdirSync(dir, { recursive: true });
-const shots = path.join(os.homedir(), "workspace/pi/uploads/audit");
+const shots = path.join(os.homedir(), "workspace/pi-mobile/uploads/audit");
 fs.mkdirSync(shots, { recursive: true });
 fs.writeFileSync(path.join(agent, "models.json"), JSON.stringify({ providers: { stub: {
 	baseUrl: "http://127.0.0.1:1/v1", api: "openai-completions", apiKey: "stub", models: [{ id: "local" }],
@@ -28,7 +28,7 @@ const probe = http.createServer().listen(0, "127.0.0.1");
 await once(probe, "listening");
 const port = probe.address().port;
 await new Promise(resolve => probe.close(resolve));
-const worker = spawn(process.execPath, ["--import", "file:///home/aldebaran/workspace/pi/packages/coding-agent/src/experimental/source-resolver.ts", path.join(workspace, "server/server.mts")], {
+const worker = spawn(process.execPath, [path.join(workspace, "server/server.mts")], {
 	env: { HOME: home, PATH: process.env.PATH, PI_CODING_AGENT_DIR: agent, PI_MOBILE_PORT: String(port), PI_MOBILE_HOST: "127.0.0.1", PI_MOBILE_RELEASE_WEB: path.join(workspace, "frontend", "dist"), PI_MOBILE_WORKSPACE: workspace },
 });
 let log = "";

@@ -12,7 +12,7 @@ const HOME = fs.mkdtempSync(path.join(os.tmpdir(), "pm-contterm-"));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const server = spawn("bash", ["run.sh"], {
-  env: { ...process.env, HOME, PI_MOBILE_PORT: String(PORT), PI_STABLE: "/home/aldebaran/workspace/pi" },
+  env: { ...process.env, HOME, PI_MOBILE_PORT: String(PORT) },
   stdio: ["ignore", "pipe", "pipe"],
 });
 server.stdout.on("data", () => {});

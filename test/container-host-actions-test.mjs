@@ -1,6 +1,6 @@
 // U751236 acceptance #4 — the container session must NOT be able to run the two host-management
 // actions mobile.restart / mobile.validate. They are tool_use ACTIONS registered only in the host
-// collaboration layer (server/collaboration.mts); the container's Pi is vanilla + the Mobile
+// collaboration layer (server/agent/collaboration.mts); the container's Pi is vanilla + the Mobile
 // container extensions, which register plan/question_ask/task_board only, and never run the host
 // collaboration layer. So neither name is a tool the container can call.
 //
@@ -18,10 +18,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import WebSocket from "/home/aldebaran/workspace/pi/pi-mobile/node_modules/ws/index.js";
+import WebSocket from "ws";
 
-const repo = "/home/aldebaran/workspace/pi";
-const mobile = path.join(repo, "pi-mobile");
+const mobile = path.resolve(import.meta.dirname, "..");
 const CONTAINER = "pi-mobile-dev";
 const CONTAINER_SESSION_FILE = `container:${CONTAINER}`;
 const port = 4798;
@@ -40,8 +39,8 @@ const running = containerRunning();
 // 1. Structural proof (deterministic, no model needed).
 // ---------------------------------------------------------------------------
 // Pi built-in tools (the only tools a vanilla Pi session starts with).
-const toolsIndex = fs.readFileSync(path.join(repo, "packages/coding-agent/src/core/tools/index.ts"), "utf8");
-const builtins = [...toolsIndex.matchAll(/^\t"([a-z_]+)",$/gm)].map((m) => m[1]);
+import { allToolNames } from "../server/agent/pi.mts";
+const builtins = [...allToolNames];
 // The container extensions register exactly these tools.
 const extDir = path.join(mobile, "containers/dev/pi-config/extensions");
 const extTools = [];
@@ -51,7 +50,7 @@ for (const file of fs.readdirSync(extDir)) {
 	for (const m of src.matchAll(/pi\.registerTool\(\{[^}]*?name:\s*"([a-z_]+)"/gs)) extTools.push(m[1]);
 }
 // The host collaboration layer is where the two host actions live.
-const collab = fs.readFileSync(path.join(mobile, "server/collaboration.mts"), "utf8");
+const collab = fs.readFileSync(path.join(mobile, "server/agent/collaboration.mts"), "utf8");
 
 const containerToolSet = new Set([...builtins, ...extTools]);
 for (const name of FORBIDDEN) {
@@ -83,7 +82,7 @@ execFileSync("docker", ["exec", CONTAINER, "sh", "-c", "rm -f /home/node/.pi/age
 
 const server = spawn("bash", ["run.sh"], {
 	cwd: mobile,
-	env: { ...process.env, HOME: home, PI_STABLE: repo, PI_MOBILE_PORT: String(port), PI_MOBILE_WEB: "react", PI_CODING_AGENT_DIR: agent },
+	env: { ...process.env, HOME: home, PI_MOBILE_PORT: String(port), PI_MOBILE_WEB: "react", PI_CODING_AGENT_DIR: agent },
 	stdio: ["ignore", "pipe", "pipe"],
 });
 server.stderr.on("data", (d) => process.stderr.write(`[srv-err] ${d}`));

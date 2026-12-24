@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { chatAppDir, listAppVersions, listChatAppVersions, revertChatApp, revertTaskApp, validateAppHtml, writeChatApp, writeTaskApp } from "../server/task-app.mts";
+import { chatAppDir, listAppVersions, listChatAppVersions, revertChatApp, revertTaskApp, validateAppHtml, writeChatApp, writeTaskApp } from "../server/tasks/task-app.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "pm-task-app-"));
 const cwd = path.join(root, "work");

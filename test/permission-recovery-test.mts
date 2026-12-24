@@ -1,6 +1,6 @@
 // An approval left open by a dead process is expired, never replayed as consent.
 import assert from "node:assert/strict";
-import { unresolvedPermissions } from "../server/collaboration.mts";
+import { unresolvedPermissions } from "../server/agent/collaboration.mts";
 
 const entry = (data: unknown) => ({ type: "custom", customType: "mobile-permission-request", data });
 const other = { type: "custom", customType: "mobile-task-mode", data: { enabled: true } };

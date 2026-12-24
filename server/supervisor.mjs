@@ -89,7 +89,7 @@ async function start(build) {
 	if (stopping) throw new Error("Supervisor stopping");
 	const socket = path.join(directory, `${++serial}.sock`);
 	const child = fork(build.entry, [], {
-		execArgv: ["--import", build.resolver],
+		execArgv: [],
 		env: {
 			...process.env,
 			PI_MOBILE_SOCKET: socket,

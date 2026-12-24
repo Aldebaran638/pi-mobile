@@ -1,6 +1,6 @@
 // 大历史条目按需加载骨架：保留原 kind 与配对字段，只剥离正文；分页仍按原始大小剥离后的字节计。
 import assert from "node:assert/strict";
-import { historyPage, historyWireItem } from "../server/history-page.mts";
+import { historyPage, historyWireItem } from "../server/sessions/history-page.mts";
 
 const big = "长".repeat(20_000);
 const stamp = "2026-01-01T00:00:00.000Z";
@@ -44,6 +44,9 @@ const assistant = {
 const assistantWire = historyWireItem(assistant).wire;
 assert.equal(assistantWire.kind, "assistant");
 assert.equal(assistantWire.model, "m");
+assert.deepEqual(assistantWire.usage, { input: 1 });
+const noUsageWire = historyWireItem({ ...assistant, usage: undefined }).wire;
+assert.ok(!("usage" in noUsageWire), "无用量时不带 usage，而不是补 0");
 const parts = assistantWire.parts as Array<Record<string, unknown>>;
 assert.equal(parts.length, 4, "全部 part 骨架都保留");
 assert.deepEqual(parts[2], assistant.parts[2]);

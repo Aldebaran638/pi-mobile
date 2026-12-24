@@ -8,7 +8,7 @@ import { once } from "node:events";
 import http from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 import WebSocket from "../node_modules/ws/index.js";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
+import { SessionManager } from "../server/agent/pi.mts";
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "ideas-ws-"));
 const home = path.join(root, "home"), agent = path.join(root, "agent"), cwd = path.join(root, "work");
 for (const dir of [home, agent, cwd]) fs.mkdirSync(dir, { recursive: true });
@@ -16,7 +16,7 @@ fs.writeFileSync(path.join(agent,"models.json"), JSON.stringify({providers:{stub
 fs.writeFileSync(path.join(agent,"settings.json"), JSON.stringify({defaultProvider:"stub",defaultModel:"local"}));
 const probe = http.createServer().listen(0,"127.0.0.1"); await once(probe,"listening");
 const port = probe.address().port; await new Promise(r=>probe.close(r));
-const worker = spawn(process.execPath, ["--import","file:///home/aldebaran/workspace/pi/packages/coding-agent/src/experimental/source-resolver.ts",path.join(import.meta.dirname, "..", "server", "server.mts")],
+const worker = spawn(process.execPath, [path.join(import.meta.dirname, "..", "server", "server.mts")],
   { env: { HOME: home, PATH: process.env.PATH, PI_CODING_AGENT_DIR: agent, PI_MOBILE_PORT: String(port), PI_MOBILE_HOST: "127.0.0.1", PI_MOBILE_WORKSPACE: path.resolve(import.meta.dirname, "..") } });
 let log=""; worker.stdout.on("data",c=>log+=c); worker.stderr.on("data",c=>log+=c);
 try {

@@ -6,14 +6,14 @@ import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium } from "/home/aldebaran/workspace/multi-user-browser/node_modules/playwright-core/index.mjs";
-import { extractTrialArtifacts } from "../server/lab-artifact.mts";
-import { createBatch, readBatch, requestStopAttempt, runBatch } from "../server/lab-batch.mts";
-import { runTrustedCheck } from "../server/lab-check.mts";
-import { destroyLabEnv } from "../server/lab-env.mts";
-import { buildLabReport } from "../server/lab-report.mts";
-import { revealBatchReview, sealBatchReview } from "../server/lab-review.mts";
-import { startTrial, type TrialRecord } from "../server/lab-run.mts";
-import { prepareStart } from "../server/lab-start.mts";
+import { extractTrialArtifacts } from "../server/lab/lab-artifact.mts";
+import { createBatch, readBatch, requestStopAttempt, runBatch } from "../server/lab/lab-batch.mts";
+import { runTrustedCheck } from "../server/lab/lab-check.mts";
+import { destroyLabEnv } from "../server/lab/lab-env.mts";
+import { buildLabReport } from "../server/lab/lab-report.mts";
+import { revealBatchReview, sealBatchReview } from "../server/lab/lab-review.mts";
+import { startTrial, type TrialRecord } from "../server/lab/lab-run.mts";
+import { prepareStart } from "../server/lab/lab-start.mts";
 import { labSamples } from "../frontend/src/domain/labSamples.ts";
 
 const repo = path.resolve(import.meta.dirname, "..");
@@ -141,7 +141,7 @@ try {
   assert.ok(address && typeof address !== "string");
   const port = address.port;
   await new Promise<void>((resolve) => probe.close(() => resolve()));
-  worker = spawn(process.execPath, ["--import", path.resolve(repo, "../packages/coding-agent/src/experimental/source-resolver.ts"), path.join(repo, "server/server.mts")], {
+  worker = spawn(process.execPath, [path.join(repo, "server/server.mts")], {
     env: { HOME: home, PATH: process.env.PATH, PI_CODING_AGENT_DIR: agent, PI_MOBILE_PORT: String(port), PI_MOBILE_HOST: "127.0.0.1", PI_MOBILE_RELEASE_WEB: tempWeb, PI_MOBILE_LAB_DIR: labRoot },
     stdio: ["ignore", "pipe", "pipe"],
   });

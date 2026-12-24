@@ -13,7 +13,7 @@
 **简化流程（已准备快照时优先）**：从未安装过时用 `node tools/next-login.mjs --stage-only` 准备首份回退快照和用户服务文件，不启用自启动，不重复运行。以下交接只能由用户从独立的本机或远程桌面终端完成，不从 Pi Mobile 的终端执行。
 
 1. 等所有旧会话空闲、转向和跟进消息送达或另存、待回答内容和权限请求处理完毕、后台终端可以关闭。保留 4780，不要强制退出整个 WSL。
-2. 在独立的 Ubuntu 终端用 `node ~/workspace/pi/pi-mobile/tools/first-start.mjs 原4781进程号`。它检查监听者、服务文件和已保存会话的忙闲状态，不能自动核实内存队列和待答内容。按提示确认后，它会打开只显示指定进程的 htop，**程序不会替你发送终止信号**。
+2. 在独立的 Ubuntu 终端用 `node ~/workspace/pi-mobile/tools/first-start.mjs 原4781进程号`。它检查监听者、服务文件和已保存会话的忙闲状态，不能自动核实内存队列和待答内容。按提示确认后，它会打开只显示指定进程的 htop，**程序不会替你发送终止信号**。
 3. 仅在 htop 确认选中目标 PID 的旧 node 进程时按 `k`，确认选中 `15 SIGTERM` 再回车，进程消失后按 `q`。不确定就直接按 `q` 退出，端口仍占用时不会启动新版。端口已空闲时工具才启动已准备的服务，检查监听者、认证和任务面板产物。旧服务已退出而新服务尚未启动时，可以用相同命令重试。
 4. 看到「4781 已就绪」后刷新手机原网址。确认聊天、历史、模型和任务清单，验证无误后再决定是否启用登录自启动。若启动未成功，保留远程桌面并查看原网址的恢复页。
 
@@ -21,13 +21,13 @@
 
 目前的旧版 4781 不能原地接管。**以下是宿主外的维护流程，不是在 Pi Mobile 聊天里执行的重启命令。** 保留 4780，先确认本机终端或独立 SSH 能访问电脑，核实旧进程的所有会话都已结束、排队消息已送达或另存、权限和问答已处理、终端命令已收尾。任何一项无法核实都先不要切换。首次成功启动之前还没有自动回退快照。
 
-1. 在 `~/workspace/pi/pi-mobile` 用 `node tools/preflight.mjs` 预检工作区。这一步使用临时 HOME、随机回环端口，无真实模型请求，不改现有服务或静态目录。
+1. 在 `~/workspace/pi-mobile` 用 `node tools/preflight.mjs` 预检工作区。这一步使用临时 HOME、随机回环端口，无真实模型请求，不改现有服务或静态目录。
 2. 本机确认维护窗口后，运行 `node tools/prepare-service.mjs`。它只创建 `~/.config/systemd/user/pi-mobile.service` 和 `~/.local/share/pi-mobile/guardian/` 下的独立启动器，不会注册、启用、启动或停止任何服务；遇到同名文件会拒绝覆盖。可用 `systemd-analyze --user verify ~/.config/systemd/user/pi-mobile.service` 检查。
 3. 从原来的独立启动环境正常退出旧版 4781。确认端口空闲后，在宿主外执行 `systemctl --user daemon-reload` 和 `systemctl --user start pi-mobile.service`。旧端口被占用时启动会失败，不会尝试清理监听者。此服务只管理 4781，不接管 4780。
 4. 在手机重新打开原地址，确认认证、历史、模型和新版任务清单。验证可用后再通过 `systemctl --user enable pi-mobile.service` 设为用户登录后启动。WSL 停机、Windows 休眠不在用户服务恢复范围内。
 5. 如果首次迁移失败，从独立访问路径查看 `journalctl --user -u pi-mobile.service`（日志不要原样公开）；保留 4780 备用，避免同时用两个进程写同一会话。不要在聊天里强行接管或反复重启。
 
-守护进程只包含启动脚本、入口、构建和恢复页，业务代码仍取自工作区。更新守护代码本身需另行安排维护。非服务环境可在**空闲测试端口**前台使用 `bash run.sh --supervise`，默认 Pi 源码为仓库的父目录，可用 `PI_SOURCE` 覆盖。
+守护进程只包含启动脚本、入口、构建和恢复页，业务代码仍取自工作区。更新守护代码本身需另行安排维护。非服务环境可在**空闲测试端口**前台使用 `bash run.sh --supervise`，引擎来自本仓库安装的 SDK。
 
 ## 更新
 
@@ -117,8 +117,8 @@ AI 通过 `tasks.update` 创建或更新步骤，每项有 `text`、`status`（`
 ## 离线回归
 
 ```sh
-PI_STABLE="$PWD/.." bash tools/run-with-pi-source.sh test/ui-bridge-test.mts
-PI_STABLE="$PWD/.." bash tools/run-with-pi-source.sh test/checklist-test.mts
+node test/ui-bridge-test.mts
+node test/checklist-test.mts
 node test/first-start-test.mjs
 node test/supervisor-test.mjs
 node test/next-login-test.mjs

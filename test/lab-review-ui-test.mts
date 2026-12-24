@@ -62,7 +62,7 @@ const address = probe.address();
 assert.ok(address && typeof address !== "string");
 const port = address.port;
 await new Promise<void>((resolve) => probe.close(() => resolve()));
-const child = spawn(process.execPath, ["--import", path.resolve(repo, "../packages/coding-agent/src/experimental/source-resolver.ts"), path.join(repo, "server/server.mts")], {
+const child = spawn(process.execPath, [path.join(repo, "server/server.mts")], {
   env: { HOME: home, PATH: process.env.PATH, PI_CODING_AGENT_DIR: agent, PI_MOBILE_PORT: String(port), PI_MOBILE_HOST: "127.0.0.1", PI_MOBILE_RELEASE_WEB: tempWeb, PI_MOBILE_LAB_DIR: labRoot },
   stdio: ["ignore", "pipe", "pipe"],
 });

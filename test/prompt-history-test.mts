@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { promptSettingText } from "../server/prompt-config.mts";
-import { diffText, fingerprint, historyPath, listHistory } from "../server/prompt-history.mts";
-import { layerPaths, readLayer, readLayers, resolveSetting, writeLayer } from "../server/prompt-layers.mts";
+import { promptSettingText } from "../server/prompts/prompt-config.mts";
+import { diffText, fingerprint, historyPath, listHistory } from "../server/prompts/prompt-history.mts";
+import { layerPaths, readLayer, readLayers, resolveSetting, writeLayer } from "../server/prompts/prompt-layers.mts";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "pm-history-"));
 const agent = path.join(scratch, "agent");

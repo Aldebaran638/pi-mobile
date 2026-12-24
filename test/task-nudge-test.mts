@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { TaskRun } from "../server/task-run.mts";
-import { layerPaths, writeLayer } from "../server/prompt-layers.mts";
+import { TaskRun } from "../server/tasks/task-run.mts";
+import { layerPaths, writeLayer } from "../server/prompts/prompt-layers.mts";
 
 type Row = { parent?: string; acceptance?: string[]; id: string; group: string; text: string; status: "pending" | "active" | "blocked" | "done"; result?: string };
 

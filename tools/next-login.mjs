@@ -7,7 +7,7 @@ import { releaseIds, releaseStore } from "../server/release-store.mjs";
 import { preflight } from "./preflight.mjs";
 
 const workspace = path.dirname(import.meta.dirname);
-const core = path.resolve(process.env.PI_SOURCE || path.dirname(workspace));
+const core = "runtime-v1";
 const home = os.homedir();
 const service = path.join(home, ".config/systemd/user/pi-mobile.service");
 const link = path.join(path.dirname(service), "default.target.wants/pi-mobile.service");

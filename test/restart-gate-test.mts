@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { unattendedRestart } from "../server/collaboration.mts";
+import { unattendedRestart } from "../server/agent/collaboration.mts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-restart-gate-"));
 const project = path.join(root, "project");

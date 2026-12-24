@@ -10,10 +10,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import WebSocket from "/home/aldebaran/workspace/pi/pi-mobile/node_modules/ws/index.js";
+import WebSocket from "ws";
 
-const repo = "/home/aldebaran/workspace/pi";
-const mobile = path.join(repo, "pi-mobile");
+const mobile = path.resolve(import.meta.dirname, "..");
 const A = "pi-mobile-dev";
 const B = "pi-mobile-dev2";
 const port = 4801;
@@ -37,7 +36,7 @@ fs.copyFileSync(path.join(os.homedir(), ".pi/agent/models.json"), path.join(agen
 fs.writeFileSync(path.join(agent, "settings.json"), JSON.stringify({ defaultProvider: "qwen-lan", defaultModel: "Qwen3.8-27B" }));
 
 // 测试自包含：不继承宿主的发布/套接字状态，用工作区 frontend/dist。
-const testEnv = { ...process.env, HOME: home, PI_STABLE: repo, PI_MOBILE_PORT: String(port), PI_MOBILE_WEB: "react", PI_CODING_AGENT_DIR: agent };
+const testEnv = { ...process.env, HOME: home, PI_MOBILE_PORT: String(port), PI_MOBILE_WEB: "react", PI_CODING_AGENT_DIR: agent };
 delete testEnv.PI_MOBILE_RELEASE_WEB;
 delete testEnv.PI_MOBILE_SOCKET;
 delete testEnv.PI_MOBILE_WORKSPACE;

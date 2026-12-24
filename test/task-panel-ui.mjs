@@ -2,7 +2,7 @@
 // 自动推进两下才真正开始。真 Chromium 三档宽度，不碰线上。
 const playwrightPath = process.env.PLAYWRIGHT_CORE ?? "/home/aldebaran/workspace/multi-user-browser/node_modules/playwright-core/index.mjs";
 const { chromium } = await import(playwrightPath);
-const { SessionManager } = await import("@earendil-works/pi-coding-agent");
+const { SessionManager } = await import("../server/agent/pi.mts");
 const { default: WebSocket } = await import("../node_modules/ws/index.js");
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -20,7 +20,7 @@ const home = path.join(scratch, "home");
 const agent = path.join(scratch, "agent");
 const cwd = path.join(scratch, "work");
 for (const dir of [home, agent, cwd]) fs.mkdirSync(dir, { recursive: true });
-const shots = path.join(os.homedir(), "workspace/pi/uploads/task-panel");
+const shots = path.join(os.homedir(), "workspace/pi-mobile/uploads/task-panel");
 fs.rmSync(shots, { recursive: true, force: true });
 fs.mkdirSync(shots, { recursive: true });
 fs.writeFileSync(path.join(agent, "models.json"), JSON.stringify({ providers: { stub: {
@@ -36,7 +36,7 @@ const probe = http.createServer().listen(0, "127.0.0.1");
 await once(probe, "listening");
 const port = probe.address().port;
 await new Promise(resolve => probe.close(resolve));
-const worker = spawn(process.execPath, ["--import", "file:///home/aldebaran/workspace/pi/packages/coding-agent/src/experimental/source-resolver.ts", path.join(workspace, "server/server.mts")], {
+const worker = spawn(process.execPath, [path.join(workspace, "server/server.mts")], {
 	env: { HOME: home, PATH: process.env.PATH, PI_CODING_AGENT_DIR: agent, PI_MOBILE_PORT: String(port), PI_MOBILE_HOST: "127.0.0.1", PI_MOBILE_RELEASE_WEB: path.join(workspace, "frontend", "dist"), PI_MOBILE_WORKSPACE: workspace },
 });
 let log = "";

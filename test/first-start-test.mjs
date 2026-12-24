@@ -14,7 +14,7 @@ const unit = ".config/systemd/user/pi-mobile.service";
 if (process.argv[1] === import.meta.filename) {
 	const home = fs.mkdtempSync(path.join(os.tmpdir(),"pm-first-start-"));
 	try {
-		const store = releaseStore(home,workspace,path.dirname(workspace),"4781");
+		const store = releaseStore(home,workspace,"runtime-v1","4781");
 		fs.mkdirSync(path.join(store,"build-123456/mobile/frontend/dist"),{recursive:true});
 		fs.writeFileSync(path.join(store,"build-123456/mobile/frontend/dist/app.js"),"test");
 		fs.writeFileSync(path.join(store,"healthy.json"),'["build-123456"]');
@@ -63,6 +63,6 @@ if (process.argv[1] === import.meta.filename) {
 		if(url.endsWith("/api/sessions-all"))return Response.json({sessions:[{open:true,running:scenario==="busy"|| (scenario==="race" && ++reads>1)}]});
 		if(url.endsWith("/api/state"))return Response.json({open:false});
 		assert.ok(url.endsWith("/app.js"));
-		return new Response("确认执行");
+		return new Response("确认开始");
 	};
 }

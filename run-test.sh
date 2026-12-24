@@ -4,6 +4,7 @@
 set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUN_STARTED=$SECONDS
+node "$DIR/test/architecture.mjs" || exit 1
 # 从正在运行的 Mobile 进程继承来的这些变量会指向生产发布目录与生产 socket，
 # 让测试服务悄悄服旧前端。（我曾因此看到“改动没生效”的假阴性。）
 unset PI_MOBILE_RELEASE_WEB PI_MOBILE_SOCKET PI_MOBILE_WORKSPACE
@@ -39,8 +40,8 @@ if [[ "${PI_MOBILE_LIVE:-0}" == "1" ]]; then
   fi
 fi
 echo "[run-test] starting fresh test server on ${TEST_PORT} ..."
-# 测试服务必须跑本仓库的 pi 源码（run.sh 默认指向 pi-stable，那样测的是旧代码）。
-PI_STABLE="$(dirname "$DIR")" PI_MOBILE_WEB=react PI_MOBILE_PORT="${TEST_PORT}" SRVLOG=1 nohup bash "$DIR/run.sh" > /tmp/pimobile-test.log 2>&1 &
+# 使用当前安装的 SDK，在独立端口运行。
+PI_MOBILE_WEB=react PI_MOBILE_PORT="${TEST_PORT}" SRVLOG=1 nohup bash "$DIR/run.sh" > /tmp/pimobile-test.log 2>&1 &
 TEST_SERVER_PID=$!
 # 退出时一定要收掉测试服务: 它会拉起 pi 子进程, 子进程继承 fd 会让
 # `bash run-test.sh | grep ...` 这类管道永远等不到 EOF(看起来"跑完不返回")
@@ -90,9 +91,9 @@ else
 fi
 node --experimental-strip-types test/task-stall-test.mts
 STALL=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/task-nudge-test.mts
+node test/task-nudge-test.mts
 NUDGE=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/task-export-test.mts
+node test/task-export-test.mts
 EXPORT=$?
 node --experimental-strip-types test/ai-usage-test.mjs
 USAGE=$?
@@ -130,9 +131,9 @@ node --experimental-strip-types test/quota-observe-test.mjs
 QUOTAOBS=$?
 node --experimental-strip-types test/opencode-auto-test.mts
 OPENCODEAUTO=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/question-dispatch-test.mts
+node test/question-dispatch-test.mts
 QDISPATCH=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/plan-model-sync-test.mts
+node test/plan-model-sync-test.mts
 PLANMODEL=$?
 node --experimental-strip-types test/attachments-test.mts
 ATTACH=$?
@@ -150,6 +151,10 @@ node --experimental-strip-types test/prompt-history-test.mts
 HISTORY=$?
 node --experimental-strip-types test/history-wire-test.mts
 HISTORYWIRE=$?
+node --experimental-strip-types test/container-history-id-test.mts
+CONTID=$?
+node test/assistant-identity-test.mjs
+IDENTITY=$?
 node --experimental-strip-types test/prompt-runtime-test.mts
 PRUNTIME=$?
 node --experimental-strip-types test/session-tools-test.mts
@@ -158,7 +163,7 @@ node --experimental-strip-types test/session-events-test.mts
 SEVENTS=$?
 node --experimental-strip-types test/trace-wiring-test.mts
 TWIRE=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/session-extensions-test.mts
+node test/session-extensions-test.mts
 SEXT=$?
 node --experimental-strip-types test/session-skills-test.mts
 SSKILL=$?
@@ -170,7 +175,7 @@ node --experimental-strip-types test/skill-residue-test.mts
 SRESIDUE=$?
 node --experimental-strip-types test/skills-api-test.mts
 SKAPI=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/skill-write-action-test.mts
+node test/skill-write-action-test.mts
 SKWRITE=$?
 node --experimental-strip-types test/system-prompt-split-test.mts
 SPLIT=$?
@@ -178,27 +183,27 @@ node --experimental-strip-types test/context-occupancy-test.mts
 OCCUPANCY=$?
 node --experimental-strip-types test/request-inspect-test.mts
 REQINSPECT=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/request-wiring-test.mts
+node test/request-wiring-test.mts
 REQWIRING=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/request-sources-e2e-test.mts
+node test/request-sources-e2e-test.mts
 REQSRC=$?
 node test/request-api-auth-test.mjs
 REQAPIAUTH=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/lab-trace-test.mts
+node test/lab-trace-test.mts
 LABTRACE=$?
 node --experimental-strip-types test/lab-trace-view-test.mts
 LABTRACEVIEW=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/thinking-param-test.mts
+node test/thinking-param-test.mts
 THINKPARAM=$?
 node --experimental-strip-types test/tool-selection-test.mts
 TSELECT=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/skill-session-test.mts
+node test/skill-session-test.mts
 SKILLSESSION=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/skill-session-edit-test.mts
+node test/skill-session-edit-test.mts
 SKILLEDIT=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/skill-command-test.mts
+node test/skill-command-test.mts
 SKILLCMD=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/skill-disable-kinds-test.mts
+node test/skill-disable-kinds-test.mts
 SKILLKINDS=$?
 node --experimental-strip-types test/task-app-test.mts
 TASKAPP=$?
@@ -206,17 +211,17 @@ node --experimental-strip-types test/ideas-store-test.mts
 IDEASSTORE=$?
 node --experimental-strip-types test/ideas-migrate-test.mts
 IDEASMIGRATE=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/ideas-ws-test.mjs
+node test/ideas-ws-test.mjs
 IDEASWS=$?
 node --experimental-strip-types test/tool-feedback-store-test.mts
 TOOLFBSTORE=$?
 node --experimental-strip-types test/tool-feedback-api-test.mts
 TOOLFBAPI=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/tool-feedback-action-test.mts
+node test/tool-feedback-action-test.mts
 TOOLFBACTION=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/tool-feedback-prompt-test.mts
+node test/tool-feedback-prompt-test.mts
 TOOLFBPROMPT=$?
-node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/tool-feedback-e2e-test.mts
+node test/tool-feedback-e2e-test.mts
 TOOLFBE2E=$?
 node --experimental-strip-types test/lab-config-test.mts
 LABCFG=$?
@@ -363,6 +368,7 @@ UI_SCRIPTS=(
   "TASKCARDS task-cards-ui-test.mjs"
   "ISSUE3UI issue3-ui-test.mjs"
   "AUDIT audit-screens.mjs"
+  "BILLUI request-bill-ui-test.mjs"
 )
 UI_JOBS="${PI_UI_JOBS:-3}"
 UI_PIDS=()
@@ -374,7 +380,7 @@ ui_run() {  # 一个浏览器脚本：独立日志、退出码与耗时，互不
   (
     local started=$SECONDS
     cd "$DIR" || exit 1
-    AUDIT_WIDTHS="${AUDIT_WIDTHS:-320,390,768}" node --import "../packages/coding-agent/src/experimental/source-resolver.ts" "test/$script" >"/tmp/pimobile-ui-$base.log" 2>&1
+    AUDIT_WIDTHS="${AUDIT_WIDTHS:-320,390,768}" node "test/$script" >"/tmp/pimobile-ui-$base.log" 2>&1
     echo $? >"/tmp/pimobile-ui-$base.code"
     echo $(( SECONDS - started )) >"/tmp/pimobile-ui-$base.sec"
   ) &
@@ -441,6 +447,8 @@ echo "settings:   $([ $SETTINGS -eq 0 ] && echo PASS || echo "FAIL (exit $SETTIN
 echo "layers:     $([ $LAYERS -eq 0 ] && echo PASS || echo "FAIL (exit $LAYERS)")"
 echo "history:    $([ $HISTORY -eq 0 ] && echo PASS || echo "FAIL (exit $HISTORY)")"
 echo "history-wire:$([ $HISTORYWIRE -eq 0 ] && echo " PASS" || echo " FAIL (exit $HISTORYWIRE)")"
+echo "cont-id:    $([ $CONTID -eq 0 ] && echo PASS || echo "FAIL (exit $CONTID)")"
+echo "identity:   $([ $IDENTITY -eq 0 ] && echo PASS || echo "FAIL (exit $IDENTITY)")"
 echo "runtime:    $([ $PRUNTIME -eq 0 ] && echo PASS || echo "FAIL (exit $PRUNTIME)")"
 echo "tools:      $([ $STOOLS -eq 0 ] && echo PASS || echo "FAIL (exit $STOOLS)")"
 echo "events:     $([ $SEVENTS -eq 0 ] && echo PASS || echo "FAIL (exit $SEVENTS)")"
@@ -502,6 +510,7 @@ echo "cont-question: $([ $CONTQ -eq 0 ] && echo PASS || echo "FAIL (exit $CONTQ)
 echo "prompt-ui:  $([ $PROMPTUI -eq 0 ] && echo PASS || echo "FAIL (exit $PROMPTUI)")"
 echo "net-ui:     $([ $NETUI -eq 0 ] && echo PASS || echo "FAIL (exit $NETUI)")"
 echo "req-ui:     $([ $REQUI -eq 0 ] && echo PASS || echo "FAIL (exit $REQUI)")"
+echo "bill-ui:    $([ ${BILLUI:-0} -eq 0 ] && echo PASS || echo "FAIL (exit $BILLUI)")"
 echo "=============================================="
 # One short line per stage keeps this editable: a single 800-character condition could not
 # be patched without failing the whole edit, and a typo there silently passed everything.
@@ -539,6 +548,8 @@ SUITE_STAGES=(
 	"layers ${LAYERS:-0}"
 	"history ${HISTORY:-0}"
 	"history-wire ${HISTORYWIRE:-0}"
+	"cont-id ${CONTID:-0}"
+	"identity ${IDENTITY:-0}"
 	"runtime ${PRUNTIME:-0}"
 	"tools ${STOOLS:-0}"
 	"events ${SEVENTS:-0}"
@@ -623,6 +634,7 @@ SUITE_STAGES=(
 	"issue3-ui ${ISSUE3UI:-0}"
 	"net-ui ${NETUI:-0}"
 	"req-ui ${REQUI:-0}"
+	"bill-ui ${BILLUI:-0}"
 )
 FAILED_STAGES=""
 for entry in "${SUITE_STAGES[@]}"; do

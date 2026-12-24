@@ -4,9 +4,9 @@ import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { appResponse } from "../server/apps.mts";
-import { readBatch } from "../server/lab-batch.mts";
-import { destroyLabEnv } from "../server/lab-env.mts";
-import { labTrialStart, labTrialState } from "../server/lab-trial.mts";
+import { readBatch } from "../server/lab/lab-batch.mts";
+import { destroyLabEnv } from "../server/lab/lab-env.mts";
+import { labTrialStart, labTrialState } from "../server/lab/lab-trial.mts";
 
 const root = fs.mkdtempSync(path.join(tmpdir(), "lab-trial-"));
 const home = path.join(root, "home");

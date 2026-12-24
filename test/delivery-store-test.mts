@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { DeliveryStore } from "../server/delivery-store.mts";
+import { DeliveryStore } from "../server/delivery/delivery-store.mts";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-delivery-store-"));
 try {
