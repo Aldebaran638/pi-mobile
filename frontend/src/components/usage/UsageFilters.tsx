@@ -23,7 +23,7 @@ export function UsageFilters({range, provider, model, providers, models, backfil
   const providerOptions = [{value: "", label: "全部"}, ...providers.map(value => ({value, label: value}))];
   const modelOptions = [{value: "", label: "全部"}, ...models.map(value => ({value, label: value}))];
   return <>
-    <div className="cp-box usage-filters">
+    <div className="usage-filters">
       {/* 写操作（补录历史）与只读筛选分开：按钮靠右，说明写在标题旁 */}
       <div className="cp-row usage-filters-head">
         <strong>筛选</strong>

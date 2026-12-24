@@ -7,14 +7,14 @@
 .settings-note { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.6; }
 .settings-note kbd { color: var(--text); }
 .settings-warn { margin: 0; color: var(--yellow); font-size: .82rem; }
-.shortcut-list { display: grid; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
-.shortcut-row { display: grid; grid-template-columns: 1fr auto auto auto; grid-template-areas: "copy key record reset"; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); }
-.shortcut-row.recording { border-color: var(--accent); background: var(--accent-bg); }
+.shortcut-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.shortcut-row { display: grid; grid-template-columns: 1fr auto auto auto; grid-template-areas: "copy key record reset"; align-items: center; gap: var(--sp-2); padding: var(--sp-2) 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; }
+.shortcut-row.recording { background: var(--tone-active-bg); }
 .shortcut-copy { grid-area: copy; display: grid; min-width: 0; }
 .shortcut-copy strong { font-size: .9rem; font-weight: 600; }
 .shortcut-copy small { color: var(--muted); font-size: .74rem; overflow-wrap: anywhere; }
-.shortcut-key { grid-area: key; font-family: var(--mono); font-size: .76rem; color: var(--text); padding: 3px var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); white-space: nowrap; }
-.shortcut-row.recording .shortcut-key { color: var(--accent); border-color: var(--accent); }
+.shortcut-key { grid-area: key; font-family: var(--mono); font-size: .76rem; color: var(--ink-secondary); padding: 2px var(--sp-1); border: 0; border-radius: var(--radius-sm); background: var(--tone-muted-bg); white-space: nowrap; }
+.shortcut-row.recording .shortcut-key { color: var(--accent); background: var(--tone-active-bg); }
 .shortcut-record { grid-area: record; padding: 2px var(--sp-3); font-size: .78rem; white-space: nowrap; }
 .shortcut-reset { grid-area: reset; min-height: 0; min-width: 0; padding: var(--sp-1); }
 .shortcut-reset:disabled { opacity: .3; }

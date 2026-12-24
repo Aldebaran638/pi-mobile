@@ -32,6 +32,7 @@ describe("skill center screen",()=>{
 		await waitFor(()=>expect(screen.getByText("review")).toBeTruthy());
 		// The app page has no project identity: a project Skill must not appear here at all.
 		expect(screen.queryByText("deploy")).toBeNull();
+		fireEvent.click(screen.getByRole("button",{name:"页面说明"}));
 		expect(screen.getByText(/这里只管个人 Skill/)).toBeTruthy();
 		expect(screen.getByText("不自动调用")).toBeTruthy();
 		// The catalog never carries a body; only the name/description show before an explicit read.

@@ -9,6 +9,7 @@ import {Button} from "../components/common/Controls";
 import {StatusBadge,StatusDot,type StatusTone} from "../components/common/Status";
 import type {ToolFeedbackItem} from "../domain/apps";
 import "./screens.css";
+import {PageInfo} from "../components/common/PageInfo";
 
 const STATUS_LABEL:Record<ToolFeedbackItem["status"],string>={open:"待处理",accepted:"已采纳",ignored:"已忽略"};
 const STATUS_TONE:Record<ToolFeedbackItem["status"],StatusTone>={open:"warn",accepted:"ok",ignored:"muted"};
@@ -37,9 +38,12 @@ export default function Feedback(){
 	const shown=filter==="all"?items:items.filter(item=>item.status===filter);
 
 	return <section className="screen feedback-page">
-		<header className="screen-head">
+		<header className="screen-head screen-head-row">
 			<h1>工具反馈</h1>
-			<p>模型遇到工具缺参数、说明有歧义或白跑一趟时，可以用 feedback.submit 记一条到这里。默认关闭；打开后提醒与工具一起生效，关掉后一起撤下，已有记录保留。</p>
+			<PageInfo label="页面说明" title="工具反馈">
+				<p>模型遇到工具缺参数、说明有歧义或白跑一趟时，可以用 feedback.submit 记一条到这里。</p>
+				<p>默认关闭；打开后提醒与工具一起生效，关掉后一起撤下，已有记录保留。</p>
+			</PageInfo>
 		</header>
 		{error&&<p role="alert" className="error">{error}</p>}
 		{loading&&<p className="muted">正在读取…</p>}

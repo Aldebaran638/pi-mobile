@@ -12,6 +12,7 @@ import {StatusBadge} from "../components/common/Status";
 import {DocumentEditor} from "../components/common/DocumentEditor";
 import {DocumentViewer} from "../components/common/DocumentViewer";
 import {FormField} from "../components/common/FormField";
+import {PageInfo} from "../components/common/PageInfo";
 
 const SCOPE_LABEL:Record<string,string>={user:"个人",project:"项目"};
 
@@ -54,9 +55,12 @@ export default function Skills(){
 	};
 
 	return <section className="screen skill-center">
-		<header className="screen-head">
+		<header className="screen-head screen-head-row">
 			<h1>Skill 管理</h1>
-			<p>这里只管个人 Skill，对所有目录生效。要改某个项目的 Skill，从那个项目的会话进。停用不等于删除，删除进回收站，改正文只动 SKILL.md。</p>
+			<PageInfo label="页面说明" title="个人 Skill">
+				<p>这里只管个人 Skill，对所有目录生效。要改某个项目的 Skill，从那个项目的会话进。</p>
+				<p>停用不等于删除，删除进回收站，改正文只动 SKILL.md。</p>
+			</PageInfo>
 		</header>
 		{error&&<p role="alert" className="error">{error}</p>}
 		{loading&&<p className="muted">正在读取…</p>}

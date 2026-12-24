@@ -2,7 +2,7 @@
 .cockpit h1 { font-size: 23px; margin: 8px 0; }
 /* 筛选区四行用同一套列宽，标签与控件各自对齐。 */
 /* 用量页筛选卡：标签在上、控件在下，两列排（手机上日期各占一格）。 */
-.usage-filters { display: grid; gap: 12px; padding: 14px; }
+.usage-filters { display: grid; gap: var(--sp-2); padding: 0 0 var(--sp-2); border-bottom: 1px solid var(--border); }
 .usage-filters-head { justify-content: flex-start; }
 .usage-filters-head .cp-muted { flex: 1; min-width: 0; font-size: 12px; }
 .usage-filter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
@@ -17,19 +17,20 @@
   gap: 8px;
   width: 100%;
   min-width: 0;
-  min-height: 42px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface-1);
+  min-height: var(--touch-target);
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
   color: var(--text);
   font: inherit;
-  font-size: 16px;
+  font-size: .92rem;
   text-align: left;
 }
 .usage-pick > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .usage-pick > .ic { flex: none; color: var(--muted); }
-.usage-pick:active { border-color: var(--accent); }
+.usage-pick:active { color: var(--accent); border-bottom-color: var(--accent); }
 
 .usage-field > input, .usage-field > select { width: 100%; min-width: 0; }
 /* 原生下拉之前没吃到 .cockpit input 的样式，只有 20px 高：手机上又丑又点不中。 */
@@ -44,14 +45,14 @@
   font-size: 16px;
 }
 .cp-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
-.cp-box { padding: 14px 14px 0; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius-lg); }
-.cp-overview { background: linear-gradient(120deg,var(--accent-soft),var(--surface-1)); }
+.cp-box { padding: var(--sp-2) 0; background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
+.cp-overview { background: none; }
 .cp-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; text-align: center; }
 .cp-grid dt, .cp-meta, .cp-usage, .cp-box details { font-size: 13px; color: var(--muted); }
 .cp-grid dd { font-size: 22px; font-weight: 600; margin: 3px 0 0; }
-.cockpit input, .cp-grid button { min-width: 0; min-height: 42px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-1); color: var(--text); font: inherit; padding: 4px; }
+.cockpit input { min-width: 0; min-height: var(--touch-target); border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-1); color: var(--text); font: inherit; padding: 4px; }
 .cockpit input { padding-inline: 12px; font-size: 16px; }
-.cp-grid button[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.cp-grid button[aria-pressed=true] { color: var(--accent); background: var(--tone-active-bg); }
 .cp-ok { color: var(--green); }
 .cp-warning { color: var(--red-ink); }
 .cp-meta { margin: 6px 0 12px; }
@@ -89,12 +90,12 @@
 /* 选中态要一眼能看出来：加亮到主题色，并在字重上也区分 */
 .cp-heat-cell.sel { outline: 2px solid var(--accent); outline-offset: 1px; background: var(--accent); }
 .cp-metric { display: flex; gap: 4px; flex-wrap: wrap; }
-.cp-metric button { min-height: 32px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-1); color: var(--muted); font: inherit; font-size: 13px; padding: 2px 10px; }
-.cp-metric button[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.cp-metric button { min-height: 32px; border-radius: var(--radius-sm); border: 0; background: none; color: var(--ink-muted); font: inherit; font-size: 13px; padding: 2px 10px; }
+.cp-metric button[aria-pressed=true] { background: var(--tone-active-bg); color: var(--accent); font-weight: 600; }
 .cp-records dd { font-size: 18px; }
 .cp-usage-cp { margin: 10px 0; }
 .cp-chips { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-.cp-chip { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; display: grid; gap: 2px; }
+.cp-chip { background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; padding: var(--sp-2) 0; display: grid; gap: 2px; }
 .cp-chip dt { font-size: 12px; color: var(--muted); }
 .cp-chip dd { font-size: 20px; font-weight: 600; margin: 0; }
 .cp-chip span { font-size: 12px; }

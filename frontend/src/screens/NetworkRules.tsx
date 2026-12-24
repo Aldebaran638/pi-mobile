@@ -49,7 +49,7 @@ export default function NetworkRules(){
   return <section className="screen network-rules">
     <header className="screen-head screen-head-row">
       <h1>网络规则</h1>
-      <PageInfo label="网络规则说明" title="网络规则">
+      <PageInfo label="页面说明" title="网络规则">
         <p>全局层只能查看；这里只能改指定容器的放行项。</p>
         <p>被全局禁止覆盖时会被标出来。</p>
       </PageInfo>

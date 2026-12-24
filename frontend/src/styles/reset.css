@@ -32,7 +32,8 @@ button:disabled { cursor: default; opacity: .55; }
 @media (hover: hover) { .ui-btn.primary:not(:disabled):hover { color: var(--accent); background: var(--btn-primary-bg-hover); } }
 .ui-btn.danger { color: var(--red); }
 @media (hover: hover) { .ui-btn.danger:not(:disabled):hover { color: var(--red); background: var(--tone-err-bg); } }
-.ui-btn[aria-pressed="true"], .ui-btn[aria-selected="true"], .ui-btn.is-on { color: var(--accent); background: var(--tone-active-bg); }
+.ui-btn[aria-pressed="true"], .ui-btn.is-on { color: var(--accent); background: var(--tone-active-bg); }
+.ui-btn[aria-selected="true"] { color: var(--accent); }
 .ui-input { border: 1px solid var(--border); background: var(--surface-1); border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-3); min-width: 0; caret-color: var(--caret); }
 @media (hover: hover) { .ui-input:hover { border-color: var(--border-hover); } }
 .muted { color: var(--muted); }

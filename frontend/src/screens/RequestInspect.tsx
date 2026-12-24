@@ -12,6 +12,7 @@ import "./requestTrace.css";
 import {Button} from "../components/common/Controls";
 import {FormField} from "../components/common/FormField";
 import {StatusDot} from "../components/common/Status";
+import {PageInfo} from "../components/common/PageInfo";
 
 const KIND_LABEL:Record<RequestSnapshot["kind"],string>={"preview":"预览","pre-send":"发送前","sent":"已发出"};
 // A part is either a whole payload slice (messages/tools/params) or a system-prompt source (system:<name>).
@@ -144,16 +145,12 @@ export default function RequestInspect(){
       <Button type="button"  onClick={()=>navigate({screen:"sessions"})}>去最近会话</Button>
     </div></section>;
   return <section className="screen tools">
-    <header className="screen-head">
+    <header className="screen-head screen-head-row">
       <h1>请求检查</h1>
-      <p>这里是从当前会话读到的发送前请求，只读，不会改动任何东西。</p>
-      <div className="req-boundary" role="note">
-        <span>边界：<strong>发送前观察</strong></span>
-        <span>服务商是否收到：<strong>未知</strong></span>
-        <span>历史：<strong>仅本次运行捕获</strong></span>
-        <span>隐藏传输重试：<strong>未知</strong></span>
-        <span>未发送字段：<strong>服务端补充不可见</strong></span>
-      </div>
+      <PageInfo label="页面说明" title="请求检查边界">
+        <p>这里是从当前会话读到的发送前请求，只读，不会改动任何东西。</p>
+        <p>边界：发送前观察；服务商是否收到未知；历史仅本次运行捕获；隐藏传输重试未知；未发送字段服务端补充不可见。</p>
+      </PageInfo>
     </header>
     {error&&<p role="alert" className="error">{error}</p>}
     {loading&&<p className="muted">正在读取…</p>}

@@ -104,7 +104,8 @@ describe("tools screen",()=>{
     expect(queryByText("改正文")).toBeNull();
     expect(queryByText("停用")).toBeNull();
     expect(queryByText("启用")).toBeNull();
-    expect(getByText(/这里只说明这个会话声明了什么/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button",{name:"Skill 段说明"}));
+    expect(screen.getByText(/这里只说明这个会话声明了什么/)).toBeTruthy();
     // The disabled one is still listed, marked as switched off in this session.
     expect(getByText(/本会话已停用/)).toBeTruthy();
   });

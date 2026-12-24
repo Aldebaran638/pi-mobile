@@ -10,6 +10,7 @@ import "./screens.css";
 import {Button} from "../components/common/Controls";
 import {DocumentEditor} from "../components/common/DocumentEditor";
 import {StatusBadge,StatusDot} from "../components/common/Status";
+import {PageInfo} from "../components/common/PageInfo";
 
 const SCOPE_LABEL:Record<string,string>={user:"个人",project:"项目",package:"扩展包",path:"外部"};
 
@@ -48,9 +49,12 @@ export default function SessionSkills({sessionFile}:{sessionFile:string}){
 
 	// Same reading column as every other screen: without the page wrapper the heading hugs the edge.
 	return <PageStage className="session-skills">
-		<header className="screen-head">
+		<header className="screen-head screen-head-row">
 			<h1>这个会话的 Skill</h1>
-			<p>「本会话停用」只改这个对话；「在项目里停用」把这个项目里的 Skill 移出去，该项目所有会话都不再声明，可恢复。同名时项目那行生效。</p>
+			<PageInfo label="页面说明" title="这个会话的 Skill">
+				<p>「本会话停用」只改这个对话；「在项目里停用」把这个项目里的 Skill 移出去，该项目所有会话都不再声明，可恢复。</p>
+				<p>同名时项目那行生效。</p>
+			</PageInfo>
 		</header>
 		{error&&<p role="alert" className="error">{error}</p>}
 		{loading&&<p className="muted">正在读取…</p>}

@@ -56,7 +56,7 @@ export default function PromptSources(){
   return <section className="screen prompt-sources">
     <header className="screen-head screen-head-row">
       <h1>来源总览</h1>
-      <PageInfo label="来源总览说明" title="来源总览">
+      <PageInfo label="页面说明" title="来源总览">
         <p>列出影响每次请求的内容，按真实顺序排列。</p>
         <p>只读：打开不会发起新请求。</p>
       </PageInfo>

@@ -1,5 +1,5 @@
 // 请求检查页：只读列出当前会话捕获到的发送前请求，展示尝试、分块与边界，不提供任何改动入口。
-import {cleanup,render,waitFor,within} from "@testing-library/react";
+import {cleanup,fireEvent,render,screen,waitFor,within} from "@testing-library/react";
 import {afterEach,describe,expect,test,vi} from "vitest";
 
 const snap=(over:Record<string,unknown>)=>({
@@ -48,7 +48,9 @@ describe("request inspect screen",()=>{
   test("shows boundary notes and groups requests with attempts",async()=>{
     useChatStore.setState({session:{sessionFile:"/tmp/s.jsonl",cwd:"/tmp"} as never});
     const {findByText,getByText,findAllByText}=render(<RequestInspect/>);
-    await waitFor(()=>expect(findByText(/发送前观察/)).toBeTruthy());
+    await waitFor(()=>expect(findByText(/记录不完整/)).toBeTruthy());
+    fireEvent.click(screen.getByRole("button",{name:"页面说明"}));
+    expect(getByText(/发送前观察/)).toBeTruthy();
     expect(await findByText(/记录不完整/)).toBeTruthy();
     expect(getByText("运行轨迹")).toBeTruthy();
     expect(getByText(/服务商是否收到/)).toBeTruthy();
@@ -88,7 +90,9 @@ describe("request inspect screen",()=>{
   test("is read-only: only a refresh button, no mutation controls",async()=>{
     useChatStore.setState({session:{sessionFile:"/tmp/s.jsonl",cwd:"/tmp"} as never});
     const {findByText,queryByText}=render(<RequestInspect/>);
-    await findByText(/发送前观察/);
+    await findByText(/记录不完整/);
+    fireEvent.click(screen.getByRole("button",{name:"页面说明"}));
+    expect(screen.getByText(/发送前观察/)).toBeTruthy();
     expect(queryByText("关闭")).toBeNull();
     expect(queryByText("开启")).toBeNull();
     expect(queryByText(/恢复/)).toBeNull();

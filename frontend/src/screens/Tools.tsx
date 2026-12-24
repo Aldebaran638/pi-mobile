@@ -8,6 +8,7 @@ import {SegmentedControl,Switch} from "../components/common/Atoms";
 import "./screens.css";
 import {Button} from "../components/common/Controls";
 import {StatusDot} from "../components/common/Status";
+import {PageInfo} from "../components/common/PageInfo";
 
 const EFFECT_LABEL:Record<string,string>={observe:"观察",rewrite:"改写",reject:"拒绝",error:"异常"};
 const BOUNDARY_LABEL:Record<string,string>={input:"输入","session-start":"会话启动",context:"上下文",send:"发送",response:"响应",tool:"工具",end:"结束"};
@@ -46,8 +47,12 @@ export default function Tools({embedded=false}:{embedded?:boolean}={}){
     {error&&<p role="alert" className="error">{error}</p>}
     {loading&&<p className="muted">正在读取…</p>}
     {data&&<>
-      <h2>Skill</h2>
-      <p className="muted">这里只说明这个会话声明了什么。停用与改正文在会话菜单的「这个会话的 Skill」里。</p>
+      <h2 className="sheet-title sheet-title-row">Skill
+        <PageInfo label="Skill 段说明" title="会话声明的 Skill">
+          <p>这里只说明这个会话声明了什么。</p>
+          <p>停用与改正文在会话菜单的「这个会话的 Skill」里。</p>
+        </PageInfo>
+      </h2>
       <ul className="prompt-list">
         {data.skills&&data.skills.skills.length===0&&<li className="muted">这个会话还没有发现 Skill。</li>}
         {data.skills?.skills.map(skill=><li key={`${skill.scope}-${skill.filePath}`}>
@@ -101,8 +106,9 @@ export default function Tools({embedded=false}:{embedded?:boolean}={}){
           </p>
         </li>)}
       </ul>
-      <h2>Mobile 自己的处理</h2>
-      <p className="muted">这些不是扩展，也不能在这里关掉；写着它们什么时候触发。</p>
+      <h2 className="sheet-title sheet-title-row">Mobile 自己的处理
+        <PageInfo label="处理器说明" title="Mobile 自己的处理"><p>这些不是扩展，也不能在这里关掉；写着它们什么时候触发。</p></PageInfo>
+      </h2>
       <ul className="prompt-list">
         {data.handlers.map(handler=><li key={handler.id}>
           <div className="prompt-row">
@@ -115,8 +121,9 @@ export default function Tools({embedded=false}:{embedded?:boolean}={}){
       {data.errors.length>0&&<><h2>加载失败</h2>
         <ul className="prompt-list">{data.errors.map(item=><li key={item.path}><p className="error">{item.path}：{item.error}</p></li>)}</ul></>}
       </>}
-      {tab==="events"&&<><h2>最近事件</h2>
-      <p className="muted">会话实际记录的边界事件，最新的在前。没有可订阅来源的边界不会出现在这里。</p>
+      {tab==="events"&&<><h2 className="sheet-title sheet-title-row">最近事件
+        <PageInfo label="事件段说明" title="边界事件"><p>会话实际记录的边界事件，最新的在前。没有可订阅来源的边界不会出现在这里。</p></PageInfo>
+      </h2>
       <ul className="prompt-list">
         {data.events.length===0&&<li className="muted">还没有记录到事件。</li>}
         {data.events.map((event,index)=><li key={`${event.at}-${index}`}>
@@ -131,9 +138,12 @@ export default function Tools({embedded=false}:{embedded?:boolean}={}){
   </>;
   if(embedded)return <div className="tools-body">{body}</div>;
   return <section className="screen tools">
-    <header className="screen-head">
+    <header className="screen-head screen-head-row">
       <h1>工具与 Hook</h1>
-      <p>这里是从运行中的会话读到的实际注册情况，不是配置清单。启停只影响这个会话的下一次请求。</p>
+      <PageInfo label="页面说明" title="工具与 Hook">
+        <p>这里是从运行中的会话读到的实际注册情况，不是配置清单。</p>
+        <p>启停只影响这个会话的下一次请求。</p>
+      </PageInfo>
     </header>
     {body}
   </section>;
