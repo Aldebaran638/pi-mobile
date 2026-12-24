@@ -44,6 +44,7 @@ import { CONTAINER_TITLE, ContainerChat, containerFileSize, containerHistory, co
 import { ContainerTerminal } from "./container-terminal.mts";
 import { bindSkillFilter, disabledSkills } from "./skill-session.mts";
 import { historyPage } from "./history-page.mts";
+import { startOpenCodeAutoRefresh } from "./opencode-auto.mts";
 
 configureModelNetwork();
 
@@ -2554,6 +2555,12 @@ server.listen(socket ? {path:socket} : {port:PORT,host:HOST}, () => {
 	for (const i of ifaces) line(`  lan:      http://${i.address}:${PORT}/`);
 	if (!NO_AUTH && !socket) line(`  token:    ${TOKEN}   (saved in ~/.pi-mobile/token)`);
 	line("");
+	if (process.env.PI_OFFLINE !== "1" && process.env.PI_MOBILE_OPENCODE_AUTO !== "0") {
+		const auto = startOpenCodeAutoRefresh();
+		line(`  quota:    OpenCode 额度每 ${Math.round(auto.intervalMs / 1000)} 秒自动刷新`);
+	} else {
+		line("  quota:    OpenCode 自动刷新已关闭");
+	}
 	line("  Phone (on the same network / via Windows host):");
 	if (!socket) line(`    open http://<windows-host-ip>:${PORT}/?token=${TOKEN}`);
 	line("  WSL2 note: Windows 11 forwards WSL2 localhost ports to the");

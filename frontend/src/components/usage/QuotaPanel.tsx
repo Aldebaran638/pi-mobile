@@ -65,9 +65,12 @@ export function QuotaPanel({quota, loading, error, busy, notice, onRefreshOpenCo
 		</section>;
 	}
 	const opencode = quota.opencode;
+	const auto = opencode.auto;
+	const autoStopped = !!auto?.stopped;
+	const autoSeconds = Math.max(1, Math.round((auto?.intervalMs ?? 30_000) / 1000));
 	const cooldown = opencode.nextAllowedAt && Date.parse(opencode.nextAllowedAt) > Date.now();
-	const canSync = !busy && (opencode.status !== "ok" || (!cooldown && !opencode.breakerUntil && opencode.dirty));
-	const syncTitle = opencode.breakerUntil ? "上游失败熔断中，先读缓存" : cooldown ? "冷却中，先读缓存" : opencode.status !== "never" && !opencode.dirty ? "本端没有新消耗，不查上游" : "同步官方额度快照";
+	const canSync = !busy && (autoStopped || opencode.status !== "ok" || (!cooldown && !opencode.breakerUntil && opencode.dirty));
+	const syncTitle = autoStopped ? "自动刷新已停止，手动同步成功后会恢复" : opencode.breakerUntil ? "上游失败熔断中，先读缓存" : cooldown ? "冷却中，先读缓存" : opencode.status !== "never" && !opencode.dirty ? "本端没有新消耗，不查上游" : "同步官方额度快照";
 	return <div className="quota-panel">
 		<div className="quota-summary" role="list" aria-label="渠道总览">
 			{quota.channels.map(channel => <div className="quota-summary-item" role="listitem" key={channel.key}>
@@ -95,6 +98,11 @@ export function QuotaPanel({quota, loading, error, busy, notice, onRefreshOpenCo
 					<Button className="quota-btn" onClick={onOpenCockpit}><span>管理 Cockpit</span></Button>
 				</div>
 			</header>
+			{auto && <p className={autoStopped ? "quota-error" : "quota-meta"} role={autoStopped ? "alert" : "status"}>
+				{autoStopped ? (auto.message ?? `自动刷新已停止${auto.reason ? `（${auto.reason}）` : ""}`)
+					: `每 ${autoSeconds} 秒自动刷新额度${auto.lastError ? ` · 上次失败：${auto.lastError}（下一轮重试）` : ""}`}
+				{auto.lastAttemptAt ? ` · 最近尝试 ${when(auto.lastAttemptAt)}` : ""}
+			</p>}
 			{opencode.status === "never" && <p className="quota-state-line">尚未同步<small className="quota-meta">首次同步会请求一次 OpenCode Console</small></p>}
 			{opencode.status !== "never" && opencode.status !== "ok" && <p className="quota-error" role="alert">{opencode.message ?? "OpenCode 额度不可用"}</p>}
 			{opencode.status === "ok" && <>

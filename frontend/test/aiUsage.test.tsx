@@ -141,3 +141,17 @@ test("明细分区：每天用量、模型排行与逐笔记录；空数据不�
 	await screen.findByText("这段时间没有已记录的调用。");
 	expect(screen.queryByText("每天用量")).toBeNull();
 });
+
+
+test("OpenCode 自动刷新显示 30 秒节奏；遇到限流停止后说明原因并允许手动恢复", async () => {
+	stubFetch({quota: quotaFixture({opencode: {...quotaFixture().opencode, auto: {enabled: true, stopped: false, intervalMs: 30000, lastAttemptAt: "2026-12-23T06:35:30.000Z", consecutiveFailures: 0}}})});
+	const first = render(<AiUsageScreen/>);
+	await screen.findByText(/每 30 秒自动刷新额度/);
+	expect(screen.getByText(/最近尝试/)).toBeTruthy();
+	first.unmount();
+	stubFetch({quota: quotaFixture({opencode: {...quotaFixture().opencode, dirty: false, auto: {enabled: true, stopped: true, intervalMs: 30000, reason: "rate-limit", message: "自动刷新已停止：OpenCode Console 触发限流（429）", stoppedAt: "2026-12-23T06:36:00.000Z", lastAttemptAt: "2026-12-23T06:36:00.000Z", consecutiveFailures: 1}}})});
+	render(<AiUsageScreen/>);
+	const alert = await screen.findByText(/自动刷新已停止：OpenCode Console 触发限流/);
+	expect(alert.getAttribute("role")).toBe("alert");
+	expect((screen.getByRole("button", {name: /同步额度/}) as HTMLButtonElement).disabled).toBe(false);
+});

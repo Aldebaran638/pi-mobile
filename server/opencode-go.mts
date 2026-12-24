@@ -117,7 +117,9 @@ async function getJson(url: string, credential: Credential): Promise<FetchOutcom
 	} catch {
 		throw new OpenCodeGoError(502, "无法连接 OpenCode Console");
 	}
-	if (response.status === 401 || response.status === 403) return { unauthorized: true };
+	if (response.status === 401) return { unauthorized: true };
+	if (response.status === 403) throw new OpenCodeGoError(403, "OpenCode Console 拒绝访问（403）");
+	if (response.status === 429) throw new OpenCodeGoError(429, "OpenCode Console 触发限流（429）");
 	if (!response.ok) throw new OpenCodeGoError(502, `OpenCode Console 返回 ${response.status}`);
 	try {
 		return { unauthorized: false, data: await response.json() };
@@ -183,6 +185,8 @@ export async function opencodeGoSnapshot(): Promise<OpenCodeGoSnapshot> {
 		getJson(`${credential.server}/api/activity/go`, credential),
 	]);
 	if (statusResult.status === "rejected") throw statusResult.reason;
+	if (activityResult.status === "rejected" && activityResult.reason instanceof OpenCodeGoError &&
+		(activityResult.reason.status === 403 || activityResult.reason.status === 429)) throw activityResult.reason;
 	if (statusResult.value.unauthorized) {
 		return { signedIn: false, reason: "unauthorized", error: "OpenCode Console 登录已失效，请重新登录。", meters: [], fetchedAt };
 	}

@@ -23,6 +23,21 @@ export const quotaMeterSchema = z.object({
 });
 export type QuotaMeter = z.infer<typeof quotaMeterSchema>;
 
+export const quotaAutoSchema = z.object({
+	enabled: z.boolean().optional(),
+	stopped: z.boolean().optional(),
+	intervalMs: z.number().positive().optional(),
+	reason: z.string().optional(),
+	message: z.string().optional(),
+	stoppedAt: z.string().nullable().optional(),
+	lastAttemptAt: z.string().nullable().optional(),
+	lastSuccessAt: z.string().nullable().optional(),
+	consecutiveFailures: z.number().int().nonnegative().optional(),
+	lastError: z.string().nullable().optional(),
+	credentialStamp: z.number().optional(),
+});
+export type QuotaAuto = z.infer<typeof quotaAutoSchema>;
+
 export const quotaOpenCodeSchema = z.object({
 	channel: z.literal("opencode-go"),
 	status: z.enum(["never", "ok", "signed-out", "error"]),
@@ -38,6 +53,7 @@ export const quotaOpenCodeSchema = z.object({
 	nextAllowedAt: z.string().nullable(),
 	breakerUntil: z.string().nullable(),
 	sampleCount: z.number().int().nonnegative(),
+	auto: quotaAutoSchema.optional(),
 });
 
 export const quotaCockpitAccountSchema = z.object({

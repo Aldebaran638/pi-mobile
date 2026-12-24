@@ -128,6 +128,8 @@ node test/opencode-go-test.mjs
 OPENCODEGO=$?
 node --experimental-strip-types test/quota-observe-test.mjs
 QUOTAOBS=$?
+node --experimental-strip-types test/opencode-auto-test.mts
+OPENCODEAUTO=$?
 node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/question-dispatch-test.mts
 QDISPATCH=$?
 node --import ../packages/coding-agent/src/experimental/source-resolver.ts test/plan-model-sync-test.mts
@@ -427,6 +429,7 @@ echo "prompt-api: $([ $PROMPTAPI -eq 0 ] && echo PASS || echo "FAIL (exit $PROMP
 echo "model-ext:  $([ $MODCAT -eq 0 ] && echo PASS || echo "FAIL (exit $MODCAT)")"
 echo "opencode-go:$([ $OPENCODEGO -eq 0 ] && echo " PASS" || echo " FAIL (exit $OPENCODEGO)")"
 echo "quota-obs:  $([ $QUOTAOBS -eq 0 ] && echo PASS || echo "FAIL (exit $QUOTAOBS)")"
+echo "open-auto:  $([ $OPENCODEAUTO -eq 0 ] && echo PASS || echo "FAIL (exit $OPENCODEAUTO)")"
 echo "q-dispatch: $([ $QDISPATCH -eq 0 ] && echo PASS || echo "FAIL (exit $QDISPATCH)")"
 echo "plan-model: $([ $PLANMODEL -eq 0 ] && echo PASS || echo "FAIL (exit $PLANMODEL)")"
 echo "containers: $([ $CONTAINERS -eq 0 ] && echo PASS || echo "FAIL (exit $CONTAINERS)")"
@@ -524,6 +527,7 @@ SUITE_STAGES=(
 	"model-ext ${MODCAT:-0}"
 	"opencode-go ${OPENCODEGO:-0}"
 	"quota-obs ${QUOTAOBS:-0}"
+	"open-auto ${OPENCODEAUTO:-0}"
 	"q-dispatch ${QDISPATCH:-0}"
 	"plan-model ${PLANMODEL:-0}"
 	"containers ${CONTAINERS:-0}"

@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import type { CockpitSnapshot } from "../frontend/src/domain/apps.ts";
 import type { QuotaView } from "../frontend/src/domain/quota.ts";
-import { opencodeGoSnapshot, type OpenCodeGoSnapshot } from "./opencode-go.mts";
+import { OpenCodeGoError, opencodeGoSnapshot, type OpenCodeGoSnapshot } from "./opencode-go.mts";
 
 const WEIGHTS = { input: 1, output: 3, cacheRead: 0.1, cacheWrite: 1.25 };
 const METER_LABEL = { fiveHour: "5 小时", week: "本周", month: "本月" } as const;
@@ -22,6 +22,18 @@ type HistorySample = {
 	weightedTokens: number;
 };
 type Gate = { lastAttemptAt?: number; lastSuccessAt?: number; seenUsageAt?: number; breakerUntil?: number; failures: number; lastError?: string; credentialStamp?: number };
+type AutoState = {
+	enabled?: boolean;
+	stopped?: boolean;
+	reason?: string;
+	message?: string;
+	stoppedAt?: number;
+	lastAttemptAt?: number;
+	lastSuccessAt?: number;
+	consecutiveFailures?: number;
+	lastError?: string;
+	credentialStamp?: number;
+};
 type CockpitStored = { running: boolean; accounts: CockpitSnapshot["accounts"] };
 type StoredState = {
 	format: 1;
@@ -29,6 +41,7 @@ type StoredState = {
 	cockpit?: { snapshot: CockpitStored; observedAt: string };
 	gates: Record<string, Gate>;
 	history: HistorySample[];
+	auto?: AutoState;
 };
 
 const emptyState = (): StoredState => ({ format: 1, gates: {}, history: [] });
@@ -41,6 +54,38 @@ const numberEnv = (name: string, fallback: number) => {
 };
 const cooldownMs = () => numberEnv("PI_MOBILE_QUOTA_COOLDOWN_MS", 5 * 60_000);
 const backoffMs = () => numberEnv("PI_MOBILE_QUOTA_BACKOFF_MS", 15 * 60_000);
+const HISTORY_PER_RESOURCE = 240;
+export const openCodeAutoIntervalMs = () => {
+	const value = Number(process.env.PI_MOBILE_OPENCODE_AUTO_MS);
+	return Number.isFinite(value) && value > 0 ? value : 30_000;
+};
+// 每个资源保留最近 240 条，30 秒自动采样也不会把 Cockpit 的历史挤出全局 600 行窗口。
+function trimHistory(rows: HistorySample[]): HistorySample[] {
+	const groups = new Map<string, HistorySample[]>();
+	for (const row of rows) {
+		const key = `${row.channel}\u0000${row.resource}`;
+		const list = groups.get(key) ?? [];
+		list.push(row);
+		groups.set(key, list);
+	}
+	return [...groups.values()].flatMap(list => list.slice(-HISTORY_PER_RESOURCE)).sort((a, b) => a.at - b.at);
+}
+function autoView(state: StoredState) {
+	const auto = state.auto ?? {};
+	return {
+		enabled: auto.enabled !== false,
+		stopped: auto.stopped === true,
+		intervalMs: openCodeAutoIntervalMs(),
+		...(auto.reason ? { reason: auto.reason } : {}),
+		...(auto.message ? { message: auto.message } : {}),
+		stoppedAt: iso(auto.stoppedAt),
+		lastAttemptAt: iso(auto.lastAttemptAt),
+		lastSuccessAt: iso(auto.lastSuccessAt),
+		consecutiveFailures: auto.consecutiveFailures ?? 0,
+		lastError: auto.lastError ?? null,
+		...(auto.credentialStamp ? { credentialStamp: auto.credentialStamp } : {}),
+	};
+}
 const iso = (ms: number | undefined) => (ms === undefined ? null : new Date(ms).toISOString());
 const num = (value: unknown): number | undefined => {
 	const parsed = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN;
@@ -57,7 +102,8 @@ function readState(): StoredState {
 			...(raw.opencode && typeof raw.opencode === "object" ? { opencode: raw.opencode } : {}),
 			...(raw.cockpit && typeof raw.cockpit === "object" ? { cockpit: raw.cockpit } : {}),
 			gates: raw.gates && typeof raw.gates === "object" ? raw.gates : {},
-			history: Array.isArray(raw.history) ? raw.history.filter((row): row is HistorySample => !!row && typeof row === "object").slice(-600) : [],
+			history: trimHistory(Array.isArray(raw.history) ? raw.history.filter((row): row is HistorySample => !!row && typeof row === "object") : []),
+			...(raw.auto && typeof raw.auto === "object" ? { auto: raw.auto } : {}),
 		};
 	} catch {
 		return emptyState();
@@ -68,7 +114,7 @@ function writeState(state: StoredState) {
 	const file = stateFile();
 	fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
 	const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-	state.history = state.history.slice(-600);
+	state.history = trimHistory(state.history);
 	try {
 		fs.writeFileSync(tmp, JSON.stringify(state), { mode: 0o600, flag: "wx" });
 		fs.renameSync(tmp, file);
@@ -154,6 +200,7 @@ function buildOpenCode(state: StoredState, records: UsageRecord[], now: number) 
 		return {
 			channel: "opencode-go" as const, status: "never" as const, observedAt: null, fetchedAt: null,
 			meters: [], dirty: latestUsageAt(records, OPENCODE_PROVIDER) > 0, nextAllowedAt: null, breakerUntil: null, sampleCount: 0,
+			auto: autoView(state),
 		};
 	}
 	const dirty = latestUsageAt(records, OPENCODE_PROVIDER) > (gate?.seenUsageAt ?? 0);
@@ -198,7 +245,8 @@ function buildOpenCode(state: StoredState, records: UsageRecord[], now: number) 
 		...(snapshot.termEndsAt !== undefined ? { termEndsAt: snapshot.termEndsAt } : {}),
 		...(snapshot.cancelAtPeriodEnd !== undefined ? { cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd } : {}),
 		meters, dirty, nextAllowedAt, breakerUntil: iso(gate?.breakerUntil && gate.breakerUntil > now ? gate.breakerUntil : undefined),
-		sampleCount: state.history.filter(row => row.channel === "opencode-go").length,
+		sampleCount: new Set(state.history.filter(row => row.channel === "opencode-go").map(row => row.at)).size,
+		auto: autoView(state),
 	};
 }
 
@@ -251,7 +299,7 @@ export function readQuotaView(now = Date.now()): QuotaView {
 		lastAt: lastAt > 0 ? iso(lastAt) : null, weights: WEIGHTS,
 	};
 	const channels: QuotaView["channels"] = [
-		{ key: "opencode-go", label: "OpenCode Go", kind: "metered", status: opencode.status === "never" ? "未同步" : opencode.status === "ok" ? (opencode.breakerUntil ? "熔断" : opencode.dirty ? "有新用量" : "缓存") : "需登录", ...(opencode.message ? { detail: opencode.message } : {}) },
+		{ key: "opencode-go", label: "OpenCode Go", kind: "metered", status: opencode.auto.stopped ? "自动已停" : opencode.status === "never" ? "未同步" : opencode.status === "ok" ? (opencode.breakerUntil ? "熔断" : opencode.dirty ? "有新用量" : "缓存") : "需登录", ...(opencode.message ? { detail: opencode.message } : {}) },
 		{ key: "cockpit", label: "Cockpit GPT / Codex", kind: "metered", status: cockpit.status === "never" ? "未同步" : "缓存", detail: cockpit.status === "ok" ? `${cockpit.accounts.length} 个账号` : undefined },
 		{ key: "local", label: "本地 qwen-lan", kind: "unlimited", status: "无限额", detail: `今日 ${Math.round(todayTokens)} Token` },
 		{ key: "openrouter", label: "OpenRouter", kind: "reserved", status: "预留", detail: "未接入" },
@@ -264,7 +312,7 @@ export function readCachedOpenCodeSnapshot(): OpenCodeGoSnapshot {
 	return state.opencode?.snapshot ?? { signedIn: false, reason: "never-observed", error: "尚未同步额度", meters: [], fetchedAt: new Date().toISOString() };
 }
 
-export type RefreshResult = { status: "refreshed" | "skipped" | "failed"; reason?: string; message: string };
+export type RefreshResult = { status: "refreshed" | "skipped" | "failed"; reason?: string; message: string; autoStopped?: boolean };
 const inFlight = new Set<string>();
 
 export async function refreshOpenCodeQuota(now = Date.now()): Promise<RefreshResult> {
@@ -272,11 +320,15 @@ export async function refreshOpenCodeQuota(now = Date.now()): Promise<RefreshRes
 	if (inFlight.has(key)) return { status: "skipped", reason: "busy", message: "同步进行中" };
 	const state = readState();
 	const stamp = credentialStamp();
+	const autoStopped = state.auto?.stopped === true;
 	const credentialChanged = !!state.gates[key]?.credentialStamp && state.gates[key]!.credentialStamp !== stamp;
-	const gate = gateFor(state, key, OPENCODE_PROVIDER, now, {
-		needsPriorSuccess: () => state.opencode?.snapshot?.signedIn === true,
-		credentialChanged,
-	});
+	// 自动刷新因 429/403/登录失效停下后，手动同步是一次明确的人工恢复尝试，不再被冷却/无新消耗挡住。
+	const gate = autoStopped
+		? { ok: true as const, latestUsageAt: latestUsageAt(readUsage(), OPENCODE_PROVIDER), records: readUsage() }
+		: gateFor(state, key, OPENCODE_PROVIDER, now, {
+			needsPriorSuccess: () => state.opencode?.snapshot?.signedIn === true,
+			credentialChanged,
+		});
 	if (!gate.ok) return { status: "skipped", reason: gate.reason, message: gate.message };
 	const previousGate = state.gates[key] ?? { failures: 0 };
 	state.gates[key] = { ...previousGate, lastAttemptAt: now, credentialStamp: stamp, ...(credentialChanged ? { breakerUntil: undefined, failures: 0, lastError: undefined } : {}) };
@@ -294,8 +346,10 @@ export async function refreshOpenCodeQuota(now = Date.now()): Promise<RefreshRes
 			for (const meter of snapshot.meters) {
 				next.history.push({ at: now, channel: "opencode-go", resource: meter.key, usedMicroCents: meter.usedMicroCents, weightedTokens: weightedAt });
 			}
-			next.history = next.history.slice(-600);
+			next.history = trimHistory(next.history);
 			next.gates[key] = { lastAttemptAt: now, lastSuccessAt: now, seenUsageAt: latestUsageAt(records, OPENCODE_PROVIDER), failures: 0, credentialStamp: stamp };
+			next.auto = { ...(next.auto ?? {}), enabled: true, stopped: false, reason: undefined, message: undefined, stoppedAt: undefined,
+				lastAttemptAt: now, lastSuccessAt: now, consecutiveFailures: 0, lastError: undefined, credentialStamp: stamp };
 			writeState(next);
 			return { status: "refreshed", message: "已同步 OpenCode 额度" };
 		}
@@ -304,17 +358,96 @@ export async function refreshOpenCodeQuota(now = Date.now()): Promise<RefreshRes
 		next.gates[key] = blocked
 			? { ...gateNow, failures: (gateNow.failures ?? 0) + 1, breakerUntil: now + backoffMs(), lastError: snapshot.error ?? "登录失效", credentialStamp: stamp }
 			: { ...gateNow, failures: gateNow.failures ?? 0, lastError: snapshot.error, credentialStamp: stamp };
+		const autoMessage = `自动刷新已停止：${snapshot.error ?? "OpenCode 需要重新登录"}`;
+		next.auto = { ...(next.auto ?? {}), enabled: true, stopped: true, reason: snapshot.reason ?? "signed-out", message: autoMessage,
+			stoppedAt: now, lastAttemptAt: now, lastError: snapshot.error, consecutiveFailures: (next.auto?.consecutiveFailures ?? 0) + 1, credentialStamp: stamp };
 		writeState(next);
 		return blocked
-			? { status: "failed", reason: snapshot.reason ?? "signed-out", message: snapshot.error ?? "OpenCode 登录失效，已暂停自动同步" }
-			: { status: "failed", reason: snapshot.reason ?? "signed-out", message: snapshot.error ?? "尚未登录 OpenCode Console" };
+			? { status: "failed", reason: snapshot.reason ?? "signed-out", message: snapshot.error ?? "OpenCode 登录失效，已暂停自动同步", autoStopped: true }
+			: { status: "failed", reason: snapshot.reason ?? "signed-out", message: snapshot.error ?? "尚未登录 OpenCode Console", autoStopped: true };
 	} catch (error) {
 		const next = readState();
 		const gateNow = next.gates[key] ?? { failures: 0, lastAttemptAt: now };
 		const message = error instanceof Error ? error.message : "OpenCode 额度同步失败";
+		const status = error instanceof OpenCodeGoError ? error.status : 0;
+		const risk = status === 429 || status === 403;
 		next.gates[key] = { ...gateNow, lastAttemptAt: now, failures: (gateNow.failures ?? 0) + 1, breakerUntil: now + backoffMs(), lastError: message, credentialStamp: stamp };
+		if (risk) {
+			const reason = status === 429 ? "rate-limit" : "risk-control";
+			const autoMessage = `自动刷新已停止：${message}`;
+			next.auto = { ...(next.auto ?? {}), enabled: true, stopped: true, reason, message: autoMessage,
+				stoppedAt: now, lastAttemptAt: now, lastError: message, consecutiveFailures: (next.auto?.consecutiveFailures ?? 0) + 1, credentialStamp: stamp };
+			writeState(next);
+			return { status: "failed", reason, message: autoMessage, autoStopped: true };
+		}
 		writeState(next);
 		return { status: "failed", reason: "upstream-error", message };
+	} finally {
+		inFlight.delete(key);
+	}
+}
+
+/** 30 秒自动刷新：绕开手动冷却/Dirty 闸门；429/403/登录失效立即停，5xx/网络类 502 只记错下轮重试。 */
+export async function refreshOpenCodeQuotaAuto(now = Date.now()): Promise<RefreshResult> {
+	const key = "opencode-go";
+	if (inFlight.has(key)) return { status: "skipped", reason: "busy", message: "同步进行中" };
+	let state = readState();
+	let auto = state.auto ?? {};
+	if (auto.enabled === false) return { status: "skipped", reason: "disabled", message: "自动刷新已关闭" };
+	const stamp = credentialStamp();
+	if (auto.stopped) {
+		const authOrAuthz = ["rate-limit", "risk-control", "auth", "missing", "invalid", "expired", "unauthorized", "signed-out"].includes(auto.reason ?? "");
+		const credentialChanged = typeof auto.credentialStamp === "number" && auto.credentialStamp !== stamp;
+		if (!(authOrAuthz && credentialChanged)) return { status: "skipped", reason: "auto-stopped", message: auto.message ?? "自动刷新已停止", autoStopped: true };
+		state = { ...state, auto: { ...auto, stopped: false, reason: undefined, message: undefined, stoppedAt: undefined, consecutiveFailures: 0, lastError: undefined } };
+		writeState(state);
+	}
+	inFlight.add(key);
+	const baseAuto = readState().auto ?? {};
+	try {
+		const snapshot = await opencodeGoSnapshot();
+		const next = readState();
+		const currentAuto = next.auto ?? baseAuto;
+		if (snapshot.signedIn) {
+			const observedAt = iso(now)!;
+			next.opencode = { snapshot, observedAt };
+			const records = readUsage();
+			const weightedAt = round(groupWeighted(records, OPENCODE_PROVIDER, now), 2);
+			for (const meter of snapshot.meters) {
+				next.history.push({ at: now, channel: "opencode-go", resource: meter.key, usedMicroCents: meter.usedMicroCents, weightedTokens: weightedAt });
+			}
+			next.history = trimHistory(next.history);
+			const previousGate = next.gates[key] ?? { failures: 0 };
+			next.gates[key] = { ...previousGate, lastSuccessAt: now, seenUsageAt: latestUsageAt(records, OPENCODE_PROVIDER), failures: 0, lastError: undefined, breakerUntil: undefined, credentialStamp: stamp };
+			next.auto = { ...currentAuto, enabled: true, stopped: false, reason: undefined, message: undefined, stoppedAt: undefined,
+				lastAttemptAt: now, lastSuccessAt: now, consecutiveFailures: 0, lastError: undefined, credentialStamp: stamp };
+			writeState(next);
+			return { status: "refreshed", message: "已自动同步 OpenCode 额度" };
+		}
+		const message = `自动刷新已停止：${snapshot.error ?? "OpenCode 需要重新登录"}`;
+		next.opencode = { snapshot, observedAt: iso(now)! };
+		next.auto = { ...currentAuto, enabled: true, stopped: true, reason: snapshot.reason ?? "signed-out", message,
+			stoppedAt: now, lastAttemptAt: now, lastError: snapshot.error, consecutiveFailures: (currentAuto.consecutiveFailures ?? 0) + 1, credentialStamp: stamp };
+		writeState(next);
+		return { status: "failed", reason: snapshot.reason ?? "signed-out", message, autoStopped: true };
+	} catch (error) {
+		const message = error instanceof Error ? error.message : "OpenCode 额度同步失败";
+		const status = error instanceof OpenCodeGoError ? error.status : 0;
+		const risk = status === 429 || status === 403;
+		const next = readState();
+		const currentAuto = next.auto ?? baseAuto;
+		if (risk) {
+			const reason = status === 429 ? "rate-limit" : "risk-control";
+			const stoppedMessage = `自动刷新已停止：${message}`;
+			next.auto = { ...currentAuto, enabled: true, stopped: true, reason, message: stoppedMessage,
+				stoppedAt: now, lastAttemptAt: now, lastError: message, consecutiveFailures: (currentAuto.consecutiveFailures ?? 0) + 1, credentialStamp: stamp };
+			writeState(next);
+			return { status: "failed", reason, message: stoppedMessage, autoStopped: true };
+		}
+		// 502 / 5xx / 超时按一次意外失败处理：保留快照，下一轮 30 秒继续。
+		next.auto = { ...currentAuto, enabled: true, lastAttemptAt: now, lastError: message, consecutiveFailures: (currentAuto.consecutiveFailures ?? 0) + 1 };
+		writeState(next);
+		return { status: "failed", reason: "transient", message };
 	} finally {
 		inFlight.delete(key);
 	}
@@ -366,7 +499,7 @@ export function recordCockpitSnapshot(snapshot: CockpitSnapshot, now = Date.now(
 			if (account.weeklyPercent !== null) state.history.push({ at: now, channel: "cockpit", resource: `${key}:weekly`, remainingPercent: account.weeklyPercent, weightedTokens: weightedAt });
 		}
 		state.cockpit = { snapshot: nextSnapshot, observedAt: iso(now)! };
-		state.history = state.history.slice(-600);
+		state.history = trimHistory(state.history);
 		writeState(state);
 	} catch { /* 观测落盘失败不影响 Cockpit 读取 */ }
 }
