@@ -3,6 +3,9 @@
 .token-form h1,.token-form p { margin: 0; }
 .token-form .brand { color: var(--accent); }
 .page { min-height: 0; overflow: auto; flex: 1; padding: var(--sp-4); padding-bottom: calc(var(--sp-5) + var(--safe-b)); }
+/* 所有非聊天页的标题层级统一：一页一个主标题，小节标题只做分区。 */
+.page-stage-inner > h1 { margin: 0; font-size: 1.25rem; }
+.page-stage-inner > h2 { margin: var(--sp-3) 0 0; font-size: 1rem; }
 .page-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin-block: var(--sp-3); }
 .shortcut-reset { min-inline-size: 32px; min-block-size: 32px; display: inline-grid; place-items: center; }
 .rule-input { width: 100%; }
@@ -14,8 +17,8 @@
 /* 切换根目录是动作，不是标签：右侧给一个箭头。 */
 .root-chip { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .path-bar { overflow-wrap: anywhere; font-family: var(--mono); color: var(--muted); }
-.row-list { display: grid; gap: var(--sp-1); min-width: 0; }
-.nav-row { display: flex; align-items: center; gap: var(--sp-2); text-align: left; min-height: var(--touch-target); border: 0; border-radius: var(--radius-sm); padding: var(--sp-2); background: none; min-width: 0; }
+.row-list { display: grid; gap: 0; min-width: 0; }
+.nav-row { display: flex; align-items: center; gap: var(--sp-2); text-align: left; min-height: var(--touch-target); border: 0; border-bottom: 1px solid var(--border); border-radius: 0; padding: var(--sp-2) 0; background: none; min-width: 0; }
 .nav-row > span:first-of-type { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .session-copy { display: grid; }
 .session-copy > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

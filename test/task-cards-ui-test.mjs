@@ -319,7 +319,7 @@ try {
     assert.ok(review.primary.length >= 2, `${tag}: 缺少主操作按钮`);
     for (const button of review.primary) {
       assert.match(button.bg, /\/ 0\.\d+|rgba\([^)]*,\s*0\.\d+\)/, `${tag}: 主按钮仍是实心底 ${button.bg}`);
-      assert.ok(parseFloat(button.borderWidth) >= 1, `${tag}: 主按钮缺描边`);
+      assert.equal(parseFloat(button.borderWidth), 0, `${tag}: 主按钮不该再有气泡描边`);
     }
     await page.locator(".pending-dialog.plan-review .expand-card-toggle").first().click();
     await page.waitForTimeout(340);
