@@ -17,6 +17,8 @@ process.env.PI_MOBILE_QUOTA_BACKOFF_MS = "60000";
 process.env.XDG_DATA_HOME = path.join(root, "xdg");
 
 let fiveUsed = 100_000_000;
+let weekUsed = 0;
+let monthUsed = 1_500_000_000;
 let mode = "ok";
 let statusCalls = 0;
 const T0 = Date.UTC(2026, 11, 23, 6, 0, 0);
@@ -27,9 +29,9 @@ const upstream = http.createServer((req, res) => {
 		res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({
 			product: "go", resumability: "renewing", termEndsAt: "2027-01-23T05:21:36.000Z", cancelAtPeriodEnd: false,
 			access: { meters: {
-				fiveHour: { startsAt: new Date(T0).toISOString(), resetsAt: new Date(T0 + 3_600_000 + 2 * 3_600_000).toISOString(), limitMicroCents: "120000000", usedMicroCents: String(fiveUsed) },
-				week: { startsAt: null, resetsAt: new Date(T0 + 3_600_000 + 72 * 3_600_000).toISOString(), limitMicroCents: "3000000000", usedMicroCents: "0" },
-				month: { startsAt: null, resetsAt: null, limitMicroCents: "6000000000", usedMicroCents: "1500000000" },
+				fiveHour: { startsAt: new Date(T0).toISOString(), resetsAt: new Date(T0 + 5 * 3_600_000).toISOString(), limitMicroCents: "120000000", usedMicroCents: String(fiveUsed) },
+				week: { startsAt: new Date(T0).toISOString(), resetsAt: new Date(T0 + 7 * 24 * 3_600_000).toISOString(), limitMicroCents: "3000000000", usedMicroCents: String(weekUsed) },
+				month: { startsAt: null, resetsAt: new Date(T0 + 30 * 24 * 3_600_000).toISOString(), limitMicroCents: "6000000000", usedMicroCents: String(monthUsed) },
 			} },
 		}));
 		return;
@@ -79,7 +81,12 @@ try {
 	assert.equal(cooled.reason, "cooldown");
 	assert.equal(statusCalls, 1);
 
-	// 3. 新消耗 + 过冷却：建立两份快照差分，得到燃速/ETA vs 重置/折算。
+	// 3. 单份快照即可从窗口起点算累计均速；新消耗后再同步仍以起点到现在的均值判断风险。
+	const early = readQuotaView(T0 + 1_800_000).opencode.meters.find(m => m.key === "fiveHour");
+	assert.equal(early.startsAt, new Date(T0).toISOString());
+	assert.equal(early.elapsedHours, 0.5);
+	assert.equal(early.burnMicroCentsPerHour, 200_000_000);
+	assert.equal(early.riskLabel, "按均速提前耗尽");
 	usage(T0 + 30_000, "opencode-go", 1_000_000);
 	fiveUsed = 110_000_000;
 	const secondAt = T0 + 3_600_000;
@@ -88,14 +95,15 @@ try {
 	assert.equal(statusCalls, 2);
 	view = readQuotaView(secondAt);
 	const five = view.opencode.meters.find(m => m.key === "fiveHour");
-	assert.equal(five.burnMicroCentsPerHour, 10_000_000);
+	assert.equal(five.burnMicroCentsPerHour, 110_000_000);
+	assert.equal(five.elapsedHours, 1);
 	assert.equal(five.usedMicroCents, 110_000_000);
 	assert.equal(five.remainingMicroCents, 10_000_000);
 	assert.equal(five.costPerMillionWeightedUsd, 0.1);
-	assert.ok(Math.abs((five.hoursToReset ?? 0) - 2) < 0.01, `hoursToReset ${five.hoursToReset}`);
-	assert.equal(five.etaHours, 1);
+	assert.ok(Math.abs((five.hoursToReset ?? 0) - 4) < 0.01, `hoursToReset ${five.hoursToReset}`);
+	assert.ok(Math.abs((five.etaHours ?? 0) - 10 / 110) < 0.001, `etaHours ${five.etaHours}`);
 	assert.equal(five.risk, "warn");
-	assert.equal(five.riskLabel, "预计提前耗尽");
+	assert.equal(five.riskLabel, "按均速提前耗尽");
 	assert.equal(view.opencode.dirty, false);
 
 	// 4. 拿过快照后不再打上游：本地新增加权 Token 按上次折算率推演水位，标估算。
@@ -128,6 +136,31 @@ try {
 	assert.equal(recovered.status, "refreshed");
 	assert.equal(statusCalls, 4);
 	assert.equal(readQuotaView(failAt + 120_000).opencode.breakerUntil, null);
+
+	// 5b. 5 小时/周/月都按各自窗口起点到现在的平均速度判断；已过重置的快照不冒充当前窗口。
+	const laterAt = T0 + 48 * 3_600_000;
+	usage(laterAt - 1000, "opencode-go", 1000);
+	weekUsed = 2_900_000_000;
+	monthUsed = 300_000_000;
+	const later = await refreshOpenCodeQuota(laterAt);
+	assert.equal(later.status, "refreshed");
+	view = readQuotaView(laterAt);
+	const staleFive = view.opencode.meters.find(m => m.key === "fiveHour");
+	assert.equal(staleFive.burnMicroCentsPerHour, null);
+	assert.equal(staleFive.risk, "unknown");
+	assert.equal(staleFive.riskLabel, "快照已过重置");
+	const week = view.opencode.meters.find(m => m.key === "week");
+	assert.equal(week.startsAt, new Date(T0).toISOString());
+	assert.equal(week.elapsedHours, 48);
+	assert.equal(week.burnMicroCentsPerHour, Math.round((2_900_000_000 / 48) * 100) / 100);
+	assert.equal(week.risk, "warn");
+	assert.equal(week.riskLabel, "按均速提前耗尽");
+	const month = view.opencode.meters.find(m => m.key === "month");
+	assert.equal(month.startsAt, new Date(T0).toISOString());
+	assert.equal(month.elapsedHours, 48);
+	assert.equal(month.burnMicroCentsPerHour, 6_250_000);
+	assert.equal(month.risk, "ok");
+	assert.equal(month.riskLabel, "按均速重置前够用");
 
 	// 6. Cockpit：被动快照记录、仅在变化时追加样本、按账户冷却/Dirty/熔断。
 	process.env.PI_MOBILE_QUOTA_FILE = path.join(root, "cockpit-quota.json");

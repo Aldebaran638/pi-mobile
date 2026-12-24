@@ -37,10 +37,11 @@ function MeterRow({meter}:{meter:QuotaMeter}){
 		<div className="quota-detail-grid">
 			<span>{meter.remainingMicroCents === null ? "剩余未知" : `剩余 ${money(meter.remainingMicroCents)}`}</span>
 			<span>{`已用 ${money(meter.usedMicroCents)} / ${money(meter.limitMicroCents)}`}</span>
+			<span>{meter.startsAt ? `本期起 ${when(meter.startsAt)}` : "本期起始未知"}</span>
 			<span>{meter.resetsAt ? `重置 ${when(meter.resetsAt)}` : "重置时间未知"}</span>
 			<span>{meter.projected ? <StatusBadge tone="active">{`估算 +${money(meter.projectedExtraMicroCents)}`}</StatusBadge> : "官方快照"}</span>
-			<span title="相邻两次官方快照的差值">{burn === null ? "燃速待校准" : `燃速 ${money(burn)}/h`}</span>
-			<span title="预计耗尽时间与重置时间比较">{meter.etaHours === null ? "ETA 未知" : `ETA ${hours(meter.etaHours)}`}{meter.hoursToReset !== null ? ` · 距重置 ${hours(meter.hoursToReset)}` : ""}</span>
+			<span title="本期起始至今的累计平均消耗">{burn === null ? "均速待校准" : `已过 ${hours(meter.elapsedHours)} · 均速 ${money(burn)}/h`}</span>
+			<span title="按本期累计均速预计耗尽时间与重置时间比较">{meter.etaHours === null ? "按均速 ETA 未知" : `按均速 ETA ${hours(meter.etaHours)}`}{meter.hoursToReset !== null ? ` · 距重置 ${hours(meter.hoursToReset)}` : ""}</span>
 			<span title="相邻两次快照的额度差 ÷ 同期本地加权等效 Token">{meter.costPerMillionWeightedUsd === null ? "折算待校准" : `≈ ${meter.costPerMillionWeightedUsd.toFixed(2)} 美元/M 等效 Token`}</span>
 		</div>
 	</div>;

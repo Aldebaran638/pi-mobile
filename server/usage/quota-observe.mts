@@ -1,11 +1,11 @@
 // 多渠道额度观测：默认只读本地快照；显式同步受冷却、Dirty Flag 与失败熔断约束。
-// 燃速/ETA 与 Token 折算都只由相邻两次有效快照差分得出，缺失或不完整时明确留空。
+// OpenCode 燃速/ETA 按各窗口起点至今的累计均值推演；Token 折算沿用相邻有效快照差分，缺失时明确留空。
 import fs from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import type { CockpitSnapshot } from "../../frontend/src/domain/apps.ts";
 import type { QuotaView } from "../../frontend/src/domain/quota.ts";
-import { OpenCodeGoError, opencodeGoSnapshot, type OpenCodeGoSnapshot } from "./opencode-go.mts";
+import { OpenCodeGoError, opencodeGoSnapshot, type OpenCodeGoMeter, type OpenCodeGoSnapshot } from "./opencode-go.mts";
 
 const WEIGHTS = { input: 1, output: 3, cacheRead: 0.1, cacheWrite: 1.25 };
 const METER_LABEL = { fiveHour: "5 小时", week: "本周", month: "本月" } as const;
@@ -192,6 +192,37 @@ function burnFromHistory(samples: HistorySample[], kind: "opencode-go" | "cockpi
 	return { burn, microCentsPerWeighted: null, latest };
 }
 
+function parseTime(value: string | null | undefined): number | null {
+	if (!value) return null;
+	const parsed = Date.parse(value);
+	return Number.isFinite(parsed) ? parsed : null;
+}
+
+// 月度窗口没有 startsAt 时，用同一周期的活动起点，或从下次重置回推一个自然月。
+function previousUtcMonth(ms: number): number {
+	const date = new Date(ms);
+	const day = date.getUTCDate();
+	date.setUTCDate(1);
+	date.setUTCMonth(date.getUTCMonth() - 1);
+	const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+	date.setUTCDate(Math.min(day, lastDay));
+	return date.getTime();
+}
+
+function meterStart(meter: OpenCodeGoMeter, snapshot: OpenCodeGoSnapshot): number | null {
+	const explicit = parseTime(meter.startsAt);
+	if (explicit !== null) return explicit;
+	const reset = parseTime(meter.resetsAt);
+	if (meter.key === "month") {
+		const activity = parseTime(snapshot.activity?.startsAt);
+		if (activity !== null && (reset === null || activity < reset)) return activity;
+	}
+	if (reset === null) return null;
+	if (meter.key === "fiveHour") return reset - 5 * 3_600_000;
+	if (meter.key === "week") return reset - 7 * 24 * 3_600_000;
+	return previousUtcMonth(reset);
+}
+
 function buildOpenCode(state: StoredState, records: UsageRecord[], now: number) {
 	const stored = state.opencode;
 	const gate = state.gates["opencode-go"];
@@ -213,23 +244,32 @@ function buildOpenCode(state: StoredState, records: UsageRecord[], now: number) 
 			const latestWeighted = derived.latest?.weightedTokens ?? groupWeighted(records, OPENCODE_PROVIDER, stored ? Date.parse(stored.observedAt) : now);
 			const extraWeighted = Math.max(0, currentWeighted - latestWeighted);
 			const projectedExtra = derived.microCentsPerWeighted !== null && extraWeighted > 0 ? extraWeighted * derived.microCentsPerWeighted : 0;
-			const remainingRaw = meter.limitMicroCents - (meter.usedMicroCents + projectedExtra);
+			const effectiveUsed = meter.usedMicroCents + projectedExtra;
+			const remainingRaw = meter.limitMicroCents - effectiveUsed;
 			const remaining = meter.limitMicroCents > 0 ? Math.max(0, remainingRaw) : null;
 			const remainingPercent = remaining === null ? null : Math.max(0, Math.min(100, (remaining / meter.limitMicroCents) * 100));
-			const burn = derived.burn;
+			// 燃速改按窗口起点至今的累计平均，不再只看相邻两次快照的瞬时差分。
+			const startMs = meterStart(meter, snapshot);
+			const resetsAtMs = parseTime(meter.resetsAt);
+			const resetPassed = resetsAtMs !== null && now >= resetsAtMs;
+			const elapsedHours = startMs !== null && now > startMs && !resetPassed ? (now - startMs) / 3_600_000 : null;
+			const burn = elapsedHours !== null && elapsedHours > 0 ? effectiveUsed / elapsedHours : null;
 			const etaHours = burn !== null && remaining !== null ? (remaining <= 0 ? 0 : burn > 0 ? remaining / burn : null) : null;
-			const resetsAtMs = meter.resetsAt ? Date.parse(meter.resetsAt) : NaN;
-			const hoursToReset = Number.isFinite(resetsAtMs) ? (resetsAtMs - now) / 3_600_000 : null;
+			const hoursToReset = resetsAtMs !== null && !resetPassed ? (resetsAtMs - now) / 3_600_000 : null;
 			let risk: QuotaView["opencode"]["meters"][number]["risk"] = "unknown";
 			let riskLabel = "待校准";
-			if (remaining !== null && remaining <= 0) { risk = "exhausted"; riskLabel = "已耗尽"; }
+			if (resetPassed) { risk = "unknown"; riskLabel = "快照已过重置"; }
+			else if (remaining !== null && remaining <= 0) { risk = "exhausted"; riskLabel = "已耗尽"; }
+			else if (startMs === null) { risk = "unknown"; riskLabel = "起始未知"; }
 			else if (burn === 0 && remaining !== null) { risk = "ok"; riskLabel = "暂无消耗"; }
-			else if (etaHours !== null && hoursToReset !== null && hoursToReset > 0 && etaHours < hoursToReset) { risk = "warn"; riskLabel = "预计提前耗尽"; }
-			else if (etaHours !== null) { risk = "ok"; riskLabel = hoursToReset !== null ? "重置前够用" : "按当前燃速"; }
+			else if (etaHours !== null && hoursToReset !== null && hoursToReset > 0 && etaHours < hoursToReset) { risk = "warn"; riskLabel = "按均速提前耗尽"; }
+			else if (etaHours !== null && hoursToReset !== null) { risk = "ok"; riskLabel = "按均速重置前够用"; }
+			else if (etaHours !== null) { risk = "unknown"; riskLabel = "重置时间未知"; }
 			return {
 				key: meter.key, label: METER_LABEL[meter.key], limitMicroCents: meter.limitMicroCents, usedMicroCents: meter.usedMicroCents,
 				projectedExtraMicroCents: Math.max(0, projectedExtra), remainingMicroCents: remaining, remainingPercent,
-				resetsAt: meter.resetsAt, burnMicroCentsPerHour: burn, etaHours, hoursToReset, risk, riskLabel,
+				startsAt: startMs === null ? null : iso(startMs), resetsAt: meter.resetsAt, elapsedHours: elapsedHours === null ? null : round(elapsedHours, 3),
+				burnMicroCentsPerHour: burn === null ? null : round(burn, 2), etaHours: etaHours === null ? null : round(etaHours, 3), hoursToReset: hoursToReset === null ? null : round(hoursToReset, 3), risk, riskLabel,
 				costPerMillionWeightedUsd: derived.microCentsPerWeighted === null ? null : round((derived.microCentsPerWeighted * 1_000_000) / 100_000_000, 4),
 				projected: projectedExtra > 0,
 			};

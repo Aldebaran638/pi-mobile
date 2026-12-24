@@ -24,15 +24,16 @@ function stubFetch(overrides: {quota?: unknown; refreshResult?: {status: string;
 	return calls;
 }
 
-test("默认进入额度观测：缓存水位、燃速/ETA、折算与手动同步；进页面不自动请求上游", async () => {
+test("默认进入额度观测：窗口起点起的累计均速/ETA、折算与手动同步；进页面不自动请求上游", async () => {
 	const calls = stubFetch();
 	render(<AiUsageScreen/>);
 	await screen.findByRole("button", {name: /额度/});
 	const fiveHour = await screen.findByLabelText("5 小时额度");
 	expect(within(fiveHour).getByText("75%")).toBeTruthy();
-	expect(within(fiveHour).getByText("重置前够用")).toBeTruthy();
-	expect(within(fiveHour).getByText(/燃速 \$0\.30\/h/)).toBeTruthy();
-	expect(within(fiveHour).getByText(/ETA 30\.0h/)).toBeTruthy();
+	expect(within(fiveHour).getByText("按均速重置前够用")).toBeTruthy();
+	expect(within(fiveHour).getByText(/本期起 12-23/)).toBeTruthy();
+	expect(within(fiveHour).getByText(/已过 .* · 均速 \$0\.30\/h/)).toBeTruthy();
+	expect(within(fiveHour).getByText(/按均速 ETA 30\.0h/)).toBeTruthy();
 	expect(within(fiveHour).getByText(/≈ 0\.12 美元\/M 等效 Token/)).toBeTruthy();
 	expect((await screen.findAllByText("Cockpit GPT / Codex")).length).toBeGreaterThan(0);
 	expect(screen.getAllByText("无限额").length).toBeGreaterThan(0);
