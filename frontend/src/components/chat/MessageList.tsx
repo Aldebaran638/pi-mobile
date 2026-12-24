@@ -14,8 +14,9 @@ function Node({item,sessionFile,retry,retryFrom,pendingUser,deliveries}:{item:Fl
   switch(item.kind){
     case "body":return <article className={`assistant-bubble${item.streaming?" streaming":""}`}>
       <MarkdownView source={item.text} sessionFile={sessionFile} deliveryFor={deliveryFor}/>
-      {!item.streaming&&<MessageActions text={item.text} timestamp={item.timestamp} meta={item.meta} retryFrom={retryFrom}/>}
+      {!item.streaming&&item.detailAnchorId&&<MessageActions id={item.detailAnchorId} text={item.text} timestamp={item.timestamp} meta={item.meta} retryFrom={retryFrom}/>}
     </article>;
+    case "requestDetail":return <MessageActions detailOnly id={item.detailAnchorId} timestamp={item.timestamp} meta={item.meta}/>;
     case "user":return <UserMessage item={item} sessionFile={sessionFile} pending={!!pendingUser&&item.historyId===pendingUser}/>;
     case "thinking":return <ThinkingBlock {...item} sessionFile={sessionFile}/>;
     case "tool":return <ToolCard tool={item} sessionFile={sessionFile}/>;
@@ -60,13 +61,14 @@ export function MessageList({chat,sessionFile,holdAnchor}:{chat:Chat;sessionFile
     const blocks:{id:string;process:boolean;items:FlowNode[]}[]=[];
     for(const item of row.nodes){
       const prior=blocks.at(-1), process=isProcess(item);
-      if(prior&&process&&prior.process)prior.items.push(item);else blocks.push({id:item.id,process,items:[item]});
+      if(prior&&process&&prior.process&&prior.items[0]?.requestId===item.requestId)prior.items.push(item);else blocks.push({id:item.id,process,items:[item]});
     }
+    const lastContent=blocks.findLastIndex(block=>block.items.some(item=>item.kind!=="requestDetail"));
     return <section className="turn" data-flow key={row.id}>{blocks.map((block,i)=>{
       if(!block.process)return block.items.map(item=>slot(item,retryFrom));
       // 过程块整体也走同一个缓入壳：否则第一帧 .process-toggle 的 34px 会瞬间撑开，块突然跳一下。
       return <div className="flow-node" key={block.id} data-enter={block.items[0]?.enter}>
-        <ProcessBox id={`process:${block.id}`} nodes={block.items} settled={row.settled||i<blocks.length-1} holdAnchor={holdAnchor}>{block.items.map(item=>render(item,retryFrom))}</ProcessBox>
+        <ProcessBox id={`process:${block.id}`} nodes={block.items} settled={row.settled||i<lastContent} holdAnchor={holdAnchor}>{block.items.map(item=>render(item,retryFrom))}</ProcessBox>
       </div>;
     })}</section>;
   })}</>;

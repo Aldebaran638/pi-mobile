@@ -9,12 +9,15 @@ import {IconButton} from "../../components/common/IconButton";
 export type MessageMeta = {model?:string;provider?:string;stopReason?:string;usage?:unknown;errorMessage?:string};
 
 type Props = {
-  text:string;
+  text?:string;
   timestamp?:number;
   meta?:MessageMeta;
   attachments?:number;
   // 重试需要这一轮的用户原始输入；有条目存在才显示重试按钮
   retryFrom?:string;
+  // 中间请求没有正文：只保留详情入口，不显示复制与重试
+  detailOnly?:boolean;
+  id?:string;
 };
 
 function when(timestamp?:number){
@@ -37,14 +40,15 @@ function usageLine(usage:unknown):string|undefined {
   return parts.join(" · ");
 }
 
-export function MessageActions({text,timestamp,meta,attachments,retryFrom}:Props){
+export function MessageActions({text,timestamp,meta,attachments,retryFrom,detailOnly,id}:Props){
   const [open,setOpen]=useState(false);
   const online=useAuthStore(s=>s.connection)!=="offline";
   const busy=useChatStore(s=>s.chat.streaming||!!s.session?.streaming||!!s.session?.compacting||s.bashRunning);
   const sessionModel=useChatStore(s=>s.session?.model);
+  const value=text??"";
   const copy=()=>{
-    if(!text.trim()){notify("没有可复制的内容");return;}
-    void navigator.clipboard?.writeText(text).then(()=>notify("已复制"),()=>notify("无法访问剪贴板"));
+    if(!value.trim()){notify("没有可复制的内容");return;}
+    void navigator.clipboard?.writeText(value).then(()=>notify("已复制"),()=>notify("无法访问剪贴板"));
   };
   const retry=()=>{
     if(!retryFrom?.trim())return;
@@ -65,9 +69,9 @@ export function MessageActions({text,timestamp,meta,attachments,retryFrom}:Props
       ...(attachments?[{label:"附件",value:`${attachments} 个`}]:[]),
     ];
   })();
-  return <div className="msg-tools">
-    <IconButton type="button" className="msg-tool" aria-label="复制这条消息" title="复制" onClick={copy}><Icon slot="ui.copy" size={18}/></IconButton>
-    {retryFrom?.trim()&&<IconButton type="button" className="msg-tool" aria-label="重试这一轮" title={busy?"等这一轮结束再重试":"把这轮的输入再发一次"} disabled={!online||busy} onClick={retry}><Icon slot="refresh" size={18}/></IconButton>}
+  return <div className={`msg-tools${detailOnly?" detail-only":""}`} id={id}>
+    {!detailOnly&&<IconButton type="button" className="msg-tool" aria-label="复制这条消息" title="复制" onClick={copy}><Icon slot="ui.copy" size={18}/></IconButton>}
+    {!detailOnly&&retryFrom?.trim()&&<IconButton type="button" className="msg-tool" aria-label="重试这一轮" title={busy?"等这一轮结束再重试":"把这轮的输入再发一次"} disabled={!online||busy} onClick={retry}><Icon slot="refresh" size={18}/></IconButton>}
     <IconButton type="button" className="msg-tool" aria-expanded={open} aria-label="消息详情" title="详情" onClick={()=>setOpen(!open)}><Icon slot="ui.info" size={18}/></IconButton>
     <div className="msg-detail" data-open={open?"":undefined} aria-hidden={!open}>
       <div className="msg-detail-inner">
