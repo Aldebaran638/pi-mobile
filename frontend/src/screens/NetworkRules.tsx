@@ -9,6 +9,7 @@ import "./screens.css";
 import {Button,Input} from "../components/common/Controls";
 import {FormField} from "../components/common/FormField";
 import {StatusBadge} from "../components/common/Status";
+import {PageInfo} from "../components/common/PageInfo";
 
 const SOURCE_LABEL:Record<string,string>={
   "global-deny":"全局禁止","container-deny":"容器禁止","global-allow":"全局允许","container-allow":"容器允许","no-match":"未命中，默认拒绝",
@@ -46,9 +47,12 @@ export default function NetworkRules(){
   const conflicts=state?.conflicts.filter(item=>item.container===container.trim())??[];
 
   return <section className="screen network-rules">
-    <header className="screen-head">
+    <header className="screen-head screen-head-row">
       <h1>网络规则</h1>
-      <p>全局层只能查看；这里只能改指定容器的放行项。被全局禁止覆盖时会被标出来。</p>
+      <PageInfo label="网络规则说明" title="网络规则">
+        <p>全局层只能查看；这里只能改指定容器的放行项。</p>
+        <p>被全局禁止覆盖时会被标出来。</p>
+      </PageInfo>
     </header>
     <FormField label="容器">
       <Input aria-label="容器名" value={container} onChange={event=>setContainer(event.target.value)}/>
@@ -64,7 +68,7 @@ export default function NetworkRules(){
         {value:"global",text:"全局",count:state.rules.global.length},
         {value:"denied",text:"已拦截",count:state.rejections.length},
       ]}/>
-      {tab==="own"&&<><h2>这个容器的放行</h2>
+      {tab==="own"&&<><h2 className="sheet-title">这个容器的放行</h2>
       <ul className="net-list">
         {own.length===0&&<li className="muted">还没有只属于这个容器的规则。</li>}
         {own.map(rule=><li key={ruleText(rule)}>
@@ -78,16 +82,15 @@ export default function NetworkRules(){
         <Button type="button" variant="primary" disabled={busy} onClick={()=>void change("allow",target)}>仅为这个容器放行</Button>
       </div>
       </>}
-      {tab==="global"&&<><h2>全局规则</h2>
+      {tab==="global"&&<><h2 className="sheet-title">全局规则 · 只读</h2>
       <ul className="net-list readonly">
         {state.rules.global.map(rule=><li key={`g-${ruleText(rule)}`}>
           <StatusBadge tone={rule.allow?"ok":"err"}>{rule.allow?"放行":"禁止"}</StatusBadge>
           <code>{ruleText(rule)}</code>
-          <small className="muted">只读</small>
         </li>)}
       </ul>
       </>}
-      {tab==="denied"&&<><h2>最近被拒</h2>
+      {tab==="denied"&&<><h2 className="sheet-title">最近被拒</h2>
       <ul className="net-list">
         {state.rejections.length===0&&<li className="muted">没有拒绝记录。</li>}
         {state.rejections.map((item,index)=><li key={`${item.at}-${item.target}-${index}`}>

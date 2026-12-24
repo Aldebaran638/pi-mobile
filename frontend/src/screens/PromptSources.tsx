@@ -13,6 +13,7 @@ import {Button,Input} from "../components/common/Controls";
 import {DocumentEditor} from "../components/common/DocumentEditor";
 import {FormField} from "../components/common/FormField";
 import {StatusDot} from "../components/common/Status";
+import {PageInfo} from "../components/common/PageInfo";
 
 const LAYER_LABEL:Record<Source["layer"],string>={"system":"系统正文",tools:"工具声明",messages:"额外消息"};
 const SCOPE_LABEL:Record<string,string>={"pi":"Pi","global":"全局","project":"项目","session":"会话","mode":"模式"};
@@ -53,9 +54,12 @@ export default function PromptSources(){
   },[sources,query,layer]);
 
   return <section className="screen prompt-sources">
-    <header className="screen-head">
+    <header className="screen-head screen-head-row">
       <h1>来源总览</h1>
-      <p>这里列出影响每次请求的内容，按真实顺序排列。只读，打开不会发起新请求。</p>
+      <PageInfo label="来源总览说明" title="来源总览">
+        <p>列出影响每次请求的内容，按真实顺序排列。</p>
+        <p>只读：打开不会发起新请求。</p>
+      </PageInfo>
     </header>
     <div className="prompt-layers" role="tablist" aria-label="按来源切换">
       {(["prompts","tools"] as const).map(item=><Button key={item} type="button" role="tab" aria-selected={view===item}

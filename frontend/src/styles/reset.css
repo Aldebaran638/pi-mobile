@@ -24,12 +24,16 @@ button:disabled { cursor: default; opacity: .55; }
 .icon-btn, .ct-btn, .adv-btn, .attach-btn, .send-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1); min-height: var(--touch-target); min-width: var(--touch-target); border: 0; background: none; padding: var(--sp-1); color: var(--muted); flex: none; }
 .icon-btn:active, .ct-btn:active, .adv-btn:active, .attach-btn:active, .send-btn:active { transform: scale(.96); opacity: .8; }
 @media (hover: hover) { .icon-btn:hover, .ct-btn:hover, .adv-btn:hover, .attach-btn:hover, .send-btn:hover { color: var(--text); } }
-.ui-btn { border: 1px solid var(--border); background: var(--surface-1); border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-3); }
-/* 主按钮：半透明语义底 + 描边，不用大面积实心强调色；文字用与正文混合的强调色保证对比度。 */
-.ui-btn.primary { color: var(--btn-primary-fg); background: var(--btn-primary-bg); border-color: var(--btn-primary-line); }
-.ui-btn.primary:not(:disabled):active { transform: scale(.98); }
-@media (hover: hover) { .ui-btn.primary:not(:disabled):hover { background: var(--btn-primary-bg-hover); border-color: var(--accent); } }
+.ui-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1); min-height: var(--touch-target); padding: 0 var(--sp-2); border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-secondary); transition: color var(--dur-micro) var(--ease-std), background var(--dur-micro) var(--ease-std), transform var(--dur-micro) var(--ease-std); }
+.ui-btn:not(:disabled):active { transform: scale(.94); color: var(--text); }
+@media (hover: hover) { .ui-btn:not(:disabled):hover { color: var(--text); background: var(--tone-muted-bg); } }
+/* 主操作只靠语义色微弱底纹表达，不再画一圈气泡描边。 */
+.ui-btn.primary { color: var(--btn-primary-fg); background: var(--btn-primary-bg); }
+@media (hover: hover) { .ui-btn.primary:not(:disabled):hover { color: var(--accent); background: var(--btn-primary-bg-hover); } }
 .ui-btn.danger { color: var(--red); }
+@media (hover: hover) { .ui-btn.danger:not(:disabled):hover { color: var(--red); background: var(--tone-err-bg); } }
+.ui-btn[aria-pressed="true"], .ui-btn[aria-selected="true"], .ui-btn.is-on { color: var(--accent); background: var(--tone-active-bg); }
 .ui-input { border: 1px solid var(--border); background: var(--surface-1); border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-3); min-width: 0; caret-color: var(--caret); }
+@media (hover: hover) { .ui-input:hover { border-color: var(--border-hover); } }
 .muted { color: var(--muted); }
 .error { color: var(--red); }

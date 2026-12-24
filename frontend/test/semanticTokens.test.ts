@@ -53,12 +53,15 @@ describe("全主题语义层级令牌", () => {
 		}
 	});
 
-	test("主按钮改用半透明底与描边，保留禁用态", () => {
+	test("主按钮只靠半透明语义底表达，默认按钮无描边无底色，保留禁用态", () => {
+		expect(resetCss).toMatch(/\.ui-btn\s*\{[^}]*border:\s*0/);
+		expect(resetCss).toMatch(/\.ui-btn\s*\{[^}]*background:\s*none/);
 		expect(resetCss).toMatch(/\.ui-btn\.primary\s*\{[^}]*background:\s*var\(--btn-primary-bg\)/);
-		expect(resetCss).toMatch(/\.ui-btn\.primary\s*\{[^}]*border-color:\s*var\(--btn-primary-line\)/);
 		expect(resetCss).toMatch(/\.ui-btn\.primary\s*\{[^}]*color:\s*var\(--btn-primary-fg\)/);
+		expect(resetCss).not.toMatch(/\.ui-btn\.primary\s*\{[^}]*border/);
 		expect(resetCss).not.toMatch(/\.ui-btn\.primary\s*\{[^}]*background:\s*var\(--accent\)\s*;/);
-		expect(resetCss).toMatch(/\.ui-btn\.primary:not\(:disabled\):hover/);
+		expect(resetCss).toMatch(/\.ui-btn\.primary:not\(:disabled\):hover[^}]*--btn-primary-bg-hover/);
+		expect(resetCss).toMatch(/\.ui-btn:not\(:disabled\):active[^}]*transform:\s*scale\(\.94\)/);
 		expect(resetCss).toMatch(/button:disabled\s*\{[^}]*opacity/);
 		expect(resetCss).toMatch(/:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\)/);
 	});

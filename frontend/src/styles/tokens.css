@@ -252,7 +252,7 @@
 :root {
   --effort-0: #94a3b8; --effort-1: #60a5fa; --effort-2: #34d399;
   --effort-3: #a3e635; --effort-4: #facc15; --effort-5: #fb923c; --effort-6: #ef4444;
-  --sidebar-width: 280px; --read-width: 820px; --touch-target: 40px;
+  --sidebar-width: 280px; --read-width: 820px; --wide-width: 1120px; --touch-target: 40px;
 }
 
 /* 代码块语法着色（暗底） */
