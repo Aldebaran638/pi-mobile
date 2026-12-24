@@ -211,7 +211,50 @@ try {
     await page.waitForFunction(() => document.querySelector(".process-box .process-toggle")?.getAttribute("aria-expanded") === "false");
     await page.waitForTimeout(300);
   }
-  assert.equal(calls.length, 3, "opening/closing details and resizing must not resend to the model");
+  // 主题不决定结构：切到 1962 / 神经核控 1962 与浅色重载，仍用同一套网格保证工具状态与详情按钮不重叠。
+  const themeCases = [
+    {plugin: "tno-neural-1962", mode: "dark", width: 320},
+    {plugin: "tno-neural-1962", mode: "light", width: 390},
+    {plugin: "tno-1962", mode: "dark", width: 390},
+    {plugin: "tno-1962", mode: "light", width: 390},
+  ];
+  for (const combo of themeCases) {
+    await page.setViewportSize({width: combo.width, height: combo.width === 320 ? 720 : 820});
+    await page.evaluate(({plugin, mode}) => {
+      localStorage.setItem("pi-theme-plugin", plugin);
+      localStorage.setItem("pi-theme", mode);
+    }, combo);
+    await page.reload();
+    await page.waitForSelector("#chat-input", {timeout: 20_000});
+    await page.waitForFunction(({plugin, mode}) => document.documentElement.dataset.themePlugin === plugin && document.documentElement.dataset.theme === mode, combo, {timeout: 15_000});
+    await waitFor(page, () => (document.querySelector("#chat-messages")?.textContent?.includes("检查完成") ?? false), 20_000);
+    await page.locator(".process-box .process-toggle").click();
+    await page.waitForFunction(() => document.querySelector(".process-box .process-toggle")?.getAttribute("aria-expanded") === "true");
+    await page.waitForTimeout(320);
+    const inlineButtons = page.locator(".process-box .msg-tools.inline-detail [aria-label='消息详情']");
+    assert.equal(await inlineButtons.count(), 2, `${combo.plugin} ${combo.mode}: inline detail on two request blocks`);
+    for (let i = 0; i < 2; i++) await inlineButtons.nth(i).click();
+    await page.waitForFunction(() => document.querySelectorAll(".process-box .request-bill").length === 2, null, {timeout: 5000});
+    for (let i = 0; i < 2; i++) {
+      const host = page.locator(".process-box .process-detail-host").nth(i);
+      const block = host.locator(":scope > details").first();
+      const trigger = host.locator(".inline-detail-trigger");
+      const bill = host.locator(".request-bill");
+      const [bb, tb, pb, sb] = await Promise.all([
+        block.boundingBox(), trigger.boundingBox(), bill.boundingBox(), block.locator(".status").boundingBox(),
+      ]);
+      assert.ok(bb && tb && pb && sb, `${combo.plugin} ${combo.mode} ${i}: geometry available`);
+      assert.ok(sb.x + sb.width + 8 <= tb.x, `${combo.plugin} ${combo.mode} ${i}: status/trigger separated (${sb.x + sb.width} vs ${tb.x})`);
+      assert.ok(tb.x >= bb.x + bb.width && tb.x + tb.width <= combo.width + 1, `${combo.plugin} ${combo.mode} ${i}: trigger sits in its own column beside block`);
+      assert.ok(pb.y >= bb.y + bb.height - 2, `${combo.plugin} ${combo.mode} ${i}: bill below block`);
+      assert.ok(pb.x + pb.width <= combo.width + 1, `${combo.plugin} ${combo.mode} ${i}: bill inside viewport`);
+    }
+    const themeOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.ok(themeOverflow <= 1, `${combo.plugin} ${combo.mode}: horizontal overflow ${themeOverflow}px`);
+    await page.locator(".process-box .request-bill").first().scrollIntoViewIfNeeded();
+    await page.screenshot({path: path.join(shots, `theme-${combo.plugin}-${combo.mode}-${combo.width}.png`)});
+  }
+  assert.equal(calls.length, 3, "opening/closing details, resizing and theme switches must not resend to the model");
   assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
   console.log(`PASS request bill browser: 3 requests, 3 isolated bills, hidden until details open, 320/390/768 no overflow`);
 } finally {
