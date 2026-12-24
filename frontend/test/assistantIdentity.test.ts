@@ -2,7 +2,6 @@ import {expect,test} from "vitest";
 import {agentItem} from "../src/domain/agentMessages";
 import {chatReducer} from "../src/domain/chatReducer";
 import {emptyChat,historyToItems} from "../src/domain/chatModel";
-import type {HistoryItem} from "../src/domain/protocol";
 
 const timestamp=Date.parse("2026-01-01T00:00:00Z");
 const usage={input:120,output:30,cacheRead:40,cacheWrite:5,reasoning:12,totalTokens:195,
