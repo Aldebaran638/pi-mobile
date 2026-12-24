@@ -11,19 +11,24 @@ import {useChatStore} from "../../store/stores";
 
 function Node({item,sessionFile,retry,retryFrom,pendingUser,deliveries}:{item:FlowNode;sessionFile:string;retry:Chat["retry"];retryFrom?:string;pendingUser?:string;deliveries:Record<string,string>}){
   const deliveryFor=(path:string)=>{const id="historyId" in item?item.historyId:undefined;return deliveries[`${id??item.id}|${path}`];};
+  const inlineMeta=item.detailMeta??("meta" in item?item.meta:undefined);
+  const inlineTimestamp=item.detailTimestamp??("timestamp" in item?item.timestamp:undefined);
+  const withInlineDetail=(node:React.ReactNode)=>item.detailAnchorId
+    ?<div className="process-detail-host">{node}<MessageActions inline detailOnly id={item.detailAnchorId} timestamp={inlineTimestamp} meta={inlineMeta}/></div>
+    :node;
   switch(item.kind){
     case "body":return <article className={`assistant-bubble${item.streaming?" streaming":""}`}>
       <MarkdownView source={item.text} sessionFile={sessionFile} deliveryFor={deliveryFor}/>
-      {!item.streaming&&<MessageActions text={item.text} timestamp={item.timestamp} meta={item.meta} retryFrom={retryFrom}/>}
+      {!item.streaming&&item.detailAnchorId&&<MessageActions id={item.detailAnchorId} text={item.text} timestamp={item.timestamp} meta={item.meta} retryFrom={retryFrom}/>}
     </article>;
     case "user":return <UserMessage item={item} sessionFile={sessionFile} pending={!!pendingUser&&item.historyId===pendingUser}/>;
-    case "thinking":return <ThinkingBlock {...item} sessionFile={sessionFile}/>;
-    case "tool":return <ToolCard tool={item} sessionFile={sessionFile}/>;
-    case "bash":return <BashCard item={item} sessionFile={sessionFile}/>;
+    case "thinking":return withInlineDetail(<ThinkingBlock {...item} sessionFile={sessionFile}/>);
+    case "tool":return withInlineDetail(<ToolCard tool={item} sessionFile={sessionFile}/>);
+    case "bash":return withInlineDetail(<BashCard item={item} sessionFile={sessionFile}/>);
     case "compaction":case "branch":return <SummaryCard branch={item.kind==="branch"} summary={item.summary} tokens={item.tokensBefore} sessionFile={sessionFile} historyId={item.historyId} bodyDeferred={item.bodyDeferred} deferredBytes={item.deferredBytes}/>;
     case "custom":return <CustomCard item={item} sessionFile={sessionFile}/>;
-    case "bodyDeferred":return <LoadBodyButton historyId={item.historyId} sessionFile={sessionFile} bytes={item.bytes} label="回复正文"/>;
-    case "errors":return <RetryCard errors={item.errors} {...retry}/>;
+    case "bodyDeferred":return withInlineDetail(<LoadBodyButton historyId={item.historyId} sessionFile={sessionFile} bytes={item.bytes} label="回复正文"/>);
+    case "errors":return withInlineDetail(<RetryCard errors={item.errors} {...retry}/>);
     case "system":return <div className={`sys ${item.tone}`} data-tone={item.tone==="warn"?"warn":item.tone==="error"?"err":"neutral"} role="status">
       {item.bodyDeferred?<LoadBodyButton historyId={item.historyId} sessionFile={sessionFile} bytes={item.deferredBytes} label="系统内容"/>:item.tone==="terminal"?<pre>{item.text}</pre>:item.text}
     </div>;

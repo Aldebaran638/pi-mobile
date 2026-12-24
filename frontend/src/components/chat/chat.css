@@ -69,12 +69,31 @@
 .msg-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin-top: var(--sp-1); opacity: .5; transition: opacity var(--dur-micro) var(--ease-std); }
 .msg-tools .msg-tool { min-height: 32px; min-width: 32px; padding: var(--sp-1); color: var(--muted); }
 .msg-tool:disabled { opacity: .4; }
-.msg-detail { flex-basis: 100%; display: grid; grid-template-rows: 0fr; overflow: hidden; transition: grid-template-rows var(--dur-enter) var(--ease-std), opacity var(--dur-enter) var(--ease-std); opacity: 0; }
-.msg-detail[data-open] { grid-template-rows: 1fr; opacity: 1; }
-.msg-detail-inner { min-height: 0; display: grid; gap: 2px; padding: var(--sp-1) 0; font-size: .74rem; }
-.msg-detail-row { display: flex; gap: var(--sp-2); min-width: 0; }
-.msg-detail-row span { flex: none; color: var(--muted); min-width: 3.5em; }
-.msg-detail-row b { font-weight: 500; color: var(--text); overflow-wrap: anywhere; }
+.msg-detail { flex-basis: 100%; min-width: 0; }
+.msg-detail-panel { width: 100%; }
+/* 过程块行内详情：块与详情按钮各占一列（结构上绝不重叠，主题改动 summary 内边距不影响）；
+   展开的账单跨两列落在该块下方。 */
+.process-detail-host { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-2); align-items: start; min-width: 0; }
+.process-detail-host > :first-child { grid-column: 1; grid-row: 1; min-width: 0; }
+.msg-tools.inline-detail { display: contents; margin: 0; opacity: 1; }
+.inline-detail-trigger { grid-column: 2; grid-row: 1; align-self: start; margin-top: 2px; display: flex; opacity: .7; transition: opacity var(--dur-micro) var(--ease-std); }
+.inline-detail-trigger:focus-within { opacity: 1; }
+@media (hover: hover) { .inline-detail-trigger:hover { opacity: 1; } }
+.inline-detail-trigger .msg-tool { min-height: 32px; min-width: 32px; background: none; border-radius: var(--radius-sm); }
+.msg-tools.inline-detail .inline-detail-panel { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+.request-bill { min-width: 0; display: grid; gap: var(--sp-2); margin-top: var(--sp-1); padding: var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); color: var(--text); font-size: .76rem; }
+.request-bill-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-width: 0; }
+.request-bill-time, .request-bill-model { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; max-width: 100%; color: var(--ink-secondary); overflow-wrap: anywhere; }
+.request-bill-time { font-variant-numeric: tabular-nums; }
+.request-bill-label { flex: none; color: var(--ink-muted); }
+.request-bill-grid { min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: var(--sp-1) var(--sp-2); margin: 0; }
+.request-bill-cell { min-width: 0; display: grid; gap: 2px; padding: var(--sp-1); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-0); }
+.request-bill-cell dt { color: var(--ink-muted); font-size: .7rem; }
+.request-bill-cell dd { margin: 0; color: var(--ink-primary); font-family: var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.request-bill-missing { margin: 0; color: var(--ink-muted); }
+.request-bill-foot { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); min-width: 0; color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
+.request-bill-foot b { color: var(--ink-primary); font-weight: 600; overflow-wrap: anywhere; }
+.request-bill-error { margin: 0; color: var(--red); overflow-wrap: anywhere; }
 @media (hover: hover) { .msg-user:hover .msg-tools, .assistant-bubble:hover .msg-tools, .msg-tools:focus-within { opacity: 1; } }
 .process-box { min-width: 0; }
 .process-toggle { margin: 0; justify-content: flex-start; padding-inline: 0 var(--sp-2); min-height: 34px; font-size: .82rem; }
