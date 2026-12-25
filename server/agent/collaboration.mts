@@ -504,7 +504,7 @@ export class MobileCollaboration {
 				this.approvals = task.catch(() => undefined);
 				return task;
 			},
-			takeNotice: () => this.takeNotice(session),
+			takeNotice: () => this.composeNotice(session),
 			// Resolved per request: an edit in the prompt manager applies to the next turn, no restart.
 			getPrompt: () => {
 				const texts = promptTexts(projectRoot);
@@ -615,6 +615,12 @@ export class MobileCollaboration {
 			this.queued.clear();
 			this.refresh();
 			if (this.session) this.collaboration.onSettled(this.session);
+		}
+		if (event.type === "message_end" && event.message.role === "custom") {
+			const content = event.message.content;
+			const text = typeof content === "string" ? content
+				: Array.isArray(content) ? content.map(block => (block && typeof block === "object" && (block as { type?: string }).type === "text") ? String((block as { text?: string }).text ?? "") : "").join("\n") : "";
+			if (text.includes("<task_context") && this.session) this.checklist.recordTaskContext(this.session, text);
 		}
 		if (
 			event.type === "message_end" &&
@@ -1085,6 +1091,20 @@ export class MobileCollaboration {
 				this.ui.notify(String(error), "error");
 			});
 		});
+	}
+
+	/** One notice per request: pending terminal/question results plus the task-state block when it changed. */
+	private composeNotice(session: AgentSession) {
+		const base = this.takeNotice(session);
+		const context = this.checklist.taskContextNotice(session);
+		if (!context) return base;
+		if (!base) return context;
+		return {
+			customType: base.customType,
+			content: [base.content, context.content].filter(Boolean).join("\n\n"),
+			display: base.display,
+			details: base.details,
+		};
 	}
 
 	private takeNotice(session: AgentSession) {

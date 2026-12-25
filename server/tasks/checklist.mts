@@ -14,6 +14,16 @@ import { chatGuidance, savedPlan } from "../agent/plan-draft.mts";
 import { TASK_ASK_GOAL, TASK_BLOCKERS, TASK_MODE_OFF, TASK_MODE_ON_IDLE, TASK_MODE_ON_RUNNING, TASK_STEPS, TASK_VERIFY, TOOL_FEEDBACK } from "../prompts/prompt-defaults.mts";
 import { isToolFeedbackEnabled } from "../agent/tool-feedback-store.mts";
 import { mergeTasks } from "./task-merge.mts";
+import {
+	projectTaskContext,
+	rowDigests,
+	taskContextDigest,
+	parseTaskContextTag,
+	TASK_CONTEXT_STATE,
+	TASK_CONTEXT_TYPE,
+	type TaskContextBaseline,
+	type TaskContextState,
+} from "./task-context.mts";
 import { stallLimitFrom } from "./task-stall.mts";
 import {
 	Checks,
@@ -116,8 +126,46 @@ function projectSettings(workspace: string): unknown {
 	}
 }
 
+/** Isolated opt-in: the task board moves from the system prompt into a hidden history block. */
+function taskContextV2(workspace: string): boolean {
+	const mode = process.env.PI_MOBILE_TASK_CONTEXT;
+	if (mode === "v2") return true;
+	if (mode === "legacy") return false;
+	const settings = projectSettings(workspace) as { taskContext?: string } | undefined;
+	return settings?.taskContext === "v2";
+}
+
 function progress(items: Requirements) {
 	return `${items.filter((item) => item.status === "done").length}/${items.length}`;
+}
+
+/** Text of a message's content, whether string or blocks. */
+function messageText(content: unknown): string {
+	if (typeof content === "string") return content;
+	if (Array.isArray(content)) return content
+		.filter(block => block && typeof block === "object" && (block as { type?: string }).type === "text")
+		.map(block => String((block as { text?: string }).text ?? "")).join("\n");
+	return "";
+}
+
+/** The newest task-context block still visible in the projected conversation (post-compaction). */
+function lastProjectedContext(session: AgentSession): { digest: string; revision: string } | null {
+	const projection = session.sessionManager.buildSessionProjection();
+	for (let index = projection.messages.length - 1; index >= 0; index--) {
+		const message = projection.messages[index] as { role?: string; content?: unknown };
+		if (message.role !== "custom") continue;
+		const parsed = parseTaskContextTag(messageText(message.content));
+		if (parsed) return parsed;
+	}
+	return null;
+}
+
+function lastBaseline(session: AgentSession, digest: string): TaskContextBaseline | null {
+	const entry = session.sessionManager.getBranch().findLast(row => row.type === "custom"
+		&& row.customType === TASK_CONTEXT_STATE && (row.data as TaskContextBaseline | undefined)?.digest === digest);
+	if (entry?.type !== "custom") return null;
+	const data = entry.data as TaskContextBaseline;
+	return Array.isArray(data.rows) ? data : null;
 }
 
 export class Checklist {
@@ -148,11 +196,16 @@ export class Checklist {
 	private legacyRevision?: string;
 	private mode = false;
 	private books: Book[] = [];
+	/** New path: rules stay static, task state arrives as a hidden history block. */
+	private taskContext = false;
+	/** Visible-content digest the model is known to have seen; write protection compares against it. */
+	private knownDigest?: string;
 	run?: TaskRun;
 	blocked: () => string | undefined = () => undefined;
 
 	attach(session: AgentSession): ToolUseAction {
 		const branch = session.sessionManager.getBranch();
+		this.taskContext = taskContextV2(session.sessionManager.getCwd());
 		this.plan = savedPlan(branch);
 		this.feedbackId = this.plan && branch.some(e => e.type === "custom" && e.customType === "mobile-plan-feedback" && e.data === this.plan?.id) ? this.plan.id : undefined;
 		const latest = branch.findLast((e) => e.type === "custom" && e.customType === TASKS);
@@ -263,6 +316,11 @@ export class Checklist {
 			if (!Value.Check(Book, entry.data)) throw new Error("已保存的任务书格式错误");
 			this.books.push(entry.data);
 		}
+		if (this.taskContext) {
+			// Known only when the projected history already carries this exact visible state.
+			const last = lastProjectedContext(session);
+			this.knownDigest = last?.digest === taskContextDigest(this.taskState()) ? last.digest : undefined;
+		}
 		return {
 			description:
 				"One call, one entry point: {read:true} for a compact board (id, state, short text), {read:{ids:[...]}} for full rows. {ids:[...],status?,result?,next?,proof?,checks?} records progress for one or many tasks. {items:[...]} appends tasks. {list:'project',change:{...}} makes one structural edit. Recording result/next without status leaves the state alone; finishing a requirement that has acceptance rows needs checks, one per row in order, or it is refused with the row count it expected. Ordering is computed here, so a parent and its children can finish in the same call. The reply is short: changed ids and counts, never the whole board. Split creates children. Never treat the backlog as authorization.",
@@ -274,18 +332,27 @@ export class Checklist {
 					throw new Error("任务书入口已关闭：整理需求请用 tasks.draft");
 				if (arg.read !== undefined) {
 					this.modelRevision = this.revision;
+					// Only a full board read tells the model enough to write; a partial detail does not.
+					if (this.taskContext && (arg.read === true || "full" in arg.read)) {
+						this.knownDigest = taskContextDigest(this.taskState());
+						this.recordBaseline(session, this.knownDigest, this.revision);
+					}
 					if (arg.read === true) return this.summary();
 					if ("ids" in arg.read) return this.detail(arg.read.ids);
 					return this.summary(true);
 				}
 				if (arg.id !== undefined) throw new Error("id 字段已取消：单个任务也用 {ids:[id]}，可一次给多个");
-				if (this.modelRevision !== this.revision)
+				if (this.taskContext) {
+					if (this.knownDigest !== taskContextDigest(this.taskState()))
+						throw new Error("任务表已变化（手机可能改过），先用 tasks.update {read:true} 或 {read:{ids:[...]}} 读取最新清单再写");
+				} else if (this.modelRevision !== this.revision)
 					throw new Error("清单已被用户修改，先用 tasks.update {read:true} 读取最新清单");
 				if (arg.fill) {
 					// One call fills the project list from the requirements document, same parser as /tasks import.
 					const workspace = process.env.PI_MOBILE_WORKSPACE ?? process.cwd();
 					const source = fs.readFileSync(path.join(workspace, "docs", "requirements.md"), "utf8");
 					this.modelRevision = this.revision;
+					if (this.taskContext) this.knownDigest = taskContextDigest(this.taskState());
 					const message = this.importProject(session, source);
 					return { ok: true, message, counts: this.counts() };
 				}
@@ -300,14 +367,15 @@ export class Checklist {
 						{ customType: TASKS, content: `任务表已更新，新增 ${added.length} 项。`, display: true },
 						{ triggerTurn: false },
 					);
-					return { ok: true, added, counts: this.counts() };
+					return { ok: true, added, counts: this.counts(), revision: this.revision };
 				}
 				if (arg.change) {
 					if (arg.list !== "project") throw new Error("结构编辑要带 list:'project' 和 change");
 					const edit = { list: "project", change: arg.change } as Static<typeof TaskEdit>;
 					this.apply(session, edit, "model");
 					const changed = "id" in edit.change ? [edit.change.id] : "ids" in edit.change ? edit.change.ids : [];
-					return { ok: true, changed, counts: this.counts() };
+					return { ok: true, changed, counts: this.counts(), revision: this.revision,
+						rows: changed.map(id => this.project.find(item => item.id === id)).filter(Boolean).map(item => ({ id: item!.id, status: item!.status })) };
 				}
 				const ids = arg.ids ?? [];
 				if (ids.length) {
@@ -321,7 +389,8 @@ export class Checklist {
 						"model",
 					);
 					this.saveProject(session, next, this.removed, "model");
-					return { ok: true, changed: ids, counts: this.counts() };
+					return { ok: true, changed: ids, counts: this.counts(), revision: this.revision,
+						rows: ids.map(id => this.project.find(item => item.id === id)).filter(Boolean).map(item => ({ id: item!.id, status: item!.status })) };
 				}
 				throw new Error(
 					"参数形状不对：{read:true} 读任务表，{ids:[...],status?,result?,next?} 记进展（单个任务也用 ids:[id]），{items:[...]} 追加，{list:'project',change:{...}} 编辑",
@@ -546,7 +615,14 @@ export class Checklist {
 
 	private changed(session: AgentSession, actor: "phone" | "model") {
 		this.revision = session.sessionManager.getLeafId()!;
-		if (actor === "model") this.modelRevision = this.revision;
+		if (actor === "model") {
+			this.modelRevision = this.revision;
+			if (this.taskContext) {
+				// The successful update reply already carried the affected rows and the new revision.
+				this.knownDigest = taskContextDigest(this.taskState());
+				this.recordBaseline(session, this.knownDigest, this.revision);
+			}
+		}
 		this.onChange?.();
 	}
 
@@ -608,11 +684,9 @@ export class Checklist {
 
 	/** `prompts` carries what the layers decided; a disabled setting contributes nothing this turn. */
 	prompt(prompts: { texts?: Record<string, string>; disabled?: string[] } = {}) {
-		this.modelRevision = this.revision;
-		const run = this.run?.status;
 		const get = (id: string, fallback: string) =>
 			prompts.disabled?.includes(id) ? "" : (prompts.texts?.[id] ?? fallback);
-		return [
+		const rules = [
 			get("chat-guidance", chatGuidance),
 			// 工具反馈开关关闭时整条提醒都不注入（工具本身也不注册）。
 			...(isToolFeedbackEnabled() ? [get("tool-feedback", TOOL_FEEDBACK)] : []),
@@ -620,6 +694,16 @@ export class Checklist {
 			get("task-verify", TASK_VERIFY),
 			get("task-steps", TASK_STEPS),
 			get("task-blockers", TASK_BLOCKERS),
+		];
+		if (this.taskContext) {
+			// Only the mode switch changes these words; the run state and the board travel in the history block.
+			rules.push(this.mode ? get("task-mode-on-running", TASK_MODE_ON_RUNNING) : get("task-mode-off", TASK_MODE_OFF));
+			return rules.filter(Boolean).join("\n");
+		}
+		this.modelRevision = this.revision;
+		const run = this.run?.status;
+		return [
+			...rules,
 			this.mode
 				? get(run?.state === "running" ? "task-mode-on-running" : "task-mode-on-idle", run?.state === "running" ? TASK_MODE_ON_RUNNING : TASK_MODE_ON_IDLE)
 				: get("task-mode-off", TASK_MODE_OFF),
@@ -627,6 +711,58 @@ export class Checklist {
 		]
 			.filter(Boolean)
 			.join("\n");
+	}
+
+	/** All model-visible task state; the digest of it ignores internal run counters. */
+	taskState(): TaskContextState {
+		const run = this.run?.status;
+		return {
+			mode: this.mode,
+			run: run?.state ?? "idle",
+			...(run?.reason ? { runReason: run.reason } : {}),
+			revision: this.revision,
+			rows: this.project,
+		};
+	}
+
+	/** Remember a baseline the model already received through a tool result (read or its own write). */
+	private recordBaseline(session: AgentSession, digest: string, revision: string): void {
+		const branch = session.sessionManager.getBranch();
+		const already = branch.some(entry => entry.type === "custom" && entry.customType === TASK_CONTEXT_STATE
+			&& (entry.data as TaskContextBaseline | undefined)?.digest === digest);
+		if (already) return;
+		session.appendCustomEntry(TASK_CONTEXT_STATE, { digest, revision, rows: rowDigests(this.project) } satisfies TaskContextBaseline);
+	}
+
+	/** What the model needs to see right now as a hidden history block, or undefined when nothing changed. */
+	taskContextNotice(session: AgentSession): { customType: string; content: string; display: false } | undefined {
+		if (!this.taskContext) return undefined;
+		const state = this.taskState();
+		const digest = taskContextDigest(state);
+		const last = lastProjectedContext(session);
+		if (last?.digest === digest) return undefined;
+		// A tool result in this turn already told the model this exact version: no duplicate block.
+		if (this.knownDigest === digest) return undefined;
+		const baseline = last ? lastBaseline(session, last.digest) : null;
+		const projection = projectTaskContext(state, { digest: last?.digest ?? "", baseline });
+		if (projection.kind === "none") return undefined;
+		return { customType: TASK_CONTEXT_TYPE, content: projection.text, display: false };
+	}
+
+	/** Record an appended context block: remember the baseline, and treat that version as read by the model. */
+	recordTaskContext(session: AgentSession, content: string): void {
+		if (!this.taskContext) return;
+		const parsed = parseTaskContextTag(content);
+		if (!parsed) return;
+		const current = taskContextDigest(this.taskState());
+		// A block that no longer matches the board (changed in between) gives no usable baseline.
+		if (parsed.digest !== current) return;
+		const branch = session.sessionManager.getBranch();
+		const already = branch.some(entry => entry.type === "custom" && entry.customType === TASK_CONTEXT_STATE
+			&& (entry.data as TaskContextBaseline | undefined)?.digest === parsed.digest);
+		const baseline: TaskContextBaseline = { digest: parsed.digest, revision: parsed.revision, rows: rowDigests(this.project) };
+		if (!already) session.appendCustomEntry(TASK_CONTEXT_STATE, baseline);
+		this.knownDigest = current;
 	}
 
 	pause() {
