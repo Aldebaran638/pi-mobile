@@ -1,5 +1,7 @@
 // Inspect actual Mobile hooks without running shell commands or contacting a provider.
 import assert from "node:assert/strict";
+// These cases exercise the legacy prompt path and its old read/write timing.
+process.env.PI_MOBILE_TASK_CONTEXT = "legacy";
 import http from "node:http";
 import { once } from "node:events";
 import fs from "node:fs";

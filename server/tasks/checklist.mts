@@ -126,13 +126,13 @@ function projectSettings(workspace: string): unknown {
 	}
 }
 
-/** Isolated opt-in: the task board moves from the system prompt into a hidden history block. */
+/** Task state lives in a hidden history block; set legacy to fall back to the old prompt path. */
 function taskContextV2(workspace: string): boolean {
 	const mode = process.env.PI_MOBILE_TASK_CONTEXT;
 	if (mode === "v2") return true;
 	if (mode === "legacy") return false;
 	const settings = projectSettings(workspace) as { taskContext?: string } | undefined;
-	return settings?.taskContext === "v2";
+	return settings?.taskContext !== "legacy";
 }
 
 function progress(items: Requirements) {
@@ -317,9 +317,10 @@ export class Checklist {
 			this.books.push(entry.data);
 		}
 		if (this.taskContext) {
-			// Known only when the projected history already carries this exact visible state.
+			// Known when projected history carries this exact state, or the board starts empty.
 			const last = lastProjectedContext(session);
-			this.knownDigest = last?.digest === taskContextDigest(this.taskState()) ? last.digest : undefined;
+			const digest = taskContextDigest(this.taskState());
+			this.knownDigest = last?.digest === digest || (last === null && this.project.length === 0) ? digest : undefined;
 		}
 		return {
 			description:
@@ -335,7 +336,9 @@ export class Checklist {
 					// Only a full board read tells the model enough to write; a partial detail does not.
 					if (this.taskContext && (arg.read === true || "full" in arg.read)) {
 						this.knownDigest = taskContextDigest(this.taskState());
-						this.recordBaseline(session, this.knownDigest, this.revision);
+						// Record the post-compaction observation so a retry after a reload stays allowed; no-compaction reads stay pure.
+						if (session.sessionManager.getBranch().some(entry => entry.type === "compaction"))
+							this.recordBaseline(session, this.knownDigest, this.revision);
 					}
 					if (arg.read === true) return this.summary();
 					if ("ids" in arg.read) return this.detail(arg.read.ids);
@@ -345,7 +348,7 @@ export class Checklist {
 				if (this.taskContext) {
 					const digest = taskContextDigest(this.taskState());
 					// A compaction removes what the model saw, so the baseline must still be valid too.
-					if (this.knownDigest !== digest || !this.baselineAfterCompaction(session, digest))
+					if (this.knownDigest !== digest || !this.observationValid(session, digest))
 						throw new Error("任务表已变化（可能被手机改过或刚压缩过），先用 tasks.update {read:true} 读取最新清单再写");
 				} else if (this.modelRevision !== this.revision)
 					throw new Error("清单已被用户修改，先用 tasks.update {read:true} 读取最新清单");
@@ -356,7 +359,8 @@ export class Checklist {
 					this.modelRevision = this.revision;
 					if (this.taskContext) {
 						this.knownDigest = taskContextDigest(this.taskState());
-						this.recordBaseline(session, this.knownDigest, this.revision);
+						if (session.sessionManager.getBranch().some(entry => entry.type === "compaction"))
+							this.recordBaseline(session, this.knownDigest, this.revision);
 					}
 					const message = this.importProject(session, source);
 					return { ok: true, message, counts: this.counts() };
@@ -625,7 +629,6 @@ export class Checklist {
 			if (this.taskContext) {
 				// The successful update reply already carried the affected rows and the new revision.
 				this.knownDigest = taskContextDigest(this.taskState());
-				this.recordBaseline(session, this.knownDigest, this.revision);
 			}
 		}
 		this.onChange?.();
@@ -737,6 +740,7 @@ export class Checklist {
 	}
 
 	/** True when a baseline for this digest was recorded after the newest compaction boundary. */
+	/** A recorded baseline with this digest exists and lies after the newest compaction boundary. */
 	private baselineAfterCompaction(session: AgentSession, digest: string): boolean {
 		const branch = session.sessionManager.getBranch();
 		const compactionIndex = branch.findLastIndex(entry => entry.type === "compaction");
@@ -744,6 +748,16 @@ export class Checklist {
 			&& (entry.data as TaskContextBaseline | undefined)?.digest === digest);
 		if (baselineIndex < 0) return false;
 		return compactionIndex < 0 || baselineIndex > compactionIndex;
+	}
+
+	/** What the model saw is still valid: no compaction, or its baseline survives the newest compaction. */
+	private observationValid(session: AgentSession, digest: string): boolean {
+		const branch = session.sessionManager.getBranch();
+		const compactionIndex = branch.findLastIndex(entry => entry.type === "compaction");
+		if (compactionIndex < 0) return true;
+		const baselineIndex = branch.findLastIndex(entry => entry.type === "custom" && entry.customType === TASK_CONTEXT_STATE
+			&& (entry.data as TaskContextBaseline | undefined)?.digest === digest);
+		return baselineIndex > compactionIndex;
 	}
 
 	/** What the model needs to see right now as a hidden history block, or undefined when nothing changed. */
@@ -755,7 +769,7 @@ export class Checklist {
 		if (last?.digest === digest) return undefined;
 		// A tool result in this turn already told the model this exact version: no duplicate block,
 		// unless a later compaction removed that record from the projected history.
-		if (this.knownDigest === digest && this.baselineAfterCompaction(session, digest)) return undefined;
+		if (this.knownDigest === digest && this.observationValid(session, digest)) return undefined;
 		const baseline = last ? lastBaseline(session, last.digest) : null;
 		const projection = projectTaskContext(state, { digest: last?.digest ?? "", baseline });
 		if (projection.kind === "none") return undefined;

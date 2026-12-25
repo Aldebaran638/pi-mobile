@@ -1096,7 +1096,8 @@ export class MobileCollaboration {
 	/** One notice per request: pending terminal/question results plus the task-state block when it changed. */
 	private composeNotice(session: AgentSession) {
 		const base = this.takeNotice(session);
-		const context = this.checklist.taskContextNotice(session);
+		// Plan mode never showed the task board; keep that scope and only restore it after plan mode ends.
+		const context = this.collaboration.active ? undefined : this.checklist.taskContextNotice(session);
 		if (!context) return base;
 		if (!base) return context;
 		return {

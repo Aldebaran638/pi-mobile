@@ -112,6 +112,11 @@ try {
 		const small = projectTaskContext(base, { digest: "", baseline: null });
 		assert.equal(small.kind, "snapshot");
 		assert.match(small.text, /- A01 \[待办\] task A01/);
+		assert.match(small.text, /target="A01"/);
+		const withAcceptance = stateOf({}, [{ ...row("A02", "active"), outcome: "用户能看到计数", acceptance: ["页面显示总数", "无横向溢出"] }]);
+		const shownAcceptance = projectTaskContext(withAcceptance, { digest: "", baseline: null });
+		assert.match(shownAcceptance.text, /当前目标 A02：用户能看到计数/);
+		assert.match(shownAcceptance.text, /目标验收 A02：1\. 页面显示总数；2\. 无横向溢出/);
 		assert.equal(parseTaskContextTag(small.text)?.digest, small.digest);
 
 		// Big table: the snapshot is bounded, names the cut and how to read the rest.

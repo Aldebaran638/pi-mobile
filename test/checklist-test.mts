@@ -1,5 +1,7 @@
 // Real session files and branch projection, without a provider request or a running Mobile backend.
 import assert from "node:assert/strict";
+// These cases exercise the legacy prompt path and its old read/write timing.
+process.env.PI_MOBILE_TASK_CONTEXT = "legacy";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
