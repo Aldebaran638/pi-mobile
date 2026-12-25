@@ -103,10 +103,13 @@ try {
   const queued = submit("b", "queued one", "followUp");
   phone.send(queued);
   await receipt(queued);
+  const drop = submit("c", "queued to delete", "followUp");
+  phone.send(drop);
+  await receipt(drop);
   for (let i = 0; i < 200; i++) {
     phone.send({ type: "hello" });
     const snapshot = await phone.take("hello");
-    if (snapshot.queue?.followUpItems?.length === 1) break;
+    if (snapshot.queue?.followUpItems?.length === 2) break;
     await sleep(50);
   }
 
@@ -116,7 +119,9 @@ try {
   assert.match(busy.message, /AI 正在运行/);
   assert.equal(calls.length, 1);
   phone.send({ type: "hello" });
-  assert.equal((await phone.take("hello")).queue.followUpItems.length, 1, "a refused send leaves the queue untouched");
+  assert.equal((await phone.take("hello")).queue.followUpItems.length, 2, "a refused send leaves the queue untouched");
+  phone.send({ type: "queue-edit", sessionFile: file, id: queued.messageId, text: "too early" });
+  assert.match((await phone.take("error", (frame) => String(frame.message).includes("AI 正在运行"))).message, /AI 正在运行/);
 
   // Stop the running turn: the queue becomes held instead of auto-continuing.
   phone.send({ type: "abort" });
@@ -124,14 +129,34 @@ try {
   await phone.take("event", (frame) => frame.event.type === "agent_settled");
   phone.send({ type: "hello" });
   const held = await phone.take("hello");
-  assert.equal(held.queue.followUpItems.length, 1, "an aborted turn holds the queue");
+  assert.equal(held.queue.followUpItems.length, 2, "an aborted turn holds the queue");
   assert.equal(calls.length, 1, "nothing was sent on its own");
+
+  // While idle, edit the head and delete the other item through the queue actions.
+  phone.send({ type: "queue-edit", sessionFile: file, id: queued.messageId, text: "queued edited" });
+  for (let i = 0; i < 200; i++) {
+    phone.send({ type: "hello" });
+    const snapshot = await phone.take("hello");
+    if (snapshot.queue?.followUpItems?.some((item) => item.text === "queued edited")) break;
+    await sleep(50);
+  }
+  phone.send({ type: "queue-delete", sessionFile: file, id: drop.messageId });
+  for (let i = 0; i < 200; i++) {
+    phone.send({ type: "hello" });
+    const snapshot = await phone.take("hello");
+    if ((snapshot.queue?.followUpItems?.length ?? 0) === 1) break;
+    await sleep(50);
+  }
+  phone.send({ type: "hello" });
+  const edited = await phone.take("hello");
+  assert.equal(edited.queue.followUpItems.length, 1, "the deleted item is gone");
+  assert.equal(edited.queue.followUpItems[0].text, "queued edited", "the edited text is saved");
 
   // Now that the AI is idle, the head goes out as an ordinary user turn.
   phone.send({ type: "queue-send", sessionFile: file });
   for (let i = 0; i < 400 && calls.length < 2; i++) await sleep(50);
   assert.equal(calls.length, 2, "the queued message reached the model once");
-  assert.match(JSON.stringify(calls[1].messages), /queued one/);
+  assert.match(JSON.stringify(calls[1].messages), /queued edited/);
   await phone.take("event", (frame) => frame.event.type === "agent_settled");
   for (let i = 0; i < 200; i++) {
     phone.send({ type: "hello" });
@@ -143,7 +168,7 @@ try {
   const after = await phone.take("hello");
   assert.equal(after.queue.followUpItems.length, 0, "the sent item leaves the queue");
   const userTexts = after.history.filter((item) => item.kind === "user").map((item) => item.text);
-  assert.equal(userTexts.filter((text) => text === "queued one").length, 1, "no duplicate delivery");
+  assert.equal(userTexts.filter((text) => text === "queued edited").length, 1, "no duplicate delivery");
 
   // Nothing left: a second click is answered instead of silently doing nothing.
   phone.send({ type: "queue-send", sessionFile: file });

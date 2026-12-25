@@ -165,6 +165,12 @@
 .q-wrap.leaving { grid-template-rows: 0fr; opacity: 0; }
 .q-wrap > .q-slot { min-height: 0; overflow: hidden; }
 .q-row { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.q-actions { display: flex; align-items: center; flex: none; }
+.q-act { color: var(--muted); }
+.q-send { color: var(--accent); }
+.q-edit { display: grid; gap: var(--sp-1); padding-bottom: var(--sp-1); }
+.q-edit-actions { display: flex; justify-content: flex-end; gap: var(--sp-1); }
+.q-edit-actions .ui-btn { min-height: 32px; padding: 0 var(--sp-2); font-size: .78rem; }
 .q-item-head { display: flex; align-items: center; gap: var(--sp-1); flex: 1; min-width: 0; padding: var(--sp-1) 0; border: 0; background: none; color: var(--text); text-align: left; }
 .q-send:disabled { opacity: .4; }
 .q-mark { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-sm); }

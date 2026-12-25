@@ -33,6 +33,7 @@ const Saved = Type.Object({
 type Outbox = Static<typeof Saved>;
 type Pending = Static<typeof Item>;
 type Lane = "steering" | "followUp";
+type Zone = Lane;
 const lanes = ["steering", "followUp"] as const;
 const admission = new AsyncLocalStorage<{ id: string; claimed: boolean; text: string; input: string; files: QueueFile[]; images: ImageContent[] }>();
 export type Delivery = "saved" | "pending" | "unknown" | "missing";
@@ -257,6 +258,47 @@ export class MessageQueue {
 		if (!this.count || this.busy) return;
 		this.held = true;
 		if (this.session.pendingMessageCount) this.session.clearQueue();
+	}
+
+	private assertIdleForQueueAction(action: string) {
+		if (this.busy) throw new Error("队列正在处理，稍后再试");
+		if (this.failed) throw new Error("排队消息保存失败，请检查磁盘空间与权限");
+		if (!this.session.isIdle || this.session.isStreaming || this.session.isCompacting || this.session.pendingMessageCount)
+			throw new Error(`AI 正在运行，等这一轮结束再${action}排队消息`);
+	}
+
+	private find(id: string): { kind: Zone; item: Pending } | undefined {
+		for (const kind of lanes) {
+			const item = this.pending[kind].find((item) => item.id === id);
+			if (item) return { kind, item };
+		}
+		return undefined;
+	}
+
+	/** Edit one queued message. Allowed only while it is not armed in the running turn. */
+	editPending(id: string, text: string): void {
+		this.assertIdleForQueueAction("编辑");
+		const next = text.trim();
+		if (!next) throw new Error("排队消息不能为空");
+		const found = this.find(id);
+		if (!found) throw new Error("排队消息已不存在");
+		found.item.text = next;
+		found.item.input = next;
+		found.item.expanded = next;
+		this.save();
+		this.update();
+	}
+
+	/** Remove one queued message without sending it. */
+	deletePending(id: string): void {
+		this.assertIdleForQueueAction("删除");
+		const found = this.find(id);
+		if (!found) throw new Error("排队消息已不存在");
+		const index = this.pending[found.kind].indexOf(found.item);
+		if (index >= 0) this.pending[found.kind].splice(index, 1);
+		if (!this.count) this.held = false;
+		this.save();
+		this.update();
 	}
 
 	/** Send the head of the queue as a normal user turn; only while the AI is not running. */

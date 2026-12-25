@@ -1969,11 +1969,21 @@ wss.on("connection", (ws, req) => {
 					}
 					break;
 				}
+				case "queue-edit":
+				case "queue-delete":
 				case "queue-send": {
 					if (!session) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
 					const owner = session.sessionFile ? sessions.get(session.sessionFile) : undefined;
 					if (!owner || (vk && vk !== session.sessionFile)) throw new Error("请重新打开原会话");
 					if (handoff.owns(session)) throw new Error("正在切换后端，稍后再试");
+					if (msg.type === "queue-edit") {
+						owner.queue.editPending(String(msg.id ?? ""), String(msg.text ?? ""));
+						break;
+					}
+					if (msg.type === "queue-delete") {
+						owner.queue.deletePending(String(msg.id ?? ""));
+						break;
+					}
 					if (!(await owner.queue.sendHead())) throw new Error("没有可发送的排队消息");
 					break;
 				}
