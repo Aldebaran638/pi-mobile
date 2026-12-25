@@ -113,6 +113,8 @@ node test/question-handoff-test.mjs
 QHANDOFF=$?
 node test/queue-after-restart-test.mjs
 QAFTER=$?
+node test/queue-send-test.mjs
+QSEND=$?
 PI_MOBILE_TEST_PORT="${TEST_PORT}" node test/file-access-test.mjs
 FILES=$?
 node test/session-status-test.mjs
@@ -569,6 +571,7 @@ SUITE_STAGES=(
 	"occupancy ${OCCUPANCY:-0}"
 	"req-inspect ${REQINSPECT:-0}"
 	"req-wiring ${REQWIRING:-0}"
+	"queue-send ${QSEND:-0}"
 	"prefix-cache ${PREFIXCACHE:-0}"
 	"task-context ${TASKCONTEXT:-0}"
 	"req-sources ${REQSRC:-0}"

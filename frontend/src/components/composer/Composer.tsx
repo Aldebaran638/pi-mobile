@@ -182,7 +182,7 @@ export function Composer({sessionFile}:{sessionFile:string}){
         {pending.state==="unknown"&&<button className="ui-btn" onClick={()=>checkDelivery(sessionFile,send)}>核对状态</button>}
         {pending.state==="missing"&&<><button className="ui-btn" onClick={()=>retryDelivery(sessionFile,send)}>重试原消息</button><button className="ui-btn" onClick={()=>discardDelivery(sessionFile)}>取消待发</button></>}
       </div>}
-      <QueueDock queue={chat.queue} sessionFile={sessionFile}/>
+      <QueueDock queue={chat.queue} sessionFile={sessionFile} canSend={!chat.streaming && !session?.compacting}/>
       {advMounted&&<div className={`composer-adv ${advClosing?"out":"in"}`} id="composer-adv" data-reason={busy?"busy":driftShown?"drift":"context"} aria-hidden={advClosing||undefined}>
         <button className={`adv-btn${driftShown?" drift":""}`} id="btn-refresh" title="从会话文件刷新状态 (Alt+R)" aria-label="刷新" onClick={refreshSession}><Icon slot="refresh"/></button>
         <button className={`adv-btn${session?.compacting?" busy":""}`} id="btn-compact" title="压缩上下文" aria-label="压缩上下文" onClick={()=>send({type:session?.compacting?"abort":"compact"})}><Icon slot="compact"/></button>

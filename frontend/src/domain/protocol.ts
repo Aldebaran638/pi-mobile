@@ -133,6 +133,7 @@ export type ClientMessage =
   | {type:"new-session";cwd?:string;requestId?:string}
   | {type:"refresh"|"close";requestId?:string}
   | {type:"prompt-status";sessionFile:string;messageId:string}
+  | {type:"queue-send";sessionFile?:string}
   | {type:"prompt";sessionFile?:string;messageId?:string;text:string;files?:Attachment[];bang?:0|1|2;queue?:"steer"|"followUp"}
   | {type:"abort"|"bash_abort"|"compact"|"model-catalog"|"terminals"|"shell-tasks"|"plan-mode"|"plan-review"}
   | {type:"model";provider:string;id:string} | {type:"rename";name:string} | {type:"thinking";level:string}

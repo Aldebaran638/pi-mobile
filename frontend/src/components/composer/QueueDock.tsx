@@ -1,11 +1,12 @@
 // 输入区的排队面板：纯图标语言 + 单条展开完整正文与附件。
 // 结构对齐 ProcessBox：外层 0fr→1fr 长出，条目各自可展开，左侧一条引导线。
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useRef,useState,type ReactNode} from "react";
 import type {Queue,QueueAttachment,QueueItem} from "../../domain/chatModel";
-import {api} from "../../store/runtime";
+import {api,send} from "../../store/runtime";
 import {useOverlayStore} from "../../store/stores";
 import {motionTokens} from "../../theme/motionTokens";
 import {Icon} from "../common/Icon";
+import {IconButton} from "../common/IconButton";
 
 type Kind="steering"|"followUp";
 type Row={kind:Kind; item:QueueItem};
@@ -51,19 +52,22 @@ function Attachment({file,sessionFile}:{file:QueueAttachment;sessionFile:string}
   return <span className="q-file"><Icon slot={`file.${/\.(png|jpe?g|gif|webp|avif)$/i.test(file.name)?"image":"generic"}`} size={16}/><span>{file.name}</span>{size(file.size)&&<small>{size(file.size)}</small>}</span>;
 }
 
-function Row({kind,item,sessionFile}:{kind:Kind;item:QueueItem;sessionFile:string}){
+function Row({kind,item,sessionFile,action}:{kind:Kind;item:QueueItem;sessionFile:string;action?:ReactNode}){
   const [open,setOpen]=useState(false);
   const images=item.files.filter(file=>file.isImage);
   const docs=item.files.filter(file=>!file.isImage);
   const line=item.text.replace(/\s+/g," ").trim()||(images.length?"（图片）":"（空消息）");
   return <div className={`q-slot${open?" open":""}`} data-id={item.id}>
-    <button type="button" className="q-item-head" aria-expanded={open} onClick={()=>setOpen(!open)}>
-      <span className={`q-mark ${kind==="steering"?"s":"f"}`}><Icon slot={kind==="steering"?"steer":"queue"} size={13}/></span>
-      <span className="q-text">{line}</span>
-      {images.length>0&&<span className="q-att"><Icon slot="ui.image" size={13}/><i>{images.length}</i></span>}
-      {docs.length>0&&<span className="q-att"><Icon slot="ui.doc" size={13}/><i>{docs.length}</i></span>}
-      <Icon slot="ui.arrowDown" size={14} className="q-caret"/>
-    </button>
+    <div className="q-row">
+      <button type="button" className="q-item-head" aria-expanded={open} onClick={()=>setOpen(!open)}>
+        <span className={`q-mark ${kind==="steering"?"s":"f"}`}><Icon slot={kind==="steering"?"steer":"queue"} size={13}/></span>
+        <span className="q-text">{line}</span>
+        {images.length>0&&<span className="q-att"><Icon slot="ui.image" size={13}/><i>{images.length}</i></span>}
+        {docs.length>0&&<span className="q-att"><Icon slot="ui.doc" size={13}/><i>{docs.length}</i></span>}
+        <Icon slot="ui.arrowDown" size={14} className="q-caret"/>
+      </button>
+      {action}
+    </div>
     <div className="q-item-body"><div className="q-item-inner">
       <p className="q-full">{item.text||line}</p>
       {item.files.length>0&&<div className="q-files">{item.files.map((file,index)=><Attachment key={`${file.name}-${index}`} file={file} sessionFile={sessionFile}/>)}</div>}
@@ -71,12 +75,26 @@ function Row({kind,item,sessionFile}:{kind:Kind;item:QueueItem;sessionFile:strin
   </div>;
 }
 
-export function QueueDock({queue,sessionFile}:{queue:Queue;sessionFile:string}){
+export function QueueDock({queue,sessionFile,canSend}:{queue:Queue;sessionFile:string;canSend:boolean}){
   const rows=rowsOf(queue);
   const slots=useSlots(rows);
   const [open,setOpen]=useState(false);
   const [present,setPresent]=useState(rows.length>0);
+  // 首条发出后服务端会推队列变化；失败时队列不变，过一会儿允许重试。
+  const headId=rows[0]?.item.id;
+  const [sending,setSending]=useState<string|undefined>(undefined);
   const dock=useRef<HTMLDivElement>(null);
+  useEffect(()=>{setSending(undefined);},[headId]);
+  useEffect(()=>{
+    if(!sending)return;
+    const timer=setTimeout(()=>setSending(undefined),6000);
+    return()=>clearTimeout(timer);
+  },[sending]);
+  const sendHead=()=>{
+    if(!canSend||!headId||sending===headId)return;
+    setSending(headId);
+    send({type:"queue-send",sessionFile});
+  };
   useEffect(()=>{
     if(rows.length){setPresent(true);return;}
     const timer=setTimeout(()=>setPresent(false),motionTokens().exit);
@@ -100,7 +118,14 @@ export function QueueDock({queue,sessionFile}:{queue:Queue;sessionFile:string}){
       <Icon slot="ui.arrowDown" size={14} className="q-caret"/>
     </button>
     <div id="queue-body" className="q-body" aria-hidden={!open}><div className="q-inner">
-      {slots.map(({row,leaving})=><div key={row.item.id} className={`q-wrap${leaving?" leaving":""}`}><Row kind={row.kind} item={row.item} sessionFile={sessionFile}/></div>)}
+      {slots.map(({row,leaving})=><div key={row.item.id} className={`q-wrap${leaving?" leaving":""}`}>
+        <Row kind={row.kind} item={row.item} sessionFile={sessionFile} action={row.item.id===headId&&!leaving?
+          <IconButton className="q-send" aria-label="发送队列首条"
+            title={canSend?"立即发送这条排队消息":"AI 正在运行，等这一轮结束再发"}
+            disabled={!canSend||sending===headId} onClick={sendHead}>
+            <Icon slot="send" size={15}/>
+          </IconButton>:undefined}/>
+      </div>)}
     </div></div>
   </div>;
 }

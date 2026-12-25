@@ -115,7 +115,7 @@ test("plan approval submits the selected execution profile only when confirmed",
 });
 test("queue renders only in the dock, with steering before follow-up",()=>{
   const item=(id:string,text:string)=>({id,text,files:[]});
-  render(<QueueDock queue={{steering:[item("s1","steering")],followUp:[item("f1","follow")]}} sessionFile="/a.jsonl"/>);
+  render(<QueueDock queue={{steering:[item("s1","steering")],followUp:[item("f1","follow")]}} sessionFile="/a.jsonl" canSend/>);
   fireEvent.click(screen.getByRole("button",{name:/排队消息 2 条/}));
   // 每条既有折叠单行、也有展开后的完整正文（默认收起，两段文本都在 DOM 里）
   expect(document.querySelectorAll("#queue-body .q-slot")).toHaveLength(2);

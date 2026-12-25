@@ -117,6 +117,7 @@ export class MessageQueue {
 				const index = this.pending[kind].findIndex((item) => item.id === id);
 				if (index < 0) continue;
 				this.pending[kind].splice(index, 1);
+				if (!this.count) this.held = false;
 				this.save();
 				this.update();
 				break;
@@ -256,6 +257,19 @@ export class MessageQueue {
 		if (!this.count || this.busy) return;
 		this.held = true;
 		if (this.session.pendingMessageCount) this.session.clearQueue();
+	}
+
+	/** Send the head of the queue as a normal user turn; only while the AI is not running. */
+	async sendHead(): Promise<boolean> {
+		if (this.busy) throw new Error("队列正在处理，稍后再发");
+		if (this.failed) throw new Error("排队消息保存失败，请检查磁盘空间与权限");
+		if (!this.session.isIdle || this.session.isStreaming || this.session.isCompacting || this.session.pendingMessageCount)
+			throw new Error("AI 正在运行，等这一轮结束再发队列消息");
+		const kind: Lane | undefined = this.pending.steering.length ? "steering" : this.pending.followUp.length ? "followUp" : undefined;
+		if (!kind) return false;
+		const item = this.pending[kind][0]!;
+		await this.prompt(item.input, item.input, item.files, item.images, undefined, item.id);
+		return true;
 	}
 
 	clearHeld() {

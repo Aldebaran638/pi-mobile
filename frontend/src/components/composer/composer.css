@@ -164,7 +164,9 @@
 .q-wrap { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--dur-exit) var(--ease-std), opacity var(--dur-exit) var(--ease-std); animation: q-slot-in var(--dur-enter) var(--ease-std) backwards; }
 .q-wrap.leaving { grid-template-rows: 0fr; opacity: 0; }
 .q-wrap > .q-slot { min-height: 0; overflow: hidden; }
-.q-item-head { display: flex; align-items: center; gap: var(--sp-1); width: 100%; min-width: 0; padding: var(--sp-1) 0; border: 0; background: none; color: var(--text); text-align: left; }
+.q-row { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.q-item-head { display: flex; align-items: center; gap: var(--sp-1); flex: 1; min-width: 0; padding: var(--sp-1) 0; border: 0; background: none; color: var(--text); text-align: left; }
+.q-send:disabled { opacity: .4; }
 .q-mark { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-sm); }
 .q-mark.s { color: var(--yellow); background: var(--yellow-soft); }
 .q-mark.f { color: var(--accent); background: var(--accent-soft); }
