@@ -49,7 +49,9 @@ describe("resolveVendor", () => {
     expect(icons.xai).toContain("M16.97 5.38");
     expect(icons.longcat).toContain("M13.23 13.62");
     expect(icons.mimo).toContain("M4.35 3.28");
-    expect(icons.stepfun).toContain("M3 16.5h4.5v3.5H3v-3.5Z");
+    expect(icons.stepfun).toContain("M12 0a12 12 0 1 0 0 24a12 12 0 0 0 0-24Z");
+    expect(icons.stepfun).toContain("fill-rule=\"evenodd\"");
+    expect(icons.stepfun).toContain("M15.221 4.386h4.386v4.386h-4.386V4.386Z");
   });
 });
 
