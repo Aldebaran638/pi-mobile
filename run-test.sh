@@ -185,6 +185,8 @@ node --experimental-strip-types test/request-inspect-test.mts
 REQINSPECT=$?
 node test/request-wiring-test.mts
 REQWIRING=$?
+node --experimental-strip-types test/prefix-cache-regression-test.mts
+PREFIXCACHE=$?
 node test/request-sources-e2e-test.mts
 REQSRC=$?
 node test/request-api-auth-test.mjs
@@ -565,6 +567,7 @@ SUITE_STAGES=(
 	"occupancy ${OCCUPANCY:-0}"
 	"req-inspect ${REQINSPECT:-0}"
 	"req-wiring ${REQWIRING:-0}"
+	"prefix-cache ${PREFIXCACHE:-0}"
 	"req-sources ${REQSRC:-0}"
 	"req-api-auth ${REQAPIAUTH:-0}"
 	"lab-trace ${LABTRACE:-0}"

@@ -4,6 +4,7 @@ import type { AgentSession } from "./pi.mts";
 import { createInspection, type Inspection } from "./request-inspect.mts";
 import { splitSystemPrompt } from "../prompts/system-prompt-split.mts";
 import type { TraceSink } from "./trace-wiring.mts";
+import type { PrefixDiagnostics, PrefixTrigger } from "./prefix-cache.mts";
 
 const inspections = new WeakMap<object, Inspection>();
 
@@ -63,13 +64,14 @@ export function sessionInspection(session: object): Inspection | undefined {
  * is given, each payload callback is recorded as a "send" boundary: the adapter's observable send attempt,
  * distinct from the request-construction parts stored in the inspection.
  */
-export function wireRequestInspection(session: Pick<AgentSession, "agent" | "sessionManager" | "subscribe">, trace?: TraceSink): Inspection {
+export function wireRequestInspection(session: Pick<AgentSession, "agent" | "sessionManager" | "subscribe">, trace?: TraceSink, diagnostics?: PrefixDiagnostics): Inspection {
 	const existing = inspections.get(session);
 	if (existing) return existing;
 	const inspection = createInspection();
 	inspections.set(session, inspection);
 	const previous = session.agent.onPayload;
 	let pending: { requestId: string; sessionFile: string; attempt: number } | undefined;
+	let run = 0;
 	// Keep streamFunction untouched: Pi keys its authentication routing metadata by that function.
 	session.agent.onPayload = async (payload, model) => {
 		const before = trace && previous && payload && typeof payload === "object" ? scalarFields(payload) : undefined;
@@ -88,6 +90,20 @@ export function wireRequestInspection(session: Pick<AgentSession, "agent" | "ses
 						requestId: pending.requestId, attempt: pending.attempt, summary: `发送前参数改写：${key}`,
 						diff: { before: `${key}=${before.get(key) ?? "未传"}`, after: `${key}=${after.get(key) ?? "未传"}` } });
 				}
+			}
+			if (diagnostics?.enabled) {
+				// The newest entry before this request names what started the turn; unknown stays unknown.
+				const branch = session.sessionManager.getBranch();
+				const tail = branch[branch.length - 1];
+				let trigger: PrefixTrigger = "unknown";
+				if (tail?.type === "message") {
+					if (tail.message.role === "toolResult") trigger = "tool-continuation";
+					else if (tail.message.role === "user") trigger = "user";
+					else if (tail.message.role === "custom" && tail.message.customType === "mobile-reminder") trigger = "reminder";
+				} else if (tail?.type === "custom_message" && tail.customType === "mobile-reminder") trigger = "reminder";
+				else if (tail?.type === "compaction") trigger = "compaction";
+				diagnostics.observe({ scope: { environment: "host", sessionFile }, requestId: pending.requestId,
+					attempt: pending.attempt, trigger, run, payload: effective, model });
 			}
 			const parts = splitPayload(effective, model.provider, model.id);
 			trace?.record({ boundary: "send", actor: "adapter", effect: "observe",
@@ -111,6 +127,7 @@ export function wireRequestInspection(session: Pick<AgentSession, "agent" | "ses
 					text: `compaction ${event.reason}: summary runs as a separate stream call not routed through the agent onPayload hook; the pre-compaction context is discarded, so its content is not recoverable from this record.` });
 			}
 		}
+		if (event.type === "agent_start") run++;
 		if (event.type === "message_end" && event.message.role === "assistant") {
 			const request = pending;
 			pending = undefined;
@@ -120,6 +137,9 @@ export function wireRequestInspection(session: Pick<AgentSession, "agent" | "ses
 				const entry = session.sessionManager.getBranch().findLast(row => row.type === "message" && row.message === event.message);
 				if (entry) inspection.bindReply({ environment: "host", sessionFile: request.sessionFile }, request.requestId, entry.id);
 			});
+			if (diagnostics?.enabled && event.message.usage
+				&& (event.message.usage.totalTokens ?? 0) > 0)
+				diagnostics.noteUsage({ environment: "host", sessionFile: request.sessionFile }, request.requestId);
 		}
 		if (event.type === "agent_settled") pending = undefined;
 	});
