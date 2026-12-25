@@ -54,21 +54,77 @@ const numberEnv = (name: string, fallback: number) => {
 };
 const cooldownMs = () => numberEnv("PI_MOBILE_QUOTA_COOLDOWN_MS", 5 * 60_000);
 const backoffMs = () => numberEnv("PI_MOBILE_QUOTA_BACKOFF_MS", 15 * 60_000);
-const HISTORY_PER_RESOURCE = 240;
+const HISTORY_RETENTION_MS = 32 * 24 * 3_600_000;
+// Keep recent samples raw so burn math stays sharp, then thin older samples by age for long curves.
+const HISTORY_BUCKETS = [
+	{maxAge: 3_600_000, size: 0},
+	{maxAge: 6 * 3_600_000, size: 5 * 60_000},
+	{maxAge: 7 * 24 * 3_600_000, size: 3_600_000},
+	{maxAge: HISTORY_RETENTION_MS, size: 6 * 3_600_000},
+] as const;
+const CURVE_MAX_POINTS = 180;
 export const openCodeAutoIntervalMs = () => {
 	const value = Number(process.env.PI_MOBILE_OPENCODE_AUTO_MS);
 	return Number.isFinite(value) && value > 0 ? value : 30_000;
 };
-// 每个资源保留最近 240 条，30 秒自动采样也不会把 Cockpit 的历史挤出全局 600 行窗口。
+// 按年龄分桶保留 32 天：近 1 小时原始样本 + 每小时/6 小时抽稀，曲线不把状态文件撑爆。
 function trimHistory(rows: HistorySample[]): HistorySample[] {
+	if (!rows.length) return [];
+	const newest = rows.reduce((max, row) => row.at > max ? row.at : max, 0);
 	const groups = new Map<string, HistorySample[]>();
 	for (const row of rows) {
+		if (newest - row.at > HISTORY_RETENTION_MS) continue;
 		const key = `${row.channel}\u0000${row.resource}`;
 		const list = groups.get(key) ?? [];
 		list.push(row);
 		groups.set(key, list);
 	}
-	return [...groups.values()].flatMap(list => list.slice(-HISTORY_PER_RESOURCE)).sort((a, b) => a.at - b.at);
+	const keptRows: HistorySample[] = [];
+	for (const list of groups.values()) {
+		list.sort((a, b) => a.at - b.at);
+		const kept: HistorySample[] = [];
+		let lastBucket = "";
+		for (const row of list) {
+			const age = newest - row.at;
+			const bucket = HISTORY_BUCKETS.find(item => age <= item.maxAge) ?? HISTORY_BUCKETS[HISTORY_BUCKETS.length - 1];
+			if (bucket.size === 0) { kept.push(row); lastBucket = ""; continue; }
+			const bucketKey = `${bucket.size}:${Math.floor(row.at / bucket.size)}`;
+			if (bucketKey === lastBucket) kept[kept.length - 1] = row;
+			else { kept.push(row); lastBucket = bucketKey; }
+		}
+		keptRows.push(...kept);
+	}
+	return keptRows.sort((a, b) => a.at - b.at);
+}
+
+function downsampleCurve(points: {at: number; usedPercent: number}[]) {
+	if (points.length <= CURVE_MAX_POINTS) return points;
+	const result: {at: number; usedPercent: number}[] = [];
+	const last = points.length - 1;
+	for (let i = 0; i < CURVE_MAX_POINTS; i++) result.push(points[Math.round(i * last / (CURVE_MAX_POINTS - 1))]);
+	return result;
+}
+
+function meterCurve(state: StoredState, key: string, limitMicroCents: number, usedMicroCents: number, startMs: number | null, resetsAtMs: number | null, now: number, observedAt: number | null) {
+	if (!(limitMicroCents > 0)) return [];
+	const cutoff = resetsAtMs !== null && now >= resetsAtMs ? resetsAtMs : now;
+	const clamp = (value: number) => round(Math.max(0, Math.min(100, (value / limitMicroCents) * 100)), 2);
+	const points = state.history
+		.filter(row => row.channel === "opencode-go" && row.resource === key && typeof row.usedMicroCents === "number" && row.at <= cutoff && (startMs === null || row.at >= startMs))
+		.map(row => ({at: row.at, usedPercent: clamp(row.usedMicroCents ?? 0)}));
+	if (observedAt !== null && observedAt <= cutoff) {
+		const current = {at: observedAt, usedPercent: clamp(usedMicroCents)};
+		const last = points.at(-1);
+		if (!last || last.at < current.at) points.push(current);
+		else if (last.at === current.at) points[points.length - 1] = current;
+	}
+	points.sort((a, b) => a.at - b.at);
+	const unique: {at: number; usedPercent: number}[] = [];
+	for (const point of points) {
+		if (unique.at(-1)?.at === point.at) unique[unique.length - 1] = point;
+		else unique.push(point);
+	}
+	return downsampleCurve(unique);
 }
 function autoView(state: StoredState) {
 	const auto = state.auto ?? {};
@@ -238,6 +294,7 @@ function buildOpenCode(state: StoredState, records: UsageRecord[], now: number) 
 	let meters = [] as QuotaView["opencode"]["meters"];
 	if (snapshot.signedIn) {
 		const currentWeighted = groupWeighted(records, OPENCODE_PROVIDER);
+		const observedAtMs = parseTime(stored.observedAt);
 		meters = snapshot.meters.map((meter) => {
 			const samples = state.history.filter(row => row.channel === "opencode-go" && row.resource === meter.key);
 			const derived = burnFromHistory(samples, "opencode-go");
@@ -272,6 +329,7 @@ function buildOpenCode(state: StoredState, records: UsageRecord[], now: number) 
 				burnMicroCentsPerHour: burn === null ? null : round(burn, 2), etaHours: etaHours === null ? null : round(etaHours, 3), hoursToReset: hoursToReset === null ? null : round(hoursToReset, 3), risk, riskLabel,
 				costPerMillionWeightedUsd: derived.microCentsPerWeighted === null ? null : round((derived.microCentsPerWeighted * 1_000_000) / 100_000_000, 4),
 				projected: projectedExtra > 0,
+				curve: meterCurve(state, meter.key, meter.limitMicroCents, meter.usedMicroCents, startMs, resetsAtMs, now, observedAtMs),
 			};
 		});
 	}

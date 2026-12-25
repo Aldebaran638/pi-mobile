@@ -22,6 +22,7 @@ export const quotaMeterSchema = z.object({
 	riskLabel: z.string(),
 	costPerMillionWeightedUsd: nullableNumber,
 	projected: z.boolean(),
+	curve: z.array(z.object({at: z.number(), usedPercent: z.number().min(0).max(100)})).optional(),
 });
 export type QuotaMeter = z.infer<typeof quotaMeterSchema>;
 

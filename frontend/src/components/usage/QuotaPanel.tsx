@@ -1,6 +1,7 @@
 // 额度观测量板：只展示缓存快照与本地推演；同步按钮受冷却/无新用量/熔断约束。
 import type {QuotaMeter, QuotaView} from "../../domain/quota";
 import {Button} from "../common/Controls";
+import {QuotaCurvePanel} from "./QuotaCurve";
 import {Icon} from "../common/Icon";
 import {StatusBadge} from "../common/Status";
 import "./quota.css";
@@ -111,6 +112,7 @@ export function QuotaPanel({quota, loading, error, busy, notice, onRefreshOpenCo
 					{opencode.meters.length === 0 && <p className="quota-state-line">没有可读的额度窗口</p>}
 					{opencode.meters.map(meter => <MeterRow key={meter.key} meter={meter}/>)}
 				</div>
+				<QuotaCurvePanel meters={opencode.meters}/>
 				<p className="quota-meta">{opencode.product ? `套餐 ${opencode.product}` : ""}{opencode.termEndsAt ? ` · 到期 ${when(opencode.termEndsAt)}` : ""}{opencode.sampleCount > 0 ? ` · 快照样本 ${opencode.sampleCount}` : ""}{!opencode.dirty ? " · 本端无新消耗" : ""}</p>
 			</>}
 		</section>
