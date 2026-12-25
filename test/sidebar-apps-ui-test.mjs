@@ -138,12 +138,17 @@ try {
 			const buttons = [...document.querySelectorAll('[aria-label="应用"] button')];
 			return { open: section?.classList.contains("open") ?? null, bodyHeight: body?.getBoundingClientRect().height ?? 0,
 				buttons: buttons.map(button => button.textContent?.trim()),
-				icons: buttons.map(button => button.querySelector("svg.ic")?.innerHTML ?? "") };
+				icons: buttons.map(button => button.querySelector("svg.ic")?.innerHTML ?? ""),
+				leftOffsets: buttons.map(button => {
+					const icon = button.querySelector("svg.ic")?.getBoundingClientRect();
+					return Math.round((icon?.left ?? 0) - button.getBoundingClientRect().left);
+				}) };
 		});
 		assert.equal(opened.open, true, `${label}: 展开后带 open 类`);
 		assert.ok(opened.bodyHeight > 0, `${label}: 展开后真正占位`);
 		assert.ok(opened.buttons.length > 0, `${label}: 展开后出现应用入口`);
 		assert.ok(opened.icons.every(icon => icon.length > 0), `${label}: 每个应用入口都有图标`);
+		assert.ok(opened.leftOffsets.every(offset => offset >= 4 && offset <= 12), `${label}: 应用入口贴左对齐，图标不随整行居中（实际 ${opened.leftOffsets.join(",")}）`);
 		assert.equal(new Set(opened.icons).size, opened.icons.length, `${label}: 各应用图标互不相同`);
 		assert.equal(await page.evaluate(() => localStorage.getItem("pi-sidebar-open:apps")), "1", `${label}: 开关已记住`);
 		await page.screenshot({ path: path.join(shots, `sidebar-${label}-open.png`) });
@@ -204,6 +209,31 @@ try {
 	await desktop.keyboard.press("ArrowLeft");
 	await sleep(50);
 	assert.equal(await desktop.evaluate(() => localStorage.getItem("pi-sidebar-width")), "364", "键盘可调宽度");
+
+	// 应用图标随主题整体换风格：六套主题全部加载后，侧栏九个图标逐套不同。
+	await desktop.waitForFunction(() => (window.PiThemeEngine?.list().length ?? 0) >= 7);
+	await desktop.evaluate(() => {
+		const section = document.querySelector('[aria-label="应用"]')?.closest(".sidebar-section");
+		if (section && !section.classList.contains("open")) section.querySelector(".sidebar-section-toggle")?.click();
+	});
+	await sleep(400);
+	const themeIds = ["deep-blue", "amber", "emerald", "violet", "tno-1962", "tno-neural-1962", "comic-atelier"];
+	const iconSets = {};
+	for (const id of themeIds) {
+		await desktop.evaluate(themeId => window.PiThemeEngine.use(themeId), id);
+		await sleep(30);
+		const icons = await desktop.evaluate(() => [...document.querySelectorAll('[aria-label="应用"] button svg.ic')].map(svg => svg.innerHTML));
+		assert.ok(icons.length >= 8, `${id}: 侧栏应用图标齐全（实际 ${icons.length} 个）`);
+		assert.ok(icons.every(markup => markup.trim().length > 0), `${id}: 每个应用图标都有实际内容`);
+		iconSets[id] = icons;
+	}
+	for (let i = 0; i < themeIds.length; i++) {
+		for (let j = i + 1; j < themeIds.length; j++) {
+			const a = themeIds[i], b = themeIds[j];
+			assert.notDeepEqual(iconSets[a], iconSets[b], `${a} 与 ${b} 的应用图标风格应不同`);
+		}
+	}
+	await desktop.evaluate(() => window.PiThemeEngine.use("deep-blue"));
 	await desktop.screenshot({ path: path.join(shots, "sidebar-desktop-open.png") });
 	await desktop.close();
 	console.log("sidebar-apps-ui: 320/390/768/1280 侧栏应用图标与宽度调节通过");

@@ -52,6 +52,25 @@ describe("仓库内主题插件",()=>{
     expect(themeEngine.getActive().id).toBe("deep-blue");
     expect(document.documentElement.dataset.themePlugin).toBe("deep-blue");
   });
+  test("六套主题都有自己的侧栏应用图标，且与默认和其它主题不同",()=>{
+    const slots=["lab","cockpit","container","usage","sources","skills","requests","feedback","network"] as const;
+    const defaultUi=(DEFAULT_THEME.icons.ui as Record<string,string>);
+    const seen:Record<string, Record<string,string>>={};
+    for(const id of shipped){
+      const plugin=load(id) as {icons?:{ui?:Record<string,string>}};
+      const ui=plugin.icons?.ui ?? {};
+      for(const slot of slots){
+        const markup=ui[slot];
+        expect(markup,`${id}.${slot} 应存在`).toBeTruthy();
+        expect(markup,`${id}.${slot} 不应沿用默认`).not.toBe(defaultUi[slot]);
+        const parsed=new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${markup}</svg>`,"image/svg+xml");
+        expect(parsed.querySelector("parsererror"),`${id}.${slot} 应是合法 SVG`).toBeNull();
+      }
+      expect(new Set(slots.map(slot=>ui[slot])).size,`${id} 的九个应用图标各不相同`).toBe(slots.length);
+      for(const [other,otherUi] of Object.entries(seen))expect(ui,`${id} 的图标风格不应与 ${other} 相同`).not.toEqual(otherUi);
+      seen[id]=Object.fromEntries(slots.map(slot=>[slot,ui[slot]!]));
+    }
+  });
   test("左右翻页图标成对存在且默认主题镜像对称",()=>{
     const ui=DEFAULT_THEME.icons.ui as Record<string,string>;
     expect(ui.arrowLeft).toContain("M19 12H5");

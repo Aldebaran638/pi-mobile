@@ -56,7 +56,7 @@
 	.dir-row .dir-go:hover .dir-name { color: var(--accent); }
 }
 .sidebar-links { display: grid; padding: var(--sp-2); }
-.sidebar-links button { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border: 0; background: none; text-align: left; border-radius: var(--radius-sm); min-width: 0; }
+.sidebar-links button { display: flex; align-items: center; justify-content: flex-start; gap: var(--sp-2); width: 100%; padding: var(--sp-2); border: 0; background: none; text-align: left; border-radius: var(--radius-sm); min-width: 0; }
 .sidebar-links button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .sidebar-links button .ic { color: var(--ink-muted, var(--muted)); }
 @media (hover: hover) { .sidebar-links button:hover { background: var(--surface-2); } .sidebar-links button:hover .ic { color: var(--text); } }
@@ -109,4 +109,4 @@
 /* 侧栏应用的三组分栏：组标题只做分区，不参与点击，也不抢选中态。 */
 .sidebar-group { display: flex; flex-direction: column; }
 .sidebar-group + .sidebar-group { margin-top: var(--sp-1); }
-.sidebar-group-title { padding: 6px 10px 2px; font-size: .68rem; letter-spacing: .08em; color: var(--muted); }
+.sidebar-group-title { padding: 6px var(--sp-2) 2px; font-size: .68rem; letter-spacing: .08em; color: var(--muted); }
