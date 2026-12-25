@@ -1,6 +1,7 @@
 // 会话卡回归：运行中圆点、中断标记、标题回退都来自 wire 行字段。
 // 取代旧 web/ 的 session-card-test（那套驱动的是 app.js 的会话列表）。
 import {cleanup,render,screen,waitFor} from "@testing-library/react";
+import {useNavigationStore} from "../src/store/stores";
 import {afterEach,describe,expect,test,vi} from "vitest";
 import type {SessionRow} from "../src/domain/protocol";
 
@@ -59,6 +60,18 @@ describe("会话卡",()=>{
     (await screen.findByText("可点")).closest("button")?.click();
     expect(mocks.navigate).toHaveBeenCalledWith({screen:"chat",target:{cwd:"/repo",sessionFile:"/repo/e.jsonl"}});
   });
+  test("同目录切换会话：recentRevision 变化不重拉当前目录，listRevision 才重拉",async()=>{
+    mocks.sessions.mockResolvedValue({sessions:[row({path:"/repo/a.jsonl",name:"甲"}),row({path:"/repo/b.jsonl",name:"乙"})]});
+    render(<SessionList cwd="/repo"/>);
+    await screen.findByText("甲");
+    const loads=mocks.sessions.mock.calls.length;
+    useNavigationStore.setState(s=>({recentRevision:s.recentRevision+1}));
+    await Promise.resolve();
+    expect(mocks.sessions.mock.calls.length).toBe(loads);
+    useNavigationStore.setState(s=>({listRevision:s.listRevision+1}));
+    await waitFor(()=>expect(mocks.sessions.mock.calls.length).toBe(loads+1));
+  });
+
   test("加载态不占位：加载前后是同一个零高槽位，列表不会上弹",async()=>{
     let resolve:((value:{sessions:SessionRow[]})=>void)|undefined;
     mocks.sessions.mockImplementation(()=>new Promise(r=>{resolve=r;}));

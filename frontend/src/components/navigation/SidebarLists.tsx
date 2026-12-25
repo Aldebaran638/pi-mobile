@@ -76,7 +76,7 @@ function RecentSessionRow({row}: {row: SessionRow}) {
 }
 
 export function RecentSessions() {
-  const revision = useNavigationStore(s => s.listRevision);
+  const revision = useNavigationStore(s => s.recentRevision);
   const [retry, setRetry] = useState(0);
   const [slow, setSlow] = useState(false);
   // 跨目录列表要扫盘，卡住时给个明确的超时错误，而不是永远"正在加载"

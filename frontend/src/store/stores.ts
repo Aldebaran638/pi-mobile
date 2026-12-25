@@ -9,9 +9,9 @@ import {persistDraft,persistedDraft,type PersistedDraft} from "./draftPersistenc
 export const useAuthStore=create<{token:string;connection:Connection;dev:boolean}>()(()=>({token:"",connection:"offline",dev:false}));
 // 移动端抽屉与桌面端折叠是两种语义：抽屉随路由关闭，桌面折叠是用户偏好，切路由必须保留。
 // Live per-session status, pushed by the server for the one session that changed. A status flip
-// never bumps listRevision: the session list updates that row in place instead of refetching.
+// never bumps listRevision or recentRevision: the session list updates that row in place instead of refetching.
 export type SessionStatus={phase:SessionPhase;running:boolean;pending?:SessionPending};
-export const useNavigationStore=create<{route:Route; pending:boolean;problem?:string;mobileDrawerOpen:boolean;desktopSidebarCollapsed:boolean;statuses:Record<string,SessionStatus>;listRevision:number}>()(()=>({route:{screen:"home"},pending:false,mobileDrawerOpen:false,desktopSidebarCollapsed:false,statuses:{},listRevision:0}));
+export const useNavigationStore=create<{route:Route; pending:boolean;problem?:string;mobileDrawerOpen:boolean;desktopSidebarCollapsed:boolean;statuses:Record<string,SessionStatus>;listRevision:number;recentRevision:number}>()(()=>({route:{screen:"home"},pending:false,mobileDrawerOpen:false,desktopSidebarCollapsed:false,statuses:{},listRevision:0,recentRevision:0}));
 export const useChatStore=create<{board?:TaskBoard;taskResult?:{requestId:string;error?:string};session?:SessionState;chat:Chat;cursor?:HistoryCursor;models:Model[];bashRunning:boolean;sent:number;plan:boolean;planMarkdown?:string;pendingExecution:boolean;deliveries:Record<string,string>}>()(()=>({chat:emptyChat(),models:[],bashRunning:false,sent:0,plan:false,pendingExecution:false,deliveries:{}}));
 export type Draft=PersistedDraft;
 const emptyDraft:Draft={text:"",files:[],bang:0};

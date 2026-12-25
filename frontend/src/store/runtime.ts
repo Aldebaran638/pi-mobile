@@ -101,10 +101,15 @@ function acceptHello(message:Hello,target:Target){
   reconnectTerminal=undefined;
   updateChat({type:"snapshot",hello:message});
   const navigating=op?.kind==="new";
+  const refreshing=op?.kind==="refresh";
   // 开发容器会话不是本机项目：不进最近项目列表
   finishOp();desired=target;readDraft(target.sessionFile);rememberTarget(localStorage,target);if(!isContainerCwd(target.cwd))recent(target.cwd);
   // 每次打开/新建会话都让「最近会话」重取：会话续聊后 mtime 变了，名单顺序也该跟着变。
-  useNavigationStore.setState(s=>({listRevision:s.listRevision+1}));
+  // 但切换同一目录下的已有会话，不该把「当前目录」的会话列表也重新拉一遍。
+  useNavigationStore.setState(s=>({
+    recentRevision:s.recentRevision+1,
+    ...(navigating||refreshing?{listRevision:s.listRevision+1}:{}),
+  }));
   if(navigating)writeUrl({screen:"chat",target});else showViewing();
   resumeIdeas(target.cwd,target.sessionFile,send);
   if(!isContainerCwd(target.cwd))void restoreDelivery(target.sessionFile,send);
@@ -120,13 +125,13 @@ function syncHello(message:Hello){
   const snapshot=targetOf(message.state);
   if(!bootHello){
     bootHello=true;
-    useNavigationStore.setState(s=>({listRevision:s.listRevision+1}));
+    useNavigationStore.setState(s=>({listRevision:s.listRevision+1,recentRevision:s.recentRevision+1}));
     const route=restoreRoute(new URL(location.href),localStorage,snapshot);
     if(route.screen==="chat")selectTarget(route.target,true);else writeUrl(route.screen==="token"?{screen:"home"}:route,true);
     return;
   }
   // 重连后也刷新一次最近会话：后台期间别的端可能新建或续聊过会话。
-  useNavigationStore.setState(s=>({listRevision:s.listRevision+1}));
+  useNavigationStore.setState(s=>({listRevision:s.listRevision+1,recentRevision:s.recentRevision+1}));
   const expected=op;
   if(!expected||!snapshot||expected.kind==="close")return;
   if(message.requestId ? message.requestId!==expected.id : expected.kind==="new")return;
