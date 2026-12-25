@@ -60,9 +60,9 @@ const Params = Type.Object(
 				Type.Object({ full: Type.Literal(true) }, { additionalProperties: false }),
 			]),
 		),
-		ids: Type.Optional(Type.Array(Id, { minItems: 1, maxItems: 200 })),
-		// Declared only so the retired single-id form gets a readable answer instead of a schema error.
-		id: Type.Optional(Id),
+		ids: Type.Optional(Type.Array(Id, { minItems: 1, maxItems: 200, description: "Task ids. For a single task use {ids:[id]} or the {id,...} shorthand; batch ids only record progress (never checks)." })),
+		// Single-task shorthand; kept in schema so a valid {id,status,...} call does not bounce.
+		id: Type.Optional(Type.String({ pattern: "^[A-Z][0-9]{2,}$", description: "Single task shorthand for ids:[id]; do not pass together with ids." })),
 		status: Type.Optional(Status),
 		checks: Type.Optional(Checks),
 		items: Type.Optional(Type.Array(StepItem, { maxItems: 40 })),
@@ -323,7 +323,7 @@ export class Checklist {
 		}
 		return {
 			description:
-				"One call, one entry point: {read:true} for a compact board (id, state, short text), {read:{ids:[...]}} for full rows. {ids:[...],status?,result?,next?,proof?,checks?} records progress for one or many tasks. {items:[...]} appends tasks. {list:'project',change:{...}} makes one structural edit. Recording result/next without status leaves the state alone; finishing a requirement that has acceptance rows needs checks, one per row in order, or it is refused with the row count it expected. Ordering is computed here, so a parent and its children can finish in the same call. The reply is short: changed ids and counts, never the whole board. Split creates children. Never treat the backlog as authorization.",
+				"One call, one entry point: {read:true} for a compact board (id, state, short text), {read:{ids:[...]}} for full rows. {ids:[...],status?,result?,next?,proof?,checks?} records progress for one or many tasks; {id,status?,result?,next?,proof?,checks?} is the single-task shorthand and is equivalent to {ids:[id],...}. Do not pass id and ids together. Batch ids are progress-only: checks applies only when exactly one task is targeted (one check per acceptance row in order; finishing a requirement with acceptance rows needs checks, or it is refused with the expected count). {items:[...]} appends tasks. {list:'project',change:{...}} makes one structural edit. Recording result/next without status leaves the state alone. Ordering is computed here, so a parent and its children can finish in the same call. The reply is short: changed ids and counts, never the whole board. Split creates children. Never treat the backlog as authorization.",
 			parameters: Params,
 			execute: async (input) => {
 				const arg = input as Static<typeof Params>;
@@ -343,7 +343,8 @@ export class Checklist {
 					if ("ids" in arg.read) return this.detail(arg.read.ids);
 					return this.summary(true);
 				}
-				if (arg.id !== undefined) throw new Error("id 字段已取消：单个任务也用 {ids:[id]}，可一次给多个");
+				if (arg.id !== undefined && arg.ids !== undefined)
+					throw new Error("id 和 ids 只能给一个：单个任务可写 {id,...} 或 {ids:[id],...}");
 				if (this.taskContext) {
 					const digest = taskContextDigest(this.taskState());
 					// A compaction removes what the model saw, so the baseline must still be valid too.
@@ -385,11 +386,12 @@ export class Checklist {
 					return { ok: true, changed, counts: this.counts(), revision: this.revision,
 						rows: changed.map(id => this.project.find(item => item.id === id)).filter(Boolean).map(item => ({ id: item!.id, status: item!.status })) };
 				}
-				const ids = arg.ids ?? [];
+				const ids = arg.ids ?? (arg.id !== undefined ? [arg.id] : []);
 				if (ids.length) {
 					if (!arg.status && !arg.result && !arg.next && !arg.proof && !arg.checks)
 						throw new Error("没有要记录的内容：给 status 改状态，或只给 result/next 记进展");
-					if (arg.checks && ids.length !== 1) throw new Error("checks 只对应一条需求，请分开调用");
+					if (arg.checks && ids.length !== 1)
+						throw new Error("checks 只能给单条需求：用 {id,...} 或 {ids:[一个编号]}；多个任务请分开调用，或去掉 checks 只记进展");
 					this.modelRevision = this.revision;
 					const next = applyStatusBatch(
 						this.project,
@@ -401,7 +403,7 @@ export class Checklist {
 						rows: ids.map(id => this.project.find(item => item.id === id)).filter(Boolean).map(item => ({ id: item!.id, status: item!.status })) };
 				}
 				throw new Error(
-					"参数形状不对：{read:true} 读任务表，{ids:[...],status?,result?,next?} 记进展（单个任务也用 ids:[id]），{items:[...]} 追加，{list:'project',change:{...}} 编辑",
+					"参数形状不对：{read:true} 读任务表，{ids:[...],status?,result?,next?} 或 {id,status?,result?,next?} 记进展（单任务等价于 ids:[id]），{items:[...]} 追加，{list:'project',change:{...}} 编辑",
 				);
 			},
 		};

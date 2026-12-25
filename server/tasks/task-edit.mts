@@ -14,7 +14,7 @@ export const Id = Type.String({ pattern: "^[A-Z][0-9]{2,}$" });
 const Proof = Type.String({ minLength: 1, maxLength: 2048, pattern: "^(https?://|/|uploads/)" });
 export const Notes = { result: Type.Optional(Text), next: Type.Optional(Text), proof: Type.Optional(Proof) };
 export const Links = { parent: Type.Optional(Id), depends: Type.Optional(Type.Array(Id, { maxItems: 32, uniqueItems: true })) };
-export const Checks = Type.Array(Type.Object({ passed: Type.Boolean(), result: Text, proof: Proof }, { additionalProperties: false }), { minItems: 1, maxItems: 20, description: "One verified result per acceptance criterion, in order. Required to complete approved goals." });
+export const Checks = Type.Array(Type.Object({ passed: Type.Boolean(), result: Text, proof: Proof }, { additionalProperties: false }), { minItems: 1, maxItems: 20, description: "One verified result per acceptance criterion, in order. Required to complete approved goals; in tasks.update only valid when exactly one task id is targeted." });
 const GoalText = Type.String({ minLength: 1, maxLength: 2048, pattern: "\\S" });
 /** Ceiling on one board. One constant instead of four literals: the board grew past the old 296. */
 const MAX_TASKS = 600;

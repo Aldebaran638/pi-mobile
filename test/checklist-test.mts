@@ -283,8 +283,18 @@ try {
 	assert.deepEqual(written.changed, [picked]);
 	assert.equal("project" in written, false);
 	await assert.rejects(() => final.update.execute({ ids: [picked] }), /没有要记录的内容/);
-	// The single-id form is gone on purpose: one shape means the description teaches one thing.
-	await assert.rejects(() => final.update.execute({ id: picked, status: "done" } as never), /id 字段已取消/);
+	// Single-task shorthand is a real path, not a schema-only decoy.
+	const viaId = await final.update.execute({ id: picked, result: "noted via id" } as never) as { ok: boolean; changed: string[] };
+	assert.equal(viaId.ok, true);
+	assert.deepEqual(viaId.changed, [picked]);
+	await assert.rejects(() => final.update.execute({ id: picked, ids: [picked], result: "both" }), /id 和 ids 只能给一个/);
+	const second = board.rows[1]?.id ?? picked;
+	await assert.rejects(
+		() => final.update.execute({ ids: [picked, second], status: "active", checks: [{ passed: true, result: "r", proof: "uploads/a.png" }] } as never),
+		/checks 只能给单条需求/,
+	);
+	assert.match(final.update.description, /Batch ids are progress-only: checks applies only when exactly one task is targeted/);
+	assert.match(JSON.stringify(final.update.parameters), /Single task shorthand for ids:\[id\]/);
 	final.session.dispose();
 	console.log("PASS batch progress, topological order, checks branches and compact replies");
 

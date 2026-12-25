@@ -482,7 +482,7 @@ export class MobileCollaboration {
 			} }],
 			["tasks.update", {
 				...editor,
-				description: "In plan mode use tasks.draft for all proposals. Outside plan mode use {read:true} to inspect the board, {items} to append tasks, {list:'project',change} to edit, or {id,status,result,next,proof} for verified progress. Finish children before parents. Tasks are not authorization.",
+				description: "In plan mode use tasks.draft for all proposals. Outside plan mode use {read:true} to inspect the board, {items} to append tasks, {list:'project',change} to edit, or {id,status,result,next,proof} (single task, same as {ids:[id]}) / {ids:[...],status,result,next,proof} for verified progress. Batch ids cannot carry checks; checks only fits exactly one task id, one per acceptance row in order. Finish children before parents. Tasks are not authorization.",
 				execute: (input, signal) => {
 					if (this.collaboration.active && input.read !== true) throw new Error("计划模式只可通过 tasks.draft 保存草稿");
 					return editor.execute(input, signal);
