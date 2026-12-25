@@ -28,14 +28,22 @@ describe("排队面板", () => {
     expect(head.getAttribute("aria-label")).toBe("排队消息 2 条：转向 1，跟进 1");
   });
 
-  test("点开列表按 转向 → 跟进 顺序渲染，点外面收起", () => {
+  test("点开列表按 转向 → 跟进 顺序渲染，点外面不收起，只有队列头按钮切换", () => {
     const {container}=render(<QueueDock queue={queue({steering:[item("s1","转向这条")],followUp:[item("f1","跟进那条")]})} sessionFile="/a.jsonl" canSend/>);
-    fireEvent.click(container.querySelector(".q-head")!);
+    const head=container.querySelector(".q-head")!;
+    fireEvent.click(head);
     expect(container.querySelector("#queue-dock")?.classList.contains("open")).toBe(true);
     const rows=[...container.querySelectorAll(".q-slot")].map(slot=>slot.getAttribute("data-id"));
     expect(rows).toEqual(["s1","f1"]);
     fireEvent.pointerDown(document.body);
+    fireEvent.pointerDown(document.documentElement);
+    expect(container.querySelector("#queue-dock")?.classList.contains("open")).toBe(true);
+    fireEvent.click(container.querySelector(".q-item-head")!);
+    expect(container.querySelector("#queue-dock")?.classList.contains("open")).toBe(true);
+    fireEvent.click(head);
     expect(container.querySelector("#queue-dock")?.classList.contains("open")).toBe(false);
+    fireEvent.click(head);
+    expect(container.querySelector("#queue-dock")?.classList.contains("open")).toBe(true);
   });
 
   test("单条默认折叠，点击展开完整正文与附件", () => {

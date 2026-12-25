@@ -146,7 +146,6 @@ export function QueueDock({queue,sessionFile,canSend}:{queue:Queue;sessionFile:s
   // 首条发出后服务端会推队列变化；失败时队列不变，过一会儿允许重试。
   const headId=rows[0]?.item.id;
   const [sending,setSending]=useState<string|undefined>(undefined);
-  const dock=useRef<HTMLDivElement>(null);
   useEffect(()=>{setSending(undefined);},[headId]);
   useEffect(()=>{
     if(!sending)return;
@@ -163,16 +162,11 @@ export function QueueDock({queue,sessionFile,canSend}:{queue:Queue;sessionFile:s
     const timer=setTimeout(()=>setPresent(false),motionTokens().exit);
     return()=>clearTimeout(timer);
   },[rows.length]);
-  useEffect(()=>{
-    const onDown=(event:PointerEvent)=>{if(event.target instanceof Node&&!dock.current?.contains(event.target))setOpen(false);};
-    document.addEventListener("pointerdown",onDown);
-    return()=>document.removeEventListener("pointerdown",onDown);
-  },[]);
   if(!present)return null;
   const steering=queue.steering.length, followUp=queue.followUp.length;
   const first=rows[0]?.item.text.replace(/\s+/g," ").trim()||"（空消息）";
   const live=slots.filter(slot=>!slot.leaving);
-  return <div id="queue-dock" className={`queue-dock${open?" open":""}${live.length?"":" empty"}`} ref={dock}>
+  return <div id="queue-dock" className={`queue-dock${open?" open":""}${live.length?"":" empty"}`}>
     <button type="button" className="q-head" aria-expanded={open} aria-controls="queue-body" aria-label={`排队消息 ${steering+followUp} 条：转向 ${steering}，跟进 ${followUp}`}
       title={`排队消息：转向 ${steering} · 跟进 ${followUp}`} onClick={()=>setOpen(!open)}>
       {steering>0&&<span className="q-badge s" aria-hidden="true"><Icon slot="steer" size={13}/><b>{steering}</b></span>}
