@@ -7,6 +7,7 @@ import { type Static, Type } from "typebox";
 import { Value } from "typebox/value";
 import type { AgentSession, AgentSessionEvent } from "../agent/pi.mts";
 import type { ImageContent } from "../agent/pi.mts";
+import { storeQueueUploads } from "./queue-uploads.mts";
 
 const FileInfo = Type.Object({
 	name: Type.String(),
@@ -323,18 +324,62 @@ export class MessageQueue {
 		}
 	}
 
-	/** Edit one queued message; safe while the AI is generating because the live queue is rebuilt. */
-	async editPending(id: string, text: string): Promise<void> {
+	private attachmentKey(file: QueueFile): string {
+		return file.path || file.name;
+	}
+
+	private buildQueueInput(text: string, files: QueueFile[], images: ImageContent[]): string {
+		const notes = files.filter(file => !file.isImage).map(file => `\n📎 用户上传了文件 ${this.attachmentKey(file)},请读取处理。`).join("");
+		return text ? text + notes : (notes.trim() || (images.length > 0 ? "（用户上传了图片，请查看）" : ""));
+	}
+
+	private keptAttachments(item: Pending, keep: unknown): QueueFile[] {
+		if (keep === undefined) return [...item.files];
+		if (!Array.isArray(keep) || !keep.every(key => typeof key === "string")) throw new Error("附件列表无效，请重新打开排队消息");
+		const wanted = new Set(keep as string[]);
+		if (wanted.size !== keep.length) throw new Error("附件列表无效，请重新打开排队消息");
+		for (const key of keep as string[]) {
+			if (!item.files.some(file => this.attachmentKey(file) === key)) throw new Error("排队消息附件已变更，请重新打开");
+		}
+		return item.files.filter(file => wanted.has(this.attachmentKey(file)));
+	}
+
+	/** Edit one queued message, including adding/removing attachments; safe while the AI is generating. */
+	async editPending(id: string, text: string, change: { keep?: unknown; files?: unknown } = {}): Promise<void> {
 		this.assertQueueMutable();
-		const next = text.trim();
-		if (!next) throw new Error("排队消息不能为空");
 		const found = this.find(id);
 		if (!found) throw new Error("排队消息已不存在");
+		if (change.files !== undefined && !Array.isArray(change.files)) throw new Error("附件无效，消息未发送");
+		const kept = this.keptAttachments(found.item, change.keep);
+		const next = text.trim();
+		const uploads = change.files && (change.files as unknown[]).length > 0
+			? storeQueueUploads(this.session.sessionManager.getCwd(), change.files as unknown[])
+			: { files: [], images: [], notes: "" };
+		// Existing image blocks follow the original image files in order; keep those still attached.
+		const oldImages = new Map<string, ImageContent>();
+		let imageIndex = 0;
+		for (const file of found.item.files) {
+			if (!file.isImage) continue;
+			const image = found.item.images[imageIndex++];
+			if (image) oldImages.set(this.attachmentKey(file), image);
+		}
+		const files: QueueFile[] = [...kept, ...uploads.files];
+		const images: ImageContent[] = [
+			...kept.filter(file => file.isImage).map(file => oldImages.get(this.attachmentKey(file))).filter((image): image is ImageContent => !!image),
+			...uploads.images,
+		];
+		if (!next && files.length === 0) throw new Error("排队消息不能为空");
+		const input = this.buildQueueInput(next, files, images);
 		const live = this.session.pendingMessageCount > 0;
-		const previous = { text: found.item.text, input: found.item.input, expanded: found.item.expanded };
+		const previous = {
+			text: found.item.text, input: found.item.input, expanded: found.item.expanded,
+			files: found.item.files, images: found.item.images,
+		};
 		found.item.text = next;
-		found.item.input = next;
-		found.item.expanded = next;
+		found.item.input = input;
+		found.item.expanded = input;
+		found.item.files = files;
+		found.item.images = images;
 		try {
 			if (live) await this.syncLiveQueues();
 		} catch (error) {

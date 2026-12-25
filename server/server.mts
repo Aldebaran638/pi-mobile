@@ -19,7 +19,7 @@ import {
 	type AgentSession,
 	type AgentSessionEvent,
 } from "./agent/pi.mts";
-import type { ImageContent, UserMessage } from "./agent/pi.mts";
+import type { UserMessage } from "./agent/pi.mts";
 import type { ThinkingLevel } from "./agent/pi.mts";
 import { MobileCollaboration } from "./agent/collaboration.mts";
 import { UsageRecorder } from "./usage/ai-usage.mts";
@@ -30,7 +30,8 @@ import { endpoint, owners, type Owner } from "./terminal/terminal-protocol.mts";
 import { Handoff } from "./sessions/handoff.mts";
 import { exportMarkdown } from "./tasks/task-export.mts";
 import { GenerationJournal, type Generation } from "./sessions/generation-journal.mts";
-import { MessageQueue, type QueueFile } from "./sessions/message-queue.mts";
+import { MessageQueue } from "./sessions/message-queue.mts";
+import { storeQueueUploads } from "./sessions/queue-uploads.mts";
 import { stopBlocksResume } from "./sessions/queue-resume.mts";
 import { readIdeas, saveIdeas, sessionCwd } from "./ideas/ideas-store.mts";
 import { SessionRegistry } from "./sessions/session-registry.mts";
@@ -1906,42 +1907,10 @@ wss.on("connection", (ws, req) => {
 						break;
 					}
 					// ---- 文件上传: 落盘 <cwd>/uploads/, 图片另建 ImageContent 喂视觉模型, 非图片附注让 AI 用 read 读 ----
-					let uploadNotes = "";
-					const images: ImageContent[] = [];
-					const queueFiles: QueueFile[] = [];
-					if (rawFiles.length > 0 && cwd) {
-						const upDir = path.join(cwd, "uploads");
-						try { fs.mkdirSync(upDir, { recursive: true }); } catch {}
-						for (const f of rawFiles as Array<Record<string, unknown>>) {
-							const name = path.basename(String(f.name ?? "")); // basename 去目录, 防穿越
-							const data = String(f.data ?? "");
-							if (!name || !data) throw new Error("附件无效，消息未发送");
-							let stored = name;
-							try {
-								const bytes = Buffer.from(data, "base64");
-								try { fs.writeFileSync(path.join(upDir, stored), bytes, {flag:"wx"}); }
-								catch (error) {
-									if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-									stored = `${crypto.randomUUID()}-${name}`;
-									fs.writeFileSync(path.join(upDir, stored), bytes, {flag:"wx"});
-								}
-							} catch (e) {
-								throw new Error(`上传保存失败：${name}，消息未发送`, { cause: e });
-							}
-							queueFiles.push({
-								name,
-								mime: String(f.mime ?? "application/octet-stream"),
-								isImage: f.isImage === true,
-								path: path.join("uploads", stored),
-								size: Buffer.byteLength(data, "base64"),
-							});
-							if (f.isImage === true) {
-								images.push({ type: "image", data, mimeType: String(f.mime ?? "image/png") });
-							} else {
-								uploadNotes += `\n📎 用户上传了文件 ${path.join("uploads", stored)},请读取处理。`;
-							}
-						}
-					}
+					const uploads = rawFiles.length > 0 && cwd ? storeQueueUploads(cwd, rawFiles) : { files: [], images: [], notes: "" };
+					const uploadNotes = uploads.notes;
+					const images = uploads.images;
+					const queueFiles = uploads.files;
 					// 附注只喂给 AI(会话日志); 广播仍发原始 text, 客户端渲染用户真正输入的内容。
 					const finalText = text.trim()
 						? text + uploadNotes
@@ -1977,7 +1946,7 @@ wss.on("connection", (ws, req) => {
 					if (!owner || (vk && vk !== session.sessionFile)) throw new Error("请重新打开原会话");
 					if (handoff.owns(session)) throw new Error("正在切换后端，稍后再试");
 					if (msg.type === "queue-edit") {
-						await owner.queue.editPending(String(msg.id ?? ""), String(msg.text ?? ""));
+						await owner.queue.editPending(String(msg.id ?? ""), String(msg.text ?? ""), { keep: msg.keep, files: msg.files });
 						break;
 					}
 					if (msg.type === "queue-delete") {

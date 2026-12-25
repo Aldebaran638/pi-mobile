@@ -134,7 +134,7 @@ export type ClientMessage =
   | {type:"refresh"|"close";requestId?:string}
   | {type:"prompt-status";sessionFile:string;messageId:string}
   | {type:"queue-send";sessionFile?:string}
-  | {type:"queue-edit";sessionFile?:string;id:string;text:string}
+  | {type:"queue-edit";sessionFile?:string;id:string;text:string;keep?:string[];files?:Attachment[]}
   | {type:"queue-delete";sessionFile?:string;id:string}
   | {type:"prompt";sessionFile?:string;messageId?:string;text:string;files?:Attachment[];bang?:0|1|2;queue?:"steer"|"followUp"}
   | {type:"abort"|"bash_abort"|"compact"|"model-catalog"|"terminals"|"shell-tasks"|"plan-mode"|"plan-review"}

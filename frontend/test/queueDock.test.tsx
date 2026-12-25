@@ -4,7 +4,7 @@ import {afterEach,describe,expect,test,vi} from "vitest";
 import type {Queue} from "../src/domain/chatModel";
 import {useOverlayStore} from "../src/store/stores";
 
-const sendMock=vi.hoisted(()=>vi.fn(()=>true));
+const sendMock=vi.hoisted(()=>vi.fn((message: unknown)=>{void message;return true;}));
 vi.mock("../src/store/runtime",()=>({
   api:{fileUrl:(path:string)=>`/api/file?path=${encodeURIComponent(path)}`},
   send:sendMock,
@@ -125,6 +125,54 @@ describe("排队面板", () => {
     expect(await within(baseElement).findByText("删除排队消息")).not.toBeNull();
     fireEvent.click(within(baseElement).getByRole("button",{name:"删除"}));
     expect(sendMock).toHaveBeenCalledWith({type:"queue-delete",sessionFile:"/a.jsonl",id:"f1"});
+  });
+
+  test("编辑中可删除原有附件、保留其余附件；可把文字清空", () => {
+    const files=[
+      {name:"旧图.png",isImage:true,path:"uploads/old.png",size:2048},
+      {name:"旧文.txt",path:"uploads/old.txt",size:12},
+    ];
+    const {container}=render(<QueueDock queue={queue({followUp:[item("f1","原始文字",files)]})} sessionFile="/a.jsonl" canSend/>);
+    fireEvent.click(container.querySelector(".q-head")!);
+    fireEvent.click(container.querySelector('[aria-label="编辑排队消息 原始文字"]')!);
+    expect(container.querySelectorAll(".q-edit-file")).toHaveLength(2);
+    fireEvent.click(container.querySelector('[aria-label="移除附件 旧文.txt"]')!);
+    expect(container.querySelectorAll(".q-edit-file")).toHaveLength(1);
+    fireEvent.change(container.querySelector('textarea[aria-label="编辑排队消息"]')!,{target:{value:""}});
+    const save=[...container.querySelectorAll("button")].find(button=>button.textContent==="保存") as HTMLButtonElement;
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    expect(sendMock).toHaveBeenCalledWith({type:"queue-edit",sessionFile:"/a.jsonl",id:"f1",text:"",keep:["uploads/old.png"],files:[]});
+  });
+
+  test("编辑中可添加图片与文件并发送", async () => {
+    const {container}=render(<QueueDock queue={queue({followUp:[item("f1","原始文字")]})} sessionFile="/a.jsonl" canSend/>);
+    fireEvent.click(container.querySelector(".q-head")!);
+    fireEvent.click(container.querySelector('[aria-label="编辑排队消息 原始文字"]')!);
+    const fileInput=container.querySelector('input[aria-label="添加排队消息文件"]') as HTMLInputElement;
+    fireEvent.change(fileInput,{target:{files:[new File(["hello"],"new.txt",{type:"text/plain"})]}});
+    await waitFor(()=>expect(container.textContent).toContain("new.txt"));
+    const imageInput=container.querySelector('input[aria-label="添加排队消息图片"]') as HTMLInputElement;
+    fireEvent.change(imageInput,{target:{files:[new File([new Uint8Array([137,80,78,71])],"new.png",{type:"image/png"})]}});
+    await waitFor(()=>expect(container.querySelectorAll(".q-edit-file")).toHaveLength(2));
+    fireEvent.click([...container.querySelectorAll("button")].find(button=>button.textContent==="保存")!);
+    expect(sendMock).toHaveBeenCalledTimes(1);
+    const sent=sendMock.mock.calls[0]?.[0] as {files?: {name?:string;mime?:string;isImage?:boolean;data?:string}[]};
+    expect(sent).toMatchObject({type:"queue-edit",sessionFile:"/a.jsonl",id:"f1",text:"原始文字",keep:[],});
+    expect(sent.files).toHaveLength(2);
+    expect(sent.files?.[0]).toMatchObject({name:"new.txt",mime:"text/plain",isImage:false,data:"aGVsbG8="});
+    expect(sent.files?.[1]).toMatchObject({name:"new.png",mime:"image/png",isImage:true});
+  });
+
+  test("删光附件并清空文字时保存禁用", () => {
+    const files=[{name:"旧文.txt",path:"uploads/old.txt",size:12}];
+    const {container}=render(<QueueDock queue={queue({followUp:[item("f1","原始文字",files)]})} sessionFile="/a.jsonl" canSend/>);
+    fireEvent.click(container.querySelector(".q-head")!);
+    fireEvent.click(container.querySelector('[aria-label="编辑排队消息 原始文字"]')!);
+    fireEvent.click(container.querySelector('[aria-label="移除附件 旧文.txt"]')!);
+    fireEvent.change(container.querySelector('textarea[aria-label="编辑排队消息"]')!,{target:{value:"   "}});
+    const save=[...container.querySelectorAll("button")].find(button=>button.textContent==="保存") as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
   });
 
   test("AI 运行中发送按钮禁用，点击不发请求", () => {

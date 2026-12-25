@@ -2,6 +2,8 @@
 // 结构对齐 ProcessBox：外层 0fr→1fr 长出，条目各自可展开，左侧一条引导线。
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import type {Queue,QueueAttachment,QueueItem} from "../../domain/chatModel";
+import type {Attachment} from "../../domain/protocol";
+import {encodeAttachments} from "../../hooks/useDragDropFiles";
 import {api,send} from "../../store/runtime";
 import {useOverlayStore} from "../../store/stores";
 import {motionTokens} from "../../theme/motionTokens";
@@ -40,6 +42,8 @@ function useSlots(rows:Row[]){
   return slots;
 }
 
+function fileKey(file:QueueAttachment){return file.path??file.name;}
+
 function size(bytes?:number){
   if(!bytes||bytes<0)return "";
   if(bytes<1024)return `${bytes} B`;
@@ -59,13 +63,25 @@ function Row({kind,item,sessionFile,action}:{kind:Kind;item:QueueItem;sessionFil
   const [open,setOpen]=useState(false);
   const [editing,setEditing]=useState(false);
   const [draft,setDraft]=useState(item.text);
+  const [removed,setRemoved]=useState<Set<string>>(()=>new Set());
+  const [added,setAdded]=useState<Attachment[]>([]);
   const [confirm,setConfirm]=useState(false);
-  useEffect(()=>{if(!editing)setDraft(item.text);},[item.text,editing]);
+  const imagePicker=useRef<HTMLInputElement>(null),filePicker=useRef<HTMLInputElement>(null);
+  useEffect(()=>{if(!editing){setDraft(item.text);setRemoved(new Set());setAdded([]);}},[item.text,item.id,editing]);
   const images=item.files.filter(file=>file.isImage);
   const docs=item.files.filter(file=>!file.isImage);
-  const line=item.text.replace(/\s+/g," ").trim()||(images.length?"（图片）":"（空消息）");
-  const startEdit=()=>{setDraft(item.text);setEditing(true);setOpen(true);};
-  const saveEdit=()=>{if(!draft.trim())return;send({type:"queue-edit",sessionFile,id:item.id,text:draft.trim()});setEditing(false);};
+  const line=item.text.replace(/\s+/g," ").trim()||(images.length?"（图片）":docs.length?"（附件）":"（空消息）");
+  const kept=item.files.filter(file=>!removed.has(fileKey(file)));
+  const hasContent=!!draft.trim()||kept.length>0||added.length>0;
+  const startEdit=()=>{setDraft(item.text);setRemoved(new Set());setAdded([]);setEditing(true);setOpen(true);};
+  const add=async(files:FileList|null)=>{if(!files?.length)return;const encoded=await encodeAttachments([...files]);if(encoded.length)setAdded(current=>[...current,...encoded]);};
+  const saveEdit=()=>{
+    if(!hasContent)return;
+    const change: {keep?:string[];files?:Attachment[]}={};
+    if(item.files.length>0||added.length>0){change.keep=kept.map(file=>file.path??file.name);change.files=added;}
+    send({type:"queue-edit",sessionFile,id:item.id,text:draft.trim(),...change});
+    setEditing(false);
+  };
   return <div className={`q-slot${open?" open":""}${editing?" editing":""}`} data-id={item.id}>
     <div className="q-row">
       <button type="button" className="q-item-head" aria-expanded={open} onClick={()=>setOpen(!open)}>
@@ -86,10 +102,32 @@ function Row({kind,item,sessionFile,action}:{kind:Kind;item:QueueItem;sessionFil
     <div className="q-item-body"><div className="q-item-inner">
       {editing?<div className="q-edit">
         <TextArea aria-label="编辑排队消息" rows={3} value={draft} onChange={event=>setDraft(event.target.value)}/>
+        {(kept.length>0||added.length>0)&&<div className="q-edit-files">
+          {kept.map(file=>{const key=fileKey(file);return <div className="q-edit-file" key={`old-${key}`}>
+            <Attachment file={file} sessionFile={sessionFile}/>
+            <IconButton className="q-remove" aria-label={`移除附件 ${file.name}`} title={`移除 ${file.name}`}
+              onClick={()=>setRemoved(current=>new Set(current).add(key))}><Icon slot="ui.x" size={13}/></IconButton>
+          </div>;})}
+          {added.map((file,index)=><div className="q-edit-file" key={`new-${file.name}-${index}`}>
+            {file.isImage?<button type="button" className="q-thumb" aria-label={`查看图片 ${file.name}`}
+              onClick={()=>useOverlayStore.setState({image:{src:`data:${file.mime};base64,${file.data}`,alt:file.name}})}><img src={`data:${file.mime};base64,${file.data}`} alt={file.name}/></button>
+              :<span className="q-file"><Icon slot="ui.doc" size={16}/><span>{file.name}</span></span>}
+            <IconButton className="q-remove" aria-label={`移除附件 ${file.name}`} title={`移除 ${file.name}`}
+              onClick={()=>setAdded(current=>current.filter((_entry,i)=>i!==index))}><Icon slot="ui.x" size={13}/></IconButton>
+          </div>)}
+        </div>}
+        <div className="q-edit-attach">
+          <Button className="q-add" onClick={()=>imagePicker.current?.click()}><Icon slot="ui.image" size={14}/><span>添加图片</span></Button>
+          <Button className="q-add" onClick={()=>filePicker.current?.click()}><Icon slot="ui.doc" size={14}/><span>添加文件</span></Button>
+        </div>
         <div className="q-edit-actions">
           <Button onClick={()=>setEditing(false)}>取消</Button>
-          <Button disabled={!draft.trim()} onClick={saveEdit}>保存</Button>
+          <Button disabled={!hasContent} onClick={saveEdit}>保存</Button>
         </div>
+        <input ref={imagePicker} type="file" hidden multiple accept="image/*" aria-label="添加排队消息图片"
+          onChange={event=>{void add(event.target.files);event.target.value="";}}/>
+        <input ref={filePicker} type="file" hidden multiple aria-label="添加排队消息文件"
+          onChange={event=>{void add(event.target.files);event.target.value="";}}/>
       </div>:<>
         <p className="q-full">{item.text||line}</p>
         {item.files.length>0&&<div className="q-files">{item.files.map((file,index)=><Attachment key={`${file.name}-${index}`} file={file} sessionFile={sessionFile}/>)}</div>}
