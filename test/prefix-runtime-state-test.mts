@@ -11,7 +11,7 @@ import { Handoff } from "../server/sessions/handoff.mts";
 import { wireRequestInspection } from "../server/agent/request-wiring.mts";
 import { createPrefixDiagnostics } from "../server/agent/prefix-cache.mts";
 import { readToolFeedback, setToolFeedbackEnabled } from "../server/agent/tool-feedback-store.mts";
-import { TOOL_FEEDBACK } from "../server/prompts/prompt-defaults.mts";
+import { TASK_MODE_OFF, TASK_MODE_ON_RUNNING, TOOL_FEEDBACK } from "../server/prompts/prompt-defaults.mts";
 
 process.env.PI_OFFLINE = "1";
 const payloads: Record<string, unknown>[] = [];
@@ -146,7 +146,74 @@ try {
 	const result = await hooks.tool.execute("call-2", { action: "feedback.submit", input: { text: "前缀稳定测试" } }) as { details: { ok: boolean } };
 	assert.equal(result.details.ok, true);
 	assert.equal(readToolFeedback().items.length, 1);
-	console.log("PASS prefix runtime state: plan/feedback frozen prefix, tail notices, runtime blocks, compaction recovery");
+
+	// --- Issue #15: task mode switch moves into the task_context block, never the system prompt ---
+	const observations = () =>
+		diagnostics.list({ environment: "host", sessionFile: manager.getSessionFile()! });
+	const lastPrefix = () => observations().at(-1)?.diff?.previousIsPrefix;
+	const latestBlock = (index: number, open: string, close: string) => {
+		const text = flattened(index);
+		const start = text.lastIndexOf(open);
+		if (start < 0) return "";
+		const end = text.indexOf(close, start + open.length);
+		return end < 0 ? text.slice(start) : text.slice(start, end + close.length);
+	};
+	mobile.checklist.importProject(session, "## A · 模式测试组\n- [ ] A01 模式切换前缀测试");
+	await session.prompt("board baseline", { expandPromptTemplates: false });
+	assert.match(latestBlock(7, "<task_context ", "</task_context>"), /mode="off"/);
+	assert.ok(latestBlock(7, "<task_context ", "</task_context>").includes(TASK_MODE_OFF));
+	assert.equal(systemOf(7), baseSystem, "importing tasks does not change the system prompt");
+	assert.equal(toolsOf(7), baseTools);
+	assert.equal(lastPrefix(), true, "the board appears as an appended tail block");
+
+	await mobile.togglePlanMode();
+	await session.prompt("board plan", { expandPromptTemplates: false });
+	assert.ok(flattened(8).includes("<plan_state active=\"true\">"));
+	assert.equal(systemOf(8), baseSystem, "entering plan mode keeps the system prompt frozen");
+	assert.equal(toolsOf(8), baseTools);
+	assert.equal(lastPrefix(), true, "plan mode notice keeps the prefix");
+
+	// Approving/entering task mode while plan mode is active; leaving plan restores the tail context.
+	mobile.checklist.setTaskMode(session, true);
+	await mobile.togglePlanMode();
+	await session.prompt("task mode on", { expandPromptTemplates: false });
+	const taskOn = latestBlock(9, "<task_context ", "</task_context>");
+	assert.match(taskOn, /mode="on"/, "task mode on is carried by the tail state");
+	assert.ok(taskOn.includes(TASK_MODE_ON_RUNNING), "the mode guidance travels with the tail block");
+	assert.equal(systemOf(9), baseSystem, "turning task mode on never touches the system prefix");
+	assert.equal(toolsOf(9), baseTools, "turning task mode on never touches the tool declarations");
+	assert.equal(lastPrefix(), true, "turning task mode on keeps the prefix");
+
+	mobile.checklist.setTaskMode(session, false);
+	await session.prompt("task mode off", { expandPromptTemplates: false });
+	const taskOff = latestBlock(10, "<task_context ", "</task_context>");
+	assert.match(taskOff, /mode="off"/, "task mode off is carried by the tail state");
+	assert.ok(taskOff.includes(TASK_MODE_OFF), "the off guidance travels with the tail block");
+	assert.equal(systemOf(10), baseSystem, "turning task mode off never touches the system prefix");
+	assert.equal(toolsOf(10), baseTools, "turning task mode off never touches the tool declarations");
+	assert.equal(lastPrefix(), true, "turning task mode off keeps the prefix");
+
+	// --- Issue #15: explicitly disabled tool-feedback prompt stays empty, not the built-in fallback ---
+	fs.mkdirSync(path.join(root, ".pi"), { recursive: true });
+	fs.writeFileSync(path.join(root, ".pi", "prompts.json"), JSON.stringify({
+		settings: { "tool-feedback": { mode: "disable", text: "" } },
+	}));
+	setToolFeedbackEnabled(false);
+	mobile.syncFeedbackAction();
+	await session.prompt("feedback disabled off", { expandPromptTemplates: false });
+	assert.match(latestBlock(11, "<tool_feedback enabled=\"false\">", "</tool_feedback>"), /工具反馈当前已关闭/);
+	setToolFeedbackEnabled(true);
+	mobile.syncFeedbackAction();
+	await session.prompt("feedback disabled on", { expandPromptTemplates: false });
+	const disabledFeedback = latestBlock(12, "<tool_feedback enabled=\"true\">", "</tool_feedback>");
+	assert.match(disabledFeedback, /<tool_feedback enabled="true">/);
+	assert.equal(disabledFeedback.includes(TOOL_FEEDBACK), false, "explicitly disabled prompt does not fall back to default");
+	assert.equal(disabledFeedback.includes("工具反馈当前已开启"), false, "no fallback banner is emitted either");
+	assert.equal(systemOf(12), baseSystem);
+	assert.equal(toolsOf(12), baseTools);
+	assert.equal(lastPrefix(), true, "disabling the prompt layer does not disturb the system prefix");
+
+	console.log("PASS prefix runtime state: plan/task-mode/feedback frozen prefix, tail guidance, runtime blocks, compaction recovery");
 } finally {
 	setToolFeedbackEnabled(false);
 	server.close();

@@ -701,8 +701,7 @@ export class Checklist {
 			get("task-blockers", TASK_BLOCKERS),
 		];
 		if (this.taskContext) {
-			// Only the mode switch changes these words; the run state and the board travel in the history block.
-			rules.push(this.mode ? get("task-mode-on-running", TASK_MODE_ON_RUNNING) : get("task-mode-off", TASK_MODE_OFF));
+			// Mode, run state and board guidance travel in the tail context block, never in this prefix.
 			return rules.filter(Boolean).join("\n");
 		}
 		this.modelRevision = this.revision;
@@ -716,6 +715,12 @@ export class Checklist {
 		]
 			.filter(Boolean)
 			.join("\n");
+	}
+
+	private taskModeRule(prompts?: { texts?: Record<string, string>; disabled?: string[] }): string {
+		const get = (id: string, fallback: string) =>
+			prompts?.disabled?.includes(id) ? "" : (prompts?.texts?.[id] ?? fallback);
+		return this.mode ? get("task-mode-on-running", TASK_MODE_ON_RUNNING) : get("task-mode-off", TASK_MODE_OFF);
 	}
 
 	/** All model-visible task state; the digest of it ignores internal run counters. */
@@ -758,7 +763,7 @@ export class Checklist {
 	}
 
 	/** What the model needs to see right now as a hidden history block, or undefined when nothing changed. */
-	taskContextNotice(session: AgentSession): { customType: string; content: string; display: false } | undefined {
+	taskContextNotice(session: AgentSession, prompts?: { texts?: Record<string, string>; disabled?: string[] }): { customType: string; content: string; display: false } | undefined {
 		if (!this.taskContext) return undefined;
 		const state = this.taskState();
 		const digest = taskContextDigest(state);
@@ -768,7 +773,7 @@ export class Checklist {
 		// unless a later compaction removed that record from the projected history.
 		if (this.knownDigest === digest && this.observationValid(session, digest)) return undefined;
 		const baseline = last ? lastBaseline(session, last.digest) : null;
-		const projection = projectTaskContext(state, { digest: last?.digest ?? "", baseline });
+		const projection = projectTaskContext(state, { digest: last?.digest ?? "", baseline }, this.taskModeRule(prompts));
 		if (projection.kind === "none") return undefined;
 		return { customType: TASK_CONTEXT_TYPE, content: projection.text, display: false };
 	}

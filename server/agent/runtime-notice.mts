@@ -63,12 +63,15 @@ export function planNotice(active: boolean, previous: boolean | undefined, ruleT
 	};
 }
 
-export function feedbackNotice(enabled: boolean, previous: boolean | undefined, feedbackText: string): RuntimeNotice | undefined {
+export function feedbackNotice(enabled: boolean, previous: boolean | undefined, feedbackText: string | null): RuntimeNotice | undefined {
 	if (previous === enabled || (previous === undefined && !enabled)) return undefined;
+	const body = feedbackText === null
+		? ""
+		: feedbackText || "工具反馈当前已开启，可用 tool_use 的 feedback.submit 提交对工具本身的意见。";
 	return {
 		customType: TOOL_FEEDBACK_NOTICE,
 		content: enabled
-			? `<tool_feedback enabled="true">\n${feedbackText || "工具反馈当前已开启，可用 tool_use 的 feedback.submit 提交对工具本身的意见。"}\n</tool_feedback>`
+			? `<tool_feedback enabled="true">${body ? `\n${body}` : ""}\n</tool_feedback>`
 			: `<tool_feedback enabled="false">\n工具反馈当前已关闭，无需提交，请继续原任务，不要重试 feedback.submit。\n</tool_feedback>`,
 		display: false,
 	};

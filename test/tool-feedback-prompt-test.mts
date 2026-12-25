@@ -35,6 +35,10 @@ try {
 	assert.match(feedbackNotice(false, true, "")?.content ?? "", /工具反馈当前已关闭.*不要重试 feedback\.submit/s);
 	assert.equal(feedbackNotice(true, true, "x"), undefined, "状态没变不重复");
 	assert.match(feedbackNotice(true, undefined, "")?.content ?? "", /feedback\.submit/, "开关打开时恢复基线");
+	const disabledNotice = feedbackNotice(true, undefined, null);
+	assert.match(disabledNotice?.content ?? "", /<tool_feedback enabled="true">/);
+	assert.equal((disabledNotice?.content ?? "").includes(TOOL_FEEDBACK), false, "显式停用不回退默认文案");
+	assert.equal((disabledNotice?.content ?? "").includes("工具反馈当前已开启"), false);
 
 	// 提示词管理：默认值可取回、可停用、可覆盖。
 	assert.equal(promptSettingText("tool-feedback"), TOOL_FEEDBACK);

@@ -1122,10 +1122,10 @@ export class MobileCollaboration {
 	/** One notice per request: terminal/question results, changed task state, plan mode and feedback switch. */
 	private composeNotice(session: AgentSession) {
 		const base = this.takeNotice(session);
-		// Plan mode never showed the task board; keep that scope and only restore it after plan mode ends.
-		const taskContext = this.collaboration.active ? undefined : this.checklist.taskContextNotice(session);
 		const projected = session.sessionManager.buildSessionProjection().messages as { role?: string; content?: unknown }[];
 		const texts = promptTexts(this.projectRoot || session.sessionManager.getCwd());
+		// Plan mode never showed the task board; keep that scope and only restore it after plan mode ends.
+		const taskContext = this.collaboration.active ? undefined : this.checklist.taskContextNotice(session, texts);
 		const baseRules = this.checklist.prompt(texts);
 		const plan = planNotice(
 			this.collaboration.active,
@@ -1136,7 +1136,7 @@ export class MobileCollaboration {
 		const feedback = feedbackNotice(
 			isToolFeedbackEnabled(),
 			lastNoticeState(projected, "tool_feedback", "enabled"),
-			promptText("tool-feedback", texts),
+			texts.disabled.includes("tool-feedback") ? null : promptText("tool-feedback", texts),
 		);
 		const extra: RuntimeNotice[] = [taskContext, plan, feedback].filter((item): item is RuntimeNotice => !!item);
 		if (!base && extra.length === 0) return undefined;

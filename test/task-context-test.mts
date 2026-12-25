@@ -118,6 +118,14 @@ try {
 		assert.match(shownAcceptance.text, /当前目标 A02：用户能看到计数/);
 		assert.match(shownAcceptance.text, /目标验收 A02：1\. 页面显示总数；2\. 无横向溢出/);
 		assert.equal(parseTaskContextTag(small.text)?.digest, small.digest);
+		assert.match(small.text, /Task mode is on/, "snapshot carries the current mode guidance");
+		const modeChanged = projectTaskContext(stateOf({ mode: false }, base.rows), {
+			digest, baseline: { digest, revision: "e1", rows: rowDigests(base.rows) },
+		});
+		assert.equal(modeChanged.kind, "diff");
+		assert.match(modeChanged.text, /mode="off"/);
+		assert.match(modeChanged.text, /Task mode is off/, "mode-only change sends the new guidance");
+		assert.match(modeChanged.text, /任务模式状态变化（任务表未变）/);
 
 		// Big table: the snapshot is bounded, names the cut and how to read the rest.
 		const many = rows(100);
@@ -161,9 +169,14 @@ try {
 		await session.prompt("seed", { expandPromptTemplates: false });
 		const seed = JSON.parse(captured[0]);
 		assert.ok(!JSON.stringify(seed.messages).includes("<task_board>"), "v2 system prompt carries no board");
-		// Rules depend on the mode switch only, never on run state or board content.
+		// Rules are static: no mode switch text, and no board/run state in the system prompt.
 		const offRules = checklist.prompt(promptTexts(process.env.PI_MOBILE_WORKSPACE ?? "."));
 		assert.ok(!offRules.includes("task_board") && !offRules.includes("Project backlog"));
+		assert.ok(!offRules.includes("Task mode is"));
+		checklist.setTaskMode(session, true);
+		assert.equal(checklist.prompt(promptTexts(process.env.PI_MOBILE_WORKSPACE ?? ".")), offRules,
+			"turning task mode on leaves the system rules byte-identical");
+		checklist.setTaskMode(session, false);
 		assert.ok(!JSON.stringify(seed.messages).includes("<task_context"), "no board, no context block");
 
 		const board = rows(100);
