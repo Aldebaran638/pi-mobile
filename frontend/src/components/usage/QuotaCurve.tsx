@@ -41,9 +41,10 @@ function axisTicks(firstAt: number, lastAt: number, axis: ChartAxis): AxisTick[]
 	const raw: {at: number; main: string; sub?: string}[] = [];
 	const push = (at: number, main: string, sub?: string) => raw.push({at, main, ...(sub ? {sub} : {})});
 	if (axis === "hours") {
-		const step = Math.max(3_600_000, Math.ceil(span / (5 * 3_600_000)) * 3_600_000);
+		const steps = [5, 10, 15, 30, 60, 120, 180, 360].map(minutes => minutes * 60_000);
+		const step = steps.find(minutes => minutes >= span / 4) ?? steps[steps.length - 1]!;
 		const sameDay = dateOf(firstAt) === dateOf(lastAt);
-		for (let at = firstAt; at < lastAt - step * 0.25; at += step) {
+		for (let at = firstAt; at < lastAt - step * 0.55; at += step) {
 			push(at, clockOf(at), sameDay ? undefined : dateOf(at));
 		}
 		push(lastAt, clockOf(lastAt), sameDay ? undefined : dateOf(lastAt));

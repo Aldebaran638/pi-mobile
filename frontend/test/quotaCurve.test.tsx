@@ -38,9 +38,8 @@ test("OpenCode 折线图带窗口切换、统计摘要和网格；样本不足�
 	expect(within(stats).getByText("60%")).toBeTruthy();
 	expect(within(stats).getByText("$0.30/h")).toBeTruthy();
 	expect(within(stats).getByText("30.0h")).toBeTruthy();
-	expect(container.querySelectorAll(".quota-chart-grid")).toHaveLength(7);
-	expect(screen.getByText("14:00")).toBeTruthy();
-	expect(screen.getByText("15:00")).toBeTruthy();
+	expect(container.querySelectorAll(".quota-chart-grid")).toHaveLength(10);
+	for (const label of ["14:00", "14:15", "14:30", "14:45", "15:00"]) expect(screen.getByText(label)).toBeTruthy();
 	const path = container.querySelector(".quota-chart-line")?.getAttribute("d") ?? "";
 	expect(path.startsWith("M0.00,90.00")).toBe(true);
 	expect(path.endsWith("L100.00,40.00")).toBe(true);
