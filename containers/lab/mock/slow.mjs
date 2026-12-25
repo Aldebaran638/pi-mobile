@@ -14,7 +14,7 @@ http.createServer(async (req, res) => {
   const hasTool = Array.isArray(body.messages) && body.messages.some((m) => m && m.role === "tool");
   if (!hasTool) await sleep(1800);
   res.writeHead(200, { "Content-Type": "text/event-stream" });
-  const base = { id: "mock", object: "chat.completion.chunk", created: 1, model: "Qwen3.8-27B" };
+  const base = { id: "mock", object: "chat.completion.chunk", created: 1, model: "Muse-Glimmer-1.5-30B" };
   const send = (delta, finish = null, extra = {}) => { try { res.write("data: " + JSON.stringify({ ...base, choices: [{ index: 0, delta, finish_reason: finish }], ...extra }) + "\n\n"); } catch { /* Closed after stop. */ } };
   if (!hasTool) {
     send({ role: "assistant", content: null, tool_calls: [{ index: 0, id: "call_read_1", type: "function", function: { name: "read", arguments: "" } }] });

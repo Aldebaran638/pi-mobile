@@ -10,7 +10,7 @@ function fixture(patch: Partial<LabTrialState> = {}): LabTrialState {
     ready: true, problems: [],
     plan: {
       sample: "bookmarks", title: "书签筛选与空态", prompt: "按标题搜索书签", checkMode: "sample", repeats: 2, serial: true,
-      model: {provider: "qwen-lan", id: "Qwen3.8-27B", thinking: "low"},
+      model: {provider: "intranet", id: "Muse-Glimmer-1.5-30B", thinking: "low"},
       skill: "minimalist-frontend-ui", constraints: ["frontend-rules.md"], image: "pi-mobile-lab:1",
       limits: {requests: 20, minutes: 10, tokens: 100000},
       total: {attempts: 2, requests: 40, minutes: 20, tokens: 200000},
@@ -26,7 +26,7 @@ test("试跑条：一题两次串行、真实预算与最近批次，未确认�
     measured: {started: 2, delivered: 1, failed: 1, cancelled: 0, pending: 0},
     human: {rated: 0, unrated: 2, reviewState: "none", judged: 0, later: 0, pending: 0},
   }})} error="" online busy={false} onStart={onStart}/>);
-  expect(screen.getByText("1 题 × 2 · 串行 · qwen-lan")).toBeTruthy();
+  expect(screen.getByText("1 题 × 2 · 串行 · intranet")).toBeTruthy();
   expect(screen.getByText("书签筛选与空态")).toBeTruthy();
   expect(screen.getByText("MAX 2× · 40 请求 · 200K Token")).toBeTruthy();
   expect(screen.getByText("最近 real-1 · 已完成")).toBeTruthy();
@@ -50,7 +50,7 @@ test("确认弹窗：写清目标、模型、最坏预算与不代填，取消�
   const dialog = screen.getByRole("dialog", {name: "确认真实试跑"});
   expect(within(dialog).getByText("目标题目")).toBeTruthy();
   expect(within(dialog).getByText("书签筛选与空态")).toBeTruthy();
-  expect(within(dialog).getByText("qwen-lan · Qwen3.8-27B · 思考 low")).toBeTruthy();
+  expect(within(dialog).getByText("intranet · Muse-Glimmer-1.5-30B · 思考 low")).toBeTruthy();
   expect(within(dialog).getByText("MAX 2× · 40 请求 · 20 分 · 200K Token")).toBeTruthy();
   expect(within(dialog).getByText("每次独立沙盒，交付即冻结")).toBeTruthy();
   expect(dialog.textContent).not.toMatch(/人工评价不会自动代填|未确认不会发起任何模型请求/);

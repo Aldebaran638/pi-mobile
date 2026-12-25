@@ -87,8 +87,8 @@ test("用量分区：四窗口汇总、已知用量拆分、筛选与未上报/�
 	expect(container.querySelectorAll(".usage-field input, .usage-field select")).toHaveLength(0);
 	fireEvent.click(picks[2]!);
 	const providerSheet = await screen.findByRole("dialog", {name: "服务商"});
-	fireEvent.click(within(providerSheet).getByText("qwen-lan"));
-	await waitFor(() => expect(picks[2]!.textContent).toContain("qwen-lan"));
+	fireEvent.click(within(providerSheet).getByText("intranet"));
+	await waitFor(() => expect(picks[2]!.textContent).toContain("intranet"));
 	fireEvent.click(picks[3]!);
 	const modelSheet = await screen.findByRole("dialog", {name: "模型"});
 	expect(modelSheet.querySelectorAll(".choice-row")).toHaveLength(2);
@@ -119,7 +119,7 @@ test("明细分区：每天用量、模型排行与逐笔记录；空数据不�
 	fireEvent.click(screen.getByRole("button", {name: "明细"}));
 	await screen.findByText("每天用量");
 	expect(screen.getByText("12-15")).toBeTruthy();
-	expect(screen.getAllByText("qwen-lan/M1").length).toBeGreaterThan(0);
+	expect(screen.getAllByText("intranet/M1").length).toBeGreaterThan(0);
 	expect(screen.getByText("逐笔记录")).toBeTruthy();
 	expect(screen.getByText("未上报用量")).toBeTruthy();
 	expect(screen.getByText("未归类会话")).toBeTruthy();

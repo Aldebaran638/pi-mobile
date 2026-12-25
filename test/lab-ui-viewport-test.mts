@@ -51,7 +51,7 @@ function writeTrialRecord(trialId: string, batchId: string, status: string, stop
   fs.mkdirSync(path.join(labRoot, "library", "trials"), { recursive: true });
   fs.writeFileSync(path.join(labRoot, "library", "trials", `${trialId}.json`), JSON.stringify({
     id: trialId, batchId, sample: "bookmarks", prompt: LONG_PROMPT, status, startedAt: new Date().toISOString(),
-    ...(stopReason ? { stopReason } : {}), model: { provider: "qwen-lan", id: "Qwen3.8-27B" },
+    ...(stopReason ? { stopReason } : {}), model: { provider: "intranet", id: "Muse-Glimmer-1.5-30B" },
   }));
 }
 function writeCheck(trialId: string, outcome: "passed" | "failed", at: string) {

@@ -8,7 +8,7 @@
 //   1. Structural (deterministic, no model): Pi built-in tool names + the container extensions'
 //      registered tools must not include mobile.restart / mobile.validate, while the host
 //      collaboration layer is exactly where they are registered (as tool_use actions).
-//   2. Behavioral (real container + qwen-lan): open a container session and instruct the model to
+//   2. Behavioral (real container + intranet): open a container session and instruct the model to
 //      call mobile.restart. The call is rejected (top-level "Tool not found" or the model reports
 //      no such tool) and the isolated host server is NOT restarted (its PID is unchanged).
 //
@@ -77,7 +77,7 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), "pm-cont-hostact-"));
 const agent = path.join(home, ".pi", "agent");
 fs.mkdirSync(agent, { recursive: true });
 fs.copyFileSync(path.join(os.homedir(), ".pi/agent/models.json"), path.join(agent, "models.json"));
-fs.writeFileSync(path.join(agent, "settings.json"), JSON.stringify({ defaultProvider: "qwen-lan", defaultModel: "Qwen3.8-27B" }));
+fs.writeFileSync(path.join(agent, "settings.json"), JSON.stringify({ defaultProvider: "intranet", defaultModel: "Muse-Glimmer-1.5-30B" }));
 execFileSync("docker", ["exec", CONTAINER, "sh", "-c", "rm -f /home/node/.pi/agent/sessions/*/*.jsonl 2>/dev/null || true"]);
 
 const server = spawn("bash", ["run.sh"], {

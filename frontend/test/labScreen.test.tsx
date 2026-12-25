@@ -43,7 +43,7 @@ function makeBatch(id: string, status: LabBatch["status"], attempts: LabAttempt[
 
 function makeConfig(): LabConfig {
   return {
-    revision: "rev-11111111", provider: "qwen-lan", repeat: 1, minutes: 10, requests: 20, tokens: 100000,
+    revision: "rev-11111111", provider: "intranet", repeat: 1, minutes: 10, requests: 20, tokens: 100000,
     questions: labSamples.map((sample, index) => ({sample: sample.id, selected: index === 0, generic: false, prompt: sample.prompt})),
   };
 }
@@ -53,7 +53,7 @@ function makeTrial(extra: Partial<LabTrialState> = {}): LabTrialState {
     ready: true, problems: [], lastRun: null,
     plan: {
       sample: "bookmarks", title: "书签筛选与空态", prompt: labSamples[0]!.prompt, checkMode: "sample", repeats: 2, serial: true,
-      model: {provider: "qwen-lan", id: "Qwen3.8-27B", thinking: "low"},
+      model: {provider: "intranet", id: "Muse-Glimmer-1.5-30B", thinking: "low"},
       skill: "minimalist-frontend-ui", constraints: ["frontend-rules.md"], image: "pi-mobile-lab:1",
       limits: {requests: 20, minutes: 10, tokens: 100000},
       total: {attempts: 2, requests: 40, minutes: 20, tokens: 200000},
@@ -66,7 +66,7 @@ function makeReport(batchId: string): LabReportState {
   const program = {passed: 2, failed: 1, unknown: 0, missing: 4, judged: 3, passRate: 2 / 3, coverage: {judged: 3, unknown: 0, missing: 4, totalStarted: 7}};
   const human = {satisfied: 1, dissatisfied: 1, later: 0, pending: 5, judged: 2, satisfactionRate: 0.5, coverage: {judged: 2, later: 0, pending: 5, totalStarted: 7, revealed: true}};
   const call = (trialId: string, requestId: string, retry: boolean) => ({
-    trialId, requestId, attempt: retry ? 2 : 1, model: "Qwen3.8-27B", provider: "qwen-lan", status: 200, confirmed: true,
+    trialId, requestId, attempt: retry ? 2 : 1, model: "Muse-Glimmer-1.5-30B", provider: "intranet", status: 200, confirmed: true,
     failed: false, usageKnown: true, inputTokens: 1000, outputTokens: 500, cacheReadTokens: 0, cacheWriteTokens: 0,
     reasoningTokens: 0, totalTokens: 1500, durationMs: 120, retry, ...(retry ? {retriedFrom: "http-0"} : {}),
   });
@@ -182,10 +182,10 @@ test("配置视图：限额与换算、题目默认折叠、题面改写后需�
   expect(container.querySelectorAll("article.lab-case")).toHaveLength(3);
   expect(screen.queryByLabelText("题面 书签筛选与空态")).toBeNull();
 
-  fireEvent.click(screen.getByRole("button", {name: "模型渠道 qwen-lan"}));
+  fireEvent.click(screen.getByRole("button", {name: "模型渠道 intranet"}));
   expect(await screen.findByRole("dialog", {name: "模型渠道"})).toBeTruthy();
-  expect(screen.getByText(/Qwen3\.8-27B · 思考 low/)).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", {name: "模型渠道 qwen-lan"}));
+  expect(screen.getByText(/Muse-Glimmer-1\.5-30B · 思考 low/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", {name: "模型渠道 intranet"}));
 
   fireEvent.click(screen.getByRole("button", {name: "约束 · 2"}));
   const constraints = await screen.findByRole("dialog", {name: "预设约束"});
@@ -255,13 +255,13 @@ test("试跑确认：取消不发请求；底部试跑确认后只启动一次�
   await screen.findByText("MAX 1× · 20 请求 · 10 分 · 100K Token");
   fireEvent.click(screen.getByRole("tab", {name: /批次/}));
   const start = await screen.findByRole("button", {name: "开始试跑"});
-  expect(screen.getByText("1 题 × 2 · 串行 · qwen-lan")).toBeTruthy();
+  expect(screen.getByText("1 题 × 2 · 串行 · intranet")).toBeTruthy();
   fireEvent.click(start);
   const dialog = await screen.findByRole("dialog", {name: "确认真实试跑"});
   expect(within(dialog).getByText("目标题目")).toBeTruthy();
   expect(within(dialog).getByText("书签筛选与空态")).toBeTruthy();
   expect(within(dialog).getByText("模型线路")).toBeTruthy();
-  expect(within(dialog).getByText("qwen-lan · Qwen3.8-27B · 思考 low")).toBeTruthy();
+  expect(within(dialog).getByText("intranet · Muse-Glimmer-1.5-30B · 思考 low")).toBeTruthy();
   expect(within(dialog).getByText("预算上限")).toBeTruthy();
   expect(within(dialog).getByText("MAX 2× · 40 请求 · 20 分 · 200K Token")).toBeTruthy();
   expect(within(dialog).getByText("运行隔离")).toBeTruthy();

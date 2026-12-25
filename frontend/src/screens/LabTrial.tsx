@@ -35,7 +35,7 @@ export function LabTrialStrip({state, error, online, busy, onStart}:{
     <header className="lab-panel-head">
       <div className="lab-panel-title">
         <span className="lab-kicker">试跑</span>
-        <span className="lab-meta">1 题 × 2 · 串行 · qwen-lan</span>
+        <span className="lab-meta">1 题 × 2 · 串行 · intranet</span>
       </div>
       <Button className="lab-primary" disabled={!online || busy || !ready} onClick={onStart}>
         <Icon slot="ui.play" size={13}/><span>开始试跑</span>

@@ -30,7 +30,7 @@ export const labSamples = [
 
 export const limits={repeat:20,minutes:60,requests:100,tokens:1000000};
 export const labConfig=z.strictObject({
-  revision:z.string().min(1),provider:z.literal("qwen-lan"),
+  revision:z.string().min(1),provider:z.literal("intranet"),
   repeat:z.int().min(1).max(limits.repeat),minutes:z.int().min(1).max(limits.minutes),
   requests:z.int().min(1).max(limits.requests),tokens:z.int().min(1).max(limits.tokens),
   questions:z.array(z.strictObject({
@@ -41,6 +41,6 @@ export const labConfig=z.strictObject({
   .refine(c=>c.questions.every(q=>q.generic||q.prompt===labSamples.find(s=>s.id===q.sample)?.prompt),"修改题面后，请确认只做通用检查和人工判断");
 export type LabConfig=z.infer<typeof labConfig>;
 export function initialConfig():LabConfig{
-  return {revision:"initial",provider:"qwen-lan",repeat:1,minutes:10,requests:20,tokens:100000,
+  return {revision:"initial",provider:"intranet",repeat:1,minutes:10,requests:20,tokens:100000,
     questions:labSamples.map((s,i)=>({sample:s.id,selected:i===0,generic:false,prompt:s.prompt}))};
 }

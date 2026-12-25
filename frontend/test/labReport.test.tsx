@@ -37,8 +37,8 @@ function fixture(overrides: Partial<LabReportState> = {}): LabReportState {
       tokensPerQualified: {value: 5000, qualified: 2, incomplete: false, note: "按已知 Token 总量除以独立合格数。"},
       note: "只统计已知用量。",
       calls: [
-        {trialId: "trial-a", requestId: "http-1", attempt: 1, model: "Qwen3.8-27B", provider: "qwen-lan", status: 200, confirmed: true, failed: false, usageKnown: true, inputTokens: 1000, outputTokens: 500, cacheReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: 0, totalTokens: 1500, durationMs: 120, retry: false},
-        {trialId: "trial-b", requestId: "http-2", attempt: 2, model: "Qwen3.8-27B", provider: "qwen-lan", status: 200, confirmed: true, failed: false, usageKnown: true, inputTokens: 2500, outputTokens: 1500, cacheReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: 0, totalTokens: 4000, durationMs: 370, retry: true, retriedFrom: "http-1"},
+        {trialId: "trial-a", requestId: "http-1", attempt: 1, model: "Muse-Glimmer-1.5-30B", provider: "intranet", status: 200, confirmed: true, failed: false, usageKnown: true, inputTokens: 1000, outputTokens: 500, cacheReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: 0, totalTokens: 1500, durationMs: 120, retry: false},
+        {trialId: "trial-b", requestId: "http-2", attempt: 2, model: "Muse-Glimmer-1.5-30B", provider: "intranet", status: 200, confirmed: true, failed: false, usageKnown: true, inputTokens: 2500, outputTokens: 1500, cacheReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: 0, totalTokens: 4000, durationMs: 370, retry: true, retriedFrom: "http-1"},
       ],
     },
     byQuestion: [

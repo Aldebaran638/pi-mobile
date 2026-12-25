@@ -6,7 +6,8 @@ import {DEFAULT_THEME} from "../src/theme/defaultTheme";
 describe("resolveVendor", () => {
   test("provider 自己的名字优先，只看 provider", () => {
     expect(resolveVendor("qwen-token-plan-individual-cn")).toBe("qwen");
-    expect(resolveVendor("qwen-lan")).toBe("qwen");
+    expect(resolveVendor("intranet")).toBe("intranet");
+    expect(resolveVendor("qwen-lan")).toBe("intranet");
     expect(resolveVendor("deepseek")).toBe("deepseek");
     expect(resolveVendor("github-copilot")).toBe("openai");
     expect(resolveVendor("anthropic-official")).toBe("anthropic");
@@ -28,7 +29,7 @@ describe("resolveVendor", () => {
   });
 
   test("每家都有显示名，且基座图标表里都有内联 SVG", () => {
-    const vendors:Vendor[]=["openai","anthropic","google","deepseek","kimi","qwen","glm","minimax","hunyuan","meta","nvidia","perplexity","opencode","xai","mimo","longcat","stepfun"];
+    const vendors:Vendor[]=["openai","anthropic","google","deepseek","kimi","qwen","glm","minimax","hunyuan","meta","nvidia","perplexity","opencode","xai","mimo","longcat","stepfun","intranet"];
     for(const vendor of vendors){
       expect(vendorNames[vendor].length).toBeGreaterThan(0);
       expect(DEFAULT_THEME.icons.models[vendor]?.startsWith("<")).toBe(true);
@@ -56,7 +57,7 @@ describe("resolveModelVendor（图标跟着模型走）", () => {
   test("代理供应商下的别家模型用模型自己的图标", () => {
     expect(resolveModelVendor({provider:"qwen-token-plan-individual-cn",name:"DeepSeek V4.1 Flash 1017",id:"deepseek-v4.1-flash-1017"})).toBe("deepseek");
     expect(resolveModelVendor({provider:"qwen-token-plan-individual-cn",name:"GLM-5.3",id:"glm-5.3"})).toBe("glm");
-    expect(resolveModelVendor({provider:"qwen-lan",name:"Qwen3.8 27B 内网",id:"qwen3.8-27b"})).toBe("qwen");
+    expect(resolveModelVendor({provider:"intranet",name:"Muse-Glimmer 1.5 30B 内网",id:"Muse-Glimmer-1.5-30B"})).toBe("intranet");
     expect(resolveModelVendor({provider:"local",name:"GPT-6.3 Astra (Cockpit)",id:"gpt-6.3-astra"})).toBe("openai");
     expect(resolveModelVendor({provider:"proxy",name:"claude-sonnet-4"})).toBe("anthropic");
     expect(resolveModelVendor({provider:"proxy",name:"gemini-2.5-pro"})).toBe("google");

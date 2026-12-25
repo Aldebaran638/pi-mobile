@@ -1,9 +1,9 @@
-// Minimal real-trial entry for the lab: one question, two serial attempts, qwen-lan only.
+// Minimal real-trial entry for the lab: one question, two serial attempts, intranet only.
 import {z} from "zod";
 export const labTrialPlanSchema=z.object({
   sample:z.string(),title:z.string(),prompt:z.string(),checkMode:z.enum(["sample","generic"]),
   repeats:z.number(),serial:z.literal(true),
-  model:z.object({provider:z.literal("qwen-lan"),id:z.string(),thinking:z.string()}),
+  model:z.object({provider:z.literal("intranet"),id:z.string(),thinking:z.string()}),
   skill:z.string(),constraints:z.array(z.string()),image:z.string(),
   limits:z.object({requests:z.number(),minutes:z.number(),tokens:z.number()}),
   total:z.object({attempts:z.number(),requests:z.number(),minutes:z.number(),tokens:z.number()}),

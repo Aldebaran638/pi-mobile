@@ -31,7 +31,7 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), "pm-container-reentry-"));
 const agent = path.join(home, ".pi", "agent");
 fs.mkdirSync(agent, { recursive: true });
 fs.copyFileSync(path.join(os.homedir(), ".pi/agent/models.json"), path.join(agent, "models.json"));
-fs.writeFileSync(path.join(agent, "settings.json"), JSON.stringify({ defaultProvider: "qwen-lan", defaultModel: "Qwen3.8-27B" }));
+fs.writeFileSync(path.join(agent, "settings.json"), JSON.stringify({ defaultProvider: "intranet", defaultModel: "Muse-Glimmer-1.5-30B" }));
 
 const server = spawn("bash", ["run.sh"], {
 	cwd: mobile,

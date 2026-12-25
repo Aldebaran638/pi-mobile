@@ -23,14 +23,14 @@ fi
 # 后端只服务构建产物：先构建再起服务，避免"dist 缺失"被当成环境问题。
 echo "[run-test] building frontend ..."
 npm --prefix "$DIR/frontend" run build > /tmp/pimobile-build.log 2>&1 || { echo "frontend build failed: /tmp/pimobile-build.log" >&2; exit 2; }
-# 真实链路冒烟只允许内网模型：启用时把测试服的默认模型钉到 qwen-lan，并用临时 agent 目录，
+# 真实链路冒烟只允许内网模型：启用时把测试服的默认模型钉到 intranet，并用临时 agent 目录，
 # 既不碰订阅线路，也不写进你自己的会话目录。
 LIVE=0
 LIVE_AGENT=""
 if [[ "${PI_MOBILE_LIVE:-0}" == "1" ]]; then
   LIVE_AGENT="$(mktemp -d)"
   if cp "$HOME/.pi/agent/models.json" "$LIVE_AGENT/models.json" 2>/dev/null; then
-    printf '{"defaultProvider":"qwen-lan","defaultModel":"Qwen3.8-27B"}\n' > "$LIVE_AGENT/settings.json"
+    printf '{"defaultProvider":"intranet","defaultModel":"Muse-Glimmer-1.5-30B"}\n' > "$LIVE_AGENT/settings.json"
     export PI_CODING_AGENT_DIR="$LIVE_AGENT"
     if node "$DIR/tools/link-check.mjs" --quiet; then LIVE=1; else
       echo "[run-test] 内网模型不通，跳过真实链路冒烟（详情: node tools/link-check.mjs）"
@@ -81,13 +81,13 @@ else
   WS=0
   echo "[run-test] ws-test skipped (real model). Set PI_MOBILE_LIVE=1 to run it against the internal model."
 fi
-# qwen 两组真实任务：只在内网可达时跑，用临时项目与临时 agent 目录，仅用 qwen-lan，留存可复核记录。
+# 内网模型两组真实任务：只在内网可达时跑，用临时项目与临时 agent 目录，仅用 intranet，留存可复核记录。
 if [[ "$LIVE" == "1" ]]; then
   node --experimental-strip-types test/qwen-two-group-test.mts
   QWENG=$?
 else
   QWENG=0
-  echo "[run-test] qwen two-group skipped (real model). Set PI_MOBILE_LIVE=1 to run it against the internal model."
+  echo "[run-test] intranet two-group skipped (real model). Set PI_MOBILE_LIVE=1 to run it against the internal model."
 fi
 node --experimental-strip-types test/task-stall-test.mts
 STALL=$?

@@ -341,7 +341,7 @@ export function readQuotaView(now = Date.now()): QuotaView {
 	const channels: QuotaView["channels"] = [
 		{ key: "opencode-go", label: "OpenCode Go", kind: "metered", status: opencode.auto.stopped ? "自动已停" : opencode.status === "never" ? "未同步" : opencode.status === "ok" ? (opencode.breakerUntil ? "熔断" : opencode.dirty ? "有新用量" : "缓存") : "需登录", ...(opencode.message ? { detail: opencode.message } : {}) },
 		{ key: "cockpit", label: "Cockpit GPT / Codex", kind: "metered", status: cockpit.status === "never" ? "未同步" : "缓存", detail: cockpit.status === "ok" ? `${cockpit.accounts.length} 个账号` : undefined },
-		{ key: "local", label: "本地 qwen-lan", kind: "unlimited", status: "无限额", detail: `今日 ${Math.round(todayTokens)} Token` },
+		{ key: "local", label: "本地 intranet", kind: "unlimited", status: "无限额", detail: `今日 ${Math.round(todayTokens)} Token` },
 		{ key: "openrouter", label: "OpenRouter", kind: "reserved", status: "预留", detail: "未接入" },
 	];
 	return { generatedAt: iso(now)!, local, opencode, cockpit, channels };

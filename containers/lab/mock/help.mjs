@@ -9,7 +9,7 @@ http.createServer(async (req, res) => {
   for await (const chunk of req) raw += chunk;
   if (req.method === "POST") fs.appendFileSync("/tmp/lab-requests.jsonl", raw + "\n");
   res.writeHead(200, { "Content-Type": "text/event-stream" });
-  const base = { id: "mock", object: "chat.completion.chunk", created: 1, model: "Qwen3.8-27B" };
+  const base = { id: "mock", object: "chat.completion.chunk", created: 1, model: "Muse-Glimmer-1.5-30B" };
   const send = (delta, finish = null) => res.write("data: " + JSON.stringify({ ...base, choices: [{ index: 0, delta, finish_reason: finish }] }) + "\n\n");
   send({ role: "assistant", content: null, tool_calls: [{ index: 0, id: "h1", type: "function", function: { name: "lab_ask_help", arguments: "" } }] });
   send({ tool_calls: [{ index: 0, function: { arguments: JSON.stringify({ question: "请帮我决定布局。" }) } }] });

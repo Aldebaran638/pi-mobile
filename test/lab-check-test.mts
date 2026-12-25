@@ -68,7 +68,7 @@ try {
     constraints: [{ name: "frontend-rules.md", file: rules }],
     skill: { name: "frontend", dir: skill },
     versions: { image: "pi-mobile-lab:1", pi: "1.7.0", mobile: "test", checks: "base-1",
-      model: { provider: "qwen-lan", id: "Qwen3.8-27B", thinking: "low", params: {} }, tools: ["read", "write", "lab_build", "lab_check", "lab_screenshot", "lab_read_image"] },
+      model: { provider: "intranet", id: "Muse-Glimmer-1.5-30B", thinking: "low", params: {} }, tools: ["read", "write", "lab_build", "lab_check", "lab_screenshot", "lab_read_image"] },
   });
 
   // 1. Normal artifact: builds in a fresh container, interaction passes, three widths fit with screenshots.

@@ -34,7 +34,7 @@ try {
     constraints: [{ name: "frontend-rules.md", file: rules }],
     skill: { name: "frontend", dir: skill },
     versions: { image: "pi-mobile-lab:1", pi: "1.7.0", mobile: "test", checks: "base-1",
-      model: { provider: "qwen-lan", id: "Qwen3.8-27B", thinking: "low", params: {} }, tools: ["bash", "edit", "read", "write", "lab_build", "lab_check", "lab_screenshot"] },
+      model: { provider: "intranet", id: "Muse-Glimmer-1.5-30B", thinking: "low", params: {} }, tools: ["bash", "edit", "read", "write", "lab_build", "lab_check", "lab_screenshot"] },
   });
   assert.equal(docker(["image", "inspect", "pi-mobile-lab:1"]).status, 0, "lab image must exist for build/screenshot rehearsal");
   process.env.PI_MOBILE_LAB_MOCK = "1";

@@ -25,7 +25,7 @@ export function quotaFixture(overrides: Partial<QuotaView> = {}): QuotaView {
 		channels: [
 			{key: "opencode-go", label: "OpenCode Go", kind: "metered", status: "有新用量"},
 			{key: "cockpit", label: "Cockpit GPT / Codex", kind: "metered", status: "缓存", detail: "1 个账号"},
-			{key: "local", label: "本地 qwen-lan", kind: "unlimited", status: "无限额", detail: "今日 200 Token"},
+			{key: "local", label: "本地 intranet", kind: "unlimited", status: "无限额", detail: "今日 200 Token"},
 			{key: "openrouter", label: "OpenRouter", kind: "reserved", status: "预留", detail: "未接入"},
 		],
 		...overrides,
@@ -41,7 +41,7 @@ export function usageFixture(overrides: Partial<AiUsage> = {}): AiUsage {
 		],
 		hours: Array.from({length: 24}, (_, hour) => ({hour, requests: hour === 9 ? 5 : 0, total: hour === 9 ? 2600 : 0})),
 		models: [
-			{provider: "qwen-lan", model: "M1", requests: 4, input: 1800, output: 450, cacheRead: 0, cacheWrite: 0, total: 2250},
+			{provider: "intranet", model: "M1", requests: 4, input: 1800, output: 450, cacheRead: 0, cacheWrite: 0, total: 2250},
 			{provider: "openai", model: "M1", requests: 1, input: 200, output: 50, cacheRead: 0, cacheWrite: 0, total: 250},
 		],
 		purposes: {chat: {requests: 5, input: 2000, output: 500, cacheRead: 100, cacheWrite: 0, total: 2600}},
@@ -49,7 +49,7 @@ export function usageFixture(overrides: Partial<AiUsage> = {}): AiUsage {
 		totalKnown: {requests: 5, input: 2000, output: 500, cacheRead: 100, cacheWrite: 0, total: 2600},
 		records: {
 			total: 5, page: 1, pageSize: 50, items: [{
-				t: Date.parse("2026-12-16T10:00:00.000Z"), file: "/f", entry: "e1", provider: "qwen-lan", model: "M1",
+				t: Date.parse("2026-12-16T10:00:00.000Z"), file: "/f", entry: "e1", provider: "intranet", model: "M1",
 				purpose: "chat", status: "ok", usage: {input: 200, output: 50, cacheRead: 0, cacheWrite: 0, reasoning: 0},
 			}],
 		},

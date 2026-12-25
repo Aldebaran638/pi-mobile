@@ -247,11 +247,11 @@ export function createLabEnv(input: CreateLabEnvInput): LabEnv {
     const modelsRaw = must(docker(["exec", "--user", "node", containerName, "cat", "/home/node/.pi/agent/models.json"]), "读取模型配置");
     const models = JSON.parse(modelsRaw) as { providers?: Record<string, { models?: { id?: string }[] }> };
     const providers = Object.keys(models.providers ?? {});
-    if (providers.length !== 1 || providers[0] !== "qwen-lan") throw new Error("实验容器模型配置不止 qwen-lan");
-    if (!models.providers?.["qwen-lan"]?.models?.some((model) => model.id === manifest.versions.model.id)) throw new Error("起点模型不在容器 qwen-lan 配置中");
+    if (providers.length !== 1 || providers[0] !== "intranet") throw new Error("实验容器模型配置不止 intranet");
+    if (!models.providers?.["intranet"]?.models?.some((model) => model.id === manifest.versions.model.id)) throw new Error("起点模型不在容器 intranet 配置中");
     const settingsRaw = must(docker(["exec", "--user", "node", containerName, "cat", "/home/node/.pi/agent/settings.json"]), "读取 Pi 设置");
     const settings = JSON.parse(settingsRaw) as Record<string, unknown>;
-    settings.defaultProvider = "qwen-lan";
+    settings.defaultProvider = "intranet";
     settings.defaultModel = manifest.versions.model.id;
     settings.defaultThinkingLevel = manifest.versions.model.thinking;
     const written = docker(["exec", "-i", "--user", "node", containerName, "sh", "-c", "cat > /home/node/.pi/agent/settings.json"], JSON.stringify(settings, null, 2));

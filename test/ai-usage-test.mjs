@@ -13,7 +13,7 @@ const rec = new UsageRecorder(dir);
 assert.equal(rec.path, file);
 
 // 普通调用: 带 usage
-const m1 = { id: "e1", provider: "qwen-lan", model: "Qwen3.8-27B", timestamp: 1000,
+const m1 = { id: "e1", provider: "intranet", model: "Muse-Glimmer-1.5-30B", timestamp: 1000,
 	role: "assistant", stopReason: "stop", content: [], usage: { input: 10, output: 5, cacheRead: 3, cacheWrite: 1, reasoning: 2 } };
 assert.equal(rec.recordAssistant(m1, "/s/a.jsonl", "chat"), true);
 
@@ -31,11 +31,11 @@ assert.equal(rec.recordCompaction("/s/a.jsonl", { usage: { input: 1, output: 2, 
 assert.equal(rec.recordCompaction("/s/a.jsonl", undefined, true), true);
 
 // 中断回合: 保留 interrupted
-assert.equal(rec.recordInterrupted("/s/a.jsonl", "qwen-lan", "Qwen3.8-27B", "execute"), true);
+assert.equal(rec.recordInterrupted("/s/a.jsonl", "intranet", "Muse-Glimmer-1.5-30B", "execute"), true);
 
 const lines = fs.readFileSync(file, "utf8").trim().split("\n").map(JSON.parse);
 assert.equal(lines.length, 5);
-assert.deepEqual(lines[0], { t: 1000, file: "/s/a.jsonl", entry: "e1", provider: "qwen-lan", model: "Qwen3.8-27B", purpose: "chat", status: "ok", usage: { input: 10, output: 5, cacheRead: 3, cacheWrite: 1, reasoning: 2 } });
+assert.deepEqual(lines[0], { t: 1000, file: "/s/a.jsonl", entry: "e1", provider: "intranet", model: "Muse-Glimmer-1.5-30B", purpose: "chat", status: "ok", usage: { input: 10, output: 5, cacheRead: 3, cacheWrite: 1, reasoning: 2 } });
 assert.equal(lines[1].status, "no-usage");
 assert.equal(lines[2].purpose, "compact");
 assert.equal(lines[3].status, "interrupted");

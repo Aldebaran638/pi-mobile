@@ -1,4 +1,4 @@
-// Minimal real-trial entry for the phone: one question, two serial attempts, qwen-lan only.
+// Minimal real-trial entry for the phone: one question, two serial attempts, intranet only.
 // Reading the plan never touches Docker or the model; a real batch is prepared and launched only after an
 // explicit user confirmation, and measured outcomes stay separate from human review (which is never filled in).
 import { spawnSync } from "node:child_process";
@@ -30,7 +30,7 @@ export interface LabTrialPlan {
   checkMode: "sample" | "generic";
   repeats: number;
   serial: true;
-  model: { provider: "qwen-lan"; id: string; thinking: string };
+  model: { provider: "intranet"; id: string; thinking: string };
   skill: string;
   constraints: string[];
   image: string;
@@ -90,9 +90,9 @@ function hostModel(): { id?: string; problem?: string } {
   const file = path.join(agentDir(), "models.json");
   try {
     const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as { providers?: Record<string, { models?: { id?: string; thinkingLevelMap?: Record<string, unknown> }[] }> };
-    const model = parsed.providers?.["qwen-lan"]?.models?.[0];
-    if (!model?.id) return { problem: "宿主机模型配置里没有 qwen-lan 的模型" };
-    if (model.thinkingLevelMap && !(THINKING in model.thinkingLevelMap)) return { problem: `qwen-lan 模型 ${model.id} 不支持思考档 ${THINKING}` };
+    const model = parsed.providers?.["intranet"]?.models?.[0];
+    if (!model?.id) return { problem: "宿主机模型配置里没有 intranet 的模型" };
+    if (model.thinkingLevelMap && !(THINKING in model.thinkingLevelMap)) return { problem: `intranet 模型 ${model.id} 不支持思考档 ${THINKING}` };
     return { id: model.id };
   } catch {
     return { problem: "宿主机模型配置不可读（~/.pi/agent/models.json）" };
@@ -127,7 +127,7 @@ function trialPlan(config: LabConfig, modelId: string, image: string): LabTrialP
     sample: selected.sample, title: sample.title, prompt: selected.prompt,
     checkMode: selected.generic ? "generic" : "sample",
     repeats: REPEATS, serial: true,
-    model: { provider: "qwen-lan", id: modelId, thinking: THINKING },
+    model: { provider: "intranet", id: modelId, thinking: THINKING },
     skill: SKILL_NAME, constraints: ["frontend-rules.md"], image, limits,
     total: { attempts: REPEATS, requests: limits.requests * REPEATS, minutes: limits.minutes * REPEATS, tokens: limits.tokens * REPEATS },
   };
@@ -222,7 +222,7 @@ export function labTrialStart(labRoot: string, body: Record<string, unknown>): {
   const versions = {
     image: plan.image, pi: packageVersion(path.join(repo, "..", "packages", "coding-agent", "package.json")),
     mobile: spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: repo, encoding: "utf8", timeout: 5000 }).stdout?.trim() || "unknown",
-    model: { provider: "qwen-lan" as const, id: plan.model.id, thinking: plan.model.thinking, params: {} },
+    model: { provider: "intranet" as const, id: plan.model.id, thinking: plan.model.thinking, params: {} },
     tools: TOOLS, checks: CHECKS_VERSION,
   };
   try {

@@ -34,7 +34,7 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), "pm-cont-taskboard-"));
 const agent = path.join(home, ".pi", "agent");
 fs.mkdirSync(agent, { recursive: true });
 fs.copyFileSync(path.join(os.homedir(), ".pi/agent/models.json"), path.join(agent, "models.json"));
-fs.writeFileSync(path.join(agent, "settings.json"), JSON.stringify({ defaultProvider: "qwen-lan", defaultModel: "Qwen3.8-27B" }));
+fs.writeFileSync(path.join(agent, "settings.json"), JSON.stringify({ defaultProvider: "intranet", defaultModel: "Muse-Glimmer-1.5-30B" }));
 
 // Seed a task board in the container's own volume with a recognizable marker.
 const marker = `TB-${Date.now()}`;

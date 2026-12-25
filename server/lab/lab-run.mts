@@ -1,6 +1,6 @@
 // One isolated trial: claim an idempotent launch key, bind the frozen config digest, run a real Pi
 // tool loop in a lab container, and persist the result in the isolated lab library. Real runs require
-// explicit user confirmation and only use the frozen qwen-lan line; mock runs are developer-only.
+// explicit user confirmation and only use the frozen intranet line; mock runs are developer-only.
 // Every provider request goes through a loopback budget gateway (retries and compaction included);
 // the clock is the host's and no external answer, nudge or approval is ever provided.
 import { spawn, spawnSync } from "node:child_process";
@@ -62,7 +62,7 @@ export interface TrialRecord {
   startDigest: string;
   prompt: string;
   skillName: string;
-  model: { provider: "qwen-lan"; id: string; thinking: string };
+  model: { provider: "intranet"; id: string; thinking: string };
   limits: TrialLimits;
   status: "running" | "completed" | "failed" | "waiting";
   stopReason?: TrialStopReason;
@@ -185,8 +185,8 @@ function startProvider(name: string, mode: "mock" | "real", scenario: MockScenar
   const modelsRaw = must(docker(["exec", "--user", "node", name, "cat", "/home/node/.pi/agent/models.json"]), "读取模型配置");
   const models = JSON.parse(modelsRaw) as { providers: Record<string, { baseUrl?: string }> };
   const providers = Object.keys(models.providers);
-  if (providers.length !== 1 || providers[0] !== "qwen-lan") throw new Error("实验容器模型配置不止 qwen-lan");
-  const originalBase = models.providers["qwen-lan"]!.baseUrl;
+  if (providers.length !== 1 || providers[0] !== "intranet") throw new Error("实验容器模型配置不止 intranet");
+  const originalBase = models.providers["intranet"]!.baseUrl;
   if (typeof originalBase !== "string" || !/^http:\/\//.test(originalBase)) throw new Error("模型线路地址不可用");
   let targetOrigin: string;
   if (mode === "mock") {
@@ -209,7 +209,7 @@ function startProvider(name: string, mode: "mock" | "real", scenario: MockScenar
     String(GATEWAY_PORT), targetOrigin, String(limits.maxRequests), String(limits.maxTokens), mode === "real" ? "1" : "0", String(segmentBytes), String(maxTraceBytes),
   ]), "启动模型预算网关");
   waitPort(name, GATEWAY_PORT, "模型预算网关");
-  models.providers["qwen-lan"]!.baseUrl = `http://127.0.0.1:${GATEWAY_PORT}/v1`;
+  models.providers["intranet"]!.baseUrl = `http://127.0.0.1:${GATEWAY_PORT}/v1`;
   writeContainerFile(name, "/home/node/.pi/agent/models.json", JSON.stringify(models, null, 2));
 }
 
@@ -449,7 +449,7 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
   const ready = assertLabSkillReady(input.startDirectory, skillName);
   const manifest = ready.manifest;
   if (manifest.question.sample !== input.sample) throw new Error("题目与冻结起点不一致");
-  if (manifest.versions.model.provider !== "qwen-lan") throw new Error("实验只允许内网 qwen-lan");
+  if (manifest.versions.model.provider !== "intranet") throw new Error("实验只允许内网 intranet");
   const configDigest = trialConfigDigest({ ...input, skillName }, manifest);
   const id = trialIdFor(input.batchId, input.owner, input.sample, input.repeatIndex);
   const launchKey = `${input.batchId}:${input.sample}:${input.repeatIndex}`;
@@ -464,7 +464,7 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
     id, launchKey, batchId: input.batchId, owner: input.owner, sample: input.sample, repeatIndex: input.repeatIndex,
     mode: input.mode, configDigest, startDigest: manifest.digest,
     prompt: manifest.question.prompt, skillName, limits,
-    model: { provider: "qwen-lan", id: manifest.versions.model.id, thinking: manifest.versions.model.thinking },
+    model: { provider: "intranet", id: manifest.versions.model.id, thinking: manifest.versions.model.thinking },
     status: "running", requests: null, toolCalls: [], createdAt: startedAt,
   };
   writeRecord(input.labRoot, record);
@@ -499,7 +499,7 @@ export async function startTrial(input: StartTrialInput): Promise<{ record: Tria
     const rpc = await runPiTurn(env.container, prompt, deadline, input.signal);
     record.observedModel = rpc.observedModel;
     if (rpc.sessionFile) record.sessionFile = rpc.sessionFile;
-    if (rpc.observedModel.provider !== "qwen-lan" || rpc.observedModel.id !== manifest.versions.model.id || rpc.observedModel.thinkingLevel !== manifest.versions.model.thinking) {
+    if (rpc.observedModel.provider !== "intranet" || rpc.observedModel.id !== manifest.versions.model.id || rpc.observedModel.thinkingLevel !== manifest.versions.model.thinking) {
       throw new LabRunError("error", "容器实际使用的模型或思考档与冻结配置不一致");
     }
     record.toolCalls = rpc.frames

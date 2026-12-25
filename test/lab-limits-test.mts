@@ -39,7 +39,7 @@ try {
     constraints: [{ name: "frontend-rules.md", file: rules }],
     skill: { name: "frontend", dir: skill },
     versions: { image: "pi-mobile-lab:1", pi: "1.7.0", mobile: "test", checks: "base-1",
-      model: { provider: "qwen-lan", id: "Qwen3.8-27B", thinking: "low", params: {} }, tools: ["read", "write", "lab_build", "lab_check", "lab_screenshot"] },
+      model: { provider: "intranet", id: "Muse-Glimmer-1.5-30B", thinking: "low", params: {} }, tools: ["read", "write", "lab_build", "lab_check", "lab_screenshot"] },
   });
   process.env.PI_MOBILE_LAB_MOCK = "1";
   let repeat = 0;
@@ -105,8 +105,8 @@ try {
   const extensions = (docker(["exec", "--user", "node", help.env.container, "ls", "/home/node/.pi/agent/extensions"]).stdout ?? "").trim();
   assert.deepEqual(extensions.split("\n").sort(), ["lab-tools.ts", "lab-trace.ts"], "only lab tools and observation extension, no phone approval/nudge extensions");
   const models = JSON.parse((docker(["exec", "--user", "node", help.env.container, "cat", "/home/node/.pi/agent/models.json"]).stdout ?? "").trim());
-  assert.deepEqual(Object.keys(models.providers), ["qwen-lan"]);
-  assert.match(models.providers["qwen-lan"].baseUrl, /^http:\/\/127\.0\.0\.1:18992\/v1$/);
+  assert.deepEqual(Object.keys(models.providers), ["intranet"]);
+  assert.match(models.providers["intranet"].baseUrl, /^http:\/\/127\.0\.0\.1:18992\/v1$/);
 
   // 6. An empty final answer is not a delivery.
   const empty = await run("empty", { maxRequests: 10, timeoutMs: 10_000 });

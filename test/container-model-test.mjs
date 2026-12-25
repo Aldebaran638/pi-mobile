@@ -38,7 +38,7 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), "pm-container-model-"));
 const agent = path.join(home, ".pi", "agent");
 fs.mkdirSync(agent, { recursive: true });
 fs.copyFileSync(path.join(os.homedir(), ".pi/agent/models.json"), path.join(agent, "models.json"));
-fs.writeFileSync(path.join(agent, "settings.json"), JSON.stringify({ defaultProvider: "qwen-lan", defaultModel: "Qwen3.8-27B" }));
+fs.writeFileSync(path.join(agent, "settings.json"), JSON.stringify({ defaultProvider: "intranet", defaultModel: "Muse-Glimmer-1.5-30B" }));
 
 const server = spawn("bash", ["run.sh"], {
 	cwd: mobile,
@@ -96,7 +96,7 @@ try {
 	// Every entry must be the container's own LAN line; a host subscription provider would leak
 	// a different provider/baseUrl here.
 	for (const m of list) {
-		assert.equal(m?.provider, "qwen-lan", `a non-LAN provider ${m?.provider} leaked into the container catalog`);
+		assert.equal(m?.provider, "intranet", `a non-LAN provider ${m?.provider} leaked into the container catalog`);
 		assert.match(String(m?.baseUrl ?? ""), /10\.252\.221\.218:18006/, `a non-LAN baseUrl ${m?.baseUrl} leaked`);
 	}
 
@@ -108,7 +108,7 @@ try {
 	// 3. A model switch to the container's own model is accepted by the container Pi without
 	//    a relay error (the container has a single model, so the switch is a no-op on state).
 	a.frames.length = 0;
-	a.send({ type: "model", provider: "qwen-lan", id: "Qwen3.8-27B" });
+	a.send({ type: "model", provider: "intranet", id: "Muse-Glimmer-1.5-30B" });
 	await sleep(500);
 	const modelErr = a.frames.find((f) => f.type === "error" && /容器切模型/.test(f.message ?? ""));
 	assert.equal(modelErr, undefined, `model switch should relay without error, got ${modelErr?.message}`);

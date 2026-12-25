@@ -9,11 +9,11 @@ const { aiUsageQuery } = await import("../server/usage/ai-usage-query.mts");
 
 const day = (d) => Date.parse(d);
 const lines = [
-	{ t: day("2026-01-01"), file: "/s/a", entry: "e1", provider: "qwen-lan", model: "M1", purpose: "chat", status: "ok", usage: { input: 10, output: 5, cacheRead: 3, cacheWrite: 1 } },
-	{ t: day("2026-01-01"), file: "/s/a", entry: "e2", provider: "qwen-lan", model: "M2", purpose: "execute", status: "ok", usage: { input: 2, output: 7, cacheRead: 0, cacheWrite: 0 } },
+	{ t: day("2026-01-01"), file: "/s/a", entry: "e1", provider: "intranet", model: "M1", purpose: "chat", status: "ok", usage: { input: 10, output: 5, cacheRead: 3, cacheWrite: 1 } },
+	{ t: day("2026-01-01"), file: "/s/a", entry: "e2", provider: "intranet", model: "M2", purpose: "execute", status: "ok", usage: { input: 2, output: 7, cacheRead: 0, cacheWrite: 0 } },
 	{ t: day("2026-01-02"), file: "/s/a", entry: "e3", provider: "openai", model: "M1", purpose: "chat", status: "ok", usage: { input: 4, output: 4, cacheRead: 2, cacheWrite: 0 } },
-	{ t: day("2026-01-02"), file: "/s/a", entry: "e4", provider: "qwen-lan", model: "M1", purpose: "plan", status: "no-usage" },
-	{ t: day("2026-01-03"), file: "/s/a", entry: "e5", provider: "qwen-lan", model: "M1", purpose: "compact", status: "interrupted" },
+	{ t: day("2026-01-02"), file: "/s/a", entry: "e4", provider: "intranet", model: "M1", purpose: "plan", status: "no-usage" },
+	{ t: day("2026-01-03"), file: "/s/a", entry: "e5", provider: "intranet", model: "M1", purpose: "compact", status: "interrupted" },
 ];
 fs.writeFileSync(file, lines.map(l => JSON.stringify(l)).join("\n") + "\n");
 
@@ -30,14 +30,14 @@ assert.equal(all.hours.length, 24);
 assert.equal(all.hours.reduce((s, h) => s + h.requests, 0), 5);
 const day0 = new Date(day("2026-01-01"));
 assert.ok(all.hours[day0.getHours()].requests >= 2, "first-day records land in their local hour");
-// 模型按 provider+model 区分: qwen-lan/M1 与 openai/M1 是两行
+// 模型按 provider+model 区分: intranet/M1 与 openai/M1 是两行
 assert.equal(all.models.length, 3);
-const qm1 = all.models.find(m => m.provider === "qwen-lan" && m.model === "M1");
+const qm1 = all.models.find(m => m.provider === "intranet" && m.model === "M1");
 assert.equal(qm1.total, 10 + 5 + 3 + 1);
 
 // 筛选: 日期范围、服务商、用途
 assert.equal(aiUsageQuery(file, { from: "2026-01-02", to: "2026-01-03" }).records.total, 3);
-assert.equal(aiUsageQuery(file, { provider: "qwen-lan" }).records.total, 4);
+assert.equal(aiUsageQuery(file, { provider: "intranet" }).records.total, 4);
 assert.equal(aiUsageQuery(file, { purpose: "chat" }).records.total, 2);
 // 同名不同服务商可区分: 只查 openai
 assert.equal(aiUsageQuery(file, { provider: "openai", model: "M1" }).records.total, 1);

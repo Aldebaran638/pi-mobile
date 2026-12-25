@@ -41,7 +41,7 @@ function writeTrial(trialId: string, startDirectory: string, sample: string, wit
   }
   fs.writeFileSync(path.join(labRoot, "library", "trials", `${trialId}.json`), JSON.stringify({
     id: trialId, batchId: batch, sample, prompt: labSamples.find((row) => row.id === sample)?.prompt ?? "",
-    status: "completed", env: { startDirectory }, model: { provider: "qwen-lan", id: "Qwen3.8-27B" },
+    status: "completed", env: { startDirectory }, model: { provider: "intranet", id: "Muse-Glimmer-1.5-30B" },
   }));
 }
 
@@ -79,7 +79,7 @@ try {
     constraints: [{ name: "frontend-rules.md", file: rules }],
     skill: { name: "frontend", dir: skill },
     versions: { image: "pi-mobile-lab:1", pi: "1.7.0", mobile: "test", checks: "base-1",
-      model: { provider: "qwen-lan", id: "Qwen3.8-27B", thinking: "low", params: {} }, tools: ["read", "write", "lab_build", "lab_check", "lab_screenshot", "lab_read_image"] },
+      model: { provider: "intranet", id: "Muse-Glimmer-1.5-30B", thinking: "low", params: {} }, tools: ["read", "write", "lab_build", "lab_check", "lab_screenshot", "lab_read_image"] },
   });
 
   const batchId = `review-${suffix}`;

@@ -75,7 +75,7 @@ function markBatch(batchId: string, patches: { phase: string; trialId?: string; 
   fs.writeFileSync(file, JSON.stringify(batch, null, 2));
 }
 function request(id: string, attempt: number, extra: Record<string, unknown> = {}) {
-  return { type: "provider_request", source: "provider", requestId: id, attempt, model: "Qwen3.8-27B", ...extra };
+  return { type: "provider_request", source: "provider", requestId: id, attempt, model: "Muse-Glimmer-1.5-30B", ...extra };
 }
 function response(id: string, usage: Record<string, unknown>, extra: Record<string, unknown> = {}) {
   return { type: "provider_response", source: "provider", requestId: id, status: 200, confirmed: true, usageKnown: true, usageSource: "provider-reported", ...usage, ...extra };
@@ -88,8 +88,8 @@ try {
   createBatch({ labRoot, batchId: mainId, owner, mode: "mock", questions: [{ sample: "bookmarks", repeats: 4, startDirectory: startDir }] });
   const [c0, c1, c2, c3] = readBatch(labRoot, mainId).attempts.map((attempt) => attempt.id);
   assert.ok(c0 && c1 && c2 && c3);
-  for (const id of [c0, c1]) writeTrial(id, { batchId: mainId, status: "completed", stopReason: "delivered", startedAt: now, observedModel: { provider: "qwen-lan", id: "Qwen3.8-27B", thinkingLevel: "low" } });
-  writeTrial(c2, { batchId: mainId, status: "failed", stopReason: "token-limit", startedAt: now, observedModel: { provider: "qwen-lan", id: "Qwen3.8-27B", thinkingLevel: "low" } });
+  for (const id of [c0, c1]) writeTrial(id, { batchId: mainId, status: "completed", stopReason: "delivered", startedAt: now, observedModel: { provider: "intranet", id: "Muse-Glimmer-1.5-30B", thinkingLevel: "low" } });
+  writeTrial(c2, { batchId: mainId, status: "failed", stopReason: "token-limit", startedAt: now, observedModel: { provider: "intranet", id: "Muse-Glimmer-1.5-30B", thinkingLevel: "low" } });
   writeCheck(c0, "passed"); writeCheck(c1, "passed");
   writeReview(mainId, [{ attemptId: c0, choice: "usable" }, { attemptId: c1, choice: "usable" }]);
   markBatch(mainId, [{ phase: "done", trialId: c0 }, { phase: "done", trialId: c1 }, { phase: "failed", trialId: c2 }, { phase: "cancelled" }]);
@@ -141,8 +141,8 @@ try {
   const retryCall = cost.calls.find((row) => row.requestId === "http-2" && row.trialId === c0)!;
   assert.equal(retryCall.retry, true);
   assert.equal(retryCall.retriedFrom, "http-1");
-  assert.equal(retryCall.provider, "qwen-lan");
-  assert.equal(retryCall.model, "Qwen3.8-27B");
+  assert.equal(retryCall.provider, "intranet");
+  assert.equal(retryCall.model, "Muse-Glimmer-1.5-30B");
   assert.equal(retryCall.inputTokens, 1000);
   assert.equal(retryCall.cacheReadTokens, 0);
   const failedTrialCall = cost.calls.find((row) => row.trialId === c2)!;

@@ -17,8 +17,8 @@ for (const dir of [home, agent, labRoot]) fs.mkdirSync(dir, { recursive: true })
 process.env.HOME = home;
 process.env.PI_CODING_AGENT_DIR = agent;
 process.env.PI_MOBILE_LAB_DIR = labRoot;
-fs.writeFileSync(path.join(agent, "models.json"), JSON.stringify({ providers: { "qwen-lan": { baseUrl: "http://127.0.0.1:1/v1", models: [{ id: "Qwen3.8-27B", thinkingLevelMap: { off: null, low: "low", medium: "medium", high: "high" } }] } } }));
-fs.writeFileSync(path.join(agent, "settings.json"), JSON.stringify({ defaultProvider: "qwen-lan", defaultModel: "Qwen3.8-27B" }));
+fs.writeFileSync(path.join(agent, "models.json"), JSON.stringify({ providers: { "intranet": { baseUrl: "http://127.0.0.1:1/v1", models: [{ id: "Muse-Glimmer-1.5-30B", thinkingLevelMap: { off: null, low: "low", medium: "medium", high: "high" } }] } } }));
+fs.writeFileSync(path.join(agent, "settings.json"), JSON.stringify({ defaultProvider: "intranet", defaultModel: "Muse-Glimmer-1.5-30B" }));
 
 function writeSkill() {
   fs.mkdirSync(skillDir, { recursive: true });
@@ -59,7 +59,7 @@ async function waitPostProcessing(batchId: string, ms: number) {
 }
 
 try {
-  // 1. Plan and readiness read only: one question, two serial attempts, qwen-lan only, budget from the editor, nothing created.
+  // 1. Plan and readiness read only: one question, two serial attempts, intranet only, budget from the editor, nothing created.
   const initial = labTrialState(labRoot);
   if (initial.problems.some((row) => /Docker|镜像/.test(row))) {
     console.log(`SKIP lab trial pipeline: docker/image unavailable (${initial.problems.join("；")})`);
@@ -70,8 +70,8 @@ try {
   assert.equal(plan.repeats, 2);
   assert.equal(plan.serial, true);
   assert.equal(plan.sample, "bookmarks");
-  assert.equal(plan.model.provider, "qwen-lan");
-  assert.equal(plan.model.id, "Qwen3.8-27B");
+  assert.equal(plan.model.provider, "intranet");
+  assert.equal(plan.model.id, "Muse-Glimmer-1.5-30B");
   assert.equal(plan.skill, "minimalist-frontend-ui");
   assert.deepEqual(plan.constraints, ["frontend-rules.md"]);
   assert.equal(plan.total.attempts, 2);
@@ -169,7 +169,7 @@ try {
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
-  console.log("PASS lab trial: read-only plan (1 question x 2 serial, qwen-lan only, budget from editor), refusals before any file/container, mock-confirmed serial run with artifacts+checks, human review left unrated, HTTP auth and no-start on read");
+  console.log("PASS lab trial: read-only plan (1 question x 2 serial, intranet only, budget from editor), refusals before any file/container, mock-confirmed serial run with artifacts+checks, human review left unrated, HTTP auth and no-start on read");
 } finally {
   delete process.env.PI_MOBILE_LAB_MOCK;
   const trialsDir = path.join(labRoot, "library", "trials");

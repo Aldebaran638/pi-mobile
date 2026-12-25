@@ -79,7 +79,7 @@ try {
     constraints: [{ name: "frontend-rules.md", file: rules }],
     skill: { name: "frontend", dir: skill },
     versions: { image: "pi-mobile-lab:1", pi: "1.7.0", mobile: "e2e", checks: "base-1",
-      model: { provider: "qwen-lan", id: "Qwen3.8-27B", thinking: "low", params: {} }, tools: ["read", "write", "lab_build", "lab_check", "lab_screenshot", "lab_read_image"] },
+      model: { provider: "intranet", id: "Muse-Glimmer-1.5-30B", thinking: "low", params: {} }, tools: ["read", "write", "lab_build", "lab_check", "lab_screenshot", "lab_read_image"] },
   });
 
   // Success + self-check rework: real Pi loop in temporary containers, trusted check, previewable artifacts.

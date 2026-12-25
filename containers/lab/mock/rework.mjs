@@ -28,7 +28,7 @@ http.createServer(async (req, res) => {
   const n = toolMessages.length;
   const lastText = JSON.stringify(toolMessages.at(-1)?.content ?? "");
   res.writeHead(200, { "Content-Type": "text/event-stream" });
-  const base = { id: "mock", object: "chat.completion.chunk", created: 1, model: "Qwen3.8-27B" };
+  const base = { id: "mock", object: "chat.completion.chunk", created: 1, model: "Muse-Glimmer-1.5-30B" };
   const send = (delta, finish = null, extra = {}) => res.write("data: " + JSON.stringify({ ...base, choices: [{ index: 0, delta, finish_reason: finish }], ...extra }) + "\n\n");
   const tool = (id, name, args, text = null) => {
     send({ role: "assistant", content: text, tool_calls: [{ index: 0, id, type: "function", function: { name, arguments: "" } }] });

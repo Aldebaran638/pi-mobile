@@ -1,7 +1,7 @@
 // Real-link check for the internal model. It refuses any provider that is not on a private
 // address, so it can never spend quota on a subscription line by accident.
 //
-//   node tools/link-check.mjs                # qwen-lan from the agent models.json
+//   node tools/link-check.mjs                # intranet from the agent models.json
 //   node tools/link-check.mjs --provider X   # another internal provider
 //   node tools/link-check.mjs --quiet        # only the exit code
 import fs from "node:fs";
@@ -16,7 +16,7 @@ const flag = (name, fallback) => {
 	return index >= 0 ? args[index + 1] : fallback;
 };
 const quiet = args.includes("--quiet");
-const providerName = flag("--provider", process.env.PI_LINK_PROVIDER ?? "qwen-lan");
+const providerName = flag("--provider", process.env.PI_LINK_PROVIDER ?? "intranet");
 const say = (...parts) => {
 	if (!quiet) console.log(...parts);
 };

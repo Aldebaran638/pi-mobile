@@ -147,7 +147,7 @@ export function QuotaPanel({quota, loading, error, busy, notice, onRefreshOpenCo
 
 		<section className="quota-card" aria-label="其他渠道">
 			<div className="quota-other">
-				<span>本地 qwen-lan</span><StatusBadge tone="ok">无限额</StatusBadge><span className="quota-meta">{`今日 ${Math.round(quota.local.todayTokens)} Token`}</span>
+				<span>本地 intranet</span><StatusBadge tone="ok">无限额</StatusBadge><span className="quota-meta">{`今日 ${Math.round(quota.local.todayTokens)} Token`}</span>
 			</div>
 			<div className="quota-other">
 				<span>OpenRouter</span><StatusBadge tone="muted">预留</StatusBadge><span className="quota-meta">未接入</span>

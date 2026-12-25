@@ -58,11 +58,11 @@ function readTrialMeta(labRoot: string, trialId: string): { provider: string; mo
     const trial = JSON.parse(fs.readFileSync(path.join(labRoot, "library", "trials", `${trialId}.json`), "utf8")) as {
       model?: { provider?: string; id?: string }; observedModel?: { provider?: string; id?: string };
     };
-    const provider = trial.observedModel?.provider ?? trial.model?.provider ?? "qwen-lan";
+    const provider = trial.observedModel?.provider ?? trial.model?.provider ?? "intranet";
     const model = trial.observedModel?.id ?? trial.model?.id ?? "";
     return { provider, model };
   } catch {
-    return { provider: "qwen-lan", model: "" };
+    return { provider: "intranet", model: "" };
   }
 }
 

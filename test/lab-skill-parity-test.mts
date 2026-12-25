@@ -41,7 +41,7 @@ http.createServer(async (req, res) => {
   for await (const chunk of req) raw += chunk;
   if (req.method === "POST") fs.appendFileSync(out, raw + "\\n");
   res.writeHead(200, { "Content-Type": "text/event-stream" });
-  const base = { id: "c", object: "chat.completion.chunk", created: 1, model: "Qwen3.8-27B" };
+  const base = { id: "c", object: "chat.completion.chunk", created: 1, model: "Muse-Glimmer-1.5-30B" };
   res.write("data: " + JSON.stringify({ ...base, choices: [{ index: 0, delta: { role: "assistant", content: "收到" }, finish_reason: null }] }) + "\\n\\n");
   res.write("data: " + JSON.stringify({ ...base, choices: [{ index: 0, delta: {}, finish_reason: "stop" }] }) + "\\n\\n");
   res.end("data: [DONE]\\n\\n");
@@ -56,9 +56,9 @@ function installMock(name: string) {
   writeFile(name, "/tmp/mock.mjs", mockScript);
   const raw = must(docker(["exec", "--user", "node", name, "cat", "/home/node/.pi/agent/models.json"]));
   const models = JSON.parse(raw);
-  models.providers["qwen-lan"].baseUrl = `http://127.0.0.1:${mockPort}/v1`;
+  models.providers["intranet"].baseUrl = `http://127.0.0.1:${mockPort}/v1`;
   writeFile(name, "/home/node/.pi/agent/models.json", JSON.stringify(models));
-  writeFile(name, "/home/node/.pi/agent/settings.json", JSON.stringify({ defaultProvider: "qwen-lan", defaultModel: "Qwen3.8-27B", defaultThinkingLevel: "low" }));
+  writeFile(name, "/home/node/.pi/agent/settings.json", JSON.stringify({ defaultProvider: "intranet", defaultModel: "Muse-Glimmer-1.5-30B", defaultThinkingLevel: "low" }));
   must(docker(["exec", "-d", "--user", "node", name, "node", "/tmp/mock.mjs", String(mockPort), "/tmp/requests.jsonl"]));
 }
 
@@ -140,7 +140,7 @@ try {
     constraints: [{ name: "frontend-rules.md", file: rulesFile }],
     skill: { name: "frontend", dir: skill },
     versions: { image: "pi-mobile-dev:1", pi: "1.7.0", mobile: "test", checks: "base-1",
-      model: { provider: "qwen-lan", id: "Qwen3.8-27B", thinking: "low", params: {} }, tools: ["bash", "edit", "read", "write"] },
+      model: { provider: "intranet", id: "Muse-Glimmer-1.5-30B", thinking: "low", params: {} }, tools: ["bash", "edit", "read", "write"] },
   });
   // Explicit invocation follows the daily /skill:<name> command; a broken start never creates a container.
   assert.equal(labSkillCommand("frontend"), "/skill:frontend");

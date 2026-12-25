@@ -24,7 +24,7 @@ const constraints = [
 ];
 const versions: PrepareInput["versions"] = {
   image: "pi-mobile-dev-base:1@sha256:" + "a".repeat(64), pi: "1.7.0", mobile: "build-test", checks: "base-1",
-  model: { provider: "qwen-lan", id: "Qwen3.8-27B", thinking: "low", params: { temperature: 1, maxTokens: 8192 } },
+  model: { provider: "intranet", id: "Muse-Glimmer-1.5-30B", thinking: "low", params: { temperature: 1, maxTokens: 8192 } },
   tools: ["read", "bash", "edit", "write"],
 };
 const input = (destination: string, patch: Partial<PrepareInput> = {}): PrepareInput => ({
@@ -67,7 +67,7 @@ try {
   assert.equal(edited.manifest.question.checkMode, "generic");
   assert.equal(edited.manifest.question.check, null);
   assert.notEqual(edited.manifest.digest, first.manifest.digest);
-  assert.equal(edited.manifest.versions.model.provider, "qwen-lan");
+  assert.equal(edited.manifest.versions.model.provider, "intranet");
   assert.deepEqual(edited.manifest.versions.tools, ["bash", "edit", "read", "write"]);
 
   // 3. Drift, missing files, extra files and tampering are all refused on verification.
@@ -88,7 +88,7 @@ try {
   const manifest = JSON.parse(readFileSync(path.join(tampered, "manifest.json"), "utf8"));
   manifest.versions.model.provider = "paid";
   writeFileSync(path.join(tampered, "manifest.json"), JSON.stringify(manifest));
-  assert.throws(() => verifyStart(tampered), /qwen-lan|摘要/);
+  assert.throws(() => verifyStart(tampered), /intranet|摘要/);
   const questionTamper = path.join(root, "start-question");
   cpSync(first.directory, questionTamper, { recursive: true });
   writeFileSync(path.join(questionTamper, "meta/question.json"), JSON.stringify({ ...first.manifest.question, prompt: "偷换" }));
@@ -105,7 +105,7 @@ try {
   assert.throws(() => prepareStart(input("start-symlink", { baseDir: symlinked })), /符号链接/);
   assert.throws(() => prepareStart(input("start-outside", { destination: path.join(tmpdir(), "pi-lab-outside-" + process.pid) })), /实验根目录/);
   assert.throws(() => prepareStart(input("start-a")), /已存在/);
-  assert.throws(() => prepareStart(input("start-model", { versions: { ...versions, model: { ...versions.model, provider: "paid" as "qwen-lan" } } })), /qwen-lan/);
+  assert.throws(() => prepareStart(input("start-model", { versions: { ...versions, model: { ...versions.model, provider: "paid" as "intranet" } } })), /intranet/);
   assert.throws(() => prepareStart(input("start-empty-tools", { versions: { ...versions, tools: [] } })), /工具/);
   assert.throws(() => prepareStart(input("start-blank-image", { versions: { ...versions, image: " " } })), /版本字段/);
   assert.throws(() => prepareStart(input("start-dupe", { constraints: [constraints[0]!, constraints[0]!] })), /重复/);

@@ -1,5 +1,5 @@
 // Verify the selected thinking tier becomes the actual enable_thinking parameter in the payload
-// sent to a qwen model. The intranet Qwen uses thinkingFormat "qwen-chat-template" with
+// sent to the intranet model. The intranet model uses thinkingFormat "qwen-chat-template" with
 // thinkingLevelMap { off: null, ... }, so the "off" tier is excluded and every available tier
 // sends enable_thinking=true. For contrast, the plain "qwen" format sends enable_thinking=false
 // for off. The payload is constructed client-side, so a local HTTP receiver sees exactly what
@@ -32,7 +32,7 @@ await once(fixture, "listening");
 const address = fixture.address();
 assert.ok(address && typeof address !== "string");
 const thinkingLevelMap = { off: null, minimal: "low", low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" };
-// The intranet Qwen provider: qwen-chat-template thinking format, off excluded via off:null.
+// The intranet provider (Muse-Glimmer): qwen-chat-template thinking format, off excluded via off:null.
 const qwenChatTemplate = {
 	baseUrl: `http://127.0.0.1:${address.port}/v1`, api: "openai-completions", apiKey: "fixture",
 	compat: { supportsReasoningEffort: false, thinkingFormat: "qwen-chat-template" },
@@ -46,8 +46,8 @@ const qwenPlain = {
 	models: [{ id: "probe", reasoning: true, thinkingLevelMap: { minimal: "low", low: "low", high: "high" }, contextWindow: 32000, maxTokens: 8192 }],
 };
 const chatTemplateModel = qwenChatTemplate.models[0];
-assert.ok(!getSupportedThinkingLevels(chatTemplateModel).includes("off"), "the intranet Qwen excludes the off tier (off:null)");
-assert.ok(getSupportedThinkingLevels(chatTemplateModel).includes("minimal"), "the intranet Qwen's lowest tier is minimal");
+assert.ok(!getSupportedThinkingLevels(chatTemplateModel).includes("off"), "the intranet model excludes the off tier (off:null)");
+assert.ok(getSupportedThinkingLevels(chatTemplateModel).includes("minimal"), "the intranet model's lowest tier is minimal");
 
 async function capture(provider: typeof qwenChatTemplate, tier: string): Promise<Record<string, unknown>> {
 	const providerName = provider.compat.thinkingFormat;
@@ -62,11 +62,11 @@ async function capture(provider: typeof qwenChatTemplate, tier: string): Promise
 	return payloads.at(-1) as Record<string, unknown>;
 }
 try {
-	// Intranet Qwen (qwen-chat-template): every available tier sends enable_thinking=true.
+	// Intranet model (qwen-chat-template): every available tier sends enable_thinking=true.
 	const minimal = await capture(qwenChatTemplate, "minimal");
-	assert.equal((minimal.chat_template_kwargs as Record<string, unknown>).enable_thinking, true, "intranet Qwen minimal sends enable_thinking=true");
+	assert.equal((minimal.chat_template_kwargs as Record<string, unknown>).enable_thinking, true, "intranet model minimal sends enable_thinking=true");
 	const high = await capture(qwenChatTemplate, "high");
-	assert.equal((high.chat_template_kwargs as Record<string, unknown>).enable_thinking, true, "intranet Qwen high sends enable_thinking=true");
+	assert.equal((high.chat_template_kwargs as Record<string, unknown>).enable_thinking, true, "intranet model high sends enable_thinking=true");
 	// The qwen-chat-template format sends no graded reasoning_effort; only the binary switch is observed.
 	assert.equal(high.reasoning_effort, undefined, "no graded effort is sent for qwen-chat-template");
 	// Plain qwen format: off sends enable_thinking=false, high sends true. The mapping distinguishes tiers.
@@ -74,7 +74,7 @@ try {
 	assert.equal(offPlain.enable_thinking, false, "plain qwen off sends enable_thinking=false");
 	const highPlain = await capture(qwenPlain, "high");
 	assert.equal(highPlain.enable_thinking, true, "plain qwen high sends enable_thinking=true");
-	const report = "intranet Qwen (qwen-chat-template): off excluded, minimal/high -> chat_template_kwargs.enable_thinking=true, no graded effort; plain qwen: off -> enable_thinking=false, high -> true";
+	const report = "intranet model (qwen-chat-template): off excluded, minimal/high -> chat_template_kwargs.enable_thinking=true, no graded effort; plain qwen: off -> enable_thinking=false, high -> true";
 	console.log("PASS thinking param: " + report);
 } finally {
 	fixture.close();

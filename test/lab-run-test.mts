@@ -41,7 +41,7 @@ try {
     constraints: [{ name: "frontend-rules.md", file: rulesFile }],
     skill: { name: "frontend", dir: skill },
     versions: { image: "pi-mobile-dev:1", pi: "1.7.0", mobile: "test", checks: "base-1",
-      model: { provider: "qwen-lan", id: "Qwen3.8-27B", thinking: "low", params: {} }, tools: ["bash", "edit", "read", "write"] },
+      model: { provider: "intranet", id: "Muse-Glimmer-1.5-30B", thinking: "low", params: {} }, tools: ["bash", "edit", "read", "write"] },
   });
 
   // Real runs need explicit user confirmation; refusal happens before any record or container exists.
@@ -68,10 +68,10 @@ try {
   assert.equal(record.status, "completed");
   assert.equal(record.startDigest, start.manifest.digest);
   assert.match(record.configDigest, /^[0-9a-f]{64}$/);
-  assert.equal(record.model.provider, "qwen-lan");
-  assert.equal(record.model.id, "Qwen3.8-27B");
+  assert.equal(record.model.provider, "intranet");
+  assert.equal(record.model.id, "Muse-Glimmer-1.5-30B");
   assert.equal(record.model.thinking, "low");
-  assert.deepEqual(record.observedModel, { provider: "qwen-lan", id: "Qwen3.8-27B", thinkingLevel: "low" });
+  assert.deepEqual(record.observedModel, { provider: "intranet", id: "Muse-Glimmer-1.5-30B", thinkingLevel: "low" });
   assert.deepEqual(record.toolCalls, ["read"]);
   assert.equal(record.requests, 2);
   assert.match(record.finalText ?? "", /任务完成/);

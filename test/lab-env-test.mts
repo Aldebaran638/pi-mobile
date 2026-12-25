@@ -39,7 +39,7 @@ try {
     constraints: [{ name: "project-rules.md", file: path.join(repo, "docs/frontend-rules.md") }],
     skill: { name: "frontend", dir: skill },
     versions: { image: "pi-mobile-dev:1", pi: "1.7.0", mobile: "test", checks: "base-1",
-      model: { provider: "qwen-lan", id: "Qwen3.8-27B", thinking: "low", params: {} }, tools: ["bash", "read", "edit", "write"] },
+      model: { provider: "intranet", id: "Muse-Glimmer-1.5-30B", thinking: "low", params: {} }, tools: ["bash", "read", "edit", "write"] },
   });
 
   // Precheck failures must not create any docker resource or touch other containers.
@@ -82,9 +82,9 @@ try {
   assert.notEqual(hidden.status, 0, "hidden check must not be inside the container");
   assert.equal(must(docker(["exec", "--user", "node", name1, "sh", "-c", "find /home/node/.pi -name '*.jsonl' -print"]), "").trim(), "");
   const providers = JSON.parse(must(docker(["exec", "--user", "node", name1, "cat", "/home/node/.pi/agent/models.json"])));
-  assert.deepEqual(Object.keys(providers.providers), ["qwen-lan"]);
+  assert.deepEqual(Object.keys(providers.providers), ["intranet"]);
   const settings = JSON.parse(must(docker(["exec", "--user", "node", name1, "cat", "/home/node/.pi/agent/settings.json"])));
-  assert.equal(settings.defaultModel, "Qwen3.8-27B");
+  assert.equal(settings.defaultModel, "Muse-Glimmer-1.5-30B");
   assert.equal(settings.defaultThinkingLevel, "low");
   assert.notEqual(docker(["exec", "--user", "node", name1, "test", "-e", "/home/node/.pi/agent/auth.json"]).status, 0);
 

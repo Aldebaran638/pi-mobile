@@ -1,5 +1,5 @@
 {
-  "defaultProvider": "qwen-lan",
-  "defaultModel": "Qwen3.8-27B",
+  "defaultProvider": "intranet",
+  "defaultModel": "Muse-Glimmer-1.5-30B",
   "defaultThinkingLevel": "high"
 }

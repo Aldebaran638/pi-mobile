@@ -15,7 +15,7 @@ export interface StartVersions {
   image: string;
   pi: string;
   mobile: string;
-  model: { provider: "qwen-lan"; id: string; thinking: string; params: Record<string, unknown> };
+  model: { provider: "intranet"; id: string; thinking: string; params: Record<string, unknown> };
   tools: string[];
   checks: string;
 }
@@ -122,7 +122,7 @@ function collectSkill(dir: string, name: string): string[] {
 function validateVersions(versions: StartVersions) {
   const filled = [versions.image, versions.pi, versions.mobile, versions.checks, versions.model.id, versions.model.thinking];
   if (filled.some((value) => typeof value !== "string" || !value.trim())) throw new Error("起点缺少版本字段");
-  if (versions.model.provider !== "qwen-lan") throw new Error("实验只允许内网 qwen-lan");
+  if (versions.model.provider !== "intranet") throw new Error("实验只允许内网 intranet");
   if (!Array.isArray(versions.tools) || !versions.tools.length || versions.tools.some((tool) => typeof tool !== "string" || !tool.trim())) throw new Error("起点缺少工具清单");
 }
 

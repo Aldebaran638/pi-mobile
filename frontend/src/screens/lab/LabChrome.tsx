@@ -29,7 +29,7 @@ export function LabTopBar({activeTab, onTab, selected, total, batchCount, storag
     {key: "runs", label: "批次", badge: batchCount === undefined ? undefined : String(batchCount)},
     {key: "report", label: "报告"},
   ];
-  const provider = plan?.model.provider ?? "qwen-lan";
+  const provider = plan?.model.provider ?? "intranet";
   return <header className="lab-chrome">
     <div className="lab-brand">
       <span className="lab-brand-name">实验室</span>
