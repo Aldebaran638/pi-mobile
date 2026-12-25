@@ -93,7 +93,7 @@ async function harness(mode: "v2" | "legacy") {
 	assert.ok(file);
 	const diagnostics = createPrefixDiagnostics({ enabled: true });
 	wireRequestInspection(session, undefined, diagnostics);
-	return { session, checklist, action, diagnostics, scope: { environment: "host" as const, sessionFile: file }, root };
+	return { session, checklist, action, diagnostics, manager, scope: { environment: "host" as const, sessionFile: file }, root, file };
 }
 
 try {
@@ -156,6 +156,9 @@ try {
 		await session.prompt("seed", { expandPromptTemplates: false });
 		const seed = JSON.parse(captured[0]);
 		assert.ok(!JSON.stringify(seed.messages).includes("<task_board>"), "v2 system prompt carries no board");
+		// Rules depend on the mode switch only, never on run state or board content.
+		const offRules = checklist.prompt(promptTexts(process.env.PI_MOBILE_WORKSPACE ?? "."));
+		assert.ok(!offRules.includes("task_board") && !offRules.includes("Project backlog"));
 		assert.ok(!JSON.stringify(seed.messages).includes("<task_context"), "no board, no context block");
 
 		const board = rows(100);
@@ -232,7 +235,70 @@ try {
 		assert.ok(diagnostics.list(scope).length === 2);
 	}
 
-	console.log("task-context: 规则与状态分离、隐藏增量块、旧写拒绝与两会话隔离通过");
+	// --- Compaction drops the projected block: the next request gets one fresh snapshot, then silence ---
+	{
+		const { session, checklist, action, manager } = await harness("v2");
+		captured.length = 0;
+		await session.prompt("seed", { expandPromptTemplates: false });
+		checklist.importProject(session, markdown(rows(3)));
+		await session.prompt("看", { expandPromptTemplates: false });
+		assert.ok(captured[1].includes("<task_context"), "the first snapshot is in history");
+		// Simulate a successful compaction that keeps no entries: the model's record of the board is gone.
+		manager.appendCompaction("conversation summarized", null, 4096);
+		await assert.rejects(async () => action.execute({ ids: ["A01"], status: "done" }),
+			/任务表已变化/, "after compaction the model must read again before writing");
+		await session.prompt("继续", { expandPromptTemplates: false });
+		const afterCompaction = JSON.parse(captured[2]);
+		const texts = messageTexts(afterCompaction);
+		assert.equal(texts.filter(text => text.includes("<task_context")).length, 1, "one fresh snapshot after compaction");
+		assert.match(texts.find(text => text.includes("<task_context")) ?? "", /base="none"/, "it is a full snapshot, not a diff");
+		await session.prompt("再继续", { expandPromptTemplates: false });
+		assert.equal(messageTexts(JSON.parse(captured[3])).filter(text => text.includes("<task_context")).length, 1,
+			"the resent snapshot is not repeated");
+		const written = await action.execute({ ids: ["A01"], status: "done" });
+		assert.ok(written && typeof written === "object" && "revision" in written, "a read or snapshot lets the model write again");
+	}
+
+	// --- Old session on the new path: the stale board shrinks out of the prompt, history is not rewritten ---
+	{
+		const legacy = await harness("legacy");
+		captured.length = 0;
+		await legacy.session.prompt("seed", { expandPromptTemplates: false });
+		legacy.checklist.importProject(legacy.session, markdown([row("A01", "pending"), row("A02", "pending")]));
+		await legacy.session.prompt("看", { expandPromptTemplates: false });
+		assert.match(captured[1], /<task_board>/, "legacy request carries the board in the system prompt");
+		legacy.session.dispose();
+		process.env.PI_MOBILE_TASK_CONTEXT = "v2";
+		const manager = SessionManager.open(legacy.file);
+		const { session } = await createAgentSession({ cwd: legacy.root, agentDir: legacy.root, sessionManager: manager });
+		const checklist = new Checklist();
+		const migratedAction = checklist.attach(session);
+		session.setInteractiveHooks({
+			tool: createToolUse(new Map([["tasks.update", migratedAction]]), undefined),
+			approve: async () => undefined,
+			takeNotice: () => checklist.taskContextNotice(session),
+			getPrompt: () => checklist.prompt(promptTexts(legacy.root)),
+		});
+		session.subscribe(event => {
+			if (event.type !== "message_end" || event.message.role !== "custom") return;
+			const content = event.message.content;
+			const text = typeof content === "string" ? content
+				: Array.isArray(content) ? content.map(block => (block as { text?: string }).text ?? "").join("\n") : "";
+			if (text.includes("<task_context")) checklist.recordTaskContext(session, text);
+		});
+		captured.length = 0;
+		await session.prompt("迁移后", { expandPromptTemplates: false });
+		const migrated = JSON.parse(captured[0]);
+		const texts = messageTexts(migrated);
+		assert.ok(!texts[0].includes("<task_board>"), "the new prompt no longer carries the old board segment");
+		const block = texts.find(text => text.includes("<task_context")) ?? "";
+		assert.match(block, /- A01 \[待办\]/, "current state arrives as a snapshot");
+		assert.ok(!texts.join("\n").includes("<task_board>"), "the stale board segment is gone from the request");
+		assert.ok(texts.some(text => text.includes("看")) && texts.some(text => text.includes("迁移后")), "earlier conversation is intact");
+		session.dispose();
+	}
+
+	console.log("task-context: 规则与状态分离、隐藏增量块、旧写拒绝、压缩恢复、迁移与两会话隔离通过");
 } finally {
 	server.close();
 	for (const root of roots) fs.rmSync(root, { recursive: true, force: true });

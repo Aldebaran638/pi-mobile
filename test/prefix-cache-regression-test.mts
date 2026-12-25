@@ -6,7 +6,8 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { once } from "node:events";
-import { createAgentSession, SessionManager, createToolUse } from "../server/agent/pi.mts";
+import { createAgentSession, DefaultResourceLoader, SessionManager, createToolUse } from "../server/agent/pi.mts";
+import { bindSkillFilter, disabledSkills, setDisabledSkills } from "../server/skills/skill-session.mts";
 import { wireRequestInspection } from "../server/agent/request-wiring.mts";
 import { createPrefixDiagnostics } from "../server/agent/prefix-cache.mts";
 
@@ -156,7 +157,65 @@ try {
 		assert.equal(diagnostics.counters(scope).observed, 2);
 	}
 
-	console.log("prefix-cache-regression: 两种适配器的序列化前缀对照与诊断投影通过");
+	// 4. Skill catalog changes mid-session: the declaration changes once per real change (name or description),
+	// and a body-only edit reaches the model only through the explicit skill command.
+	{
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), "prefix-skill-"));
+		roots.push(root);
+		fs.mkdirSync(path.join(root, "skills", "probe-skill"), { recursive: true });
+		fs.writeFileSync(path.join(root, "skills", "probe-skill", "SKILL.md"),
+			"---\nname: probe-skill\ndescription: MARKER-4c1d 用于前缀对照\n---\n\n正文第一版\n");
+		fs.writeFileSync(path.join(root, "models.json"), JSON.stringify({ providers: { stub: {
+			baseUrl: `http://127.0.0.1:${port}/v1`, api: "openai-responses", apiKey: "fixture",
+			compat: { supportsMidConvoSystemMessages: true },
+			models: [{ id: "probe", reasoning: false, compat: { supportsMidConvoSystemMessages: true } }],
+		} } }));
+		fs.writeFileSync(path.join(root, "settings.json"), JSON.stringify({ defaultProvider: "stub", defaultModel: "probe" }));
+		const loader = new DefaultResourceLoader({ cwd: root, agentDir: root });
+		await loader.reload();
+		const manager = SessionManager.create(root, path.join(root, "sessions"));
+		const { session } = await createAgentSession({ cwd: root, agentDir: root, resourceLoader: loader, sessionManager: manager });
+		bindSkillFilter(session, disabledSkills(session.sessionManager));
+		const file = manager.getSessionFile();
+		assert.ok(file);
+		const diagnostics = createPrefixDiagnostics({ enabled: true });
+		wireRequestInspection(session, undefined, diagnostics);
+		const scope = { environment: "host" as const, sessionFile: file };
+		const texts = (index: number) => items(captured[index].body).map(item => JSON.stringify(item));
+
+		captured.length = 0;
+		await session.prompt("first", { expandPromptTemplates: false });
+		assert.ok(texts(0).some(item => item.includes("probe-skill") && item.includes("MARKER-4c1d")),
+			"the catalog declares name and description, not the body");
+		assert.ok(!texts(0).join(" ").includes("正文第一版"), "the skill body is not in the catalog");
+
+		// Body-only edit: the declaration is unchanged, so the next request keeps its prefix.
+		fs.writeFileSync(path.join(root, "skills", "probe-skill", "SKILL.md"),
+			"---\nname: probe-skill\ndescription: MARKER-4c1d 用于前缀对照\n---\n\n正文第二版\n");
+		await loader.reload();
+		await session.prompt("second", { expandPromptTemplates: false });
+		assert.equal(diagnostics.list(scope)[1]?.diff?.previousIsPrefix, true, "a body-only edit leaves the prefix intact");
+		assert.ok(!items(captured[1].body).map(item => JSON.stringify(item)).join(" ").includes("正文第二版"),
+			"the new body stays out until the skill is invoked");
+		await session.prompt("/skill:probe-skill 看正文", { expandPromptTemplates: true });
+		assert.ok(JSON.stringify(captured[2].body).includes("正文第二版"), "explicit invocation reads the new body");
+
+		// Session-level disable: the declaration really loses the skill, one prefix rebuild, then stable again.
+		setDisabledSkills(session, ["probe-skill"]);
+		await session.prompt("third", { expandPromptTemplates: false });
+		const third = items(captured[3].body).map(item => JSON.stringify(item));
+		const disableUpdate = third.find(item => item.includes("Removed system prompt section") && item.includes("skills")) ?? "";
+		assert.ok(disableUpdate.length > 0, "the skill catalog change arrives as an appended section removal");
+		assert.ok(!disableUpdate.includes("MARKER-4c1d"), "a disabled skill disappears from the declaration");
+		const merged = texts(0).concat(texts(1));
+		assert.equal(diagnostics.list(scope)[3]?.diff?.previousIsPrefix, true,
+			"the disable arrives as an appended update, so later requests keep the prefix");
+		await session.prompt("fourth", { expandPromptTemplates: false });
+		assert.equal(diagnostics.list(scope)[4]?.diff?.previousIsPrefix, true, "no change on the next request");
+		assert.ok(captured[4].body !== undefined && merged.length > 0);
+	}
+
+	console.log("prefix-cache-regression: 两种适配器的序列化前缀对照、诊断投影与 Skill 目录变化通过");
 } finally {
 	server.close();
 	for (const root of roots) fs.rmSync(root, { recursive: true, force: true });

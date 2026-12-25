@@ -343,8 +343,10 @@ export class Checklist {
 				}
 				if (arg.id !== undefined) throw new Error("id 字段已取消：单个任务也用 {ids:[id]}，可一次给多个");
 				if (this.taskContext) {
-					if (this.knownDigest !== taskContextDigest(this.taskState()))
-						throw new Error("任务表已变化（手机可能改过），先用 tasks.update {read:true} 或 {read:{ids:[...]}} 读取最新清单再写");
+					const digest = taskContextDigest(this.taskState());
+					// A compaction removes what the model saw, so the baseline must still be valid too.
+					if (this.knownDigest !== digest || !this.baselineAfterCompaction(session, digest))
+						throw new Error("任务表已变化（可能被手机改过或刚压缩过），先用 tasks.update {read:true} 读取最新清单再写");
 				} else if (this.modelRevision !== this.revision)
 					throw new Error("清单已被用户修改，先用 tasks.update {read:true} 读取最新清单");
 				if (arg.fill) {
@@ -352,7 +354,10 @@ export class Checklist {
 					const workspace = process.env.PI_MOBILE_WORKSPACE ?? process.cwd();
 					const source = fs.readFileSync(path.join(workspace, "docs", "requirements.md"), "utf8");
 					this.modelRevision = this.revision;
-					if (this.taskContext) this.knownDigest = taskContextDigest(this.taskState());
+					if (this.taskContext) {
+						this.knownDigest = taskContextDigest(this.taskState());
+						this.recordBaseline(session, this.knownDigest, this.revision);
+					}
 					const message = this.importProject(session, source);
 					return { ok: true, message, counts: this.counts() };
 				}
@@ -727,11 +732,18 @@ export class Checklist {
 
 	/** Remember a baseline the model already received through a tool result (read or its own write). */
 	private recordBaseline(session: AgentSession, digest: string, revision: string): void {
-		const branch = session.sessionManager.getBranch();
-		const already = branch.some(entry => entry.type === "custom" && entry.customType === TASK_CONTEXT_STATE
-			&& (entry.data as TaskContextBaseline | undefined)?.digest === digest);
-		if (already) return;
+		if (this.baselineAfterCompaction(session, digest)) return;
 		session.appendCustomEntry(TASK_CONTEXT_STATE, { digest, revision, rows: rowDigests(this.project) } satisfies TaskContextBaseline);
+	}
+
+	/** True when a baseline for this digest was recorded after the newest compaction boundary. */
+	private baselineAfterCompaction(session: AgentSession, digest: string): boolean {
+		const branch = session.sessionManager.getBranch();
+		const compactionIndex = branch.findLastIndex(entry => entry.type === "compaction");
+		const baselineIndex = branch.findLastIndex(entry => entry.type === "custom" && entry.customType === TASK_CONTEXT_STATE
+			&& (entry.data as TaskContextBaseline | undefined)?.digest === digest);
+		if (baselineIndex < 0) return false;
+		return compactionIndex < 0 || baselineIndex > compactionIndex;
 	}
 
 	/** What the model needs to see right now as a hidden history block, or undefined when nothing changed. */
@@ -741,8 +753,9 @@ export class Checklist {
 		const digest = taskContextDigest(state);
 		const last = lastProjectedContext(session);
 		if (last?.digest === digest) return undefined;
-		// A tool result in this turn already told the model this exact version: no duplicate block.
-		if (this.knownDigest === digest) return undefined;
+		// A tool result in this turn already told the model this exact version: no duplicate block,
+		// unless a later compaction removed that record from the projected history.
+		if (this.knownDigest === digest && this.baselineAfterCompaction(session, digest)) return undefined;
 		const baseline = last ? lastBaseline(session, last.digest) : null;
 		const projection = projectTaskContext(state, { digest: last?.digest ?? "", baseline });
 		if (projection.kind === "none") return undefined;
@@ -757,11 +770,10 @@ export class Checklist {
 		const current = taskContextDigest(this.taskState());
 		// A block that no longer matches the board (changed in between) gives no usable baseline.
 		if (parsed.digest !== current) return;
-		const branch = session.sessionManager.getBranch();
-		const already = branch.some(entry => entry.type === "custom" && entry.customType === TASK_CONTEXT_STATE
-			&& (entry.data as TaskContextBaseline | undefined)?.digest === parsed.digest);
-		const baseline: TaskContextBaseline = { digest: parsed.digest, revision: parsed.revision, rows: rowDigests(this.project) };
-		if (!already) session.appendCustomEntry(TASK_CONTEXT_STATE, baseline);
+		if (!this.baselineAfterCompaction(session, parsed.digest)) {
+			const baseline: TaskContextBaseline = { digest: parsed.digest, revision: parsed.revision, rows: rowDigests(this.project) };
+			session.appendCustomEntry(TASK_CONTEXT_STATE, baseline);
+		}
 		this.knownDigest = current;
 	}
 
