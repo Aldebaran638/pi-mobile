@@ -189,6 +189,8 @@ node test/request-wiring-test.mts
 REQWIRING=$?
 node --experimental-strip-types test/prefix-cache-regression-test.mts
 PREFIXCACHE=$?
+node --experimental-strip-types test/prefix-runtime-state-test.mts
+PREFIXSTATE=$?
 node --experimental-strip-types test/task-context-test.mts
 TASKCONTEXT=$?
 node test/request-sources-e2e-test.mts
@@ -573,6 +575,7 @@ SUITE_STAGES=(
 	"req-wiring ${REQWIRING:-0}"
 	"queue-send ${QSEND:-0}"
 	"prefix-cache ${PREFIXCACHE:-0}"
+	"prefix-state ${PREFIXSTATE:-0}"
 	"task-context ${TASKCONTEXT:-0}"
 	"req-sources ${REQSRC:-0}"
 	"req-api-auth ${REQAPIAUTH:-0}"

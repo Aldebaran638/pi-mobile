@@ -5,8 +5,7 @@ import type { CollaborationControls } from "./pi.mts";
 import { type Static, Type } from "typebox";
 import { Value } from "typebox/value";
 import type { Checklist } from "../tasks/checklist.mts";
-import { CHAT_GUIDANCE, PLAN_MODE_RULE, TOOL_FEEDBACK } from "../prompts/prompt-defaults.mts";
-import { isToolFeedbackEnabled } from "./tool-feedback-store.mts";
+import { CHAT_GUIDANCE, PLAN_MODE_RULE } from "../prompts/prompt-defaults.mts";
 import { Id, type Requirements, validateTree } from "../tasks/task-edit.mts";
 
 export const chatGuidance = CHAT_GUIDANCE;
@@ -18,7 +17,6 @@ export function planPromptWith(prompts: { texts?: Record<string, string>; disabl
 		prompts.disabled?.includes(id) ? "" : (prompts.texts?.[id] ?? fallback);
 	return [
 		get("chat-guidance", CHAT_GUIDANCE),
-		...(isToolFeedbackEnabled() ? [get("tool-feedback", TOOL_FEEDBACK)] : []),
 		get("plan-mode-rule", PLAN_MODE_RULE),
 	].filter(Boolean).join("\n");
 }

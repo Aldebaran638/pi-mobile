@@ -1,5 +1,4 @@
-// tool_use 的 feedback.submit：开关关闭时不注册、调用失败；打开后出现并写入全局池；
-// 开关切换会重建 tool_use 描述（已打开的会话即时生效）；计划模式放行。
+// feedback.submit 的工具声明整场冻结；开关只影响尾部通知与运行时拦截，关闭时调用失败且不落库。
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -26,20 +25,20 @@ try {
 	let hooks: Parameters<typeof install>[0];
 	session.setInteractiveHooks = value => { hooks = value; install(value); };
 	await mobile.attach(session, new Handoff());
-	// ask 模式：feedback.submit 在白名单里，不该弹审批框。
 	mobile.setPermissionMode("ask");
 
-	// 默认关闭：tool_use 描述里没有 feedback.submit，硬调就是未知动作。
+	// 默认关闭：动作仍然声明在工具表里，但执行前直接拦截，不写任何反馈。
 	assert.equal(readToolFeedback().enabled, false);
-	assert.doesNotMatch(hooks!.tool.description, /feedback\.submit/, "关闭时描述里不列出这个动作");
-	assert.match(String(await hooks!.approve("tool_use", { action: "feedback.submit", input: { text: "x" } })), /Unknown tool_use action/);
-	await assert.rejects(async () => hooks!.tool.execute("call-1", { action: "feedback.submit", input: { text: "不该写入" } }), /Unknown tool_use action/);
+	assert.match(hooks!.tool.description, /feedback\.submit/, "关闭时也保持声明");
+	const description = hooks!.tool.description;
+	assert.match(String(await hooks!.approve("tool_use", { action: "feedback.submit", input: { text: "x" } })), /工具反馈当前已关闭.*不要重试/s);
+	await assert.rejects(async () => hooks!.tool.execute("call-1", { action: "feedback.submit", input: { text: "不该写入" } }), /工具反馈当前已关闭/);
 	assert.deepEqual(readToolFeedback().items, []);
 
-	// 打开开关并同步：同一个会话的 tool_use 描述立刻出现，调用写进全局池。
+	// 打开开关并同步：工具表不重建，调用写进全局池。
 	setToolFeedbackEnabled(true);
 	mobile.syncFeedbackAction();
-	assert.match(hooks!.tool.description, /feedback\.submit/);
+	assert.equal(hooks!.tool.description, description, "开关变化不改写工具声明");
 	assert.equal(await hooks!.approve("tool_use", { action: "feedback.submit", input: { text: "grep 缺上下文行数参数", tool: "grep", kind: "missing-param" } }), undefined, "ask 模式不弹审批框");
 	const result = await hooks!.tool.execute("call-2", { action: "feedback.submit", input: { text: "grep 缺上下文行数参数", tool: "grep", kind: "missing-param" } }) as { details: { ok: boolean; duplicate: boolean } };
 	assert.equal(result.details.ok, true);
@@ -51,21 +50,24 @@ try {
 	assert.equal(saved.items[0]?.cwd, root, "记下是哪个项目提的");
 	assert.equal(saved.items[0]?.status, "open");
 
-	// 计划模式放行：checkPlanTool 的只读白名单不比这个动作拦下来。
+	// 计划模式放行：checkPlanTool 的只读白名单不比这个动作拦下来；工具表也保持原样。
 	await mobile.togglePlanMode();
 	assert.equal(mobile.collaboration.active, true);
+	assert.equal(hooks!.tool.description, description);
 	assert.equal(await hooks!.approve("tool_use", { action: "feedback.submit", input: { text: "计划模式下也能提", tool: "read" } }), undefined);
 	// 但计划模式仍然拦别的写动作，说明放行只针对这个动作。
 	assert.match(String(await hooks!.approve("tool_use", { action: "skill.write", input: { scope: "project", name: "x", description: "d", body: "b" } })), /Plan mode blocks/);
 	await mobile.togglePlanMode();
 
-	// 关掉开关：同一个会话里描述立刻撤下，调用再次失败，已收到的反馈不删。
+	// 关掉开关：声明仍在，执行被拦截，已收到的反馈不删。
 	setToolFeedbackEnabled(false);
 	mobile.syncFeedbackAction();
-	assert.doesNotMatch(hooks!.tool.description, /feedback\.submit/);
-	await assert.rejects(async () => hooks!.tool.execute("call-3", { action: "feedback.submit", input: { text: "关了不能写" } }), /Unknown tool_use action/);
+	assert.equal(hooks!.tool.description, description, "关闭也不改写工具声明");
+	await assert.rejects(async () => hooks!.tool.execute("call-3", { action: "feedback.submit", input: { text: "关了不能写" } }), /工具反馈当前已关闭/);
+	assert.match(String(await hooks!.approve("tool_use", { action: "feedback.submit", input: { text: "关了不能写" } })), /工具反馈当前已关闭/);
 	assert.equal(readToolFeedback().items.length, 1, "关掉开关不删已有反馈");
-	console.log("PASS tool-feedback action");
+	console.log("PASS tool-feedback action frozen with runtime interception");
 } finally {
+	setToolFeedbackEnabled(false);
 	fs.rmSync(root, { recursive: true, force: true });
 }

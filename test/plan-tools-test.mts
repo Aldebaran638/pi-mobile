@@ -87,16 +87,24 @@ try {
 	assert.match(getPrompt() ?? "", /大白话/, "revoking puts the default back");
 	assert.match(getPrompt() ?? "", /逐项验收/, "the re-enabled setting is injected again");
 	const before = session.getActiveToolNames();
+	const normalPrompt = getPrompt() ?? "";
 	await mobile.togglePlanMode();
-	assert.match(getPrompt() ?? "", /大白话.*下一步.*tasks.draft/s);
+	assert.equal(getPrompt() ?? "", normalPrompt, "计划模式不改写系统提示词（前缀冻结）");
+	assert.deepEqual(session.getActiveToolNames(), before, "计划模式不改写工具表（前缀冻结）");
+	const planNotice = hooks.takeNotice() as { content?: string } | undefined;
+	assert.match(planNotice?.content ?? "", /<plan_state active="true">/);
+	assert.match(planNotice?.content ?? "", /tasks\.draft/, "计划模式约束改走尾部状态通知");
 	assert.ok(session.getActiveToolNames().includes("tool_use"));
-	for (const name of ["read", "grep", "find", "ls", "bash"]) {
+	for (const name of ["read", "bash"]) {
 		assert.ok(session.getActiveToolNames().includes(name), name);
 		assert.equal(await approve(name, {}), undefined);
 	}
+	for (const name of ["grep", "find", "ls"]) assert.equal(await approve(name, {}), undefined);
 	for (const name of ["edit", "write"]) {
-		assert.ok(!session.getActiveToolNames().includes(name));
-		assert.match(await approve(name, {}) ?? "", /blocks/);
+		assert.ok(session.getActiveToolNames().includes(name), `${name} 保持声明`);
+		const blocked = await approve(name, {}) ?? "";
+		assert.match(blocked, /blocks/);
+		assert.match(blocked, /计划模式.*不要重试/s);
 	}
 	for (const action of ["question.ask", "tasks.draft", "tasks.update"]) {
 		assert.equal(await approve("tool_use", { action, input: { read: true } }), undefined);

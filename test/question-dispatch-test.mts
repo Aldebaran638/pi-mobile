@@ -130,13 +130,14 @@ try {
 	assert.match(invalid.text, /Invalid arguments for question\.ask/);
 	mobile.setPermissionMode("strict");
 
-	// 6: plan mode restricts the tool set, and the restriction is visible at dispatch.
+	// 6: plan mode keeps the frozen tool table and blocks file writes at runtime.
 	assert.ok(session.getActiveToolNames().includes("edit"));
 	await mobile.togglePlanMode();
 	assert.equal(mobile.collaboration.active, true);
-	assert.equal(session.getActiveToolNames().includes("edit"), false);
+	assert.equal(session.getActiveToolNames().includes("edit"), true);
 	const planEdit = await run("shape:plan-edit");
-	assert.match(planEdit.text, /Tool edit not found/);
+	assert.match(planEdit.text, /Plan mode blocks edit|计划模式/);
+	assert.equal(fs.existsSync(path.join(root, "note.txt")), false, "the blocked edit wrote nothing");
 	// A restricted tool set must not take question.ask with it.
 	const planAction = await run("shape:plan-action");
 	assert.doesNotMatch(planAction.text, /not found/);

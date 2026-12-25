@@ -11,8 +11,7 @@ import { Control, RunKey, TaskRun } from "./task-run.mts";
 import { Book, verdict } from "./task-book.mts";
 import { backupTasks, reconcile, recordChanges, type History, type Review } from "./task-history.mts";
 import { chatGuidance, savedPlan } from "../agent/plan-draft.mts";
-import { TASK_ASK_GOAL, TASK_BLOCKERS, TASK_MODE_OFF, TASK_MODE_ON_IDLE, TASK_MODE_ON_RUNNING, TASK_STEPS, TASK_VERIFY, TOOL_FEEDBACK } from "../prompts/prompt-defaults.mts";
-import { isToolFeedbackEnabled } from "../agent/tool-feedback-store.mts";
+import { TASK_ASK_GOAL, TASK_BLOCKERS, TASK_MODE_OFF, TASK_MODE_ON_IDLE, TASK_MODE_ON_RUNNING, TASK_STEPS, TASK_VERIFY } from "../prompts/prompt-defaults.mts";
 import { mergeTasks } from "./task-merge.mts";
 import {
 	projectTaskContext,
@@ -696,8 +695,6 @@ export class Checklist {
 			prompts.disabled?.includes(id) ? "" : (prompts.texts?.[id] ?? fallback);
 		const rules = [
 			get("chat-guidance", chatGuidance),
-			// 工具反馈开关关闭时整条提醒都不注入（工具本身也不注册）。
-			...(isToolFeedbackEnabled() ? [get("tool-feedback", TOOL_FEEDBACK)] : []),
 			get("task-ask-goal", TASK_ASK_GOAL),
 			get("task-verify", TASK_VERIFY),
 			get("task-steps", TASK_STEPS),

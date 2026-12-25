@@ -28,7 +28,7 @@ import {
 	toolPermissionFingerprint,
 } from "./pi.mts";
 import { MobileUIContext, type UiSend } from "./ui-bridge.mts";
-import { planPromptWith, taskDraftAction } from "./plan-draft.mts";
+import { taskDraftAction } from "./plan-draft.mts";
 import { promptText, promptTexts } from "../prompts/prompt-runtime.mts";
 import { createTrace, type Trace } from "../sessions/session-events.mts";
 import { wireTrace } from "./trace-wiring.mts";
@@ -38,6 +38,7 @@ import { skillRoots, writeSkill } from "../skills/skill-store.mts";
 import { writeChatApp, writeTaskApp } from "../tasks/task-app.mts";
 import { isToolFeedbackEnabled, submitToolFeedback, TOOL_FEEDBACK_KINDS } from "./tool-feedback-store.mts";
 import type { Handoff } from "../sessions/handoff.mts";
+import { feedbackNotice, lastNoticeState, planNotice, type RuntimeNotice } from "./runtime-notice.mts";
 
 const NOTIFICATION = "terminal-command-finished";
 const PERMISSION_ENTRY = "mobile-permission-request";
@@ -45,6 +46,7 @@ const QUESTION_NOTIFICATION = "user-question-answered";
 const PERMISSION_MODE_ENTRY = "tool-permission-mode";
 const PERMISSION_MODES = ["strict", "ask", "allow"] as const;
 const PENDING_EXECUTION_ENTRY = "mobile-pending-execution";
+const frozenToolSetters = new WeakMap<object, (names: string[]) => void>();
 interface PendingExecution {
 	id: string;
 	execution: { model?: string; thinkingLevel?: ThinkingLevel };
@@ -179,6 +181,7 @@ export function feedbackSubmitAction(session: Pick<AgentSession, "sessionManager
 		parameters: FEEDBACK_SUBMIT,
 		execute: (input) => {
 			const params = input as Static<typeof FEEDBACK_SUBMIT>;
+			if (!isToolFeedbackEnabled()) throw new Error("工具反馈当前已关闭，无需提交，请继续原任务，不要重试。");
 			const file = session.sessionManager.getSessionFile();
 			return submitToolFeedback({
 				text: params.text,
@@ -314,6 +317,9 @@ export class MobileCollaboration {
 	// 工具反馈开关变化时要重建 tool_use：留着当前会话的钩子与动作表。
 	private hooks?: Parameters<AgentSession["setInteractiveHooks"]>[0];
 	private actions?: Map<string, ToolUseAction>;
+	private baselineTools: string[] = [];
+	private setToolsRaw?: (names: string[]) => void;
+	private projectRoot = "";
 	private mode: PermissionMode = "ask";
 	/** True once the mode came from the session file (native persistence), not the default. */
 	private modeFromSession = false;
@@ -359,6 +365,7 @@ export class MobileCollaboration {
 		this.session = session;
 		const workspace = session.sessionManager.getCwd();
 		const projectRoot = getPermissionProjectRoot(workspace);
+		this.projectRoot = projectRoot;
 		// Session file is the source of truth for the permission mode (pi persists it natively).
 		const record = session.sessionManager
 			.getEntries()
@@ -490,8 +497,9 @@ export class MobileCollaboration {
 			actions.set("mobile.validate", handoff.infoAction("validate"));
 			actions.set("mobile.restart", handoff.action(session));
 		}
-		// 工具反馈默认关闭：只有用户在手机上打开开关才注册这个动作（开关变化由 syncFeedbackAction 重建）。
-		if (isToolFeedbackEnabled()) actions.set("feedback.submit", feedbackSubmitAction(session));
+		// Keep feedback.submit declared for the whole session; the switch reaches the model as a tail notice
+		// and is enforced at execution time so the tool table never changes mid-session.
+		actions.set("feedback.submit", feedbackSubmitAction(session));
 		const hooks = {
 			// The intro line comes from the prompt layers; an edit applies when the session is next opened.
 			tool: createToolUse(actions, promptText("tool-use-intro", promptTexts(projectRoot)) || undefined),
@@ -506,26 +514,48 @@ export class MobileCollaboration {
 			},
 			takeNotice: () => this.composeNotice(session),
 			// Resolved per request: an edit in the prompt manager applies to the next turn, no restart.
-			getPrompt: () => {
-				const texts = promptTexts(projectRoot);
-				return this.collaboration.active ? planPromptWith(texts) : this.checklist.prompt(texts);
-			},
+			// Plan mode never rewrites this prefix; it adds a tail notice and blocks writes at runtime.
+			getPrompt: () => this.checklist.prompt(promptTexts(projectRoot)),
 		};
 		this.hooks = hooks;
 		this.actions = actions;
 		session.setInteractiveHooks(hooks);
+		// Capture the full declared tool table after the hook's tool_use is registered and before plan mode restricts it.
+		const savedPlanRecord = session.sessionManager.getBranch()
+			.findLast(entry => entry.type === "custom" && entry.customType === "collaboration-plan-state");
+		const savedPlan = savedPlanRecord?.type === "custom"
+			? savedPlanRecord.data as { active?: boolean; normalTools?: unknown } | undefined : undefined;
+		const savedTools = Array.isArray(savedPlan?.normalTools)
+			? savedPlan.normalTools.filter((name): name is string => typeof name === "string") : [];
+		const baseline = savedTools.length ? [...savedTools] : [...session.getActiveToolNames()];
+		if (savedPlan?.active) {
+			for (const name of ["edit", "write"]) {
+				if (session.isBuiltInTool(name) && !baseline.includes(name)) baseline.push(name);
+			}
+		}
+		this.baselineTools = baseline;
+		let raw = frozenToolSetters.get(session);
+		if (!raw) {
+			const original = session.setActiveToolsByName.bind(session);
+			raw = original;
+			frozenToolSetters.set(session, original);
+			const frozen = [...baseline];
+			const allowed = new Set(frozen);
+			// Plan mode used to narrow and restore the tool table; keep the declared tools frozen by
+			// ignoring subset loadouts (the restriction is enforced at approve time instead).
+			session.setActiveToolsByName = (names: string[]) => {
+				if (names.length < frozen.length && names.every(name => allowed.has(name))) return;
+				original(names);
+			};
+		}
+		this.setToolsRaw = raw;
 		await this.collaboration.attach(session);
+		// Keep the declared tools identical in and out of plan mode; restrictions are enforced at approve time.
+		this.keepBaselineTools(session);
 		// Trace every boundary the session actually emits; the module documents the two it cannot observe yet.
 		wireTrace(session, this.trace, "session");
 		// The adapter's send attempts go into the same trace, so a turn's send, return and execution read in order.
 		wireRequestInspection(session, this.trace);
-		// Plan mode narrows the tool set through the transcript, so a restart replays the removal even
-		// after the user left plan mode. Restore the loaded tools whenever no plan is active.
-		if (!this.collaboration.active) {
-			const loaded = new Set(session.getActiveToolNames());
-			for (const name of ["edit", "write"]) if (session.isBuiltInTool(name)) loaded.add(name);
-			session.setActiveToolsByName([...loaded]);
-		}
 		// A request left open by the previous process must never be treated as granted.
 		const expired = unresolvedPermissions(session.sessionManager.getBranch());
 		// Keep the request time next to the expiry time so the record shows what was voided and when.
@@ -575,15 +605,9 @@ export class MobileCollaboration {
 		this.refresh();
 	}
 
-	/** 工具反馈开关变化：重建 tool_use 描述并刷新工具表，已打开的会话即时生效。 */
+	/** The feedback tool stays declared; the new switch state reaches the model through the next tail notice. */
 	syncFeedbackAction(): void {
-		const session = this.session;
-		if (!session || !this.hooks || !this.actions) return;
-		if (isToolFeedbackEnabled()) this.actions.set("feedback.submit", feedbackSubmitAction(session));
-		else this.actions.delete("feedback.submit");
-		const projectRoot = getPermissionProjectRoot(session.sessionManager.getCwd());
-		this.hooks.tool = createToolUse(this.actions, promptText("tool-use-intro", promptTexts(projectRoot)) || undefined);
-		session.setInteractiveHooks(this.hooks);
+		this.refresh();
 	}
 
 	/** Forward session events: user input marks the plan stale; settle re-evaluates; notices mark delivered.
@@ -816,6 +840,7 @@ export class MobileCollaboration {
 		const session = this.session;
 		const before = session ? `${session.model?.provider}/${session.model?.id}@${session.thinkingLevel}` : "";
 		await this.collaboration.command("");
+		if (session) this.keepBaselineTools(session);
 		this.pushPlanState();
 		// Each mode carries its own model, so the phone's icon and menu follow the switch before the next turn.
 		const after = session ? `${session.model?.provider}/${session.model?.id}@${session.thinkingLevel}` : "";
@@ -912,6 +937,7 @@ export class MobileCollaboration {
 					this.savePendingExecution(session, "压缩结果未知");
 				}
 			});
+			this.keepBaselineTools(session);
 			// 批准(含仅批准)已退出计划模式: 立刻推状态, 不等第一条模型回复。
 			this.pushPlanState();
 			if (decision === "仅批准") {
@@ -1093,19 +1119,47 @@ export class MobileCollaboration {
 		});
 	}
 
-	/** One notice per request: pending terminal/question results plus the task-state block when it changed. */
+	/** One notice per request: terminal/question results, changed task state, plan mode and feedback switch. */
 	private composeNotice(session: AgentSession) {
 		const base = this.takeNotice(session);
 		// Plan mode never showed the task board; keep that scope and only restore it after plan mode ends.
-		const context = this.collaboration.active ? undefined : this.checklist.taskContextNotice(session);
-		if (!context) return base;
-		if (!base) return context;
+		const taskContext = this.collaboration.active ? undefined : this.checklist.taskContextNotice(session);
+		const projected = session.sessionManager.buildSessionProjection().messages as { role?: string; content?: unknown }[];
+		const texts = promptTexts(this.projectRoot || session.sessionManager.getCwd());
+		const baseRules = this.checklist.prompt(texts);
+		const plan = planNotice(
+			this.collaboration.active,
+			lastNoticeState(projected, "plan_state", "active"),
+			promptText("plan-mode-rule", texts),
+			baseRules,
+		);
+		const feedback = feedbackNotice(
+			isToolFeedbackEnabled(),
+			lastNoticeState(projected, "tool_feedback", "enabled"),
+			promptText("tool-feedback", texts),
+		);
+		const extra: RuntimeNotice[] = [taskContext, plan, feedback].filter((item): item is RuntimeNotice => !!item);
+		if (!base && extra.length === 0) return undefined;
+		const content = [base?.content, ...extra.map(item => item.content)].filter(Boolean).join("\n\n");
 		return {
-			customType: base.customType,
-			content: [base.content, context.content].filter(Boolean).join("\n\n"),
-			display: base.display,
-			details: base.details,
+			customType: base?.customType ?? extra[0]!.customType,
+			content,
+			display: base?.display ?? false,
+			details: base?.details,
 		};
+	}
+
+	/** Put the declared tool table back to its session baseline in the same order. */
+	private keepBaselineTools(session: AgentSession): void {
+		if (this.baselineTools.length === 0) return;
+		const current = session.getActiveToolNames();
+		if (current.length === this.baselineTools.length && current.every((name, index) => name === this.baselineTools[index])) return;
+		const raw = this.setToolsRaw;
+		if (raw) {
+			// Clear first so _applyToolLoadout keeps our baseline order instead of appending after current tools.
+			raw([]);
+			raw(this.baselineTools);
+		} else session.setActiveToolsByName(this.baselineTools);
 	}
 
 	private takeNotice(session: AgentSession) {
@@ -1166,6 +1220,8 @@ export class MobileCollaboration {
 			})) {
 			return "Do not stop the Mobile host. Only use mobile.restart with the user's approval.";
 		}
+		if (tool === "feedback.submit" && !isToolFeedbackEnabled())
+			return "工具反馈当前已关闭，无需提交，请继续原任务，不要重试。";
 		const sessionRules = this.sessionRules.get(session.sessionId) ?? [];
 		if (tool === "plan.submit") return "请改用 tasks.draft 保存任务表草稿";
 		// Mobile permits built-in bash under ordinary permissions. Only the isolated draft
@@ -1175,7 +1231,8 @@ export class MobileCollaboration {
 				(tool === "tasks.update" && input.read === true && Object.keys(input).length === 1)));
 		if (!mobilePlanTool) {
 			const planBlock = this.collaboration.checkPlanTool(session, outerTool, tool, input);
-			if (planBlock) return planBlock;
+			if (planBlock)
+				return `${planBlock} 当前处于计划模式：禁止修改文件或直接执行；请使用 tasks.draft 保存草稿并等待批准，不要重试被禁用的工具。`;
 		}
 		const rules = [...this.permissionStore.load(projectRoot), ...sessionRules];
 		const sessionId = session.sessionId;
