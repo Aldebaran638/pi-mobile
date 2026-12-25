@@ -43,6 +43,12 @@ try {
 		httpProxy: `http://127.0.0.1:${(proxy.address() as net.AddressInfo).port}`,
 		httpIdleTimeoutMs: 30000,
 	}));
+	fs.writeFileSync(path.join(scratch, "models.json"), JSON.stringify({
+		providers: {
+			intranet: { baseUrl: "http://10.252.221.218:18006/v1", models: [] },
+			public: { baseUrl: "https://api.example.com/v1", models: [] },
+		},
+	}));
 	configureModelNetwork();
 	// Reserved public address is handled exclusively by our local fake proxy.
 	const external = await fetch("http://203.0.113.1/model", { signal: AbortSignal.timeout(5000) });
@@ -52,7 +58,9 @@ try {
 	assert.equal(await local.text(), "model endpoint");
 	assert.equal(tunnels, 1, "the numeric loopback request must not go through the proxy");
 	assert.match(process.env.no_proxy ?? "", /\bexisting\.example\b/);
-	console.log("PASS: external request tunneled, numeric loopback direct, configured exclusions preserved");
+	assert.match(process.env.no_proxy ?? "", /(?:^|,)10\.252\.221\.218(?:,|$)/, "private model host must bypass the proxy");
+	assert.doesNotMatch(process.env.no_proxy ?? "", /api\.example\.com/, "public model host must keep the proxy");
+	console.log("PASS: external request tunneled, private model host and numeric loopback direct, configured exclusions preserved");
 } finally {
 	for (const key of Object.keys(process.env)) if (!(key in originalEnv)) delete process.env[key];
 	Object.assign(process.env, originalEnv);
