@@ -86,7 +86,7 @@ function Row({kind,item,sessionFile,action}:{kind:Kind;item:QueueItem;sessionFil
     <div className="q-row">
       <button type="button" className="q-item-head" aria-expanded={open} onClick={()=>setOpen(!open)}>
         <span className={`q-mark ${kind==="steering"?"s":"f"}`}><Icon slot={kind==="steering"?"steer":"queue"} size={13}/></span>
-        <span className="q-text">{line}</span>
+        <span className="q-text">{open&&!editing?(item.text||line):line}</span>
         {images.length>0&&<span className="q-att"><Icon slot="ui.image" size={13}/><i>{images.length}</i></span>}
         {docs.length>0&&<span className="q-att"><Icon slot="ui.doc" size={13}/><i>{docs.length}</i></span>}
         <Icon slot="ui.arrowDown" size={14} className="q-caret"/>
@@ -128,10 +128,7 @@ function Row({kind,item,sessionFile,action}:{kind:Kind;item:QueueItem;sessionFil
           onChange={event=>{void add(event.target.files);event.target.value="";}}/>
         <input ref={filePicker} type="file" hidden multiple aria-label="添加排队消息文件"
           onChange={event=>{void add(event.target.files);event.target.value="";}}/>
-      </div>:<>
-        <p className="q-full">{item.text||line}</p>
-        {item.files.length>0&&<div className="q-files">{item.files.map((file,index)=><Attachment key={`${file.name}-${index}`} file={file} sessionFile={sessionFile}/>)}</div>}
-      </>}
+      </div>:item.files.length>0&&<div className="q-files">{item.files.map((file,index)=><Attachment key={`${file.name}-${index}`} file={file} sessionFile={sessionFile}/>)}</div>}
     </div></div>
     <ConfirmSheet open={confirm} title="删除排队消息" summary={[{label:"消息",value:line}]} confirmLabel="删除"
       onClose={()=>setConfirm(false)} onConfirm={()=>{setConfirm(false);send({type:"queue-delete",sessionFile,id:item.id});}}/>

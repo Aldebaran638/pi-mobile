@@ -60,7 +60,8 @@ describe("排队面板", () => {
     expect(container.querySelectorAll(".q-att")).toHaveLength(2);
     fireEvent.click(container.querySelector(".q-item-head")!);
     expect(slot.classList.contains("open")).toBe(true);
-    expect(container.querySelector(".q-full")?.textContent).toBe(long);
+    expect(container.querySelector(".q-text")?.textContent).toBe(long);
+    expect(container.querySelector(".q-full")).toBeNull();
     expect(container.querySelector(".q-thumb img")?.getAttribute("src")).toBe("/api/file?path=uploads%2F%E6%88%AA%E5%9B%BE.png");
     expect(container.querySelector(".q-file")?.textContent).toContain("日志.log");
     expect(container.querySelector(".q-file")?.textContent).toContain("1.5 KB");

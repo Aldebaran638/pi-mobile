@@ -182,12 +182,16 @@
 .q-mark.s { color: var(--yellow); background: var(--yellow-soft); }
 .q-mark.f { color: var(--accent); background: var(--accent-soft); }
 .q-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; }
+.q-slot.open .q-row { align-items: flex-start; }
+.q-slot.open .q-actions { padding-top: var(--sp-1); }
+.q-slot.open .q-text { overflow: visible; text-overflow: clip; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.q-slot.editing .q-text { display: none; }
 .q-att { flex: none; display: inline-flex; align-items: center; gap: 1px; color: var(--muted); font-size: .68rem; }
 .q-slot.open .q-caret { transform: rotate(180deg); }
 .q-item-body { display: grid; grid-template-rows: 0fr; overflow: hidden; transition: grid-template-rows var(--dur-enter) var(--ease-std), opacity var(--dur-enter) var(--ease-std); opacity: 0; }
 .q-slot.open .q-item-body { grid-template-rows: 1fr; opacity: 1; }
 .q-item-inner { min-height: 0; display: grid; gap: var(--sp-1); padding: 0 0 var(--sp-2); }
-.q-full { margin: 0; color: var(--text); font-size: .82rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.q-item-inner:empty { padding: 0; }
 .q-files { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .q-thumb { padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: none; overflow: hidden; }
 .q-thumb img { display: block; width: 56px; height: 56px; object-fit: cover; }
