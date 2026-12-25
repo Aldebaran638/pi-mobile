@@ -67,6 +67,7 @@ export class MessageQueue {
 
 	private readonly delivered = new Set<string>();
 	private readonly sending = new Map<string, () => void>();
+	private syncing = false;
 
 	status(id: string): Delivery {
 		if (this.delivered.has(id)) return "saved";
@@ -134,7 +135,7 @@ export class MessageQueue {
 		return this.pending.steering.length + this.pending.followUp.length;
 	}
 	get busy() {
-		return !!this.activation;
+		return !!this.activation || this.syncing;
 	}
 	get ids() {
 		return lanes.flatMap((kind) => this.pending[kind].map((item) => `${kind}:${item.id}`));
@@ -207,6 +208,7 @@ export class MessageQueue {
 				const item = this.restoring ?? (source && !source.claimed ? {
 					id: source.id, text: source.text, input: source.input, files: source.files, images: source.images, expanded,
 				} : { id: randomUUID(), text: expanded, input: expanded, files: [], images: [], expanded });
+				if (this.restoring) this.restoring.expanded = expanded;
 				if (source && !this.restoring) source.claimed = true;
 				live.push(item);
 				if (this.restoring) continue;
@@ -260,11 +262,16 @@ export class MessageQueue {
 		if (this.session.pendingMessageCount) this.session.clearQueue();
 	}
 
-	private assertIdleForQueueAction(action: string) {
+	private assertQueueMutable() {
+		if (this.busy) throw new Error("队列正在处理，稍后再试");
+		if (this.failed) throw new Error("排队消息保存失败，请检查磁盘空间与权限");
+	}
+
+	private assertIdleForQueueAction() {
 		if (this.busy) throw new Error("队列正在处理，稍后再试");
 		if (this.failed) throw new Error("排队消息保存失败，请检查磁盘空间与权限");
 		if (!this.session.isIdle || this.session.isStreaming || this.session.isCompacting || this.session.pendingMessageCount)
-			throw new Error(`AI 正在运行，等这一轮结束再${action}排队消息`);
+			throw new Error("AI 正在运行，等这一轮结束再发队列消息");
 	}
 
 	private find(id: string): { kind: Zone; item: Pending } | undefined {
@@ -275,38 +282,96 @@ export class MessageQueue {
 		return undefined;
 	}
 
-	/** Edit one queued message. Allowed only while it is not armed in the running turn. */
-	editPending(id: string, text: string): void {
-		this.assertIdleForQueueAction("编辑");
+	/**
+	 * While a turn is running, Pi keeps a second copy of the queue in memory. Rebuild it from the
+	 * durable pending list after an edit/delete so the next turn uses the changed text, not the
+	 * stale copy. The outer caller has already updated and saved `pending`.
+	 */
+	private async syncLiveQueues(): Promise<void> {
+		this.syncing = true;
+		try {
+			this.session.clearQueue();
+			for (const kind of lanes) {
+				for (const item of [...this.pending[kind]]) {
+					this.restoring = item;
+					try {
+						const result =
+							kind === "steering"
+								? await this.session.steer(item.input, item.images.length ? item.images : undefined)
+								: await this.session.followUp(item.input, item.images.length ? item.images : undefined);
+						if (result !== "queued") throw new Error("扩展接管了队列消息，请稍后再试");
+					} finally {
+						this.restoring = undefined;
+					}
+				}
+			}
+		} finally {
+			this.syncing = false;
+		}
+	}
+
+	/** Rebuild Pi's in-memory queue after a failed edit so the previous text stays deliverable. */
+	private async restoreLiveAfterFailure(live: boolean, rollback: () => void): Promise<void> {
+		rollback();
+		if (!live) return;
+		try {
+			await this.syncLiveQueues();
+		} catch {
+			// The durable pending list still has the rollback state; leave recovery to activation.
+			this.held = true;
+			if (this.session.pendingMessageCount) this.session.clearQueue();
+		}
+	}
+
+	/** Edit one queued message; safe while the AI is generating because the live queue is rebuilt. */
+	async editPending(id: string, text: string): Promise<void> {
+		this.assertQueueMutable();
 		const next = text.trim();
 		if (!next) throw new Error("排队消息不能为空");
 		const found = this.find(id);
 		if (!found) throw new Error("排队消息已不存在");
+		const live = this.session.pendingMessageCount > 0;
+		const previous = { text: found.item.text, input: found.item.input, expanded: found.item.expanded };
 		found.item.text = next;
 		found.item.input = next;
 		found.item.expanded = next;
-		this.save();
-		this.update();
+		try {
+			if (live) await this.syncLiveQueues();
+		} catch (error) {
+			await this.restoreLiveAfterFailure(live, () => Object.assign(found.item, previous));
+			throw error;
+		} finally {
+			this.save();
+			this.update();
+		}
 	}
 
-	/** Remove one queued message without sending it. */
-	deletePending(id: string): void {
-		this.assertIdleForQueueAction("删除");
+	/** Remove one queued message without sending it; also works while the AI is generating. */
+	async deletePending(id: string): Promise<void> {
+		this.assertQueueMutable();
 		const found = this.find(id);
 		if (!found) throw new Error("排队消息已不存在");
+		const live = this.session.pendingMessageCount > 0;
 		const index = this.pending[found.kind].indexOf(found.item);
 		if (index >= 0) this.pending[found.kind].splice(index, 1);
 		if (!this.count) this.held = false;
-		this.save();
-		this.update();
+		try {
+			if (live) await this.syncLiveQueues();
+		} catch (error) {
+			await this.restoreLiveAfterFailure(live, () => {
+				if ((found.kind === "steering" || found.kind === "followUp") && index >= 0)
+					this.pending[found.kind].splice(index, 0, found.item);
+			});
+			throw error;
+		} finally {
+			this.save();
+			this.update();
+		}
 	}
 
 	/** Send the head of the queue as a normal user turn; only while the AI is not running. */
 	async sendHead(): Promise<boolean> {
-		if (this.busy) throw new Error("队列正在处理，稍后再发");
-		if (this.failed) throw new Error("排队消息保存失败，请检查磁盘空间与权限");
-		if (!this.session.isIdle || this.session.isStreaming || this.session.isCompacting || this.session.pendingMessageCount)
-			throw new Error("AI 正在运行，等这一轮结束再发队列消息");
+		this.assertIdleForQueueAction();
 		const kind: Lane | undefined = this.pending.steering.length ? "steering" : this.pending.followUp.length ? "followUp" : undefined;
 		if (!kind) return false;
 		const item = this.pending[kind][0]!;

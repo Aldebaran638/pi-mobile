@@ -18,20 +18,25 @@ const job = path.join(scratch, "job");
 for (const dir of [home, agent, job]) fs.mkdirSync(dir, { recursive: true });
 
 const calls = [];
-let release;
+let release, releaseSecond;
 const gate = new Promise((resolve) => { release = resolve; });
-const responder = http.createServer(async (req, res) => {
-  let body = "";
-  for await (const chunk of req) body += chunk;
-  const request = JSON.parse(body);
-  calls.push(request);
-  if (calls.length === 1) { await gate; if (!res.destroyed) res.end(); return; }
+const secondGate = new Promise((resolve) => { releaseSecond = resolve; });
+function reply(res, request) {
   res.writeHead(200, { "Content-Type": "text/event-stream" });
   res.write(`data: ${JSON.stringify({ id: "a", object: "chat.completion.chunk", created: 1, model: request.model,
     choices: [{ index: 0, delta: { role: "assistant", content: `handled ${calls.length}` }, finish_reason: null }] })}\n\n`);
   res.write(`data: ${JSON.stringify({ id: "a", object: "chat.completion.chunk", created: 1, model: request.model,
     choices: [{ index: 0, delta: {}, finish_reason: "stop" }] })}\n\n`);
   res.end("data: [DONE]\n\n");
+}
+const responder = http.createServer(async (req, res) => {
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  const request = JSON.parse(body);
+  calls.push(request);
+  if (calls.length === 1) { await gate; if (!res.destroyed) reply(res, request); return; }
+  if (calls.length === 3) { await secondGate; if (!res.destroyed) res.end(); return; }
+  reply(res, request);
 });
 responder.listen(0, "127.0.0.1");
 await once(responder, "listening");
@@ -103,60 +108,49 @@ try {
   const queued = submit("b", "queued one", "followUp");
   phone.send(queued);
   await receipt(queued);
-  const drop = submit("c", "queued to delete", "followUp");
+  const drop = submit("c", "queued to delete", "steer");
   phone.send(drop);
   await receipt(drop);
   for (let i = 0; i < 200; i++) {
     phone.send({ type: "hello" });
     const snapshot = await phone.take("hello");
-    if (snapshot.queue?.followUpItems?.length === 2) break;
+    if (snapshot.queue?.followUpItems?.length === 1 && snapshot.queue?.steeringItems?.length === 1) break;
     await sleep(50);
   }
 
-  // While the AI is running the request is refused and the queue keeps its item.
+  // While the AI is running, immediate send is refused but edit/delete are allowed.
   phone.send({ type: "queue-send", sessionFile: file });
   const busy = await phone.take("error", (frame) => String(frame.message).includes("AI 正在运行"));
   assert.match(busy.message, /AI 正在运行/);
   assert.equal(calls.length, 1);
-  phone.send({ type: "hello" });
-  assert.equal((await phone.take("hello")).queue.followUpItems.length, 2, "a refused send leaves the queue untouched");
-  phone.send({ type: "queue-edit", sessionFile: file, id: queued.messageId, text: "too early" });
-  assert.match((await phone.take("error", (frame) => String(frame.message).includes("AI 正在运行"))).message, /AI 正在运行/);
-
-  // Stop the running turn: the queue becomes held instead of auto-continuing.
-  phone.send({ type: "abort" });
-  release();
-  await phone.take("event", (frame) => frame.event.type === "agent_settled");
-  phone.send({ type: "hello" });
-  const held = await phone.take("hello");
-  assert.equal(held.queue.followUpItems.length, 2, "an aborted turn holds the queue");
-  assert.equal(calls.length, 1, "nothing was sent on its own");
-
-  // While idle, edit the head and delete the other item through the queue actions.
-  phone.send({ type: "queue-edit", sessionFile: file, id: queued.messageId, text: "queued edited" });
+  phone.send({ type: "queue-edit", sessionFile: file, id: queued.messageId, text: "edited while running" });
   for (let i = 0; i < 200; i++) {
     phone.send({ type: "hello" });
     const snapshot = await phone.take("hello");
-    if (snapshot.queue?.followUpItems?.some((item) => item.text === "queued edited")) break;
+    if (snapshot.queue?.followUpItems?.[0]?.text === "edited while running") break;
     await sleep(50);
   }
   phone.send({ type: "queue-delete", sessionFile: file, id: drop.messageId });
   for (let i = 0; i < 200; i++) {
     phone.send({ type: "hello" });
     const snapshot = await phone.take("hello");
-    if ((snapshot.queue?.followUpItems?.length ?? 0) === 1) break;
+    if ((snapshot.queue?.steeringItems?.length ?? 0) === 0) break;
     await sleep(50);
   }
   phone.send({ type: "hello" });
-  const edited = await phone.take("hello");
-  assert.equal(edited.queue.followUpItems.length, 1, "the deleted item is gone");
-  assert.equal(edited.queue.followUpItems[0].text, "queued edited", "the edited text is saved");
+  const during = await phone.take("hello");
+  assert.equal(during.queue.followUpItems.length, 1, "the edited follow-up stays");
+  assert.equal(during.queue.followUpItems[0].text, "edited while running", "editing works while streaming");
+  assert.equal(during.queue.steeringItems.length, 0, "deleting steering works while streaming");
+  assert.equal(calls.length, 1, "editing/deleting while running does not send early");
 
-  // Now that the AI is idle, the head goes out as an ordinary user turn.
-  phone.send({ type: "queue-send", sessionFile: file });
+  // Finish the running turn normally: Pi's in-memory queue must contain the edited text, not the old copy.
+  release();
   for (let i = 0; i < 400 && calls.length < 2; i++) await sleep(50);
-  assert.equal(calls.length, 2, "the queued message reached the model once");
-  assert.match(JSON.stringify(calls[1].messages), /queued edited/);
+  assert.equal(calls.length, 2, "the queued follow-up auto-continues once the turn finishes");
+  const delivered = JSON.stringify(calls[1].messages);
+  assert.match(delivered, /edited while running/, "the next model request sees the edited queue text");
+  assert.doesNotMatch(delivered, /queued to delete/, "deleted steering is not delivered");
   await phone.take("event", (frame) => frame.event.type === "agent_settled");
   for (let i = 0; i < 200; i++) {
     phone.send({ type: "hello" });
@@ -166,17 +160,55 @@ try {
   }
   phone.send({ type: "hello" });
   const after = await phone.take("hello");
-  assert.equal(after.queue.followUpItems.length, 0, "the sent item leaves the queue");
+  assert.equal(after.queue.followUpItems.length, 0, "the delivered item leaves the queue");
   const userTexts = after.history.filter((item) => item.kind === "user").map((item) => item.text);
-  assert.equal(userTexts.filter((text) => text === "queued edited").length, 1, "no duplicate delivery");
+  assert.equal(userTexts.filter((text) => text === "edited while running").length, 1, "no duplicate delivery");
+  assert.equal(userTexts.filter((text) => text === "queued to delete").length, 0);
+
+  // Aborted turn parks the queue; single send works only once idle.
+  const second = submit("d", "second running task");
+  phone.send(second);
+  await receipt(second);
+  for (let i = 0; i < 200 && calls.length < 3; i++) await sleep(50);
+  assert.equal(calls.length, 3, "second running task reached the model");
+  const parked = submit("e", "queued before abort", "followUp");
+  phone.send(parked);
+  await receipt(parked);
+  for (let i = 0; i < 200; i++) {
+    phone.send({ type: "hello" });
+    const snapshot = await phone.take("hello");
+    if (snapshot.queue?.followUpItems?.length === 1) break;
+    await sleep(50);
+  }
+  phone.send({ type: "queue-send", sessionFile: file });
+  assert.match((await phone.take("error", (frame) => String(frame.message).includes("AI 正在运行"))).message, /AI 正在运行/);
+  phone.send({ type: "abort" });
+  releaseSecond();
+  await phone.take("event", (frame) => frame.event.type === "agent_settled");
+  phone.send({ type: "hello" });
+  const held = await phone.take("hello");
+  assert.equal(held.queue.followUpItems.length, 1, "an aborted turn holds the queue");
+  assert.equal(calls.length, 3, "nothing was sent on its own");
+
+  phone.send({ type: "queue-send", sessionFile: file });
+  for (let i = 0; i < 400 && calls.length < 4; i++) await sleep(50);
+  assert.equal(calls.length, 4, "the held head is sent once idle");
+  assert.match(JSON.stringify(calls[3].messages), /queued before abort/);
+  await phone.take("event", (frame) => frame.event.type === "agent_settled");
+  for (let i = 0; i < 200; i++) {
+    phone.send({ type: "hello" });
+    const snapshot = await phone.take("hello");
+    if ((snapshot.queue?.followUpItems?.length ?? 0) === 0) break;
+    await sleep(50);
+  }
 
   // Nothing left: a second click is answered instead of silently doing nothing.
   phone.send({ type: "queue-send", sessionFile: file });
   const empty = await phone.take("error", (frame) => String(frame.message).includes("没有可发送的排队消息"));
   assert.match(empty.message, /没有可发送/);
-  assert.equal(calls.length, 2, "an empty queue sends nothing");
+  assert.equal(calls.length, 4, "an empty queue sends nothing");
 
-  console.log("PASS queue-send: refused while running, sends the held head once when idle");
+  console.log("PASS queue-send: edits/deletes work while streaming, send waits for idle, held head sends once");
 } finally {
   responder.close();
   if (server.child.exitCode === null && !server.child.signalCode) {

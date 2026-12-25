@@ -55,7 +55,7 @@ function Attachment({file,sessionFile}:{file:QueueAttachment;sessionFile:string}
   return <span className="q-file"><Icon slot={`file.${/\.(png|jpe?g|gif|webp|avif)$/i.test(file.name)?"image":"generic"}`} size={16}/><span>{file.name}</span>{size(file.size)&&<small>{size(file.size)}</small>}</span>;
 }
 
-function Row({kind,item,sessionFile,action,canEdit}:{kind:Kind;item:QueueItem;sessionFile:string;action?:ReactNode;canEdit:boolean}){
+function Row({kind,item,sessionFile,action}:{kind:Kind;item:QueueItem;sessionFile:string;action?:ReactNode}){
   const [open,setOpen]=useState(false);
   const [editing,setEditing]=useState(false);
   const [draft,setDraft]=useState(item.text);
@@ -77,10 +77,10 @@ function Row({kind,item,sessionFile,action,canEdit}:{kind:Kind;item:QueueItem;se
       </button>
       <div className="q-actions">
         {action}
-        <IconButton className="q-act" aria-label={`编辑排队消息 ${line}`} title={canEdit?"编辑这条排队消息":"AI 正在运行，等这一轮结束再编辑"}
-          disabled={!canEdit} onClick={startEdit}><Icon slot="ui.themeEdit" size={14}/></IconButton>
-        <IconButton className="q-act" aria-label={`删除排队消息 ${line}`} title={canEdit?"删除这条排队消息":"AI 正在运行，等这一轮结束再删除"}
-          disabled={!canEdit} onClick={()=>setConfirm(true)}><Icon slot="ui.themeDelete" size={14}/></IconButton>
+        <IconButton className="q-act" aria-label={`编辑排队消息 ${line}`} title="编辑这条排队消息"
+          onClick={startEdit}><Icon slot="ui.themeEdit" size={14}/></IconButton>
+        <IconButton className="q-act" aria-label={`删除排队消息 ${line}`} title="删除这条排队消息"
+          onClick={()=>setConfirm(true)}><Icon slot="ui.themeDelete" size={14}/></IconButton>
       </div>
     </div>
     <div className="q-item-body"><div className="q-item-inner">
@@ -144,7 +144,7 @@ export function QueueDock({queue,sessionFile,canSend}:{queue:Queue;sessionFile:s
     </button>
     <div id="queue-body" className="q-body" aria-hidden={!open}><div className="q-inner">
       {slots.map(({row,leaving})=><div key={row.item.id} className={`q-wrap${leaving?" leaving":""}`}>
-        <Row kind={row.kind} item={row.item} sessionFile={sessionFile} canEdit={canSend} action={row.item.id===headId&&!leaving?
+        <Row kind={row.kind} item={row.item} sessionFile={sessionFile} action={row.item.id===headId&&!leaving?
           <IconButton className="q-send" aria-label="发送队列首条"
             title={canSend?"立即发送这条排队消息":"AI 正在运行，等这一轮结束再发"}
             disabled={!canSend||sending===headId} onClick={sendHead}>

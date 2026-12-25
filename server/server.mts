@@ -1977,11 +1977,11 @@ wss.on("connection", (ws, req) => {
 					if (!owner || (vk && vk !== session.sessionFile)) throw new Error("请重新打开原会话");
 					if (handoff.owns(session)) throw new Error("正在切换后端，稍后再试");
 					if (msg.type === "queue-edit") {
-						owner.queue.editPending(String(msg.id ?? ""), String(msg.text ?? ""));
+						await owner.queue.editPending(String(msg.id ?? ""), String(msg.text ?? ""));
 						break;
 					}
 					if (msg.type === "queue-delete") {
-						owner.queue.deletePending(String(msg.id ?? ""));
+						await owner.queue.deletePending(String(msg.id ?? ""));
 						break;
 					}
 					if (!(await owner.queue.sendHead())) throw new Error("没有可发送的排队消息");

@@ -98,16 +98,24 @@ describe("排队面板", () => {
     expect(sendMock).toHaveBeenCalledWith({type:"queue-edit",sessionFile:"/a.jsonl",id:"f1",text:"改过的文字"});
   });
 
-  test("AI 运行中编辑与删除都禁用", () => {
-    const {container}=render(<QueueDock queue={queue({followUp:[item("f1","原始文字")]})} sessionFile="/a.jsonl" canSend={false}/>);
+  test("AI 运行中仍可编辑与删除，只有立即发送被禁用", async () => {
+    const {container,baseElement}=render(<QueueDock queue={queue({followUp:[item("f1","原始文字")]})} sessionFile="/a.jsonl" canSend={false}/>);
     fireEvent.click(container.querySelector(".q-head")!);
     const edit=container.querySelector('[aria-label="编辑排队消息 原始文字"]') as HTMLButtonElement;
     const remove=container.querySelector('[aria-label="删除排队消息 原始文字"]') as HTMLButtonElement;
-    expect(edit.disabled).toBe(true);
-    expect(remove.disabled).toBe(true);
+    expect(edit.disabled).toBe(false);
+    expect(remove.disabled).toBe(false);
+    expect((container.querySelector(".q-send") as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(edit);
-    expect(container.querySelector('textarea[aria-label="编辑排队消息"]')).toBeNull();
-    expect(sendMock).not.toHaveBeenCalled();
+    const area=container.querySelector('textarea[aria-label="编辑排队消息"]') as HTMLTextAreaElement;
+    expect(area.value).toBe("原始文字");
+    fireEvent.change(area,{target:{value:"运行中改文字"}});
+    fireEvent.click([...container.querySelectorAll("button")].find(button=>button.textContent==="保存")!);
+    expect(sendMock).toHaveBeenCalledWith({type:"queue-edit",sessionFile:"/a.jsonl",id:"f1",text:"运行中改文字"});
+    fireEvent.click(remove);
+    expect(await within(baseElement).findByText("删除排队消息")).not.toBeNull();
+    fireEvent.click(within(baseElement).getByRole("button",{name:"删除"}));
+    expect(sendMock).toHaveBeenCalledWith({type:"queue-delete",sessionFile:"/a.jsonl",id:"f1"});
   });
 
   test("删除排队消息需确认，确认后发送 queue-delete", async () => {
