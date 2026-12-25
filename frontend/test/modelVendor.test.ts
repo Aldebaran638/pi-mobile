@@ -57,10 +57,16 @@ describe("resolveModelVendor（图标跟着模型走）", () => {
   test("代理供应商下的别家模型用模型自己的图标", () => {
     expect(resolveModelVendor({provider:"qwen-token-plan-individual-cn",name:"DeepSeek V4.1 Flash 1017",id:"deepseek-v4.1-flash-1017"})).toBe("deepseek");
     expect(resolveModelVendor({provider:"qwen-token-plan-individual-cn",name:"GLM-5.3",id:"glm-5.3"})).toBe("glm");
-    expect(resolveModelVendor({provider:"intranet",name:"Muse-Glimmer 1.5 30B 内网",id:"Muse-Glimmer-1.5-30B"})).toBe("intranet");
+    expect(resolveModelVendor({provider:"intranet",name:"Muse-Glimmer 1.5 30B 内网",id:"Muse-Glimmer-1.5-30B"})).toBe("meta");
     expect(resolveModelVendor({provider:"local",name:"GPT-6.3 Astra (Cockpit)",id:"gpt-6.3-astra"})).toBe("openai");
     expect(resolveModelVendor({provider:"proxy",name:"claude-sonnet-4"})).toBe("anthropic");
     expect(resolveModelVendor({provider:"proxy",name:"gemini-2.5-pro"})).toBe("google");
+  });
+
+  test("内网 provider 分组显示内网图标，但内网 Muse 模型用 Muse 图标", () => {
+    expect(resolveVendor("intranet")).toBe("intranet");
+    expect(resolveVendor("qwen-lan")).toBe("intranet");
+    expect(DEFAULT_THEME.icons.models.meta).not.toBe(DEFAULT_THEME.icons.models.intranet);
   });
 
   test("OpenCode 分组里的模型按模型家族取图标；未知模型退回 OpenCode 自己", () => {

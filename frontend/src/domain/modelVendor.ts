@@ -26,8 +26,8 @@ export const vendorNames: Record<Vendor, string> = {
 
 // 顺序即优先级：先认自家名字，再认模型家族（gpt/o 系列、claude、gemini…）。
 const rules: {vendor: Vendor; pattern: RegExp}[] = [
-  // 内网自建服务排最前：模型名里的 Muse 会先命中 meta，必须让 intranet/内网 先认出来。
-  {vendor: "intranet", pattern: /\bintranet\b|qwen-lan|muse-glimmer|内网/},
+  // 内网 provider 只管供应商分组；具体模型仍按模型家族取图标，内网 Muse 用 Muse 图标。
+  {vendor: "intranet", pattern: /\bintranet\b|qwen-lan/},
   {vendor: "anthropic", pattern: /anthropic|claude/},
   {vendor: "openai", pattern: /openai|azure|github-copilot|copilot|cockpit|\bgpt-|\bgpt\b|\bo[1-4](-mini)?\b|codex/},
   {vendor: "google", pattern: /google|gemini|vertex|\bbard\b/},
