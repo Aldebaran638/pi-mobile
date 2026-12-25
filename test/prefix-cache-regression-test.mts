@@ -138,9 +138,21 @@ try {
 			"responses adapter: the old transcript stays as the request prefix");
 		const update = secondItems.find(item => JSON.stringify(item).includes("Updated system prompt section"));
 		assert.ok(update, "the changed section arrives as a later item, not inside the leading prompt");
+		// The cache key travels with the session: stable inside one session, different across sessions.
+		const firstKey = captured[0].body.prompt_cache_key;
+		const secondKey = captured[1].body.prompt_cache_key;
+		assert.ok(typeof firstKey === "string" && firstKey.length > 0, "responses requests carry a cache key");
+		assert.equal(secondKey, firstKey, "the cache key is stable across turns of one session");
 		const observations = diagnostics.list(scope);
 		const two = observations[1];
 		assert.equal(two?.diff?.previousIsPrefix, true, "old request remains a prefix when the update is appended");
+		assert.equal(two?.cacheKey, "present");
+		// Another session must not share the cache key: no cross-session prefix sharing.
+		const other = await fixture("openai-responses", { supportsMidConvoSystemMessages: true });
+		captured.length = 0;
+		await other.session.prompt("first", { expandPromptTemplates: false });
+		const otherKey = captured[0].body.prompt_cache_key;
+		assert.ok(typeof otherKey === "string" && otherKey !== firstKey, "each session gets its own cache key");
 		assert.ok((two?.diff?.inputIndex ?? -1) >= 0, "the first difference is a later input index");
 		assert.ok(two?.bytes.system !== undefined && two.bytes.input > 0);
 	}
@@ -154,6 +166,7 @@ try {
 		assert.equal(captured.length, 2);
 		const observations = diagnostics.list(scope);
 		assert.equal(observations[1]?.trigger, "reminder");
+		assert.ok(captured[0].body.prompt_cache_key !== undefined, "the same provider still carries its key");
 		assert.equal(diagnostics.counters(scope).observed, 2);
 	}
 
