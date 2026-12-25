@@ -113,7 +113,7 @@ export function taskDraftAction(session: AgentSession, checklist: Checklist, con
 	let readRevision: string | undefined;
 	let readDraft: string | null = null;
 	return {
-		description: "Plan mode only. {read:true} returns a compact board (id, state, short text) plus `previous` and your current draft. Use tasks.draft {read:{ids:[...]}} for selected full rows, including outcomes, acceptance, checks, evidence and recorded history. Save proposals with revision and previous from {read:true}. Use id only for existing goals. Give a new prerequisite a lowercase key and reference that key in another requirement's depends; existing prerequisites use task IDs. Never executes tasks.",
+		description: "Plan mode only. {read:true} returns a compact board (id, state, short text) plus top-level `revision` and `previous` and your current draft. Use tasks.draft {read:{ids:[...]}} for selected full rows, including outcomes, acceptance, checks, evidence and recorded history. Save proposals with the TOP-LEVEL `revision` and `previous` returned by {read:true}; never use `draft.revision` or `draft.previous` (those belong to the saved draft entry, not the current board). Use id only for existing goals. Give a new prerequisite a lowercase key and reference that key in another requirement's depends; existing prerequisites use task IDs. Never executes tasks.",
 		parameters: Type.Union([read, detail, save]),
 		execute(input) {
 			if (!controls.active) throw new Error("请先进入计划模式");
@@ -133,10 +133,15 @@ export function taskDraftAction(session: AgentSession, checklist: Checklist, con
 				return { ...checklist.summary(), previous, draft: last?.type === "custom" ? last.data : null };
 			}
 			if (mode.id !== readMode || readRevision !== board.revision || readDraft !== previous)
-				throw new Error("请用 tasks.draft {read:true} 重新读取当前任务表和草稿");
+				throw new Error("请用 tasks.draft {read:true} 重新读取当前任务表和草稿（保存用顶层 revision 与 previous）");
 			if (!Value.Check(save, input)) throw new Error("草稿格式错误");
 			for (const item of input.requirements) checkOutcome(item.outcome);
-			if (board.revision !== input.revision || previous !== input.previous) throw new Error("任务表或草稿已变更，请重新读取");
+			const staleRevision = board.revision !== input.revision;
+			const stalePrevious = previous !== input.previous;
+			if (staleRevision || stalePrevious) {
+				const fields = [staleRevision ? "revision" : "", stalePrevious ? "previous" : ""].filter(Boolean).join("、");
+				throw new Error(`${fields} 已变更，请重新读取：保存必须用 tasks.draft {read:true} 返回的顶层 revision 与 previous（不要用 draft.revision / draft.previous）`);
+			}
 			const ids = new Set<string>();
 			for (const goal of input.requirements) {
 				if (!goal.id) continue;

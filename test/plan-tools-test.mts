@@ -136,6 +136,8 @@ try {
 		history: mobile.checklist.phoneSnapshot().history.filter(entry => entry.id === "T02"),
 	});
 	assert.ok(hooks.tool.description.includes("tasks.draft {read:{ids:[...]}}"));
+	assert.match(hooks.tool.description, /TOP-LEVEL `revision` and `previous`/);
+	assert.match(hooks.tool.description, /never use `draft\.revision` or `draft\.previous`/);
 	for (const invalid of [{ read: { ids: [] } }, { read: { ids: ["bad"] } }, { read: { ids: ["T01"], full: true } }, { ...lookup.input, ...input }]) {
 		await assert.rejects(async () => hooks.tool.execute("invalid", { action: lookup.action, input: invalid }), /Invalid arguments for tasks.draft/);
 	}
@@ -143,6 +145,14 @@ try {
 	assert.equal(manager.getLeafId(), leaf);
 	assert.equal(mobile.checklist.phoneSnapshot().plan, undefined);
 	const saved = await draft.execute(input) as { previous: string };
+	const reread = await draft.execute({ read: true }) as { revision: string; previous: string | null; draft: { revision: string; previous: string | null } };
+	assert.equal(reread.previous, saved.previous);
+	assert.equal(reread.draft.revision, original.revision);
+	assert.equal(reread.draft.previous, null);
+	await assert.rejects(
+		async () => draft.execute({ revision: reread.draft.revision, previous: reread.draft.previous, requirements: input.requirements }),
+		/previous 已变更，请重新读取.*顶层 revision 与 previous.*不要用 draft\.revision \/ draft\.previous/,
+	);
 	const review = mobile.reviewPlan();
 	const frame = frames.at(-1)!;
 	assert.equal(frame.title, "执行计划");
