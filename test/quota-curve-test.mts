@@ -18,7 +18,7 @@ const history: Array<Record<string, unknown>> = [
 	{at: T0 - 40 * 24 * 3_600_000, channel: "opencode-go", resource: "fiveHour", usedMicroCents: 10_000_000, weightedTokens: 0},
 ];
 for (let i = 0; i < 300; i++) {
-	history.push({at: T0 + i * 10_000, channel: "opencode-go", resource: "fiveHour", usedMicroCents: 120_000_000 + i * 1_000_000, weightedTokens: i * 1000});
+	history.push({at: T0 + 10_000 + i * 10_000, channel: "opencode-go", resource: "fiveHour", usedMicroCents: 120_000_000 + i * 1_000_000, weightedTokens: i * 1000});
 }
 const snapshot = {
 	signedIn: true,
@@ -49,9 +49,13 @@ try {
 	assert.ok(curve.at(-1)!.at === now, "current observed snapshot is the final point");
 	assert.equal(curve.at(-1)!.usedPercent, 35, "final point uses the current snapshot percentage");
 	const first = curve[0]!;
-	assert.equal(first.usedPercent, 10, "first point after window start is kept");
+	assert.equal(first.at, T0, "curve starts at the meter window start");
+	assert.equal(first.usedPercent, 0, "window starts at zero used percent");
 	const week = view.opencode.meters.find(meter => meter.key === "week")!;
-	assert.ok((week.curve?.length ?? 0) >= 1, "each meter gets its own curve");
+	assert.equal(week.curve?.[0]?.at, T0 - 4 * 24 * 3_600_000);
+	assert.equal(week.curve?.[0]?.usedPercent, 0);
+	assert.equal(week.curve?.at(-1)?.at, now, "curve ends at the current read time");
+	assert.ok((week.curve?.length ?? 0) >= 2, "each meter gets its own curve");
 
 	recordCockpitSnapshot({running: true, accounts: []}, now + 1000);
 	const saved = JSON.parse(fs.readFileSync(quotaFile, "utf8")) as {history: Array<{at: number}>};

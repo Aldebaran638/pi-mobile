@@ -105,26 +105,56 @@ function downsampleCurve(points: {at: number; usedPercent: number}[]) {
 	return result;
 }
 
-function meterCurve(state: StoredState, key: string, limitMicroCents: number, usedMicroCents: number, startMs: number | null, resetsAtMs: number | null, now: number, observedAt: number | null) {
+// OpenCode 的每日 activity 能补回应用保存前的历史；按当前窗口用量等比例折算，保持日内形状。
+function activityCurve(snapshot: OpenCodeGoSnapshot, key: string, limitMicroCents: number, usedMicroCents: number, startMs: number | null, cutoff: number, now: number) {
+	if (key === "fiveHour" || !(limitMicroCents > 0)) return [] as {at: number; usedPercent: number}[];
+	const daily = (snapshot.activity?.daily ?? [])
+		.map(day => ({...day, start: Date.parse(`${day.date}T00:00:00.000Z`)}))
+		.filter(day => Number.isFinite(day.start) && day.costMicroCents > 0)
+		.sort((a, b) => a.start - b.start);
+	const inWindow = daily.filter(day => day.start + 86_400_000 > (startMs ?? 0) && day.start <= cutoff);
+	const total = inWindow.reduce((sum, day) => sum + day.costMicroCents, 0);
+	if (!(total > 0)) return [];
+	let cumulative = 0;
+	const points: {at: number; usedPercent: number}[] = [];
+	for (const day of inWindow) {
+		cumulative += day.costMicroCents;
+		const at = Math.min(day.start + 86_400_000 - 1, cutoff);
+		if (at < (startMs ?? 0)) continue;
+		const used = (cumulative / total) * usedMicroCents;
+		points.push({at, usedPercent: round(Math.max(0, Math.min(100, (used / limitMicroCents) * 100)), 2)});
+	}
+	if (points.length && points[points.length - 1]!.at > now) points[points.length - 1] = {...points[points.length - 1]!, at: now};
+	return points;
+}
+
+function meterCurve(state: StoredState, snapshot: OpenCodeGoSnapshot, key: string, limitMicroCents: number, usedMicroCents: number, startMs: number | null, resetsAtMs: number | null, now: number, observedAt: number | null) {
 	if (!(limitMicroCents > 0)) return [];
 	const cutoff = resetsAtMs !== null && now >= resetsAtMs ? resetsAtMs : now;
 	const clamp = (value: number) => round(Math.max(0, Math.min(100, (value / limitMicroCents) * 100)), 2);
-	const points = state.history
-		.filter(row => row.channel === "opencode-go" && row.resource === key && typeof row.usedMicroCents === "number" && row.at <= cutoff && (startMs === null || row.at >= startMs))
-		.map(row => ({at: row.at, usedPercent: clamp(row.usedMicroCents ?? 0)}));
-	if (observedAt !== null && observedAt <= cutoff) {
-		const current = {at: observedAt, usedPercent: clamp(usedMicroCents)};
-		const last = points.at(-1);
-		if (!last || last.at < current.at) points.push(current);
-		else if (last.at === current.at) points[points.length - 1] = current;
+	// 周按 2 小时、月按天抽点；5 小时窗口保留细粒度后统一降到 180 点内。
+	const bucketMs = key === "week" ? 2 * 3_600_000 : key === "month" ? 24 * 3_600_000 : 0;
+	const points = new Map<number, {at: number; usedPercent: number}>();
+	const bucketed = new Map<number, {at: number; usedPercent: number}>();
+	if (bucketMs > 0) {
+		for (const point of activityCurve(snapshot, key, limitMicroCents, usedMicroCents, startMs, cutoff, now)) points.set(point.at, point);
 	}
-	points.sort((a, b) => a.at - b.at);
-	const unique: {at: number; usedPercent: number}[] = [];
-	for (const point of points) {
-		if (unique.at(-1)?.at === point.at) unique[unique.length - 1] = point;
-		else unique.push(point);
+	for (const row of state.history) {
+		if (row.channel !== "opencode-go" || row.resource !== key || typeof row.usedMicroCents !== "number") continue;
+		if (row.at > cutoff || (startMs !== null && row.at < startMs)) continue;
+		const point = {at: row.at, usedPercent: clamp(row.usedMicroCents)};
+		if (bucketMs > 0) {
+			const bucket = Math.floor(row.at / bucketMs);
+			const previous = bucketed.get(bucket);
+			if (!previous || row.at >= previous.at) bucketed.set(bucket, point);
+		} else points.set(row.at, point);
 	}
-	return downsampleCurve(unique);
+	for (const point of bucketed.values()) points.set(point.at, point);
+	// 横轴固定为窗口起点到现在：起点补 0，终点补当前读取时间，不能让旧历史只剩一两小时。
+	if (startMs !== null && startMs <= cutoff && !points.has(startMs)) points.set(startMs, {at: startMs, usedPercent: 0});
+	if (observedAt !== null && observedAt <= cutoff) points.set(observedAt, {at: observedAt, usedPercent: clamp(usedMicroCents)});
+	if (cutoff === now) points.set(now, {at: now, usedPercent: clamp(usedMicroCents)});
+	return downsampleCurve([...points.values()].sort((a, b) => a.at - b.at));
 }
 function autoView(state: StoredState) {
 	const auto = state.auto ?? {};
@@ -329,7 +359,7 @@ function buildOpenCode(state: StoredState, records: UsageRecord[], now: number) 
 				burnMicroCentsPerHour: burn === null ? null : round(burn, 2), etaHours: etaHours === null ? null : round(etaHours, 3), hoursToReset: hoursToReset === null ? null : round(hoursToReset, 3), risk, riskLabel,
 				costPerMillionWeightedUsd: derived.microCentsPerWeighted === null ? null : round((derived.microCentsPerWeighted * 1_000_000) / 100_000_000, 4),
 				projected: projectedExtra > 0,
-				curve: meterCurve(state, meter.key, meter.limitMicroCents, meter.usedMicroCents, startMs, resetsAtMs, now, observedAtMs),
+				curve: meterCurve(state, snapshot, meter.key, meter.limitMicroCents, meter.usedMicroCents, startMs, resetsAtMs, now, observedAtMs),
 			};
 		});
 	}

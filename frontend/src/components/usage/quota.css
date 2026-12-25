@@ -34,7 +34,7 @@
 .quota-chart-stat { display: grid; gap: 2px; min-width: 0; }
 .quota-chart-stat span { color: var(--ink-muted); font-size: .64rem; }
 .quota-chart-stat strong { color: var(--ink-primary); font-family: var(--mono); font-size: .86rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.quota-chart-body { display: grid; grid-template-columns: 32px minmax(0, 1fr); grid-template-rows: 164px auto; column-gap: var(--sp-1); row-gap: var(--sp-1); min-width: 0; }
+.quota-chart-body { display: grid; grid-template-columns: 32px minmax(0, 1fr); grid-template-rows: 164px auto; column-gap: var(--sp-1); row-gap: 2px; min-width: 0; }
 .quota-chart-y { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; color: var(--ink-muted); font-family: var(--mono); font-size: .56rem; line-height: 1; font-variant-numeric: tabular-nums; padding: 0; }
 .quota-chart-plot { position: relative; min-width: 0; border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .quota-chart-svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
@@ -45,8 +45,13 @@
 .quota-chart-area { stroke: none; }
 .quota-chart-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .quota-chart-dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border: 2px solid var(--surface-1); border-radius: var(--radius-pill); background: var(--accent); pointer-events: none; }
-.quota-chart-x { grid-column: 2; display: flex; justify-content: space-between; gap: var(--sp-2); color: var(--ink-muted); font-family: var(--mono); font-size: .58rem; font-variant-numeric: tabular-nums; min-width: 0; }
-.quota-chart-x span { white-space: nowrap; }
+.quota-chart-x { position: relative; grid-column: 2; height: 26px; color: var(--ink-muted); font-family: var(--mono); font-size: .58rem; font-variant-numeric: tabular-nums; min-width: 0; }
+.quota-chart-tick { position: absolute; top: 0; display: grid; justify-items: center; gap: 1px; white-space: nowrap; line-height: 1.05; transform: translateX(-50%); }
+.quota-chart-tick.first { transform: none; justify-items: start; }
+.quota-chart-tick.last { transform: translateX(-100%); justify-items: end; }
+.quota-chart-tick b { font-weight: 500; color: var(--ink-muted); }
+.quota-chart-tick i { font-style: normal; opacity: .72; }
+.quota-chart-tick .time-only { font-weight: 400; }
 .quota-chart-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-1) var(--sp-2); margin: 0; color: var(--ink-muted); font-family: var(--mono); font-size: .6rem; font-variant-numeric: tabular-nums; }
 .quota-chart-empty { display: grid; justify-items: center; gap: var(--sp-1); min-height: 138px; align-content: center; text-align: center; padding: var(--sp-3); border: 1px dashed var(--border); border-radius: var(--radius-sm); color: var(--ink-muted); }
 .quota-chart-empty-line { width: 44px; height: 2px; border-radius: var(--radius-pill); background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: .65; }
