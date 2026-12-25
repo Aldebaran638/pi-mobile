@@ -30,6 +30,8 @@ const shapes: Record<string, () => string[]> = {
 	"shape:top-empty": () => stream("question.ask", {}),
 	"shape:action": () =>
 		stream("tool_use", { action: "question.ask", input: { delivery: "background", questions: [{ question: "A?" }, { question: "B?" }] } }),
+	"shape:one-in-array": () =>
+		stream("tool_use", { action: "question.ask", input: { questions: [{ question: "Only?", options: [{ label: "A" }, { label: "B" }], delivery: "background" }] } }),
 	"shape:unknown": () => stream("tool_use", { action: "question.nope", input: {} }),
 	"shape:invalid": () => stream("tool_use", { action: "question.ask", input: { bogus: 1 } }),
 	"shape:plan-edit": () => stream("edit", { path: "note.txt", oldText: "a", newText: "b" }),
@@ -117,6 +119,12 @@ try {
 	assert.doesNotMatch(action.text, /not found/);
 	assert.match(action.text, /pending/);
 	assert.notEqual(action.isError, true);
+
+	// The feedback shape: a one-item questions array with per-item delivery is normalized, not rejected.
+	const oneInArray = await run("shape:one-in-array");
+	assert.doesNotMatch(oneInArray.text, /Invalid arguments|must have required properties/);
+	assert.match(oneInArray.text, /pending/);
+	assert.notEqual(oneInArray.isError, true);
 
 	// 4-5: inside tool_use, the two rejection texts differ from the top-level one.
 	// An unregistered action is rejected before approval, so strict mode is enough here.

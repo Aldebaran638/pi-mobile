@@ -39,6 +39,7 @@ import { writeChatApp, writeTaskApp } from "../tasks/task-app.mts";
 import { isToolFeedbackEnabled, submitToolFeedback, TOOL_FEEDBACK_KINDS } from "./tool-feedback-store.mts";
 import type { Handoff } from "../sessions/handoff.mts";
 import { feedbackNotice, lastNoticeState, planNotice, type RuntimeNotice } from "./runtime-notice.mts";
+import { mobileQuestionAction } from "./question-action.mts";
 
 const NOTIFICATION = "terminal-command-finished";
 const PERMISSION_ENTRY = "mobile-permission-request";
@@ -474,7 +475,9 @@ export class MobileCollaboration {
 		const editor = this.checklist.attach(session);
 		const actions = new Map<string, ToolUseAction>([
 			...terminalActions,
-			...this.collaboration.actions(session).filter(([name]) => name !== "plan.submit"),
+			...this.collaboration.actions(session)
+				.filter(([name]) => name !== "plan.submit")
+				.map(([name, action]): [string, ToolUseAction] => [name, name === "question.ask" ? mobileQuestionAction(action) : action]),
 			["tasks.draft", { ...drafts, execute: async (input, signal) => {
 				const result = await drafts.execute(input, signal);
 				if (!input.read) this.pendingDraft = this.checklist.plan?.id;
