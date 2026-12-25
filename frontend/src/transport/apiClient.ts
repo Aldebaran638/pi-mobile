@@ -42,7 +42,7 @@ export function createApi(getToken: () => string, request: typeof fetch = (...ar
     qwenUsage:(signal?:AbortSignal)=>json("/api/apps/qwen",qwenUsageSchema,{signal}),
     opencodeGo:(signal?:AbortSignal)=>json("/api/apps/opencode-go",opencodeGoSchema,{signal}),
     quota:(signal?:AbortSignal)=>json("/api/apps/quota",quotaSchema,{signal}),
-    quotaRefresh:(channel:"opencode-go")=>json("/api/apps/quota/refresh",quotaRefreshResponseSchema,{body:{channel}}),
+    quotaRefresh:(channel:"opencode-go"|"openai-codex")=>json("/api/apps/quota/refresh",quotaRefreshResponseSchema,{body:{channel}}),
     aiUsage:(params:Record<string,string>={},signal?:AbortSignal)=>json(query("/api/apps/aiusage",params),aiUsageSchema,{signal}),
     aiUsageBackfill:()=>json("/api/apps/aiusage/backfill",z.object({started:z.boolean()}),{body:{}}),
     cockpit: (signal?:AbortSignal)=>json("/api/apps/cockpit",cockpitSchema,{signal}),

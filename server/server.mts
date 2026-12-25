@@ -46,6 +46,7 @@ import { CONTAINER_TITLE, ContainerChat, containerFileSize, containerHistory, co
 import { ContainerTerminal } from "./containers/container-terminal.mts";
 import { bindSkillFilter, disabledSkills } from "./skills/skill-session.mts";
 import { historyPage } from "./sessions/history-page.mts";
+import {startCodex} from "./usage/codex.mts";
 import { startOpenCodeAutoRefresh } from "./usage/opencode-auto.mts";
 
 configureModelNetwork();
@@ -2572,6 +2573,7 @@ server.listen(socket ? {path:socket} : {port:PORT,host:HOST}, () => {
 	for (const i of ifaces) line(`  lan:      http://${i.address}:${PORT}/`);
 	if (!NO_AUTH && !socket) line(`  token:    ${TOKEN}   (saved in ~/.pi-mobile/token)`);
 	line("");
+	startCodex();
 	if (process.env.PI_OFFLINE !== "1" && process.env.PI_MOBILE_OPENCODE_AUTO !== "0") {
 		const auto = startOpenCodeAutoRefresh();
 		line(`  quota:    OpenCode 额度每 ${Math.round(auto.intervalMs / 1000)} 秒自动刷新`);

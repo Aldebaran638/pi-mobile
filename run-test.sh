@@ -137,6 +137,10 @@ node --experimental-strip-types test/opencode-auto-test.mts
 OPENCODEAUTO=$?
 node --experimental-strip-types test/quota-curve-test.mts
 QUOTACURVE=$?
+node --experimental-strip-types test/codex.test.mts
+CODEX=$?
+node --experimental-strip-types test/codex-curve-test.mts
+CODEXCURVE=$?
 node test/question-dispatch-test.mts
 QDISPATCH=$?
 node test/plan-model-sync-test.mts
@@ -551,6 +555,8 @@ SUITE_STAGES=(
 	"quota-obs ${QUOTAOBS:-0}"
 	"open-auto ${OPENCODEAUTO:-0}"
 	"quota-curve ${QUOTACURVE:-0}"
+	"codex ${CODEX:-0}"
+	"codex-curve ${CODEXCURVE:-0}"
 	"q-dispatch ${QDISPATCH:-0}"
 	"plan-model ${PLANMODEL:-0}"
 	"containers ${CONTAINERS:-0}"

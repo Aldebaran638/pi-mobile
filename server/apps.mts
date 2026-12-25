@@ -28,6 +28,7 @@ import { consumeAppTicket, issueAppTicket } from "./tasks/task-app-ticket.mts";
 import { listAppVersions, readAppMeta, revertTaskApp } from "./tasks/task-app.mts";
 import { qwenUsage } from "./usage/qwen-usage.mts";
 import { aiUsageQuery } from "./usage/ai-usage-query.mts";
+import {refreshCodex} from "./usage/codex.mts";
 import { beginCockpitRefresh, finishCockpitRefresh, readCachedOpenCodeSnapshot, readQuotaView, recordCockpitSnapshot, refreshOpenCodeQuota } from "./usage/quota-observe.mts";
 import { sessionInspection } from "./agent/request-wiring.mts";
 import type { Trace as importedTrace } from "./sessions/session-events.mts";
@@ -487,6 +488,7 @@ export async function appResponse(req: http.IncomingMessage, url: URL, mode: Mod
 		if (!apps.includes("qwen")) return { code: 404, body: { error: "应用不可用" } };
 		if (req.method !== "POST") return { code: 405, body: { error: "请求不支持" } };
 		const body = await readJson(req, 10000);
+		if(body?.channel==="openai-codex"){const result=await refreshCodex();return {code:200,body:{quota:readQuotaView(),result}}}
 		if (!body || body.channel !== "opencode-go") return { code: 400, body: { error: "不支持的渠道" } };
 		const result = await refreshOpenCodeQuota();
 		return { code: 200, body: { quota: readQuotaView(), result } };

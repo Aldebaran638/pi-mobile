@@ -1,3 +1,4 @@
+import {codexView} from "./codex.mts";
 // 多渠道额度观测：默认只读本地快照；显式同步受冷却、Dirty Flag 与失败熔断约束。
 // OpenCode 燃速/ETA 按各窗口起点至今的累计均值推演；Token 折算沿用相邻有效快照差分，缺失时明确留空。
 import fs from "node:fs";
@@ -432,7 +433,7 @@ export function readQuotaView(now = Date.now()): QuotaView {
 		{ key: "local", label: "本地 intranet", kind: "unlimited", status: "无限额", detail: `今日 ${Math.round(todayTokens)} Token` },
 		{ key: "openrouter", label: "OpenRouter", kind: "reserved", status: "预留", detail: "未接入" },
 	];
-	return { generatedAt: iso(now)!, local, opencode, cockpit, channels };
+	return { codex: codexView(), generatedAt: iso(now)!, local, opencode, cockpit, channels };
 }
 
 export function readCachedOpenCodeSnapshot(): OpenCodeGoSnapshot {

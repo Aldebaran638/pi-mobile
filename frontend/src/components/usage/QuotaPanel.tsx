@@ -1,3 +1,4 @@
+import {CodexCard} from "./CodexCard";
 // 额度观测量板：只展示缓存快照与本地推演；同步按钮受冷却/无新用量/熔断约束。
 import type {QuotaMeter, QuotaView} from "../../domain/quota";
 import {Button} from "../common/Controls";
@@ -48,13 +49,14 @@ function MeterRow({meter}:{meter:QuotaMeter}){
 	</div>;
 }
 
-export function QuotaPanel({quota, loading, error, busy, notice, onRefreshOpenCode, onOpenCockpit, onRetry}:{
+export function QuotaPanel({quota, loading, error, busy, notice, onRefreshCodex, onRefreshOpenCode, onOpenCockpit, onRetry}:{
 	quota?: QuotaView;
 	loading: boolean;
 	error: string;
 	busy: boolean;
 	notice: string;
 	onRefreshOpenCode: () => void;
+	onRefreshCodex: () => void;
 	onOpenCockpit: () => void;
 	onRetry: () => void;
 }){
@@ -84,6 +86,7 @@ export function QuotaPanel({quota, loading, error, busy, notice, onRefreshOpenCo
 		{error && <p className="quota-error" role="alert">{error}</p>}
 		{notice && <p className="quota-notice" role="status">{notice}</p>}
 
+		<CodexCard data={quota.codex} busy={busy} refresh={onRefreshCodex}/>
 		<section className="quota-card" aria-label="OpenCode Go 额度">
 			<header className="quota-card-head">
 				<div className="quota-title">

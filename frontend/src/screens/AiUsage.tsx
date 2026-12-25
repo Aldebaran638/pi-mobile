@@ -90,11 +90,18 @@ export default function AiUsageScreen(){
 		catch { trigger(value => value + 1); }
 		finally { setBackfilling(false); }
 	};
-	const syncOpenCode = async () => {
+	useEffect(() => {
+		if (tab !== "quota") return;
+		const reload = () => { if (!document.hidden) setQuotaTick(n => n + 1); };
+		const timer = setInterval(reload, 60000);
+		document.addEventListener("visibilitychange", reload);
+		return () => {clearInterval(timer); document.removeEventListener("visibilitychange", reload);};
+	}, [tab]);
+	const syncQuota = async (channel: "opencode-go" | "openai-codex") => {
 		setSyncing(true);
 		setQuotaNotice("");
 		try {
-			const result = await api.quotaRefresh("opencode-go");
+			const result = await api.quotaRefresh(channel);
 			setQuotaNotice(result.result.message);
 			setQuotaTick(value => value + 1);
 			trigger(value => value + 1);
@@ -120,7 +127,7 @@ export default function AiUsageScreen(){
 			{value: "details", text: "明细"},
 		]}/>
 		{tab === "quota" && <QuotaPanel quota={quota} loading={quotaLoading} error={quotaError ?? ""} busy={syncing} notice={quotaNotice}
-			onRefreshOpenCode={() => void syncOpenCode()} onOpenCockpit={() => navigate({screen: "cockpit"})} onRetry={() => setQuotaTick(value => value + 1)}/>}
+			onRefreshOpenCode={() => void syncQuota("opencode-go")} onRefreshCodex={() => void syncQuota("openai-codex")} onOpenCockpit={() => navigate({screen: "cockpit"})} onRetry={() => setQuotaTick(value => value + 1)}/>}
 		{tab === "usage" && <>
 			<UsageFilters range={range} provider={provider} model={model} providers={providers} models={models}
 				backfilling={backfilling} busy={loading} onRange={next => { setRange(next); setPage(1); }}

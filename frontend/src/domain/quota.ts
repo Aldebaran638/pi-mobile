@@ -102,6 +102,18 @@ export const quotaChannelSchema = z.object({
 });
 
 export const quotaSchema = z.object({
+	codex: z.object({
+		at: micro, plan: z.string(), error: z.boolean().optional(),
+		meters: z.array(z.object({
+			duration: micro, reset: micro, used: micro.max(100), rate: micro, eta: nullableNumber,
+			curve: z.array(z.object({at: z.number(), usedPercent: z.number().min(0).max(100)})).optional(),
+			models: z.array(z.object({
+				model: z.string(), total: micro, samples: micro, perPoint: nullableNumber,
+				tokens: z.object({input: micro, cacheRead: micro, cacheWrite: micro, output: micro, reasoning: micro}),
+				weights: z.object({input: z.literal(1), cacheRead: nullableNumber, cacheWrite: nullableNumber, output: nullableNumber}).nullable(),
+			})),
+		})),
+	}).optional(),
 	generatedAt: z.string(),
 	local: quotaLocalSchema,
 	opencode: quotaOpenCodeSchema,
