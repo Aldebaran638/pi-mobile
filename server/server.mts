@@ -33,6 +33,7 @@ import { GenerationJournal, type Generation } from "./sessions/generation-journa
 import { MessageQueue } from "./sessions/message-queue.mts";
 import { storeQueueUploads } from "./sessions/queue-uploads.mts";
 import { stopBlocksResume } from "./sessions/queue-resume.mts";
+import { listRecentSessionInfos } from "./sessions/recent-sessions.mts";
 import { readIdeas, saveIdeas, sessionCwd } from "./ideas/ideas-store.mts";
 import { SessionRegistry } from "./sessions/session-registry.mts";
 import { promptText, promptTexts, summarizationPrompts } from "./prompts/prompt-runtime.mts";
@@ -1570,9 +1571,10 @@ function withStatus<T extends { path: string }>(list: T[]) {
 			let pending = sessionListInflight.get(key);
 			if (!pending) {
 				pending = (async () => {
-					// 只要元数据：跳过 allMessagesText 拼接（513 条会话拼全文要 8 秒以上）
-					const list = await SessionManager.listAll(undefined, undefined, undefined, { text: false, limit: limit || undefined });
-					const sessions = trimSessionText(withStatus(limit ? [...list].sort((a, b) => b.modified.getTime() - a.modified.getTime()).slice(0, limit) : list));
+					// 侧栏只要最近几条：只读文件头尾，不能把几百 MB 的活跃会话全文扫一遍。
+					const sessions = limit
+						? withStatus(await listRecentSessionInfos(path.join(getAgentDir(), "sessions"), limit))
+						: trimSessionText(withStatus(await SessionManager.listAll(undefined, undefined, undefined, { text: false })));
 					sessionListCache.set(key, { at: Date.now(), sessions });
 					return sessions;
 				})().finally(() => sessionListInflight.delete(key));

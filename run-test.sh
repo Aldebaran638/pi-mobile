@@ -119,6 +119,8 @@ PI_MOBILE_TEST_PORT="${TEST_PORT}" node test/file-access-test.mjs
 FILES=$?
 node test/session-status-test.mjs
 STATUS=$?
+node --experimental-strip-types test/recent-sessions-test.mts
+RECENT=$?
 node test/plan-sync-test.mjs
 PLANSYNC=$?
 node test/delivery-e2e-test.mjs
@@ -538,6 +540,7 @@ SUITE_STAGES=(
 	"q-after ${QAFTER:-0}"
 	"file-access ${FILES:-0}"
 	"session-st ${STATUS:-0}"
+	"recent-sess ${RECENT:-0}"
 	"plan-sync ${PLANSYNC:-0}"
 	"deliv-e2e ${DELIVERYE2E:-0}"
 	"prompt-api ${PROMPTAPI:-0}"
