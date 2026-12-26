@@ -5,7 +5,7 @@ import {bindings as currentBindings} from "../../store/shortcuts";
 import {motionTokens} from "../../theme/motionTokens";
 import {checkDelivery,discardDelivery,retryDelivery,useDelivery} from "../../store/delivery";
 import {send,submitPrompt,refreshSession,api} from "../../store/runtime";
-import {readDraft,setDraft,useAuthStore,useChatStore,useComposerStore,useNavigationStore,useOverlayStore} from "../../store/stores";
+import {readDraft,setDraft,useAuthStore,useChatStore,useComposerStore,useOverlayStore} from "../../store/stores";
 import {Icon} from "../common/Icon";
 import {IconButton} from "../../components/common/IconButton";
 import {PullUpTray} from "../overlays/PullUpTray";
@@ -44,9 +44,6 @@ export function Composer({sessionFile}:{sessionFile:string}){
   const draft=useComposerStore(s=>s.drafts[sessionFile]);
   const session=useChatStore(s=>s.session),chat=useChatStore(s=>s.chat),plan=useChatStore(s=>s.plan);
   const bangRunning=useChatStore(s=>s.bashRunning),connection=useAuthStore(s=>s.connection),terminals=useOverlayStore(s=>s.terminals);
-  const reviewCount=useNavigationStore(s=>s.statuses[sessionFile]?.pending?.reviews??0);
-  const pendingExecution=useChatStore(s=>s.pendingExecution);
-  const reviewPending=reviewCount>0||pendingExecution;
   const input=useRef<HTMLTextAreaElement>(null),root=useRef<HTMLElement>(null),imagePicker=useRef<HTMLInputElement>(null),filePicker=useRef<HTMLInputElement>(null);
   const busy=bangRunning||chat.streaming||!!session?.streaming||!!session?.compacting;
   const ready=!!draft&&(!!draft.text.trim()||draft.files.length>0);
@@ -246,7 +243,6 @@ export function Composer({sessionFile}:{sessionFile:string}){
       <div className="composer-tools">
         <button className={`ct-btn bang mode-${draft.bang}`} id="btn-bang" aria-label="切换指令模式" title="指令模式：! 输出喂模型 / !! 只记日志" onClick={()=>{update({bang:draft.bang===0?1:draft.bang===1?2:0});input.current?.focus();}}><Icon slot={`bang.m${draft.bang}`}/></button>
         <button className="ct-btn plan-btn" id="btn-plan" aria-label="计划模式" aria-pressed={plan} title="计划模式 (Alt+P)" onClick={()=>send({type:"plan-mode"})}><Icon slot={plan?"ui.planOn":"ui.planOff"}/></button>
-        <button className={`ct-btn review-btn${reviewPending?" has-dot":" idle"}`} id="btn-review" aria-label="审阅计划" title="审阅计划" onClick={()=>send({type:"plan-review"})}><Icon slot="ui.doc"/>{reviewPending&&<i className="review-dot" aria-hidden="true"/>}</button>
         <div className="ct-cell"><button className="ct-btn" id="btn-terminals" aria-label="持久终端" aria-expanded={popup==="terminal"} onClick={()=>toggle("terminal")}><Icon slot="terminal"/>{terminals.length>0&&<small>{terminals.length}</small>}</button></div>
         <div className="ct-cell"><button className="ct-btn" id="btn-browser" aria-label="浏览器" aria-expanded={browserOpen} onClick={()=>setBrowserOpen(true)}><Icon slot="ui.globe"/></button></div>
         <span className="spacer"/>

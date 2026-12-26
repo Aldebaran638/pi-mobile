@@ -1,6 +1,6 @@
 import {Fragment,useEffect,useState,type FormEvent} from "react";
 import {navigate,send} from "../store/runtime";
-import {useChatStore,useOverlayStore} from "../store/stores";
+import {useChatStore,useNavigationStore,useOverlayStore} from "../store/stores";
 import {QuestionBar,SessionInbox} from "../components/inbox/SessionInbox";
 import {TerminalPanel} from "../components/terminal/TerminalPanel";
 import {Appearance,NavToggle} from "../components/navigation/AppChrome";
@@ -17,6 +17,9 @@ import {PageHeader} from "../components/layout/PageHeader";
 export function ChatScreen({sessionFile}:{sessionFile:string}){
   const session=useChatStore(s=>s.session);
   const board=useChatStore(s=>s.board);
+  const reviewCount=useNavigationStore(s=>s.statuses[sessionFile]?.pending?.reviews??0);
+  const pendingExecution=useChatStore(s=>s.pendingExecution);
+  const reviewPending=reviewCount>0||pendingExecution;
   const [panel,setPanel]=useState<"inbox"|"tasks"|"terminal"|undefined>(()=>useOverlayStore.getState().terminalId?"terminal":undefined);
   const closePanel=()=>setPanel(undefined);
   // Cards and the inbox can ask for the requirement tree without owning the panel state.
@@ -42,7 +45,7 @@ export function ChatScreen({sessionFile}:{sessionFile:string}){
     />
     {/* key 让会话切换重建 ChatFlow：贴底状态、分页游标、滚动位置全部从干净状态开始 */}
     <ChatFlow key={sessionFile} sessionFile={sessionFile}/>
-    {board&&<TaskModeBar board={board} sessionFile={sessionFile} open={()=>setPanel("tasks")}/>}
+    {board&&<TaskModeBar board={board} sessionFile={sessionFile} reviewPending={reviewPending} open={()=>setPanel("tasks")}/>}
     <QuestionBar open={()=>setPanel("inbox")}/><PendingDialog/><Composer sessionFile={sessionFile}/>
     {menu&&<SessionMenu close={()=>setMenu(false)} rename={()=>setTitle(session?.sessionTitle??"")} tasks={board?()=>setPanel("tasks"):undefined} inbox={()=>setPanel("inbox")} prompts={()=>navigate({screen:"prompts"})} skills={()=>navigate({screen:"skills"})} requests={()=>navigate({screen:"requests"})}/>}
     {openPanel==="inbox"&&<SessionInbox sessionFile={sessionFile} close={closePanel} tasks={()=>setPanel("tasks")} terminal={id=>{
