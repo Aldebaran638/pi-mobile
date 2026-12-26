@@ -1,7 +1,7 @@
 // Per-host shared Chromium driven over CDP: one persistent profile (shared logins),
 // pages owned by the session that opened them, human takeover per session.
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -54,8 +54,8 @@ export class BrowserHost {
 		await this.launching;
 	}
 
-	/** Connect to the browser WebSocket (spawned by us or adopted from a previous server run). */
-	private async connect(wsUrl: string) {
+	/** Connect to the browser WebSocket; on adopt, reuse saved tabs, on spawn recreate them. */
+	private async connect(wsUrl: string, mode: "adopt" | "spawn") {
 		const socket = new WebSocket(wsUrl);
 		this.socket = socket;
 		socket.on("message", (data) => {
@@ -73,11 +73,65 @@ export class BrowserHost {
 			socket.once("open", resolve);
 			socket.once("error", () => reject(new Error("Chromium DevTools 连接失败")));
 		});
-		// Adopt: tabs from a previous server run are not ours; close them so the shared browser starts clean.
-		const { targetInfos } = await this.send("Target.getTargets").catch(() => ({ targetInfos: [] as any[] }));
-		for (const t of targetInfos ?? []) {
-			if (t.type === "page") await this.send("Target.closeTarget", { targetId: t.targetId }).catch(() => {});
+		const saved = this.loadState();
+		const savedByTarget = new Map((saved?.pages ?? []).map((p) => [p.targetId, p]));
+		if (mode === "adopt") {
+			const { targetInfos } = await this.send("Target.getTargets").catch(() => ({ targetInfos: [] as any[] }));
+			for (const t of targetInfos ?? []) {
+				if (t.type !== "page") continue;
+				const prev = savedByTarget.get(t.targetId);
+				if (!prev) { await this.send("Target.closeTarget", { targetId: t.targetId }).catch(() => {}); continue; }
+				const attached = await this.send("Target.attachToTarget", { targetId: t.targetId, flatten: true }).catch(() => undefined);
+				if (!attached?.sessionId) continue;
+				await this.send("Page.enable", {}, attached.sessionId).catch(() => {});
+				await this.send("Runtime.enable", {}, attached.sessionId).catch(() => {});
+				this.pages.set(prev.id, {
+					id: prev.id, sessionId: prev.sessionId, targetId: t.targetId, cdp: attached.sessionId,
+					url: String(t.url || prev.url), title: String(t.title || prev.title), favicon: prev.favicon,
+				});
+				if (saved?.active?.[prev.sessionId] === prev.id) this.activeBySession.set(prev.sessionId, prev.id);
+			}
+		} else {
+			for (const prev of saved?.pages ?? []) {
+				const { targetId } = await this.send("Target.createTarget", { url: "about:blank" });
+				const { sessionId: cdp } = await this.send("Target.attachToTarget", { targetId, flatten: true });
+				await this.send("Page.enable", {}, cdp).catch(() => {});
+				await this.send("Runtime.enable", {}, cdp).catch(() => {});
+				await this.applyMobile(cdp);
+				const entry: PageEntry = { id: prev.id, sessionId: prev.sessionId, targetId, cdp, url: "about:blank", title: prev.title, favicon: prev.favicon };
+				this.pages.set(entry.id, entry);
+				if (prev.url && prev.url !== "about:blank") await this.navigate(entry, prev.url).catch(() => {});
+				if (saved?.active?.[entry.sessionId] === entry.id) this.activeBySession.set(entry.sessionId, entry.id);
+			}
 		}
+	}
+
+	private async applyMobile(cdp: string) {
+		await this.send("Emulation.setDeviceMetricsOverride", { width: VIEW_W, height: VIEW_H, deviceScaleFactor: 2, mobile: true }, cdp).catch(() => {});
+		await this.send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36", platform: "Android" }, cdp).catch(() => {});
+	}
+
+	/** Persist tab ownership + URLs inside the profile so a server restart keeps the pages. */
+	private saveState() {
+		if (this.fake) return;
+		try {
+			const file = path.join(browserProfileDir(), "pi-mobile-state.json");
+			const data = JSON.stringify({
+				pages: [...this.pages.values()].map(({ id, sessionId, targetId, url, title, favicon }) => ({ id, sessionId, targetId, url, title, favicon })),
+				active: Object.fromEntries(this.activeBySession),
+			});
+			const tmp = `${file}.${process.pid}.tmp`;
+			writeFileSync(tmp, data, { mode: 0o600 });
+			renameSync(tmp, file);
+		} catch { /* best effort */ }
+	}
+
+	private loadState(): { pages: Omit<PageEntry, "cdp">[]; active: Record<string, string> } | undefined {
+		try {
+			const raw = JSON.parse(readFileSync(path.join(browserProfileDir(), "pi-mobile-state.json"), "utf8"));
+			if (!Array.isArray(raw?.pages)) return undefined;
+			return raw;
+		} catch { return undefined; }
 	}
 
 	/** Adopt a still-running browser from a previous server process instead of fighting its profile lock. */
@@ -87,7 +141,7 @@ export class BrowserHost {
 			if (!port) return false;
 			const version = await (await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(2000) })).json();
 			if (!version?.webSocketDebuggerUrl) return false;
-			await this.connect(version.webSocketDebuggerUrl);
+			await this.connect(version.webSocketDebuggerUrl, "adopt");
 			return true;
 		} catch { return false; }
 	}
@@ -119,7 +173,7 @@ export class BrowserHost {
 			if (!version) await sleep(100);
 		}
 		if (!version?.webSocketDebuggerUrl) throw new Error("Chromium 调试端口未就绪");
-		await this.connect(version.webSocketDebuggerUrl);
+		await this.connect(version.webSocketDebuggerUrl, "spawn");
 	}
 
 	private send(method: string, params: Record<string, unknown> = {}, sessionId?: string): Promise<any> {
@@ -175,14 +229,14 @@ export class BrowserHost {
 				const { sessionId: cdp } = await this.send("Target.attachToTarget", { targetId, flatten: true });
 				await this.send("Page.enable", {}, cdp);
 				await this.send("Runtime.enable", {}, cdp);
-				await this.send("Emulation.setDeviceMetricsOverride", { width: VIEW_W, height: VIEW_H, deviceScaleFactor: 2, mobile: true }, cdp);
-				await this.send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36", platform: "Android" }, cdp).catch(() => {});
+				await this.applyMobile(cdp);
 				entry = { id: randomUUID(), sessionId, targetId, cdp, url: "about:blank", title: "" };
 				this.pages.set(entry.id, entry);
 			}
 		}
 		this.activeBySession.set(sessionId, entry.id);
 		await this.navigate(entry, url);
+		this.saveState();
 		this.push(sessionId);
 		return entry;
 	}
@@ -196,12 +250,14 @@ export class BrowserHost {
 			if (rest) this.activeBySession.set(sessionId, rest.id); else this.activeBySession.delete(sessionId);
 		}
 		if (!this.fake) await this.send("Target.closeTarget", { targetId: entry.targetId }).catch(() => {});
+		this.saveState();
 		this.push(sessionId);
 	}
 
 	activateSync(sessionId: string, pageId: string) {
 		this.page(sessionId, pageId);
 		this.activeBySession.set(sessionId, pageId);
+		this.saveState();
 		this.push(sessionId);
 	}
 
@@ -262,6 +318,7 @@ export class BrowserHost {
 			return { title: document.title, url: location.href, text: (document.body?.innerText ?? '').replace(/\\n{3,}/g, '\\n\\n').slice(0, 6000), elements: out };
 		})()`);
 		entry.url = data.url; entry.title = data.title;
+		this.saveState();
 		this.push(sessionId);
 		return data;
 	}
@@ -385,6 +442,7 @@ export class BrowserHost {
 			await this.send("Input.dispatchKeyEvent", { type: "keyUp", key }, entry.cdp);
 		}
 		entry.url = String(await this.evaluate(entry, "location.href").catch(() => entry.url));
+		this.saveState();
 		this.push(sessionId);
 	}
 
@@ -393,6 +451,11 @@ export class BrowserHost {
 	}
 
 	async shutdown() {
+		if (!this.fake) {
+			// Browser.close ends Chromium even when adopted (no child handle); saved tab state stays for next launch.
+			await this.send("Browser.close").catch(() => {});
+			await sleep(300);
+		}
 		for (const t of new Set([...this.pages.values()].map((p) => p.targetId))) {
 			if (!this.fake) await this.send("Target.closeTarget", { targetId: t }).catch(() => {});
 		}

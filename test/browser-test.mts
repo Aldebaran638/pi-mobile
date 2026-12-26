@@ -55,7 +55,9 @@ try {
 	await assert.rejects(() => host.snapshot("sess-a"), /人工接管中/);
 	await assert.rejects(() => host.screenshot("sess-a"), /人工接管中/);
 	await assert.rejects(() => host.open("sess-a", `${base}/`), /人工接管中/);
-	assert.ok(await host.frame("sess-a"), "human still receives frames during takeover");
+	let frame: string | null = null;
+	for (let i = 0; i < 10 && !frame; i++) { frame = await host.frame("sess-a"); if (!frame) await new Promise((r) => setTimeout(r, 200)); }
+	assert.ok(frame, "human still receives frames during takeover");
 	await host.humanInput("sess-a", "client-1", { kind: "text", text: "x" });
 	await assert.rejects(() => host.humanInput("sess-a", "other", { kind: "text", text: "y" }), /未接管/);
 	assert.ok(await host.snapshot("sess-b"), "other session unaffected by A's takeover");
@@ -67,14 +69,23 @@ try {
 	// Disallowed schemes refused.
 	await assert.rejects(() => host.open("sess-a", "file:///etc/passwd"), /只允许/);
 	console.log("PASS browser: shared login, per-session tabs, takeover mutex, password masking");
-	// Adopt: a second host (next server run) reuses the still-running Chromium on the same profile.
+	// Adopt: a second host (next server run) reuses Chromium AND the saved tabs (survives restart).
 	const host2 = new BrowserHost();
 	const adopted = await host2.open("sess-c", `${base}/`);
 	const snapC: any = await host2.snapshot("sess-c");
 	assert.match(String(snapC.text), /member/, "adopted browser keeps the shared login");
+	assert.equal(host2.list("sess-a").length, 1, "restart keeps session A tab");
+	assert.equal(host2.list("sess-b").length, 1, "restart keeps session B tab");
+	assert.match(String((await host2.snapshot("sess-a")).text), /welcome alice/, "restored tab keeps its page state");
 	await host2.shutdown();
-	// The adopter closed the previous host's tabs; its sessions are gone by design.
-	await assert.rejects(() => host.snapshot("sess-a"), /Session with given id not found/, "adopter supersedes previous host");
+	await new Promise((r) => setTimeout(r, 700));
+	// Chromium is gone; the next host respawns from the persisted tab state.
+	const host3 = new BrowserHost();
+	await host3.open("sess-d", `${base}/`);
+	assert.equal(host3.list("sess-a").length, 1, "respawn restores session A tab");
+	assert.equal(host3.list("sess-b").length, 1, "respawn restores session B tab");
+	assert.match(String((await host3.snapshot("sess-a")).text), /welcome alice/, "respawned tab keeps the URL");
+	await host3.shutdown();
 
 	// Tool layer: actions dispatch through BrowserHost with captured session binding.
 	const { browserActions } = await import("../server/browser/browser-tools.mts");
