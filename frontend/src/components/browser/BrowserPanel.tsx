@@ -62,8 +62,8 @@ export function BrowserPanel({close, closing}: {close: () => void; closing?: boo
 		</header>
 		{pages.length > 1 && <div className="browser-tabs" role="tablist" aria-label="标签页">
 			{pages.map(p => <button key={p.id} type="button" role="tab" aria-selected={p.id === (active?.id)} className={`browser-tab${p.id === active?.id ? " on" : ""}`}
-				disabled={!taken} title={p.url}
-				onClick={() => send({type: "browser-activate", id: p.id})}>{p.title || p.url}</button>)}
+				title={p.url}
+				onClick={() => send({type: "browser-activate", id: p.id})}>{p.favicon ? <img className="browser-tab-icon" src={p.favicon} alt="" onError={e => { e.currentTarget.style.display = "none"; }}/> : <Icon slot="ui.globe" size={14}/>}{p.title || p.url}</button>)}
 		</div>}
 		{active?.url && <div className="browser-url" title={active.url}>{active.url}</div>}
 		{error && <p className="browser-error" role="alert">{error}</p>}

@@ -8,9 +8,9 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { WebSocket } from "ws";
 
-export interface BrowserPageInfo { id: string; url: string; title: string; active: boolean }
+export interface BrowserPageInfo { id: string; url: string; title: string; active: boolean; favicon?: string }
 export interface BrowserState { pages: BrowserPageInfo[]; activeId?: string; controller: string }
-interface PageEntry { id: string; sessionId: string; targetId: string; cdp: string; url: string; title: string }
+interface PageEntry { id: string; sessionId: string; targetId: string; cdp: string; url: string; title: string; favicon?: string }
 type Emit = (state: BrowserState) => void;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -154,7 +154,7 @@ export class BrowserHost {
 
 	state(sessionId: string): BrowserState {
 		const pages = [...this.pages.values()].filter((p) => p.sessionId === sessionId)
-			.map((p) => ({ id: p.id, url: p.url, title: p.title, active: this.activeBySession.get(sessionId) === p.id }));
+			.map((p) => ({ id: p.id, url: p.url, title: p.title, active: this.activeBySession.get(sessionId) === p.id, favicon: p.favicon }));
 		return { pages, activeId: this.activeBySession.get(sessionId), controller: this.controllers.get(sessionId) ?? "ai" };
 	}
 
@@ -176,6 +176,7 @@ export class BrowserHost {
 				await this.send("Page.enable", {}, cdp);
 				await this.send("Runtime.enable", {}, cdp);
 				await this.send("Emulation.setDeviceMetricsOverride", { width: VIEW_W, height: VIEW_H, deviceScaleFactor: 2, mobile: true }, cdp);
+				await this.send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36", platform: "Android" }, cdp).catch(() => {});
 				entry = { id: randomUUID(), sessionId, targetId, cdp, url: "about:blank", title: "" };
 				this.pages.set(entry.id, entry);
 			}
@@ -215,6 +216,17 @@ export class BrowserHost {
 		}
 		entry.url = String(await this.evaluate(entry, "location.href").catch(() => url));
 		entry.title = String(await this.evaluate(entry, "document.title").catch(() => ""));
+		entry.favicon = await this.faviconOf(entry);
+	}
+
+	/** Site icon from the page's link tag, falling back to the origin's /favicon.ico. */
+	private async faviconOf(entry: PageEntry): Promise<string | undefined> {
+		try {
+			const href = await this.evaluate(entry, `document.querySelector('link[rel~="icon"]')?.href || ""`);
+			if (href) return String(href);
+			const origin = new URL(entry.url).origin;
+			return origin.startsWith("http") ? `${origin}/favicon.ico` : undefined;
+		} catch { return undefined; }
 	}
 
 	private async evaluate(entry: PageEntry, expression: string): Promise<any> {

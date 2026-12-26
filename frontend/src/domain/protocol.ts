@@ -109,7 +109,7 @@ export const messageSchema = z.union([
   z.object({type:z.enum(["terminals","shell-tasks"]),...scope,terminals:z.array(terminalSchema).optional(),tasks:z.array(terminalSchema).optional()}),
   z.object({type:z.enum(["terminal-output","shell-output"]),...scope,ok:bool.optional(),name:str.optional(),command:str.optional(),state:str.optional(),commandState:str.optional(),exitCode:num.nullish(),output:str.optional()}),
   z.object({type:z.literal("terminal-data"),...scope,id:str,text:str,reset:bool,state:str.optional(),commandState:str.optional(),exitCode:num.nullish(),command:str.optional(),kind:str.optional(),clientId:str.optional()}),
-  z.object({type:z.literal("browser-state"),...scope,pages:z.array(z.object({id:str,url:str,title:str,active:bool})),activeId:str.optional(),controller:str}),
+  z.object({type:z.literal("browser-state"),...scope,pages:z.array(z.object({id:str,url:str,title:str,active:bool,favicon:str.optional()})),activeId:str.optional(),controller:str}),
   z.object({type:z.literal("browser-frame"),...scope,data:str}),
   z.object({type:z.literal("browser-result"),ok:bool,error:str.optional()}),
   z.object({type:z.enum(["terminal-result","shell-result","terminal-start-result"]),ok:bool,error:str.optional(),id:str.optional()}),

@@ -45,6 +45,7 @@ try {
 	const b = await host.open("sess-b", `${base}/`);
 	const snapB: any = await host.snapshot("sess-b");
 	assert.match(String(snapB.text), /member/, "login shared across sessions on same host");
+	assert.match(String(host.list("sess-b")[0]?.favicon ?? ""), /\/favicon\.ico$/, "tab carries the site favicon");
 	assert.equal(host.list("sess-b").length, 1);
 	assert.notEqual(host.list("sess-a")[0].id, b.id);
 	await assert.rejects(() => host.snapshot("sess-b", a.id), /没有这个标签页/, "cannot touch other session's tab");
