@@ -1,6 +1,6 @@
 import {chatReducer} from "../domain/chatReducer";
 import type {ServerMessage} from "../domain/protocol";
-import {notify,useChatStore,useNavigationStore,useOverlayStore} from "./stores";
+import {notify,useAuthStore,useChatStore,useNavigationStore,useOverlayStore} from "./stores";
 import {batchKey,dismissQuestionInput} from "./questionInput";
 import {receiveIdeas} from "./ideas";
 import {send,promptAcknowledged,promptRejected} from "./runtime";
@@ -11,6 +11,11 @@ export function updateChat(action:Parameters<typeof chatReducer>[1]) {
   useChatStore.setState(state=>({chat:chatReducer(state.chat,action)}));
 }
 let reloadQueued=false;
+/** Reload only once the socket is back; a reload into a switching server blanks the WebView. */
+function reloadWhenReady(tries = 20) {
+	if (useAuthStore.getState().connection === "online" || tries <= 0) { location.reload(); return; }
+	setTimeout(() => reloadWhenReady(tries - 1), 500);
+}
 export function receive(message:ServerMessage) {
   const state=useChatStore.getState();
   const session=state.session;
@@ -60,7 +65,7 @@ export function receive(message:ServerMessage) {
       if(message.event.type==="compaction_end")useChatStore.setState({session:{...session,compacting:false}});
       if(message.event.type==="agent_settled"){
         useChatStore.setState({session:{...session,streaming:false}});
-        if(reloadQueued){reloadQueued=false;location.reload();}
+        if(reloadQueued){reloadQueued=false;reloadWhenReady();}
       }
       updateChat({type:"event",event:message.event});break;
     }
@@ -118,7 +123,7 @@ export function receive(message:ServerMessage) {
     case "permission-mode":if(session)useChatStore.setState({session:{...session,permissionMode:message.mode}});break;
     case "error":promptRejected(message.sessionFile,message.message);notify(message.message);if(state.bashRunning){useChatStore.setState({bashRunning:false});updateChat({type:"bash",frame:{type:"bash_result",output:message.message,cancelled:false,truncated:false,exitCode:1}});}if(session)updateChat({type:"notice",tone:"warn",text:message.message});break;
     case "reload_done":notify("已重载扩展与设置");break;
-    case "__dev_reload":if(!import.meta.env.DEV){if(state.chat.streaming)reloadQueued=true;else location.reload();}break;
+    case "__dev_reload":if(!import.meta.env.DEV){if(state.chat.streaming)reloadQueued=true;else reloadWhenReady();}break;
   }
 }
 function windowHasNative(){return "PiMobileAndroid" in window;}
