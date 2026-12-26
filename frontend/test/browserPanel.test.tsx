@@ -32,12 +32,12 @@ describe("浏览器面板", () => {
 		fireEvent.pointerDown(screen.getByAltText("浏览器实时画面"));
 		expect(sent.filter(m => (m as { type: string }).type === "browser-input")).toEqual([]);
 	});
-	test("旁观时也能切标签页，标签带 favicon", () => {
+	test("标签只显示不切换（切换交给 AI），带 favicon", () => {
 		setup("ai");
-		const tab = screen.getByRole("tab", { name: /Home/ });
+		const tab = screen.getByText("Home");
 		expect(tab.querySelector("img.browser-tab-icon")).not.toBeNull();
 		fireEvent.click(tab);
-		expect(sent).toContainEqual({ type: "browser-activate", id: "p1" });
+		expect(sent.filter(m => (m as { type: string }).type === "browser-activate")).toEqual([]);
 	});
 	test("点接管发 takeover，出现交还与输入条后点画面发 click", () => {
 		const view = setup("ai");
