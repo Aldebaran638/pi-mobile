@@ -27,7 +27,8 @@ afterEach(() => { cleanup(); useOverlayStore.setState({ browserPages: [], browse
 describe("浏览器面板", () => {
 	test("旁观时点画面不发任何输入", () => {
 		setup("ai");
-		expect(screen.getByText("AI 操作中")).not.toBeNull();
+		expect(screen.getByLabelText("AI 操作中")).not.toBeNull();
+		expect(screen.queryByText(/旁观模式/)).toBeNull();
 		fireEvent.pointerDown(screen.getByAltText("浏览器实时画面"));
 		expect(sent.filter(m => (m as { type: string }).type === "browser-input")).toEqual([]);
 	});
@@ -37,8 +38,8 @@ describe("浏览器面板", () => {
 		expect(sent).toContainEqual({ type: "browser-takeover" });
 		view.unmount();
 		setup("client-1");
-		expect(screen.getByText("你接管中")).not.toBeNull();
-		expect(screen.getByText("交还 AI")).not.toBeNull();
+		expect(screen.getByLabelText("你接管中")).not.toBeNull();
+		expect(screen.getByText("交还")).not.toBeNull();
 		const img = screen.getByAltText("浏览器实时画面");
 		img.getBoundingClientRect = () => ({ x: 0, y: 0, width: 100, height: 50, left: 0, top: 0, right: 100, bottom: 50, toJSON: () => {} }) as never;
 		fireEvent.pointerDown(img, { clientX: 25, clientY: 10 });

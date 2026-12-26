@@ -1,6 +1,6 @@
 /* 浏览器预览：画面区固定比例，旁观与接管共用同一槽位，不因状态切换位移。 */
-.browser-owner { font-size: .78rem; color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
-.browser-owner.human { color: var(--accent); font-weight: 600; }
+.browser-owner { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-muted); flex: none; }
+.browser-owner.human { background: var(--accent); }
 .browser-tabs { display: flex; gap: var(--sp-1); overflow-x: auto; padding: var(--sp-1) var(--sp-2); scrollbar-width: none; }
 .browser-tabs::-webkit-scrollbar { display: none; }
 .browser-tab { flex: 0 0 auto; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: var(--touch-target); padding: 0 var(--sp-2); border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-muted); font-size: .82rem; }
@@ -11,7 +11,6 @@
 .browser-frame { width: 100%; height: auto; display: block; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .browser-stage.wide .browser-frame { width: 200%; max-width: none; }
 .browser-stage.controlled .browser-frame { cursor: pointer; }
-.browser-empty { color: var(--ink-muted); font-size: .84rem; padding: var(--sp-4); }
+.browser-empty { color: var(--ink-muted); opacity: .5; padding: var(--sp-4); display: grid; place-items: center; }
 .browser-input-bar { display: flex; gap: var(--sp-1); align-items: center; padding: var(--sp-2); }
 .browser-input-bar .ui-input { flex: 1; min-width: 0; }
-.browser-hint { margin: 0; padding: var(--sp-2) var(--sp-3); color: var(--ink-muted); font-size: .78rem; }
