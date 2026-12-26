@@ -40,6 +40,8 @@ import { isToolFeedbackEnabled, submitToolFeedback, TOOL_FEEDBACK_KINDS } from "
 import type { Handoff } from "../sessions/handoff.mts";
 import { feedbackNotice, lastNoticeState, planNotice, type RuntimeNotice } from "./runtime-notice.mts";
 import { mobileQuestionAction } from "./question-action.mts";
+import { browserHost } from "../browser/browser.mts";
+import { browserActions } from "../browser/browser-tools.mts";
 
 const NOTIFICATION = "terminal-command-finished";
 const PERMISSION_ENTRY = "mobile-permission-request";
@@ -382,9 +384,11 @@ export class MobileCollaboration {
 			});
 			this.terminals = link;
 			try { await link.attach(); } catch { this.ui.notify(interrupted, "error"); }
+			browserHost.setEmitter(session.sessionId, (state) => this.getSend()("browser-state", state));
 		}
 		this.reconcileNotices();
 		const sessionId = session.sessionId;
+		const browserToolActions = browserActions(sessionId);
 		const terminalActions: [string, ToolUseAction][] = [
 			[
 				"terminal.open",
@@ -475,6 +479,7 @@ export class MobileCollaboration {
 		const editor = this.checklist.attach(session);
 		const actions = new Map<string, ToolUseAction>([
 			...terminalActions,
+			...browserToolActions,
 			...this.collaboration.actions(session)
 				.filter(([name]) => name !== "plan.submit")
 				.map(([name, action]): [string, ToolUseAction] => [name, name === "question.ask" ? mobileQuestionAction(action) : action]),
@@ -577,12 +582,11 @@ export class MobileCollaboration {
 				"warning",
 			);
 		}
-		// A plan that was never approved is still pending; after a restart the review opens again.
+		// A plan that was never approved is still pending; it is NOT auto-opened — the composer icon carries the dot.
 		const pendingPlan = awaitingPlan(session.sessionManager.getBranch());
 		if (pendingPlan) {
 			const notice = planRestoreNotice(true, !!session.model);
 			this.ui.notify(notice ?? "", session.model ? "info" : "warning");
-			if (session.isIdle && !this.leaving && !handoff.frozen) void this.collaboration.command("review");
 		}
 		// 批准的执行可能停在压缩或重启里: 结果不明就不自动重试, 交给用户选。
 		const pendingRecord = session.sessionManager.getBranch().findLast(e => e.type === "custom" && e.customType === PENDING_EXECUTION_ENTRY);
@@ -631,12 +635,10 @@ export class MobileCollaboration {
 				if (this.checklist.run?.lastStopReason === undefined) this.restoreAfterSettle();
 				this.checklist.pause();
 			} else this.checklist.run?.settled();
-			const draftId = this.pendingDraft;
 			this.pendingDraft = undefined;
 			if (!event.aborted && this.checklist.run?.status?.state === "finished") this.restoreAfterSettle();
-			if (!event.aborted && draftId) setImmediate(() => {
-				if (this.checklist.reviewablePlan?.id === draftId) void this.reviewPlan().catch(error => this.ui.notify(String(error), "error"));
-			});
+			// No auto-open: a ready draft only lights the composer review icon (pending.reviews); the user opens it.
+			if (!event.aborted) this.refresh();
 		}
 		if (event.type === "agent_settled" || event.type === "compaction_end") {
 			this.queued.clear();
@@ -708,6 +710,48 @@ export class MobileCollaboration {
 			this.pendingPush = false;
 			this.pushTasks();
 		});
+	}
+
+	/** Push this session's browser tabs + controller to the phone. */
+	pushBrowser(): void {
+		const session = this.session;
+		if (!session) return;
+		this.getSend()("browser-state", browserHost.state(session.sessionId));
+	}
+
+	/** Human takeover from the phone: explicit per session; the browser enforces AI refusal while held. */
+	browserTakeover(clientId: string): { ok: boolean; error?: string } {
+		const session = this.session;
+		if (!session) return { ok: false, error: "No session open" };
+		try { browserHost.takeover(session.sessionId, clientId); return { ok: true }; }
+		catch (e) { return { ok: false, error: e instanceof Error ? e.message : String(e) }; }
+	}
+
+	browserRelease(clientId: string): { ok: boolean; error?: string } {
+		const session = this.session;
+		if (!session) return { ok: false, error: "No session open" };
+		try { browserHost.release(session.sessionId, clientId); return { ok: true }; }
+		catch (e) { return { ok: false, error: e instanceof Error ? e.message : String(e) }; }
+	}
+
+	async browserInput(clientId: string, input: { kind: string; x?: number; y?: number; dx?: number; dy?: number; text?: string; key?: string }): Promise<{ ok: boolean; error?: string }> {
+		const session = this.session;
+		if (!session) return { ok: false, error: "No session open" };
+		try { await browserHost.humanInput(session.sessionId, clientId, input); return { ok: true }; }
+		catch (e) { return { ok: false, error: e instanceof Error ? e.message : String(e) }; }
+	}
+
+	async browserFrame(): Promise<string | null> {
+		const session = this.session;
+		if (!session) return null;
+		return browserHost.frame(session.sessionId);
+	}
+
+	browserActivate(pageId: string): { ok: boolean; error?: string } {
+		const session = this.session;
+		if (!session) return { ok: false, error: "No session open" };
+		try { browserHost.activateSync(session.sessionId, pageId); return { ok: true }; }
+		catch (e) { return { ok: false, error: e instanceof Error ? e.message : String(e) }; }
 	}
 
 	/** Recent output of a terminal (for the phone's output viewer). */

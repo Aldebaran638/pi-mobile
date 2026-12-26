@@ -443,6 +443,16 @@ async function availableModels(rt: Awaited<ReturnType<typeof getRuntime>>) {
 // 每个 WS 连接订阅的后台终端实时流: ws -> (terminalId -> {timer,lastLen})
 // 连接断开时必须清掉定时器, 否则会一直空转轮询
 const wsTermStreams = new WeakMap<WebSocket, Map<string, { previous: string; timer: ReturnType<typeof setInterval> | null }>>();
+const wsBrowserStreams = new WeakMap<WebSocket, Map<string, ReturnType<typeof setInterval>>>();
+const wsClientIds = new WeakMap<WebSocket, string>();
+
+function stopBrowserStreams(ws: WebSocket) {
+	const subs = wsBrowserStreams.get(ws);
+	if (!subs) return;
+	for (const timer of subs.values()) clearInterval(timer);
+	subs.clear();
+	wsBrowserStreams.delete(ws);
+}
 
 function stopTermStreams(ws: WebSocket) {
 	const subs = wsTermStreams.get(ws);
@@ -1664,8 +1674,10 @@ wss.on("connection", (ws, req) => {
 		if (!authed) { ws.close(4401, "unauthorized"); return; }
 		const pagedHistory = url.searchParams.get("history") === "paged";
 		clients.add(ws);
-		ws.on("close", () => { stopTermStreams(ws); clients.delete(ws); });
-		ws.on("error", () => { stopTermStreams(ws); clients.delete(ws); });
+		ws.on("close", () => { stopTermStreams(ws);
+	stopBrowserStreams(ws); clients.delete(ws); });
+		ws.on("error", () => { stopTermStreams(ws);
+	stopBrowserStreams(ws); clients.delete(ws); });
 		// keepalive liveness flag (reaped by the ping interval below)
 		(ws as any).lastPongAt = Date.now();
 		// Native clients may be receiving a large history frame over a slow mobile link.
@@ -2089,6 +2101,7 @@ wss.on("connection", (ws, req) => {
 					const payload = await withExclusive(async () => {
 						const key = await openSession(target, undefined, "new");
 						stopTermStreams(ws);
+	stopBrowserStreams(ws);
 						(ws as any).viewedKey = key;
 						return requestId ? helloPayload(undefined, pagedHistory, key) : undefined;
 					});
@@ -2107,6 +2120,7 @@ wss.on("connection", (ws, req) => {
 					}
 					const key = vk ?? viewedKey;
 					stopTermStreams(ws);
+	stopBrowserStreams(ws);
 					await withExclusive(async () => { if (key && sessions.has(key)) { setViewed(key); await teardown(); } });
 					if (requestId && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type:"closed", sessionFile:key, requestId }));
 					break;
@@ -2128,6 +2142,7 @@ wss.on("connection", (ws, req) => {
 					const payload = await withExclusive(async () => {
 						const key = await openSession(msg.cwd, msg.sessionFile);
 						if (key !== (ws as WebSocket & {viewedKey?:string}).viewedKey) stopTermStreams(ws);
+	stopBrowserStreams(ws);
 						(ws as WebSocket & {viewedKey?:string}).viewedKey = key;
 						return helloPayload(undefined, pagedHistory, key);
 					});
@@ -2354,6 +2369,67 @@ wss.on("connection", (ws, req) => {
 					} catch (e) {
 						ws.send(JSON.stringify({ type: "error", message: e instanceof Error ? e.message : String(e) }));
 					}
+					break;
+				}
+				case "browsers": {
+					if (vkContainer) { ws.send(JSON.stringify({ type: "error", message: "容器会话不使用宿主浏览器" })); break; }
+					viewedCollab()?.pushBrowser();
+					break;
+				}
+				case "browser-subscribe": {
+					if (vkContainer) break;
+					if (!wsBrowserStreams.has(ws)) wsBrowserStreams.set(ws, new Map());
+					const subs = wsBrowserStreams.get(ws)!;
+					if (subs.has("frame")) break;
+					const collabAtSub = viewedCollab();
+					if (!collabAtSub) break;
+					let sending = false;
+					const tick = async () => {
+						if (sending || ws.readyState !== WebSocket.OPEN || !subs.has("frame")) return;
+						sending = true;
+						try {
+							const data = await collabAtSub.browserFrame();
+							if (data && ws.readyState === WebSocket.OPEN && subs.has("frame"))
+								ws.send(JSON.stringify({ type: "browser-frame", sessionFile: vk, data }));
+						} finally { sending = false; }
+					};
+					const timer = setInterval(() => void tick(), 500);
+					subs.set("frame", timer);
+					void tick();
+					break;
+				}
+				case "browser-unsubscribe": {
+					const subs = wsBrowserStreams.get(ws);
+					if (subs?.has("frame")) { clearInterval(subs.get("frame")); subs.delete("frame"); }
+					break;
+				}
+				case "browser-takeover":
+				case "browser-release": {
+					const collab = viewedCollab();
+					if (!collab || vkContainer) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
+					const clientId = wsClientIds.get(ws) ?? wsClientIds.set(ws, crypto.randomUUID()).get(ws)!;
+					const r = msg.type === "browser-takeover" ? collab.browserTakeover(clientId) : collab.browserRelease(clientId);
+					ws.send(JSON.stringify({ type: "browser-result", ok: r.ok, error: r.error }));
+					break;
+				}
+				case "browser-input": {
+					const collab = viewedCollab();
+					if (!collab || vkContainer) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
+					const clientId = wsClientIds.get(ws) ?? wsClientIds.set(ws, crypto.randomUUID()).get(ws)!;
+					const r = await collab.browserInput(clientId, {
+						kind: String(msg.kind ?? ""), x: Number(msg.x), y: Number(msg.y),
+						dx: Number(msg.dx ?? 0), dy: Number(msg.dy ?? 0),
+						text: msg.text !== undefined ? String(msg.text) : undefined,
+						key: msg.key !== undefined ? String(msg.key) : undefined,
+					});
+					if (!r.ok) ws.send(JSON.stringify({ type: "browser-result", ok: false, error: r.error }));
+					break;
+				}
+				case "browser-activate": {
+					const collab = viewedCollab();
+					if (!collab || vkContainer) { ws.send(JSON.stringify({ type: "error", message: "No session open" })); break; }
+					const r = collab.browserActivate(String(msg.id ?? ""));
+					if (!r.ok) ws.send(JSON.stringify({ type: "browser-result", ok: false, error: r.error }));
 					break;
 				}
 				case "plan-review": {

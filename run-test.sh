@@ -145,6 +145,8 @@ node test/question-dispatch-test.mts
 QDISPATCH=$?
 node --experimental-strip-types test/question-action-test.mts
 QACTION=$?
+node --experimental-strip-types test/browser-test.mts
+BROWSER=$?
 node test/plan-model-sync-test.mts
 PLANMODEL=$?
 node --experimental-strip-types test/attachments-test.mts
@@ -561,6 +563,7 @@ SUITE_STAGES=(
 	"codex-curve ${CODEXCURVE:-0}"
 	"q-dispatch ${QDISPATCH:-0}"
 	"q-action ${QACTION:-0}"
+	"browser ${BROWSER:-0}"
 	"plan-model ${PLANMODEL:-0}"
 	"containers ${CONTAINERS:-0}"
 	"attachments ${ATTACH:-0}"
