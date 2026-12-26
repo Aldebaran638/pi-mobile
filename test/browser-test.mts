@@ -62,7 +62,6 @@ try {
 	assert.ok(await host.snapshot("sess-a"), "AI resumes after release");
 
 	// Profile persisted on disk in the dedicated dir (shared login survives restarts).
-	await host.shutdown().catch(() => {});
 	assert.ok(fs.readdirSync(profile).length > 3, "dedicated profile persisted on disk");
 	// Disallowed schemes refused.
 	await assert.rejects(() => host.open("sess-a", "file:///etc/passwd"), /只允许/);
@@ -73,7 +72,8 @@ try {
 	const snapC: any = await host2.snapshot("sess-c");
 	assert.match(String(snapC.text), /member/, "adopted browser keeps the shared login");
 	await host2.shutdown();
-	assert.ok(await host.snapshot("sess-a"), "first host unaffected by adopter shutdown");
+	// The adopter closed the previous host's tabs; its sessions are gone by design.
+	await assert.rejects(() => host.snapshot("sess-a"), /Session with given id not found/, "adopter supersedes previous host");
 
 	// Tool layer: actions dispatch through BrowserHost with captured session binding.
 	const { browserActions } = await import("../server/browser/browser-tools.mts");

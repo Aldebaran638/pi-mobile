@@ -68,7 +68,7 @@ export class BrowserHost {
 				else entry.resolve(msg.result ?? {});
 			}
 		});
-		socket.on("close", () => { if (this.socket === socket) this.socket = undefined; });
+		socket.on("close", () => { if (this.socket === socket) { this.socket = undefined; this.failPending(new Error("浏览器连接关闭")); } });
 		await new Promise<void>((resolve, reject) => {
 			socket.once("open", resolve);
 			socket.once("error", () => reject(new Error("Chromium DevTools 连接失败")));
@@ -106,29 +106,38 @@ export class BrowserHost {
 		], { stdio: ["ignore", "ignore", "pipe"] });
 		this.child = child;
 		child.on("exit", () => { if (this.child === child) { this.socket = undefined; this.pages.clear(); this.activeBySession.clear(); } });
+		// The port file may still hold the previous run's dead port; poll until the endpoint answers.
 		const portFile = path.join(profile, "DevToolsActivePort");
-		let port = 0;
-		for (let i = 0; i < 150; i++) {
+		let version: any;
+		for (let i = 0; i < 200 && !version; i++) {
+			if (child.exitCode !== null) throw new Error("Chromium 提前退出");
 			try {
 				const first = (await fs.readFile(portFile, "utf8")).split("\n")[0]?.trim();
-				if (first && /^\d+$/.test(first)) { port = Number(first); break; }
-			} catch { /* not ready */ }
-			if (child.exitCode !== null) throw new Error("Chromium 提前退出");
-			await sleep(100);
+				if (first && /^\d+$/.test(first))
+					version = await (await fetch(`http://127.0.0.1:${first}/json/version`, { signal: AbortSignal.timeout(400) })).json();
+			} catch { /* not ready yet */ }
+			if (!version) await sleep(100);
 		}
-		if (!port) throw new Error("Chromium 调试端口未就绪");
-		const version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+		if (!version?.webSocketDebuggerUrl) throw new Error("Chromium 调试端口未就绪");
 		await this.connect(version.webSocketDebuggerUrl);
 	}
 
 	private send(method: string, params: Record<string, unknown> = {}, sessionId?: string): Promise<any> {
 		if (!this.socket) return Promise.reject(new Error("浏览器未启动"));
 		const id = ++this.seq;
-		return new Promise((resolve, reject) => {
+		const promise = new Promise<any>((resolve, reject) => {
 			const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(`浏览器命令超时：${method}`)); }, 20000);
 			this.pending.set(id, { resolve: (v) => { clearTimeout(timer); resolve(v); }, reject: (e) => { clearTimeout(timer); reject(e); } });
 			this.socket!.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
 		});
+		// A stray late rejection (e.g. session closed by an adopter) must never crash the server process.
+		promise.catch(() => {});
+		return promise;
+	}
+
+	private failPending(error: Error) {
+		for (const entry of this.pending.values()) entry.reject(error);
+		this.pending.clear();
 	}
 
 	private page(sessionId: string, pageId?: string): PageEntry {
