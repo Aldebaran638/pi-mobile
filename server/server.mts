@@ -480,7 +480,8 @@ function liveStatus(key: string, entry: SessionEntry) {
 		pending: {
 			questions: ui?.backgroundQuestions.length ?? 0, dialogs, queue: entry.queue.count,
 			blocked: board?.project.filter(row => row.status === "blocked").length ?? 0,
-			reviews: board?.book?.status === "draft" ? 1 : 0,
+			// Reviewable = a current new-style plan draft. Legacy books keep status "draft" forever and must not light the dot.
+			reviews: board?.plan ? 1 : 0,
 		},
 	};
 }

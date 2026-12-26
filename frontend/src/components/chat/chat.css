@@ -225,7 +225,7 @@ details[data-collapsed] .disclosure-body { grid-template-rows: 0fr; opacity: 0; 
 }
 /* 已入历史但还没有回答的消息：标明待处理，避免看起来像已经处理过 */
 .pending-badge { display: block; margin-top: var(--sp-1); color: var(--warning, var(--yellow)); font-size: .78rem; }
-.tmb-review { position: relative; flex: none; min-height: var(--touch-target); padding-inline: var(--sp-2); border: 0; background: none; color: inherit; font: inherit; display: flex; align-items: center; }
+.tmb-review { position: relative; flex: none; min-height: var(--touch-target); padding-inline: var(--sp-2); border: 0; background: none; color: var(--ink-secondary); font: inherit; display: flex; align-items: center; }
 .tmb-sp { flex: 1; }
 .review-dot { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); pointer-events: none; }
 @media (hover: hover) { .tmb-review:hover { color: var(--text); } }
