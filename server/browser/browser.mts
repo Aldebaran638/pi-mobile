@@ -14,6 +14,8 @@ interface PageEntry { id: string; sessionId: string; targetId: string; cdp: stri
 type Emit = (state: BrowserState) => void;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Phone-shaped viewport: pages lay out for the device they are watched on. */
+const VIEW_W = 390, VIEW_H = 780;
 /** Locate a Chromium binary: env override, Playwright cache, then system paths. */
 export function findChrome(): string | undefined {
 	if (process.env.CHROME_BIN && existsSync(process.env.CHROME_BIN)) return process.env.CHROME_BIN;
@@ -61,7 +63,7 @@ export class BrowserHost {
 			"--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
 			"--no-first-run", "--no-default-browser-check", "--hide-scrollbars",
 			"--remote-debugging-port=0", `--user-data-dir=${profile}`,
-			"--window-size=1280,800", "about:blank",
+			`--window-size=${VIEW_W},${VIEW_H}`, "about:blank",
 		], { stdio: ["ignore", "ignore", "pipe"] });
 		this.child = child;
 		child.on("exit", () => { this.socket = undefined; this.pages.clear(); this.activeBySession.clear(); });
@@ -140,6 +142,7 @@ export class BrowserHost {
 				const { sessionId: cdp } = await this.send("Target.attachToTarget", { targetId, flatten: true });
 				await this.send("Page.enable", {}, cdp);
 				await this.send("Runtime.enable", {}, cdp);
+				await this.send("Emulation.setDeviceMetricsOverride", { width: VIEW_W, height: VIEW_H, deviceScaleFactor: 2, mobile: true }, cdp);
 				entry = { id: randomUUID(), sessionId, targetId, cdp, url: "about:blank", title: "" };
 				this.pages.set(entry.id, entry);
 			}
@@ -313,22 +316,22 @@ export class BrowserHost {
 		if (!entry || this.fake) return null;
 		const r = await this.send("Page.captureScreenshot", {
 			format: "jpeg", quality: 45, captureBeyondViewport: false,
-			clip: { x: 0, y: 0, width: 1280, height: 800, scale: 0.5 },
+			clip: { x: 0, y: 0, width: VIEW_W, height: VIEW_H, scale: 0.8 },
 		}, entry.cdp).catch(() => null);
 		return r ? String(r.data ?? "") || null : null;
 	}
 
-	/** Human input: normalized coords (0–1 of the 1280×800 viewport) or text/key. */
+	/** Human input: normalized coords (0–1 of the phone viewport) or text/key. */
 	async humanInput(sessionId: string, clientId: string, input: { kind: string; x?: number; y?: number; dx?: number; dy?: number; text?: string; key?: string }) {
 		if (this.controllers.get(sessionId) !== clientId) throw new Error("未接管或接管已失效");
 		const entry = this.page(sessionId);
 		if (this.fake) return;
 		if (input.kind === "click") {
-			const x = (input.x ?? 0) * 1280, y = (input.y ?? 0) * 800;
+			const x = (input.x ?? 0) * VIEW_W, y = (input.y ?? 0) * VIEW_H;
 			await this.mouse(entry, "mousePressed", x, y, "left", 1);
 			await this.mouse(entry, "mouseReleased", x, y, "left", 1);
 		} else if (input.kind === "wheel") {
-			await this.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 640, y: 400, deltaX: (input.dx ?? 0) * 600, deltaY: (input.dy ?? 0) * 600 }, entry.cdp);
+			await this.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: VIEW_W / 2, y: VIEW_H / 2, deltaX: (input.dx ?? 0) * 600, deltaY: (input.dy ?? 0) * 600 }, entry.cdp);
 		} else if (input.kind === "text") {
 			await this.send("Input.insertText", { text: input.text ?? "" }, entry.cdp);
 		} else if (input.kind === "key") {
