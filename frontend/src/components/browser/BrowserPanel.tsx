@@ -3,7 +3,6 @@ import {useEffect, useRef, useState, type FormEvent, type PointerEvent, type Whe
 import {createPortal} from "react-dom";
 import {send} from "../../store/runtime";
 import {useAuthStore, useOverlayStore} from "../../store/stores";
-import {useVisualViewport} from "../../hooks/useVisualViewport";
 import {Icon} from "../common/Icon";
 import {IconButton} from "../../components/common/IconButton";
 import {ModalSheet} from "../overlays/ModalSheet";
@@ -16,7 +15,6 @@ export function BrowserPanel({close, closing}: {close: () => void; closing?: boo
 	const frame = useOverlayStore(s => s.browserFrame);
 	const error = useOverlayStore(s => s.browserError);
 	const online = useAuthStore(s => s.connection === "online");
-	const height = useVisualViewport();
 	const [text, setText] = useState("");
 	const [wide, setWide] = useState(false);
 	const taken = controller !== "ai";
@@ -52,7 +50,7 @@ export function BrowserPanel({close, closing}: {close: () => void; closing?: boo
 	};
 	const active = pages.find(p => p.id === activeId) ?? pages[0];
 
-	return createPortal(<ModalSheet open closing={closing} onClose={close} id="browser-modal" style={{height}} overlayClassName="term-overlay" label="浏览器">
+	return createPortal(<ModalSheet open closing={closing} onClose={close} id="browser-modal" overlayClassName="term-overlay browser-overlay" label="浏览器">
 		<header className="modal-header">
 			<Icon slot="ui.globe" size={18}/>
 			<span className={`browser-owner${taken ? " human" : ""}`} role="status" aria-label={taken ? "你接管中" : "AI 操作中"} title={taken ? "你接管中" : "AI 操作中"}/>

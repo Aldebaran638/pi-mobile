@@ -7,7 +7,8 @@
 .browser-tab.on { color: var(--text); background: var(--tone-active-bg); }
 .browser-url { padding: 0 var(--sp-3) var(--sp-1); color: var(--ink-muted); font-family: var(--mono); font-size: .7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .browser-error { margin: 0 var(--sp-3) var(--sp-1); color: var(--red); font-size: .8rem; }
-.browser-stage { flex: 1; min-height: 0; overflow: auto; margin: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-1); display: grid; place-items: start center; }
+.browser-stage { flex: 0 1 auto; min-height: 0; overflow: auto; margin: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-1); display: grid; place-items: start center; }
+.browser-overlay .term-panel { height: auto; max-height: min(88dvh, 900px); }
 .browser-frame { width: 100%; height: auto; display: block; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .browser-stage.wide .browser-frame { width: 200%; max-width: none; }
 .browser-stage.controlled .browser-frame { cursor: pointer; }
