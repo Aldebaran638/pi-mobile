@@ -88,10 +88,11 @@
 .quota-day-record { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); padding: 4px 0; border-bottom: 1px solid var(--border); color: var(--ink-secondary); font-family: var(--mono); font-size: .68rem; min-width: 0; }
 .quota-day-record:last-child { border-bottom: 0; }
 @media (hover: hover) { .quota-chip.ui-btn:hover, .quota-btn.ui-btn:hover { color: var(--accent); } }
-.usage-page { max-width: var(--wide-width); margin-inline: auto; gap: var(--sp-2); min-width: 0; }
+.usage-page { width: 100%; align-content: start; max-width: var(--wide-width); margin-inline: auto; gap: var(--sp-2); min-width: 0; }
 .usage-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; min-width: 0; }
 .usage-head h1 { margin: 0; font-size: 1.15rem; }
 .usage-page .segmented { width: 100%; }
 .usage-page .segmented-item { flex: 0 0 auto; justify-content: center; min-height: 36px; }
+.usage-page > .segmented > .segmented-item { flex: 1 1 0; min-width: 0; }
 .usage-pager { display: flex; align-items: center; justify-content: center; gap: var(--sp-2); flex-wrap: wrap; }
 .usage-pager .ui-btn { min-height: 36px; }
