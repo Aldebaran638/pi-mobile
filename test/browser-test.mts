@@ -67,6 +67,14 @@ try {
 	// Disallowed schemes refused.
 	await assert.rejects(() => host.open("sess-a", "file:///etc/passwd"), /只允许/);
 	console.log("PASS browser: shared login, per-session tabs, takeover mutex, password masking");
+	// Adopt: a second host (next server run) reuses the still-running Chromium on the same profile.
+	const host2 = new BrowserHost();
+	const adopted = await host2.open("sess-c", `${base}/`);
+	const snapC: any = await host2.snapshot("sess-c");
+	assert.match(String(snapC.text), /member/, "adopted browser keeps the shared login");
+	await host2.shutdown();
+	assert.ok(await host.snapshot("sess-a"), "first host unaffected by adopter shutdown");
+
 	// Tool layer: actions dispatch through BrowserHost with captured session binding.
 	const { browserActions } = await import("../server/browser/browser-tools.mts");
 	const fake = new BrowserHost(true);
@@ -83,5 +91,5 @@ try {
 } finally {
 	await host.shutdown().catch(() => {});
 	server.close();
-	fs.rmSync(profile, { recursive: true, force: true });
+	try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* adopted chromium may still flush */ }
 }

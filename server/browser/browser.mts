@@ -54,11 +54,50 @@ export class BrowserHost {
 		await this.launching;
 	}
 
+	/** Connect to the browser WebSocket (spawned by us or adopted from a previous server run). */
+	private async connect(wsUrl: string) {
+		const socket = new WebSocket(wsUrl);
+		this.socket = socket;
+		socket.on("message", (data) => {
+			let msg: any;
+			try { msg = JSON.parse(String(data)); } catch { return; }
+			if (msg.id && this.pending.has(msg.id)) {
+				const entry = this.pending.get(msg.id)!;
+				this.pending.delete(msg.id);
+				if (msg.error) entry.reject(new Error(msg.error.message ?? "CDP 命令失败"));
+				else entry.resolve(msg.result ?? {});
+			}
+		});
+		socket.on("close", () => { if (this.socket === socket) this.socket = undefined; });
+		await new Promise<void>((resolve, reject) => {
+			socket.once("open", resolve);
+			socket.once("error", () => reject(new Error("Chromium DevTools 连接失败")));
+		});
+		// Adopt: tabs from a previous server run are not ours; close them so the shared browser starts clean.
+		const { targetInfos } = await this.send("Target.getTargets").catch(() => ({ targetInfos: [] as any[] }));
+		for (const t of targetInfos ?? []) {
+			if (t.type === "page") await this.send("Target.closeTarget", { targetId: t.targetId }).catch(() => {});
+		}
+	}
+
+	/** Adopt a still-running browser from a previous server process instead of fighting its profile lock. */
+	private async adopt(profile: string): Promise<boolean> {
+		try {
+			const port = Number((await fs.readFile(path.join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]);
+			if (!port) return false;
+			const version = await (await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(2000) })).json();
+			if (!version?.webSocketDebuggerUrl) return false;
+			await this.connect(version.webSocketDebuggerUrl);
+			return true;
+		} catch { return false; }
+	}
+
 	private async launch() {
-		const chrome = findChrome();
-		if (!chrome) throw new Error("未找到 Chromium 浏览器");
 		const profile = browserProfileDir();
 		mkdirSync(profile, { recursive: true, mode: 0o700 });
+		if (await this.adopt(profile)) return;
+		const chrome = findChrome();
+		if (!chrome) throw new Error("未找到 Chromium 浏览器");
 		const child = spawn(chrome, [
 			"--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
 			"--no-first-run", "--no-default-browser-check", "--hide-scrollbars",
@@ -66,7 +105,7 @@ export class BrowserHost {
 			`--window-size=${VIEW_W},${VIEW_H}`, "about:blank",
 		], { stdio: ["ignore", "ignore", "pipe"] });
 		this.child = child;
-		child.on("exit", () => { this.socket = undefined; this.pages.clear(); this.activeBySession.clear(); });
+		child.on("exit", () => { if (this.child === child) { this.socket = undefined; this.pages.clear(); this.activeBySession.clear(); } });
 		const portFile = path.join(profile, "DevToolsActivePort");
 		let port = 0;
 		for (let i = 0; i < 150; i++) {
@@ -79,22 +118,7 @@ export class BrowserHost {
 		}
 		if (!port) throw new Error("Chromium 调试端口未就绪");
 		const version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-		const socket = new WebSocket(version.webSocketDebuggerUrl);
-		this.socket = socket;
-		socket.on("message", (data) => {
-			let msg: any;
-			try { msg = JSON.parse(String(data)); } catch { return; }
-			if (msg.id && this.pending.has(msg.id)) {
-				const entry = this.pending.get(msg.id)!;
-				this.pending.delete(msg.id);
-				if (msg.error) entry.reject(new Error(msg.error.message ?? "CDP 命令失败"));
-				else entry.resolve(msg.result ?? {});
-			}
-		});
-		await new Promise<void>((resolve, reject) => {
-			socket.once("open", resolve);
-			socket.once("error", () => reject(new Error("Chromium DevTools 连接失败")));
-		});
+		await this.connect(version.webSocketDebuggerUrl);
 	}
 
 	private send(method: string, params: Record<string, unknown> = {}, sessionId?: string): Promise<any> {
