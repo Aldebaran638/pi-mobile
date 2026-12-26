@@ -44,7 +44,9 @@ export function Composer({sessionFile}:{sessionFile:string}){
   const draft=useComposerStore(s=>s.drafts[sessionFile]);
   const session=useChatStore(s=>s.session),chat=useChatStore(s=>s.chat),plan=useChatStore(s=>s.plan);
   const bangRunning=useChatStore(s=>s.bashRunning),connection=useAuthStore(s=>s.connection),terminals=useOverlayStore(s=>s.terminals);
-  const reviewPending=(useNavigationStore(s=>s.statuses[sessionFile]?.pending?.reviews??0)>0)||useChatStore(s=>s.pendingExecution);
+  const reviewCount=useNavigationStore(s=>s.statuses[sessionFile]?.pending?.reviews??0);
+  const pendingExecution=useChatStore(s=>s.pendingExecution);
+  const reviewPending=reviewCount>0||pendingExecution;
   const input=useRef<HTMLTextAreaElement>(null),root=useRef<HTMLElement>(null),imagePicker=useRef<HTMLInputElement>(null),filePicker=useRef<HTMLInputElement>(null);
   const busy=bangRunning||chat.streaming||!!session?.streaming||!!session?.compacting;
   const ready=!!draft&&(!!draft.text.trim()||draft.files.length>0);

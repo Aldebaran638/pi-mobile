@@ -1,5 +1,5 @@
 // 待审计划入口：固定图标常驻，待审时亮点，点击发 plan-review 切入审阅（不自动弹窗）。
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const sent: unknown[] = [];
@@ -42,6 +42,19 @@ describe("审阅入口", () => {
 		expect(btn.querySelector(".review-dot")).not.toBeNull();
 		fireEvent.click(btn);
 		expect(sent).toEqual([{ type: "plan-review" }]);
+	});
+	test("挂载后待审状态翻转不崩（条件 Hook 回归）", () => {
+		const c = setup(0);
+		expect(c.querySelector(".review-dot")).toBeNull();
+		act(() => {
+			useNavigationStore.setState({ statuses: { [file]: { phase: "running", running: true, pending: { questions: 0, dialogs: 0, queue: 0, blocked: 0, reviews: 1 } } } });
+		});
+		expect(c.querySelector(".review-dot")).not.toBeNull();
+		act(() => {
+			useChatStore.setState({ pendingExecution: true });
+			useNavigationStore.setState({ statuses: { [file]: { phase: "ended", running: false, pending: { questions: 0, dialogs: 0, queue: 0, blocked: 0, reviews: 0 } } } });
+		});
+		expect(c.querySelector(".review-dot")).not.toBeNull();
 	});
 	test("待审状态不改变计划开关的存在性", () => {
 		const c = setup(1);
