@@ -226,3 +226,7 @@
 	.ct-pop, .drop-veil, .composer-adv, .composer { animation: none; }
 	.queue-dock, .q-body, .q-wrap, .q-item-body, .q-caret, .q-inner { transition: none; animation: none; }
 }
+
+.review-btn { position: relative; }
+.review-btn.idle { opacity: .55; }
+.review-dot { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); pointer-events: none; }

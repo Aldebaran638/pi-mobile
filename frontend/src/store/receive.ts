@@ -93,6 +93,16 @@ export function receive(message:ServerMessage) {
       }else useOverlayStore.setState({terminals});
       break;
     }
+    case "browser-state":{
+      useOverlayStore.setState({browserPages:message.pages,browserActiveId:message.activeId,browserController:message.controller});break;
+    }
+    case "browser-frame":{
+      useOverlayStore.setState({browserFrame:message.data,browserError:undefined});break;
+    }
+    case "browser-result":{
+      if(!message.ok)useOverlayStore.setState({browserError:message.error??"浏览器操作失败"});
+      break;
+    }
     case "terminal-data":{
       const overlay=useOverlayStore.getState();
       if(overlay.terminalId!==message.id)break;

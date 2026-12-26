@@ -109,6 +109,9 @@ export const messageSchema = z.union([
   z.object({type:z.enum(["terminals","shell-tasks"]),...scope,terminals:z.array(terminalSchema).optional(),tasks:z.array(terminalSchema).optional()}),
   z.object({type:z.enum(["terminal-output","shell-output"]),...scope,ok:bool.optional(),name:str.optional(),command:str.optional(),state:str.optional(),commandState:str.optional(),exitCode:num.nullish(),output:str.optional()}),
   z.object({type:z.literal("terminal-data"),...scope,id:str,text:str,reset:bool,state:str.optional(),commandState:str.optional(),exitCode:num.nullish(),command:str.optional(),kind:str.optional(),clientId:str.optional()}),
+  z.object({type:z.literal("browser-state"),...scope,pages:z.array(z.object({id:str,url:str,title:str,active:bool})),activeId:str.optional(),controller:str}),
+  z.object({type:z.literal("browser-frame"),...scope,data:str}),
+  z.object({type:z.literal("browser-result"),ok:bool,error:str.optional()}),
   z.object({type:z.enum(["terminal-result","shell-result","terminal-start-result"]),ok:bool,error:str.optional(),id:str.optional()}),
   z.object({type:z.literal("plan-state"),...scope,active:bool,planMarkdown:str.optional()}),
   z.object({type:z.literal("pending-execution"),...scope,pending:bool}),
@@ -138,6 +141,9 @@ export type ClientMessage =
   | {type:"queue-delete";sessionFile?:string;id:string}
   | {type:"prompt";sessionFile?:string;messageId?:string;text:string;files?:Attachment[];bang?:0|1|2;queue?:"steer"|"followUp"}
   | {type:"abort"|"bash_abort"|"compact"|"model-catalog"|"terminals"|"shell-tasks"|"plan-mode"|"plan-review"}
+  | {type:"browsers"|"browser-subscribe"|"browser-unsubscribe"|"browser-takeover"|"browser-release"}
+  | {type:"browser-input";kind:string;x?:number;y?:number;dx?:number;dy?:number;text?:string;key?:string}
+  | {type:"browser-activate";id:string}
   | {type:"model";provider:string;id:string} | {type:"rename";name:string} | {type:"thinking";level:string}
   | {type:"ui-select-answer"|"ui-input-answer"|"ui-editor-answer";id:string;value?:string;sessionFile?:string}
   | {type:"ui-select-answer";id:string;sessionFile?:string;value:{choice:string;model:string;thinkingLevel:string}}
